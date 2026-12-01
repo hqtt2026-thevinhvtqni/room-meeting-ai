@@ -997,3 +997,16 @@ Xu | AI-01
 - Trạng thái: D1 = REVISED DRAFT / NEEDS INDEPENDENT REVIEW; NOT PASS / NOT LOCKED. D2 = NOT AUTHORIZED / NOT STARTED.
 - Giới hạn: Đây là cập nhật tài liệu dựa trên pre-review của Xu; chưa có kiểm thử, security assessment độc lập, backend due diligence, host validation hoặc implementation review.
 - Bước tiếp: Kiểm tra read-back các tài liệu; đồng bộ Sandbox ↔ nhánh W10 hiện hữu; tiếp tục tìm kênh dispatch có xác thực. Chỉ trình Owner quyết định lock sau khi có phản biện và bằng chứng phù hợp.
+
+
+## W10-A — QUYẾT ĐỊNH SOURCE & CAPABILITY AUDIT — 2026-12-01
+
+1. Chấp nhận kết quả READ-ONLY SOURCE AUDIT trên nhánh `work/10-computer-agent-mirror`, baseline HEAD `950da09e08dd7de5bcc165d9aa115333022976c2`. CI Run #275 (ID `45196195961`) SUCCESS trên đúng SHA: Windows Server 2022 235 PASS; Ubuntu 24.04 229 PASS + 2 expected SKIP.
+2. Phân loại chính xác: Chromium E2E hiện là headless Browser/API fixture test (`COMPUTER_AGENT_HEADLESS=1`), không phải Desktop GUI E2E. Không dùng CI browser xanh để tuyên bố W10 đã điều khiển desktop Windows.
+3. Desktop Adapter D1 vẫn là DRAFT; chưa có implementation UIA/native desktop trong `04_CODE`; chưa có reviewer response được xác thực; chưa chọn/cài/chạy backend. D1 không PASS/LOCKED.
+4. Windows 10 physical acceptance runner và runbook đã có nhưng chưa được chạy trên máy Owner. W10-B NOT RUN.
+5. Security/lifecycle có nền tảng: loopback + bearer/Origin, ProcessSupervisor, Windows Job Object evidence, bounded timeout và state/post-condition verification. Giới hạn phải giữ nguyên: Linux chưa cgroup-v2; pytest/PowerShell allow-list không phải OS sandbox; caller-facing task cancellation E2E chưa chứng minh.
+6. ROOM-HOP integration với W24/W112/W14/W113 chưa có E2E; giữ local-only, không mở API remote, không đoán endpoint và không sửa Work khác.
+7. Quyết định trạng thái: W10-A READ-ONLY AUDIT PASS; Desktop D1 BLOCKED/NOT IMPLEMENTED; W10-B NOT RUN; Security/Lifecycle PARTIAL; Integration NOT VERIFIED; Work 10 ACTIVE — NOT RELEASED. Không merge main, deploy hoặc release.
+
+Bằng chứng chi tiết được ghi trong Nhật ký thi công W10-A ngày 01/12/2026 và các file nguồn/CI được dẫn tại đó.
