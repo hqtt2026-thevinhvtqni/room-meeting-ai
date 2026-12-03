@@ -3073,3 +3073,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` because this was pull_request event; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. The run checks contract/unit tests only; no live Core→W102→W14→W33→W70 Runtime Auto E2E, authenticated Assignment ACK or recipient receipt was observed.
 - **Disposition:** Exact-head contract/unit CI PASS for Entry 134 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. PR #68 remains OPEN / UNMERGED.
 - **Next:** Continue read-only upstream contract/approval discovery. Do not infer runtime API or authority from this CI, and do not merge/rebase/push or mutate runtime.
+
+
+## Entry 136 — exact-head CI xác nhận Entry 135
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi CI sau Entry 135 và append nhật ký; không sửa source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; branch `work/118-auto-e2e-v2-clean`, HEAD `f4198200ab4411bb021507b862018f5d96bdffbb`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1329 / ID `47127008828`, event `pull_request`, completed / SUCCESS; validate job `144326079162` SUCCESS. Raw log confirms `Ran 175 tests in 0.191s`, `TEST_OUTCOME=success`, exact PR head/base match.
+- **Artifact:** ID `15733301276`, name `w118-run-evidence-47127008828-1`, size 685 bytes; artifact ZIP SHA-256 `c6ea052311db9b24a82bf974749467822118d6a99b3ab8c046c59ebc8c1b83dc`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` for pull_request; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. No authenticated ACK/receipt or live Core→W102→W14→W33→W70 runtime chain is established by this CI.
+- **Disposition:** Exact-head contract/unit CI PASS for Entry 135 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Continue read-only search for owner-approved, revision-pinned runtime contracts and approval. Preserve integration freeze; no guessed endpoints, synthetic ACK/review, merge/rebase/push or runtime mutation.
