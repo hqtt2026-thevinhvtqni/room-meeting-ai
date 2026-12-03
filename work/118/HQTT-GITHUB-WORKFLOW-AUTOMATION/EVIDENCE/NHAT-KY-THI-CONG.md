@@ -2857,3 +2857,21 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Giới hạn:** Chỉ đọc các file/ref/branch được liệt kê; không kiểm tra live Core, W14 :8031, W33 ingress hoặc W70 persistence.
 - **Result:** DONE — W70/W102 authority and assignment contract boundary reconciled; no executable approved Assignment/ACK endpoint identified in inspected evidence.
 - **Next:** Continue source/owner lineage check for W14 adoption of Core V1.2 and W33/W70 evidence receipt contracts. Do not implement W118 runtime adapters until each owner supplies approved schema, exact source revision, endpoint and read-back proof.
+
+
+## Entry 120 — owner handoff refresh, upstream lineage và exact-head CI #1297
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Kiểm tra phản hồi owner trên Issue #65; xác minh PR #68/current HEAD và CI run trên exact HEAD; refresh metadata Core/W14/W33/W70. Read-only đối với các component owner; chỉ append W118 journal.
+- **Owner response:** Issue #65 có 21 comments; comment mới nhất vẫn là owner handoff #7174069881 ngày 2026-11-26 của Vinh. Không có phản hồi kỹ thuật mới từ Core/W1111, W14, W102, W33 hoặc W70 trong comments đã đọc. OWNER RESPONSE NOT RECEIVED / NOT VERIFIED.
+- **W118 PR:** PR #68 OPEN / UNMERGED, branch `work/118-auto-e2e-v2-clean`, HEAD `2e6b220b28ae9b7925c44b22386d913ff1678aed`, base main; không merge/rebase. HEAD là commit append Entry 119.
+- **Exact-head PR CI:** Run #1297 / ID `47049729286`; validate job `144058322733` SUCCESS; raw log `Ran 175 tests in 0.184s`; log xác nhận `PR_HEAD_SHA=2e6b220b28ae9b7925c44b22386d913ff1678aed`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`, `TEST_OUTCOME=success`. Đây là contract/unit CI evidence.
+- **PR artifact:** ID `15691014688`, name `w118-run-evidence-47049729286-1`, size 686 bytes, digest `sha256:f80ed2a70bf671559c49703b7b1346ab643b18bab77e6d2755ed88d6876fa515`, expires `2027-01-02T06:24:10Z`, readback expired=false.
+- **CI limits:** `SOURCE_BINDING_STATUS=NOT_RUN`; `ack-claim-capture`, `handoff-request-capture`, `review-observation-capture` đều SKIPPED. Push run #1296 / ID `47049718368` cũng validate SUCCESS nhưng source binding `UNBOUND_LEGACY_BRANCH`; không dùng run push đó làm exact PR source-binding proof. Không có live Task dispatch/ACK/review capture/runtime E2E.
+- **Core candidate:** PR #48 vẫn OPEN / DRAFT / UNMERGED / mergeable=false; head `c70eb2b82f54a000a81263dc519078ddf105f075`, base SHA `a663bd5afda524cb9dc7ca685945ca96c68d664d`. Candidate branch không phải bằng chứng main/live deployment.
+- **W14:** release branch `release/work14-w14-release-20261010t053516` HEAD `65992f04d6989e199d91355f0bd977cfc6258c4a`; chưa có bằng chứng mới về adoption PR #48 hoặc current :8031 runtime attestation.
+- **W33:** branch `work/33/ROOM-SHARED-FILE-EVIDENCE-HUB` HEAD `5adccd732cdf26f33c38c87d57499b079f7db210`; branch existence/HEAD không chứng minh authenticated ingestion. Không có owner response hoặc runtime receipt mới trong phạm vi lượt này.
+- **W70:** DOC-061 main blob `a54dc2202e56cfb9737395fd523a5488ab35b0f3` vẫn `DRAFT — SOURCE RECONCILIATION COMPLETE / CONTRACT APPROVAL PENDING / IMPLEMENTATION NOT VERIFIED`. DOC-071 main blob `12f11320dc9da89b27de21313b698224d74519ce` vẫn `SOURCE TRACE COMPLETE — READ-ONLY / CORE OWNER NOT IDENTIFIED / RUNTIME NOT VERIFIED`.
+- **Disposition:** Exact-head contract/unit CI PASS only. Owner inputs, source-binding capture, authenticated Assignment/ACK, W14 runtime, W33 ingestion, W70 read-back and Runtime Auto E2E remain NOT VERIFIED / BLOCKED / NOT RUN. PR #68 remains OPEN/UNMERGED; W118 ACTIVE / NOT ACCEPTED / NOT RELEASED.
+- **No changes:** Không sửa Core/W14/W33/W70/W102, không gọi live endpoint, không thay secrets/permissions, không merge/rebase/release.
+- **Next:** Continue bounded source trace for the canonical W14 adoption record and W33/W70 receipt path; if no owner-controlled implementation or attestation exists, preserve the exact blocker rather than creating an adapter against a speculative API.
