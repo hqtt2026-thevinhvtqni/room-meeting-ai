@@ -3384,3 +3384,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **PR state:** PR #68 remains OPEN / UNMERGED. GitHub metadata currently reports `mergeable=false`; this is not authorization to merge/rebase or alter the branch.
 - **Disposition:** Exact-head W118 contract/push CI is PASS. Runtime integration remains unproven; W118 stays ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
 - **Verification:** Run/job metadata read back for the exact commit. Append-only journal update; verify content readback and PR #68 HEAD alignment. No runtime PASS, acceptance or release claimed.
+
+
+## Entry 161 — Exact-head CI for Entry 160 journal commit
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Verify push CI for the exact PR #68 HEAD recorded in Entry 160. No source-code change, endpoint call, runtime execution, owner ping, merge, rebase or release.
+- **Exact-head CI:** Commit `03b0b2f1a7efd0885a798fc760128e61cca7b52a`; Push Run #1378 / ID `47220504646` completed SUCCESS. Validate job `144661180501` SUCCESS. Exact-revision checkout, W118 contract tests, Task-to-Issue source binding, run-evidence write and immutable evidence upload all completed successfully.
+- **CI limits:** Handoff-request capture job `144661182272`, review-observation capture job `144661183801`, and ACK-claim capture job `144661283243` were SKIPPED. This run does not prove live handoff, authenticated recipient ACK, independent review or cross-Work Runtime Auto E2E.
+- **PR state:** PR #68 remains OPEN / UNMERGED. GitHub metadata at verification reports `mergeable=true`; this metadata is not merge authorization. PR body contains stale HEAD/CI details and is not used as current evidence; metadata `head_sha` is authoritative.
+- **Interpretation / disposition:** Exact-head W118 contract/push CI is PASS only. It does not close TASK-013..019, prove Core→W102→W14→W33→W70 runtime, or establish W33/W70 authoritative evidence readback. Keep W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
+- **Verification:** Run/job metadata verified for the exact PR HEAD. Append-only journal update; verify content readback and PR #68 HEAD alignment. No runtime PASS, acceptance or release claimed.
