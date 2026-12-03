@@ -3097,3 +3097,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` for pull_request; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. This CI does not prove authenticated Assignment ACK/receipt or live Core→W102→W14→W33→W70 Runtime Auto E2E.
 - **Disposition:** Exact-head contract/unit CI PASS for Entry 136 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Continue read-only upstream contract/approval discovery; retain integration freeze until owners publish approved, revision-pinned API/auth/receipt contracts. No guessed endpoints, synthetic ACK/review, merge/rebase/push or runtime mutation.
+
+
+## Entry 138 — exact-head CI xác nhận Entry 137 và rà soát contract
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Xác minh CI sau Entry 137; tìm kiếm read-only GitHub Issues về Assignment ACK, runtime contract W70, authenticated receipt/Core và trạng thái runtime W118.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `5ad4caa0e0d6b1bbf2e0fc5833cd72921a1557b5`.
+- **Exact-head CI:** Run #1333 / ID `47127509748`, event `pull_request`, completed / SUCCESS; validate job `144327861705` SUCCESS. Raw log: 175 tests in 0.170s; `TEST_OUTCOME=success`; PR_HEAD_SHA khớp HEAD; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15734481313`, name `w118-run-evidence-47127509748-1`, size 684 bytes; ZIP SHA-256 `b1b9ae310469d7316dc5f804bc320ed34c526a7cb07a340fe8d3632bf9e32dd5`.
+- **CI limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` for pull_request; handoff-request, review-observation và ACK-claim capture jobs SKIPPED. CI không chứng minh runtime E2E hay authenticated Assignment ACK.
+- **Contract discovery:** Các truy vấn Issues không phát hiện phê duyệt/hợp đồng runtime mới cho Assignment ACK, W70 runtime contract, authenticated Core receipt hoặc W118 READY_FOR_RUNTIME. Kết quả chủ yếu quay lại Issue #65 mô tả nguyên tắc: không giả lập tích hợp, CI PASS không đồng nghĩa hoàn tất, chỉ bật webhook/API sau khi xác minh quyền/danh tính/API contract/idempotency. Đây không phải approval mới.
+- **Disposition:** Entry 137 exact-head contract/unit CI PASS; upstream runtime contract/receipt evidence vẫn BLOCKED. W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Tiếp tục rà soát nguồn hợp đồng có thẩm quyền ở các Work upstream; chỉ chuyển sang adapter/runtime khi có contract được owner phê duyệt, revision-pinned, kèm auth và receipt schema. Không tạo API/ACK/review giả; không merge/rebase/push hoặc runtime mutation.
