@@ -204,3 +204,26 @@ Decision:
 - Preserve source literal 「破」; “Nhật Phá” may be a terminology note only, not represented as Dã Hạc's exact wording.
 - Tuần Không six-pair table accepted as a verified textual candidate; full routine implementation not authorized pending day-pillar derivation, input validation, boundary tests, golden vectors, and Owner approval.
 - Ruleset NOT FROZEN; Core Engine pseudocode/implementation NOT AUTHORIZED.
+
+
+## Entry 010 — W130 GitHub synchronization and DOC-007 integrity test scaffold
+Date: 2026-12-03 (UTC+07:00)
+Actor: Xu (AI-01), Work coordinator
+Task: W130-GIT-001
+
+Actions and evidence:
+- Created branch `work/130-luc-hao-ai` from repository `hqtt2026-thevinhvtqni/room-meeting-ai` main.
+- Synchronized WORK_MANIFEST and canonical DOC-001 through DOC-009 from the Work 130 Sandbox to `work/130/MTP-LH01-LUC-HAO-AI/00_ROOT/`.
+- Added `05_TEST/test_doc007_integrity.py`, its README, and `.github/workflows/w130-doc007-integrity.yml`.
+- Fetched DOC-007 back from GitHub and compared it with the Sandbox source: exact string equality; 25,959 characters on both sides. GitHub blob SHA: `1e761928047f3301d4936b8925dd64140eb07f44`.
+- Opened draft PR #87: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/87. Head branch `work/130-luc-hao-ai`; base `main`; not merged.
+
+Verification boundary:
+- Test source and workflow were fetched back; expected content was present.
+- No local pytest execution was completed in this session. The first GitHub Actions workflow-run lookup returned no run records; CI result is PENDING / NOT VERIFIED.
+- This pytest suite checks dataset integrity and expected-vector consistency only. It does not execute a production Core Engine, timestamp-to-day-pillar conversion, or verify a physical source edition.
+- DOC-007 V0.1 content and status remain unchanged: CANDIDATE ONLY / NOT GOLDEN / NOT EXECUTED. No ruleset freeze or merge authorization is implied.
+
+Next:
+- Await a GitHub Actions run and inspect its actual result.
+- Keep PR #87 unmerged until CI and review evidence are available.
