@@ -2920,3 +2920,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **PR body drift:** PR body vẫn ghi current HEAD cũ `f7b187eb9b80e7d3c0b39caedc7b546aa66a4be4`, Run #1263, 286 ahead/17 behind và 57 changed paths; các trường này không còn đồng bộ với PR metadata/branch state đã đọc tại Entry 123. Không tự sửa description vì đây là PR metadata thay đổi ngoài phạm vi nhật ký và chưa có chỉ thị riêng.
 - **Disposition:** Entry 122 journal-only commit đã được CI exact-head kiểm tra. 175 tests PASS chỉ xác nhận contract/unit suite; runtime gates không đổi. PR #68 OPEN/UNMERGED, W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED.
 - **Next:** Continue bounded review of acceptance/handoff criteria and source-binding workflow. Keep PR description drift documented; request explicit owner instruction before editing PR metadata. No merge/rebase/push or runtime mutation.
+
+
+## Entry 124 — xác minh exact PR HEAD sau Entry 123
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Đối chiếu trực tiếp GitHub Pull Request #68 với branch và CI trên exact current HEAD sau khi append Entry 123.
+- **PR/branch consistency:** GitHub PR API xác nhận head ref `work/118-auto-e2e-v2-clean`, head SHA `14df0e6bf56589707bf8e3779eadc3b98f256615`, base `main` SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`; PR OPEN, UNMERGED, mergeable=true, 58 changed files, 308 commits. Branch HEAD cùng SHA. Mergeable không phải authorization.
+- **Exact-head PR CI:** Run #1305 / ID `47050522620`; validate job `144061023529` SUCCESS; raw log xác nhận `Ran 175 tests in 0.151s`, `TEST_OUTCOME=success`, `SOURCE_BINDING_STATUS=NOT_RUN`, `PR_HEAD_SHA=14df0e6bf56589707bf8e3779eadc3b98f256615`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Capture jobs:** handoff-request, review-observation và ack-claim đều SKIPPED. Exact-head CI xác nhận contract/unit suite only; không chứng minh owner handoff, recipient ACK, review capture, source binding hoặc runtime E2E.
+- **PR description:** body vẫn chứa stale HEAD/run/compare metadata được nêu tại Entry 123. Không chỉnh sửa PR body trong lượt này; cần chỉ thị rõ nếu muốn cập nhật mô tả PR.
+- **Result:** Current PR HEAD has exact-head contract/unit CI PASS; source binding and all owner/runtime capture gates remain unverified.
+- **Next:** Continue review of acceptance/handoff records and source-binding trigger logic. Preserve PR OPEN/UNMERGED; no merge/rebase or runtime execution.
