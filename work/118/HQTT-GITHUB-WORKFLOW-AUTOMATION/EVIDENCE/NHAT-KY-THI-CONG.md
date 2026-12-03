@@ -3124,3 +3124,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Discovery note:** GitHub code search tìm thấy hồ sơ governance/architecture và assignment template, nhưng không có bằng chứng API runtime/owner approval mới. Kết quả code search mặc định chỉ bao phủ nội dung được index trên default branch; không nâng thành bằng chứng đầy đủ cho các branch riêng.
 - **Disposition:** W70 chưa cung cấp contract/authority đủ để nối adapter thật. W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Giữ nguyên integration freeze. Chờ Core owner và W70/W102/W14/W33/W70 owners cung cấp source revision + API/schema + auth contract + receipt semantics được phê duyệt; sau đó xác minh trực tiếp từng boundary trước Runtime Auto E2E. Không giả lập receipt/ACK/review; không merge/rebase/push hoặc runtime mutation.
+
+
+## Entry 140 — exact-head CI xác nhận Entry 139
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận exact-head CI của commit Entry 139; không thay đổi source/workflow và không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `6f17a3a56b64f50fa18b93e192504755239384d5`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1337 / ID `47128559926`, event `pull_request`, completed / SUCCESS; validate job `144331615304` SUCCESS. Raw log xác nhận 175 tests in 0.268s, `TEST_OUTCOME=success`, PR_HEAD_SHA/BASE_SHA khớp.
+- **Artifact:** ID `15734895834`, name `w118-run-evidence-47128559926-1`, size 687 bytes; ZIP SHA-256 `b680ccb3cfbe2b52f36da8e4aeb0cc146e34591e28e393e9aad6ba4675960ae2`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; review-observation, ACK-claim, handoff-request capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
+- **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Chờ contract/API/auth/receipt schema có owner approval và source revision từ upstream. Không giả lập ACK/review/receipt, không merge/rebase/push, không runtime mutation.
