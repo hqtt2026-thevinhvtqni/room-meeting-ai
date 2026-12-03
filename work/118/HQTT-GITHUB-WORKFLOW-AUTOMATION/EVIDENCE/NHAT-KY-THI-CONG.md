@@ -3061,3 +3061,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` (pull_request trigger); handoff/ACK/review observation jobs SKIPPED. PR review list remains empty. CI validates contract/unit suite only; no live Core→W102→W14→W33→W70 runtime execution or authenticated ACK/receipt.
 - **Disposition:** Exact-head contract/unit CI PASS for Entry 133 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. No owner-approved runtime contract discovered in prior bounded refresh; no endpoint/adapter/ACK/review invented.
 - **Next:** Continue monitoring owner-published approved contract and evidence. Keep integration frozen until source revision, API schema, auth reference, receipt semantics and approval are verifiable.
+
+
+## Entry 135 — exact-head CI xác nhận Entry 134
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Xác minh CI sau Entry 134 và append nhật ký; không sửa source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; branch `work/118-auto-e2e-v2-clean`, HEAD `e2603a447be2a37e7e363beba537cf254eb7c7b8`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1327 / ID `47126721113`, event `pull_request`, completed / SUCCESS; validate job `144325033936` SUCCESS. Raw log confirms `Ran 175 tests in 0.307s`, `TEST_OUTCOME=success`, `PR_HEAD_SHA=e2603a447be2a37e7e363beba537cf254eb7c7b8`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15734015634`, name `w118-run-evidence-47126721113-1`, uploaded size 686 bytes; artifact ZIP SHA-256 `0fa8b4bd09c4c29ccbd21c721f73db6580c6294f72f5a93685bdd7ce51286687`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` because this was pull_request event; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. The run checks contract/unit tests only; no live Core→W102→W14→W33→W70 Runtime Auto E2E, authenticated Assignment ACK or recipient receipt was observed.
+- **Disposition:** Exact-head contract/unit CI PASS for Entry 134 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. PR #68 remains OPEN / UNMERGED.
+- **Next:** Continue read-only upstream contract/approval discovery. Do not infer runtime API or authority from this CI, and do not merge/rebase/push or mutate runtime.
