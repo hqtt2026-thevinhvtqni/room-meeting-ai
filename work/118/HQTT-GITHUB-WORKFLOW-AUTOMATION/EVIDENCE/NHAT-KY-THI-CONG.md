@@ -3322,3 +3322,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Disposition:** Documentation of intended deployment is not proof of mounted routes or deployed runtime. No new approved W14/Core remediation was found. TASK-015 remains BLOCKED; do not call /execute or wire W118 to caller-supplied authorization. Require owner-approved code revision, route-mount proof, immutable grant-pinned source/policy binding, and deployment identity/negative HTTP evidence before integration.
 - **Verification:** Append-only journal entry; verify commit readback, branch blob and PR #68 HEAD alignment. No runtime PASS, acceptance or release claimed.
 - **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
+
+
+## Entry 156 — Owner handoff response check and exact-head CI
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Reconcile the existing W118-22 owner handoff on Issue #65, verify current PR #68 exact-head CI, and record the state. No new owner ping/comment, endpoint call, code mutation, merge or release.
+- **Owner response evidence:** Issue #65 remains OPEN. Its latest cross-Work Runtime Auto E2E owner-handoff comment is #7174069881 (2026-11-26), requesting canonical source/deployment path and evidence from Core/W1111, W14 :8031 runtime attestation, W102 Assignment/recipient-authenticated ACK contract, W33 authenticated evidence-ingress contract, and W70 approved Evidence Registry schema/readback contract. The fetched comment history contains no later owner response after that handoff. This means no new owner evidence is visible in Issue #65; it does not prove no off-issue communication exists.
+- **Exact-head CI:** Current PR #68 HEAD is `95f6dc0854ec1359b3397cc13adcc78432ff96b4`, PR OPEN / UNMERGED. Push Run #1368 / ID `47219082759` completed SUCCESS; validate job `144656222938` SUCCESS. Contract tests, Task-to-Issue source binding, run-evidence write and immutable evidence upload completed. Handoff-request, ACK-claim and review-observation capture jobs were SKIPPED.
+- **Interpretation:** Exact-head contract/push CI is verified; cross-Work owner contracts, authenticated ACK, runtime execution, W33/W70 evidence readback and independent review remain unverified. CI PASS does not close TASK-013..019 or authorize runtime integration.
+- **Disposition / next exact action:** Keep W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED and Execution Gate CLOSED. Continue only when an owner identifies an approved source revision and evidence location; inspect that revision within its own Work boundary. No broad trace and no speculative adapter implementation.
+- **Verification:** Append-only journal entry; verify readback, branch file, and PR #68 HEAD alignment after commit.
