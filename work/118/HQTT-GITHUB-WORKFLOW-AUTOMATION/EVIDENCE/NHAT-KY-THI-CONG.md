@@ -3261,3 +3261,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Disposition:** No owner-approved source revision or runtime contract has arrived in the inspected repository metadata. Keep W14 protected execution BLOCKED; no speculative patch, branch creation, endpoint call or adapter wiring. This is a bounded search result, not proof that no external/off-repository work exists.
 - **Next exact action:** W14/Core owner must publish or identify the reviewed remediation PR/commit and its mounted Core grant contract. Upon receipt, inspect only that revision, run its negative authorization tests and verify deployment identity before considering W118 integration.
 - **Verification:** Append-only entry written and read back; PR #68 head updated to this journal commit. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
+
+
+## Entry 151 — W14 remediation intake re-check; blocker unchanged
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Re-check only the W14/Core protected-execution remediation intake localized in Entries 148–150. No broad dependency trace, code mutation outside the W118 journal, endpoint call or runtime probe.
+- **Evidence:** Repository-scoped PR search for “W14 Execution Host grant” returned PR #74, whose title/body identify it as a W28 architecture contract, not W14 implementation. Repository-scoped open issue search returned only W118 issue #65, the umbrella workflow issue. Branch search for “work14” returned only `release/work14-w14-release-20261010t053516`; no new remediation branch surfaced. PR #68 metadata readback confirms OPEN / UNMERGED at the pre-entry journal head.
+- **Disposition:** No reviewed W14 remediation revision or mounted Core grant contract is evidenced by this bounded repository check. Keep TASK-015 BLOCKED and W118 Execution Gate CLOSED. Do not invent a patch, invoke /execute, or wire caller-supplied `authorized=true` into W118. Search result is limited to repository-visible PRs/issues/branches and does not rule out off-repository work.
+- **Next exact action:** Wait for W14/Core owner to identify the reviewed remediation PR/commit and mounted grant contract; then inspect that exact revision only, verify negative authorization behavior and deployment identity, and only afterward reconsider W118 adapter integration.
+- **Verification:** Append-only journal update; verify readback and PR #68 head alignment. No remediation, runtime PASS, acceptance or release claimed.
+- **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
