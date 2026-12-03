@@ -2907,3 +2907,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Result:** W118 fail-closed intake/evidence verifier boundaries are internally consistent; one ownership wording ambiguity flagged; no speculative adapter/API or status promotion.
 - **No tests:** Không chạy test lại trong lượt này; CI #1297 exact-head result đã ghi tại Entry 120, chỉ chứng minh 175 contract/unit tests trên SHA `2e6b220b28ae9b7925c44b22386d913ff1678aed`, không chứng minh các commit journal-only sau đó có Runtime E2E.
 - **Next:** Continue read-only review of W118 acceptance/handoff and CI source-binding capture conditions; keep runtime gates BLOCKED until owner contracts and authenticated receipts exist. Seek Vinh's ownership-boundary decision only if a code/document change becomes necessary.
+
+
+## Entry 123 — exact-head CI sau Entry 122 và PR metadata reconciliation
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Read-back PR #68, branch HEAD và workflow runs phát sinh trên exact commit Entry 122; không sửa PR description hoặc thay đổi merge/release state.
+- **Exact branch/PR head:** Branch `work/118-auto-e2e-v2-clean` HEAD và PR #68 head_sha đều `bba2fb04c1fecc64dcce08a47a859e9c69a937ea`. PR #68 OPEN / UNMERGED; metadata hiện mergeable=true, nhưng đây không phải merge authorization. Base SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **PR CI:** Run #1303 / ID `47050397144`; validate job `144060611763` SUCCESS; raw log xác nhận `Ran 175 tests in 0.326s`, `TEST_OUTCOME=success`, `PR_HEAD_SHA=bba2fb04c1fecc64dcce08a47a859e9c69a937ea`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`. Exact-head contract/unit CI PASS.
+- **Capture jobs:** `SOURCE_BINDING_STATUS=NOT_RUN`; `handoff-request-capture`, `ack-claim-capture`, `review-observation-capture` đều SKIPPED. Do đó CI không chứng minh owner handoff, recipient ACK, review observation hay runtime source binding.
+- **Push CI:** Run #1302 / ID `47050390838`; validate SUCCESS, 175 tests in 0.336s, nhưng `SOURCE_BINDING_STATUS=UNBOUND_LEGACY_BRANCH` và PR_HEAD_SHA/PR_BASE_SHA rỗng. Không dùng push run này làm exact PR binding proof.
+- **PR body drift:** PR body vẫn ghi current HEAD cũ `f7b187eb9b80e7d3c0b39caedc7b546aa66a4be4`, Run #1263, 286 ahead/17 behind và 57 changed paths; các trường này không còn đồng bộ với PR metadata/branch state đã đọc tại Entry 123. Không tự sửa description vì đây là PR metadata thay đổi ngoài phạm vi nhật ký và chưa có chỉ thị riêng.
+- **Disposition:** Entry 122 journal-only commit đã được CI exact-head kiểm tra. 175 tests PASS chỉ xác nhận contract/unit suite; runtime gates không đổi. PR #68 OPEN/UNMERGED, W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED.
+- **Next:** Continue bounded review of acceptance/handoff criteria and source-binding workflow. Keep PR description drift documented; request explicit owner instruction before editing PR metadata. No merge/rebase/push or runtime mutation.
