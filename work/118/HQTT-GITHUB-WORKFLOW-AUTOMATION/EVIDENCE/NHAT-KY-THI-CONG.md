@@ -3334,3 +3334,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Interpretation:** Exact-head contract/push CI is verified; cross-Work owner contracts, authenticated ACK, runtime execution, W33/W70 evidence readback and independent review remain unverified. CI PASS does not close TASK-013..019 or authorize runtime integration.
 - **Disposition / next exact action:** Keep W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED and Execution Gate CLOSED. Continue only when an owner identifies an approved source revision and evidence location; inspect that revision within its own Work boundary. No broad trace and no speculative adapter implementation.
 - **Verification:** Append-only journal entry; verify readback, branch file, and PR #68 HEAD alignment after commit.
+
+
+## Entry 157 — Exact-head journal CI re-verification
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Verify CI triggered by the Entry 156 journal commit and classify each job. No source-code change, owner ping, runtime call, merge, rebase or release.
+- **Source / PR:** PR #68 HEAD before this entry was `4ef1c616514fa6e2e53e3346435ea5c8a073d231`; PR remained OPEN / UNMERGED.
+- **CI evidence:** Push Run #1370 / ID `47219273942` completed SUCCESS for that exact commit. Validate job `144656900218` SUCCESS; exact-revision checkout, W118 contract tests, Task-to-Issue source binding, run-evidence write and immutable upload completed. Handoff-request capture, ACK-claim capture and review-observation capture were SKIPPED.
+- **Owner intake:** Rechecked Issue #65 comments; no comment newer than the 2026-11-26 owner handoff (#7174069881) was returned. This only establishes absence of a newer response on Issue #65, not absence of off-issue communications.
+- **Interpretation:** CI validates the W118 contract/push path only. It does not prove cross-Work contracts, authenticated recipient ACK, W14 protected runtime execution, W33 authenticated evidence ingestion, W70 authoritative readback or independent review.
+- **Disposition:** W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. Continue bounded owner-evidence intake; do not implement adapters against unapproved or absent contracts.
+- **Verification:** Append-only entry; verify journal readback and PR #68 HEAD alignment.
