@@ -3173,3 +3173,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Upstream discovery:** Tìm kiếm issue mở theo Assignment ACK/runtime contract/recipient receipt/Core owner không phát hiện issue phê duyệt hoặc contract runtime mới; kết quả liên quan vẫn là W118 tracking issue, không phải approval.
 - **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Chờ owner upstream công bố contract/API/auth/receipt schema có revision và approval. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
+
+
+## Entry 144 — exact-head CI xác nhận Entry 143
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận CI exact-head của commit Entry 143; không thay đổi source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `99862bad6d2e8d9d9ac653f34c8ec805ce42d7ac`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1345 / ID `47131432704`, event `pull_request`, completed / SUCCESS; validate job SUCCESS. Raw log xác nhận 175 tests in 0.159s; `TEST_OUTCOME=success`; PR_HEAD_SHA và PR_BASE_SHA khớp.
+- **Artifact:** ID `15734674862`; ZIP SHA-256 `9e9aabf4db8dec38ff31b9cb4c15ade001f12a7bbc4fe314e61a6ac498c6976a`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; handoff-request, ACK-claim và review-observation capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
+- **Upstream discovery:** Tìm issue mở với điều kiện W70 + Assignment + approved chỉ trả về W118 tracking issue; không phát hiện approval/contract runtime mới. Đây là giới hạn tìm kiếm Issues, không chứng minh không tồn tại nguồn ở nơi khác.
+- **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Tiếp tục truy vết source revision và approval của Core/W70/W102/W14/W33; chỉ tích hợp khi có contract owner-approved, auth semantics và receipt schema. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
