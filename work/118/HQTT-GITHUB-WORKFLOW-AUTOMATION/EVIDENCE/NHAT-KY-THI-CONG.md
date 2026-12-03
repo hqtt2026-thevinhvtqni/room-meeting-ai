@@ -3310,3 +3310,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Disposition:** Do not transplant or wire this branch into W118. TASK-015 remains BLOCKED; this branch does not close the W14/Core authority boundary. No fix was required within this branch's owner scope based on this bounded screen; record only its non-applicability to W118.
 - **Current W118 CI:** Exact prior journal head `ff8e4797b55f6e0f228ec2378071ab49e15a8398` has push Run #1364 / ID `47215818206`, SUCCESS. Validate job `144644929546` SUCCESS; contract tests, Task-to-Issue source binding and immutable run evidence steps completed. Handoff, ACK and review-observation capture jobs were SKIPPED, so no live Runtime E2E or acceptance is proven.
 - **Verification:** Append-only journal entry; verify readback, branch blob and PR #68 head alignment. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
+
+
+## Entry 155 — Main-branch Core grant route/source reconciliation remains negative
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** One bounded default-branch code-search reconciliation for the W14/Core grant blocker. No endpoint calls, code edits, branch promotion or broad dependency trace.
+- **Search evidence:** Repository code search for `execution_host grant authorize_core_grant` and `TASK-015 W14 ExecutionHostBridge Core grant` returned no matching source results. Search for `Core grant execution host bearer source_sha256` surfaced the current-main deployment document and W33 source-trace documents.
+- **Reconciliation finding:** Current-main `CORE_EXECUTION_AUTHORITY_V1_2_DEPLOYMENT.md` describes the intended bearer-grant/source-hash design, but the current-main W33 DOC-006 source trace says inspected `core_http_main.py` composes only Meeting routes and does not mount the execution-authority adapter; it also records that the grant event does not pin source_sha256 or immutable Work policy revision. W33 DOC-002 records the known PR #48 candidate defect: a run-record with a hash different from the policy hash is accepted by its test. This remains source/document evidence, not a live deployment probe.
+- **Disposition:** Documentation of intended deployment is not proof of mounted routes or deployed runtime. No new approved W14/Core remediation was found. TASK-015 remains BLOCKED; do not call /execute or wire W118 to caller-supplied authorization. Require owner-approved code revision, route-mount proof, immutable grant-pinned source/policy binding, and deployment identity/negative HTTP evidence before integration.
+- **Verification:** Append-only journal entry; verify commit readback, branch blob and PR #68 HEAD alignment. No runtime PASS, acceptance or release claimed.
+- **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
