@@ -1,0 +1,28 @@
+name: W130 DOC-007 integrity
+
+on:
+  pull_request:
+    paths:
+      - "work/130/MTP-LH01-LUC-HAO-AI/**"
+      - ".github/workflows/w130-doc007-integrity.yml"
+  push:
+    branches:
+      - "work/130-luc-hao-ai"
+    paths:
+      - "work/130/MTP-LH01-LUC-HAO-AI/**"
+      - ".github/workflows/w130-doc007-integrity.yml"
+
+jobs:
+  doc007-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run DOC-007 integrity checks
+        run: python -m pytest -q work/130/MTP-LH01-LUC-HAO-AI/05_TEST
