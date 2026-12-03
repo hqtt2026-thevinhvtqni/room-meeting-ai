@@ -3110,3 +3110,17 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Contract discovery:** Các truy vấn Issues không phát hiện phê duyệt/hợp đồng runtime mới cho Assignment ACK, W70 runtime contract, authenticated Core receipt hoặc W118 READY_FOR_RUNTIME. Kết quả chủ yếu quay lại Issue #65 mô tả nguyên tắc: không giả lập tích hợp, CI PASS không đồng nghĩa hoàn tất, chỉ bật webhook/API sau khi xác minh quyền/danh tính/API contract/idempotency. Đây không phải approval mới.
 - **Disposition:** Entry 137 exact-head contract/unit CI PASS; upstream runtime contract/receipt evidence vẫn BLOCKED. W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Tiếp tục rà soát nguồn hợp đồng có thẩm quyền ở các Work upstream; chỉ chuyển sang adapter/runtime khi có contract được owner phê duyệt, revision-pinned, kèm auth và receipt schema. Không tạo API/ACK/review giả; không merge/rebase/push hoặc runtime mutation.
+
+
+## Entry 139 — exact-head CI và xác minh lại W70 Core boundary
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Xác minh CI sau Entry 138; đọc lại DOC-071 W70 trên main; không sửa source/runtime và không gọi endpoint.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `3879e4c9ff53927c9aa89e855e8f06d6160efec9`.
+- **Exact-head CI:** Run #1335 / ID `47127936340`, event `pull_request`, completed / SUCCESS; validate job `144329390513` SUCCESS. Raw log: 175 tests in 0.302s; `TEST_OUTCOME=success`; PR_HEAD_SHA khớp; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15732474946`, name `w118-run-evidence-47127936340-1`, size 684 bytes; ZIP SHA-256 `e793e52942675e90b71dbd00ede1f449d65b2ca0747d903229d85e65a1819030`.
+- **CI limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; review-observation, ACK-claim và handoff-request capture jobs SKIPPED.
+- **W70 source evidence:** Main DOC-071 `work/70/ROOM-HOP-PRODUCT-LIFECYCLE-AND-WORK-DASHBOARD/EVIDENCE/DOC-071_BAO-CAO-TRUY-VET_CORE-AUTHORITY-RUNTIME-AND-PERSISTENCE.md`, blob `12f11320dc9da89b27de21313b698224d74519ce`. Read-back hiện tại tiếp tục ghi: Assignment/ACK API NOT FOUND IN INSPECTED SCOPE; Work-scoped authorization NOT VERIFIED; authoritative Work persistence/audit NOT VERIFIED; Core owner NOT IDENTIFIED; runtime NOT RUN. Đây là source trace có giới hạn, không phải khẳng định tuyệt đối toàn repo/hệ thống không có implementation.
+- **Discovery note:** GitHub code search tìm thấy hồ sơ governance/architecture và assignment template, nhưng không có bằng chứng API runtime/owner approval mới. Kết quả code search mặc định chỉ bao phủ nội dung được index trên default branch; không nâng thành bằng chứng đầy đủ cho các branch riêng.
+- **Disposition:** W70 chưa cung cấp contract/authority đủ để nối adapter thật. W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Giữ nguyên integration freeze. Chờ Core owner và W70/W102/W14/W33/W70 owners cung cấp source revision + API/schema + auth contract + receipt semantics được phê duyệt; sau đó xác minh trực tiếp từng boundary trước Runtime Auto E2E. Không giả lập receipt/ACK/review; không merge/rebase/push hoặc runtime mutation.
