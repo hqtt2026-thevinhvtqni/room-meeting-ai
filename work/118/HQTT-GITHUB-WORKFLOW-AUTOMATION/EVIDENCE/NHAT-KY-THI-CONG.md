@@ -2999,3 +2999,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **W118 impact:** Không thể đóng W118-14/15/17/18 bằng cách map design proposal thành runtime adapter. W118-20 contract intake tiếp tục BLOCKED; W118-21 receipt verifier chỉ xử lý receipt thật đã được issuer có thẩm quyền phát hành; W118-22 Runtime Auto E2E chưa đủ prerequisite.
 - **Disposition:** No owner-approved live contract located in inspected canonical records. Integration BLOCKED; Runtime Auto E2E NOT RUN; acceptance NOT GRANTED; release NOT AUTHORIZED. No endpoint calls, no credential use, no code/adapter/schema changes.
 - **Next:** Keep the integration boundary frozen. The next useful evidence must be an owner-published, revision-pinned API/receipt contract plus approval and runtime/source proof—not another locally authored interface proposal.
+
+
+## Entry 130 — exact-head PR CI xác nhận sau Entry 129
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Đối chiếu PR #68 HEAD, run GitHub Actions và log validate sau khi Entry 129 được commit. Không thay đổi source/workflow hoặc trạng thái PR.
+- **PR/branch binding:** PR #68 OPEN / UNMERGED; head ref `work/118-auto-e2e-v2-clean`, HEAD `42b223c38a3d201b09441ddda18d5e55a166d452`; base `main`, SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`. PR metadata và workflow run #1317 cùng ghi nhận đúng PR head SHA này.
+- **Exact-head CI:** Run #1317 / ID `47051780844`, event `pull_request`, completed / SUCCESS; validate job `144065252636` SUCCESS. Raw job log xác nhận `Ran 175 tests in 0.194s`, `TEST_OUTCOME=success`, `PR_HEAD_SHA=42b223c38a3d201b09441ddda18d5e55a166d452`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15692784899`, name `w118-run-evidence-47051780844-1`, size 684 bytes; SHA-256 `6a28741b50192158586a9d4bb2c363055d9a4069c0962e8d78e34926c9978c9d`.
+- **Capture/source-binding:** `SOURCE_BINDING_STATUS=NOT_RUN`; source-binding step SKIPPED trên pull_request event. `review-observation-capture`, `handoff-request-capture`, `ack-claim-capture` đều SKIPPED. Run này không chứng minh owner handoff, authenticated recipient ACK, reviewer observation hoặc runtime authority.
+- **Phân biệt run trước:** Run #1315 / ID `47051534592` được tạo trước khi PR cập nhật lên HEAD `42b223c38a3d201b09441ddda18d5e55a166d452`; log của run đó ghi `PR_HEAD_SHA=384a80777f068ca6919a08f85c5231c916fbecfa`. Không dùng #1315 làm exact-head CI cho Entry 129. Run #1317 mới là bằng chứng exact-head tương ứng.
+- **Disposition:** Exact-head contract/unit CI PASS cho HEAD `42b223c38a3d201b09441ddda18d5e55a166d452`; Runtime Auto E2E vẫn NOT RUN. External contracts/authority và W118-14/15/17/18 vẫn BLOCKED; W118 NOT ACCEPTED / NOT RELEASED. PR #68 giữ OPEN / UNMERGED.
+- **Next:** Tiếp tục theo dõi owner-published, revision-pinned contracts và runtime evidence; không suy rộng unit/contract CI thành runtime PASS. Không merge/rebase/push hoặc thay đổi quyền/secret/runtime.
