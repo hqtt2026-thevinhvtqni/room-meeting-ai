@@ -3085,3 +3085,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` for pull_request; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. No authenticated ACK/receipt or live Core→W102→W14→W33→W70 runtime chain is established by this CI.
 - **Disposition:** Exact-head contract/unit CI PASS for Entry 135 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Continue read-only search for owner-approved, revision-pinned runtime contracts and approval. Preserve integration freeze; no guessed endpoints, synthetic ACK/review, merge/rebase/push or runtime mutation.
+
+
+## Entry 137 — exact-head CI xác nhận Entry 136
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận CI exact-head sau Entry 136 và append nhật ký; không sửa source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; branch `work/118-auto-e2e-v2-clean`, HEAD `75c330cdba2dda29699f4e134cb25a284675bd6a`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1331 / ID `47127229604`, event `pull_request`, completed / SUCCESS; validate job `144326882420` SUCCESS. Raw log confirms `Ran 175 tests in 0.233s`, `TEST_OUTCOME=success`, exact PR head/base match.
+- **Artifact:** ID `15732304059`, name `w118-run-evidence-47127229604-1`, size 686 bytes; artifact ZIP SHA-256 `e063a3325d388c377534470795ff785c0288feb44a68971d18481581fe245794`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` for pull_request; handoff-request, ACK-claim and review-observation capture jobs SKIPPED. This CI does not prove authenticated Assignment ACK/receipt or live Core→W102→W14→W33→W70 Runtime Auto E2E.
+- **Disposition:** Exact-head contract/unit CI PASS for Entry 136 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Continue read-only upstream contract/approval discovery; retain integration freeze until owners publish approved, revision-pinned API/auth/receipt contracts. No guessed endpoints, synthetic ACK/review, merge/rebase/push or runtime mutation.
