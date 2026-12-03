@@ -3361,3 +3361,14 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Interpretation:** No approved upstream revision or new runtime attestation was found. CI PASS remains W118 contract/push evidence only; skipped event jobs do not verify handoff/ACK/review runtime. Core/W14 authorization boundary remains unresolved.
 - **Disposition:** W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. Do not adapt against PR #48/#74 candidates or treat release branch existence as deployed proof. Resume when an owner supplies an approved revision and evidence location.
 - **Verification:** Append-only journal entry; verify readback and PR #68 HEAD alignment.
+
+
+## Entry 159 — Exact-head push CI re-verified
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Verify push CI for the exact PR #68 HEAD recorded in Entry 158. No source-code change, owner ping, endpoint call, runtime execution, merge, rebase or release.
+- **Exact-head CI:** Commit `61a1962cf9ac6b5e96bbcc1ddf0a58303d868d9d`; Push Run #1374 / ID `47220046959` completed SUCCESS. Validate job `144659581122` SUCCESS. Exact-revision checkout, W118 contract tests, Task-to-Issue source binding, run-evidence write and immutable evidence upload all completed.
+- **CI limits:** Handoff-request capture job `144659584073`, ACK-claim capture job `144659583739`, and review-observation capture job `144659585522` were SKIPPED. No live handoff, authenticated recipient ACK, independent review or cross-Work Runtime Auto E2E is established by this run.
+- **Interpretation / disposition:** This is exact-head W118 contract/push CI only. It does not close TASK-013..019, prove Core→W102→W14→W33→W70 runtime, or establish W33/W70 authoritative evidence readback. Keep W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
+- **Verification:** Run and job metadata read back for the exact commit. Append-only journal update; verify content readback and PR #68 HEAD alignment. No runtime PASS, acceptance or release claimed.
