@@ -3148,3 +3148,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; handoff-request, ACK-claim và review-observation capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
 - **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Tiếp tục chờ contract/API/auth/receipt schema có owner approval và source revision từ upstream. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
+
+
+## Entry 142 — exact-head CI xác nhận Entry 141
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận CI exact-head của commit Entry 141; không thay đổi source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `d787fb949a61cd71964624f971edfcfe3adc9ba0`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1341 / ID `47129986994`, event `pull_request`, completed / SUCCESS; validate job `144336735381` SUCCESS. Raw log xác nhận 175 tests in 0.158s; `TEST_OUTCOME=success`; PR_HEAD_SHA và PR_BASE_SHA khớp.
+- **Artifact:** ID `15732598773`; ZIP SHA-256 `1cd8284b75cee14c082071e63986b19974b2c103cc05029df2162ad4dac4f2cc`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; handoff-request, ACK-claim và review-observation capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
+- **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Tiếp tục truy tìm contract runtime có owner approval và source revision từ upstream. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
