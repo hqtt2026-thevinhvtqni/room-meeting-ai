@@ -227,3 +227,28 @@ Verification boundary:
 Next:
 - Await a GitHub Actions run and inspect its actual result.
 - Keep PR #87 unmerged until CI and review evidence are available.
+
+
+## Entry 011 — GitHub Actions execution of DOC-007 integrity suite
+Date: 2026-12-03 (UTC+07:00)
+Actor: Xu (AI-01)
+Task: W130-GIT-001
+Status: PASS — DATASET INTEGRITY TESTS ONLY.
+
+Evidence:
+- Pull request: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/87
+- Workflow: `W130 DOC-007 integrity`
+- Run ID: `47119395027`
+- Job ID: `144299029874`
+- Trigger commit: `9e5128ca03d30900dfbaef6eecc2454bf85d8fd8`
+- GitHub Actions job status: `completed`; conclusion: `success`.
+- Actual runner log: `65 passed in 0.08s`.
+
+Interpretation:
+- 65 pytest checks passed against the DOC-007 candidate dataset.
+- This is a reproducible dataset-integrity / expected-vector consistency check only.
+- It is not production Core Engine execution, not timestamp-to-day-pillar conversion, not independent physical-edition verification, and not Owner acceptance of a Golden Test.
+- DOC-007 V0.1 content and status fields remain unchanged: CANDIDATE ONLY / NOT GOLDEN; no ruleset freeze.
+
+Next:
+- Preserve PR #87 as Draft / unmerged pending review and Owner release decision.
