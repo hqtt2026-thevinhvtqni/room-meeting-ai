@@ -3049,3 +3049,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Upstream refresh:** W112 DOC-001 main blob `6340a7b054a37540da8c16d0b9743266b0765c97` still states transport NOT DECIDED, Assignment/ACK API NOT VERIFIED, evidence store/retention NOT VERIFIED, lock/lease NOT VERIFIED, cross-Work auth NOT VERIFIED; current disposition DOCUMENT DRAFT / NOT APPROVED / NO RUNTIME IMPLEMENTATION AUTHORIZED. W70 DOC-061 main blob `a54dc2202e56cfb9737395fd523a5488ab35b0f3` remains DRAFT / contract approval pending; the inspected addendum records shared bearer/static allow-list and deployed Core grant/network configuration limits, not per-assignment authority. W17 Sync Period 0094 in blob `443425f50e5b897a9208018cb87bb4531dd25d19` preserves mismatch between W70 Assignment status and W112 draft delivery/ACK states; no approved runtime mapping. No newer owner-approved contract/approval found in bounded refresh.
 - **Disposition:** Exact-head contract/unit CI PASS for Entry 132 HEAD `4a84588e549cacdac72f79871cea25500f92d626`; Runtime Auto E2E NOT RUN. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED. PR #68 remains OPEN / UNMERGED.
 - **Next:** Await owner-published contract revision + explicit approval, authentication reference, runtime endpoint/source revision and receipt semantics. Do not guess endpoint, create adapter/ACK/review, or perform runtime mutation.
+
+
+## Entry 134 — exact-head CI xác nhận Entry 133
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận CI cho journal HEAD; không thay đổi source/workflow hay kích hoạt runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; head `work/118-auto-e2e-v2-clean` = `f80781648c4caff4e1a929cf6f5684b938d5bd8a`; base SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1325 / ID `47126388309`, event `pull_request`, completed / SUCCESS. Validate job `144323833859` SUCCESS; raw log `Ran 175 tests in 0.244s`, `TEST_OUTCOME=success`, exact PR head/base match.
+- **Artifact:** ID `15733310720`, name `w118-run-evidence-47126388309-1`, 686 bytes; SHA-256 `168341ecde660a70a25f7a8de1dc34be13ce387dd1a9ccaf86203c6850d6bf96`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` (pull_request trigger); handoff/ACK/review observation jobs SKIPPED. PR review list remains empty. CI validates contract/unit suite only; no live Core→W102→W14→W33→W70 runtime execution or authenticated ACK/receipt.
+- **Disposition:** Exact-head contract/unit CI PASS for Entry 133 HEAD. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. No owner-approved runtime contract discovered in prior bounded refresh; no endpoint/adapter/ACK/review invented.
+- **Next:** Continue monitoring owner-published approved contract and evidence. Keep integration frozen until source revision, API schema, auth reference, receipt semantics and approval are verifiable.
