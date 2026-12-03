@@ -3286,3 +3286,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **W14 disposition:** The previously localized TASK-015 protected-execution blocker remains BLOCKED pending W14/Core owner-approved remediation and mounted grant contract. No endpoint or adapter action is permitted on the current evidence.
 - **Verification:** Run metadata and job list read back for the exact SHA; journal update is append-only and will be verified against branch and PR head.
 - **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
+
+
+## Entry 153 — Journal HEAD push CI re-verified; W14 intake unchanged
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Verify CI triggered by the Entry 152 journal commit and perform one bounded W14 remediation-intake refresh. No code edits, endpoint calls, runtime execution or broad upstream trace.
+- **Exact-head CI:** Entry 152 commit `6f96de7e32c1672c160ebcb106e6ed3fbcf0f777` has push Run #1362 / ID `47215378485`, completed SUCCESS. Validate job `144643398736` completed SUCCESS; exact checkout, W118 contract tests, Task-to-Issue source binding, run-evidence write and immutable evidence upload all completed successfully.
+- **CI limits:** Handoff-request capture, ACK-claim capture and review-observation capture were SKIPPED. Therefore this confirms exact-head contract/push CI only, not live lifecycle Runtime E2E, authenticated recipient ACK, W33/W70 evidence readback, independent review, acceptance or release.
+- **W14 intake refresh:** Open PR search for “Execution Host Core grant W14” again surfaced PR #74 only, which explicitly describes a W28 architecture contract with no implementation/runtime/deployment. Branch search for “w14” surfaced only `release/work14-w14-release-20261010t053516`. No new W14 remediation PR/branch was evidenced in this bounded check.
+- **Disposition:** TASK-015 remains BLOCKED pending owner-approved W14 Host grant enforcement and mounted Core grant contract. No speculative code or adapter wiring. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
+- **Verification:** Append-only entry; verify content readback, branch blob and PR #68 head alignment after commit. No runtime PASS claimed.
