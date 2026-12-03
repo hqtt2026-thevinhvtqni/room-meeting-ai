@@ -3273,3 +3273,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Next exact action:** Wait for W14/Core owner to identify the reviewed remediation PR/commit and mounted grant contract; then inspect that exact revision only, verify negative authorization behavior and deployment identity, and only afterward reconsider W118 adapter integration.
 - **Verification:** Append-only journal update; verify readback and PR #68 head alignment. No remediation, runtime PASS, acceptance or release claimed.
 - **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
+
+
+## Entry 152 — Exact-head push CI verified; runtime lifecycle remains unproven
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Verify CI evidence for the current W118 journal revision only; no new dependency trace, code change, endpoint call or runtime execution.
+- **Exact revision:** `a730161829a083c553fed28510f744482326bd8e` on `work/118-auto-e2e-v2-clean`; PR #68 readback confirms this exact HEAD, OPEN / UNMERGED.
+- **CI evidence:** Push workflow Run #47214547361 completed SUCCESS. Validate job #144640464968 completed SUCCESS. Steps “Run W118 contract tests”, “Validate Task-to-Issue source binding for push”, “Write run evidence” and “Upload immutable run evidence” completed successfully.
+- **Explicit limits:** `ack-claim-capture`, `handoff-request-capture` and `review-observation-capture` jobs were SKIPPED. This is exact-head push/contract CI evidence only; it does not prove live Core→W102→W14→W33→W70 runtime, recipient ACK, evidence readback, independent review, acceptance or release. PR #68 currently has no submitted review records.
+- **W14 disposition:** The previously localized TASK-015 protected-execution blocker remains BLOCKED pending W14/Core owner-approved remediation and mounted grant contract. No endpoint or adapter action is permitted on the current evidence.
+- **Verification:** Run metadata and job list read back for the exact SHA; journal update is append-only and will be verified against branch and PR head.
+- **State:** W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
