@@ -3298,3 +3298,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **W14 intake refresh:** Open PR search for “Execution Host Core grant W14” again surfaced PR #74 only, which explicitly describes a W28 architecture contract with no implementation/runtime/deployment. Branch search for “w14” surfaced only `release/work14-w14-release-20261010t053516`. No new W14 remediation PR/branch was evidenced in this bounded check.
 - **Disposition:** TASK-015 remains BLOCKED pending owner-approved W14 Host grant enforcement and mounted Core grant contract. No speculative code or adapter wiring. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED.
 - **Verification:** Append-only entry; verify content readback, branch blob and PR #68 head alignment after commit. No runtime PASS claimed.
+
+
+## Entry 154 — W13 host-hardening branch screened; not a W14 authority remediation
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Screen one newly surfaced branch, `work/13-execution-host-hardening`, solely to determine whether it supplies the missing W14/Core protected-execution remediation. No cherry-pick, merge, code mutation, endpoint call or broad dependency trace.
+- **Branch comparison:** Against `main`, branch is DIVERGED, 9 commits ahead / 1857 behind. Its nine-commit delta contains six added files: W28 contract tests/workflow and `execution_host/work28_contract.py`, `work28_runner.py`, `work28_snapshot_runner_v1.py`.
+- **Source finding:** `execution_host/work28_contract.py` explicitly states it is not wired to the HTTP endpoint and that trusted Core authorization/runtime identity remain mandatory gates. `work28_runner.py` also states authenticated Core authorization and runtime attestation remain separate mandatory gates. The branch supplies a staged W28 request/snapshot/runner seam, not the missing W14 HTTP Host grant verification or mounted Core grant API. It is also heavily behind main and is not an approved W14 remediation revision.
+- **Disposition:** Do not transplant or wire this branch into W118. TASK-015 remains BLOCKED; this branch does not close the W14/Core authority boundary. No fix was required within this branch's owner scope based on this bounded screen; record only its non-applicability to W118.
+- **Current W118 CI:** Exact prior journal head `ff8e4797b55f6e0f228ec2378071ab49e15a8398` has push Run #1364 / ID `47215818206`, SUCCESS. Validate job `144644929546` SUCCESS; contract tests, Task-to-Issue source binding and immutable run evidence steps completed. Handoff, ACK and review-observation capture jobs were SKIPPED, so no live Runtime E2E or acceptance is proven.
+- **Verification:** Append-only journal entry; verify readback, branch blob and PR #68 head alignment. W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; PR #68 OPEN / UNMERGED; Execution Gate CLOSED.
