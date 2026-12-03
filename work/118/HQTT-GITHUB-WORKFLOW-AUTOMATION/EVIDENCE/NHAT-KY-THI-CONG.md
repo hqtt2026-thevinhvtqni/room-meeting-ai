@@ -3347,3 +3347,17 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Interpretation:** CI validates the W118 contract/push path only. It does not prove cross-Work contracts, authenticated recipient ACK, W14 protected runtime execution, W33 authenticated evidence ingestion, W70 authoritative readback or independent review.
 - **Disposition:** W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. Continue bounded owner-evidence intake; do not implement adapters against unapproved or absent contracts.
 - **Verification:** Append-only entry; verify journal readback and PR #68 HEAD alignment.
+
+
+## Entry 158 — Bounded upstream intake and exact-head CI check
+
+- **Thời điểm:** 2026-12-04 (+07).
+- **Actor / Authority:** Ka executor; Vinh final authority.
+- **Scope:** Check only the known upstream authority PRs/branch and exact-head W118 CI. No broad dependency crawl, code changes, owner ping, merge, rebase or release.
+- **W118 exact-head CI:** PR #68 HEAD at start of check was `1e4044d372f4f8f37bb7c97ae52a6082dccc650b`, OPEN / UNMERGED. Push Run #1372 / ID `47219725806` completed SUCCESS; validate job `144658472750` SUCCESS. Handoff-request, ACK-claim and review-observation capture jobs were SKIPPED.
+- **Known Core authority candidate:** PR #48 remains OPEN / DRAFT / UNMERGED at HEAD `c70eb2b82f54a000a81263dc519078ddf105f075`; last updated 2026-11-11T18:04:43Z. No new revision or deployment evidence surfaced in this metadata check.
+- **Known W28 contract candidate:** PR #74 remains OPEN / DRAFT / UNMERGED at HEAD `a25c74c60a90f177825e5ec35c56f3a8ec7851f7`; last updated 2026-11-23T00:48:22Z. It is not evidence of a deployed W14 Host grant-verification route.
+- **W14 branch intake:** Search for `work14` returned only `release/work14-w14-release-20261010t053516`; no new W14 remediation branch was identified.
+- **Interpretation:** No approved upstream revision or new runtime attestation was found. CI PASS remains W118 contract/push evidence only; skipped event jobs do not verify handoff/ACK/review runtime. Core/W14 authorization boundary remains unresolved.
+- **Disposition:** W118 remains ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED. Do not adapt against PR #48/#74 candidates or treat release branch existence as deployed proof. Resume when an owner supplies an approved revision and evidence location.
+- **Verification:** Append-only journal entry; verify readback and PR #68 HEAD alignment.
