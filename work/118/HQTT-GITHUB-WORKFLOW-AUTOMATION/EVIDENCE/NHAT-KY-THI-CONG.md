@@ -3024,3 +3024,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Giới hạn:** `SOURCE_BINDING_STATUS=NOT_RUN`; source-binding step SKIPPED do event là pull_request. Ba job `ack-claim-capture`, `handoff-request-capture`, `review-observation-capture` đều SKIPPED. Đây là contract/unit CI, không phải owner handoff, authenticated ACK, review hoặc runtime evidence.
 - **Disposition:** Exact-head CI PASS cho commit Entry 130 `b6efd46758101ff0928d6a30fc347001720a08d4`; Runtime Auto E2E NOT RUN. PR vẫn OPEN / UNMERGED; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED.
 - **Next:** Chỉ chuyển integration khi có contract upstream owner-approved, revision-pinned cùng auth/evidence contract và bằng chứng runtime/source tương ứng. Không merge/rebase/release hoặc gọi API suy đoán.
+
+
+## Entry 132 — exact-head CI xác nhận Entry 131 và rà soát trigger/review
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Đối chiếu exact-head CI #1321, trạng thái PR #68, review submissions và Issue #65; không thay đổi source/workflow hoặc trigger GitHub.
+- **PR/branch binding:** Trước khi ghi entry, PR #68 OPEN / UNMERGED, head ref `work/118-auto-e2e-v2-clean`, HEAD `7e2a983314f413577757291d5bc870a4d3d4ef84`; base SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1321 / ID `47052572597`, event `pull_request`, completed / SUCCESS; validate job `144067882868` SUCCESS. Raw log: `Ran 175 tests in 0.234s`, `TEST_OUTCOME=success`, `PR_HEAD_SHA=7e2a983314f413577757291d5bc870a4d3d4ef84`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15693023160`, name `w118-run-evidence-47052572597-1`, size 686 bytes; SHA-256 `1a806f6a6c5f90844e7d30aca887c04ca5956c95b65db45fb7512bbf1beeb618`.
+- **Event/review sweep:** Source binding `NOT_RUN` vì workflow chỉ chạy validator ở push; ba capture jobs ACK/handoff/review SKIPPED. PR #68 hiện không có review submissions. Issue #65 OPEN, labels `enhancement`, `w118-handoff`; last updated 2026-11-25, không có issue update mới trong search ngày 2026-12-03. Label tồn tại không tái phát event `issues.labeled`; không tạo ACK/comment/review giả.
+- **Disposition:** Exact-head contract/unit CI PASS cho commit Entry 131 `7e2a983314f413577757291d5bc870a4d3d4ef84`; chưa có reviewer submission, authenticated ACK, owner handoff event hoặc runtime chain. Runtime Auto E2E NOT RUN; W118 vẫn ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED.
+- **Next:** Tiếp tục theo dõi contract/approval có revision và provenance từ owner Work; chỉ kích hoạt event-capture qua sự kiện thật. Không merge/rebase/push hoặc thay đổi permissions/secrets/runtime.
