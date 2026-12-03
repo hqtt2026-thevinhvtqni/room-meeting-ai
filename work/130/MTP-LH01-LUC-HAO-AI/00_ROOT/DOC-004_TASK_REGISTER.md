@@ -180,3 +180,10 @@ Until the handoff and report are received, Kha remains PENDING; no review partic
 - **Not verified:** pytest execution / CI result. Initial workflow-run lookup returned no run records.
 - **Scope guard:** No Core Engine runtime test; no timestamp-to-day-pillar conversion; no Golden promotion; DOC-007 status unchanged.
 - **Next:** Inspect workflow run for PR #87; do not merge until CI and review gates are satisfied.
+
+
+### W130-GIT-001 execution update — 2026-12-03
+- **CI:** PASS — GitHub Actions run `47119395027`, job `144299029874`, `65 passed in 0.08s`.
+- **Meaning:** dataset-integrity / expected-vector consistency checks only.
+- **Not covered:** production Core Engine, timestamp/calendar conversion, physical source edition verification, Golden Test approval.
+- **PR #87:** remains Draft / open / unmerged.
