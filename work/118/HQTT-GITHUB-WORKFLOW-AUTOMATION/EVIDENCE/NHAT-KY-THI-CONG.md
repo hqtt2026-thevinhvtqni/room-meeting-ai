@@ -3160,3 +3160,16 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; handoff-request, ACK-claim và review-observation capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
 - **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
 - **Next:** Tiếp tục truy tìm contract runtime có owner approval và source revision từ upstream. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
+
+
+## Entry 143 — exact-head CI xác nhận Entry 142
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Ghi nhận CI exact-head của commit Entry 142; không thay đổi source/workflow, không gọi runtime.
+- **PR binding:** PR #68 OPEN / UNMERGED; HEAD `72fdd1cc8cd46e63ef7dbbf369f72104678cfa11`; base `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1343 / ID `47130811476`, event `pull_request`, completed / SUCCESS; validate job `144339671326` SUCCESS. Raw log xác nhận 175 tests in 0.325s; `TEST_OUTCOME=success`; PR_HEAD_SHA và PR_BASE_SHA khớp.
+- **Artifact:** ID `15734618833`; ZIP SHA-256 `c16c8f936ed68d4be052ffcff554876af69510d97cf416a6e948d94b8d680d25`.
+- **Limitations:** `SOURCE_BINDING_STATUS=NOT_RUN` trên pull_request; handoff-request, ACK-claim và review-observation capture jobs SKIPPED. Không có bằng chứng authenticated Assignment ACK, recipient receipt hoặc live Core→W102→W14→W33→W70 runtime chain.
+- **Upstream discovery:** Tìm kiếm issue mở theo Assignment ACK/runtime contract/recipient receipt/Core owner không phát hiện issue phê duyệt hoặc contract runtime mới; kết quả liên quan vẫn là W118 tracking issue, không phải approval.
+- **Disposition:** Exact-head contract/unit CI PASS; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED; Execution Gate CLOSED; PR #68 OPEN / UNMERGED.
+- **Next:** Chờ owner upstream công bố contract/API/auth/receipt schema có revision và approval. Không giả lập ACK/review/receipt; không merge/rebase/push, không runtime mutation.
