@@ -3012,3 +3012,15 @@ PR artifact #915 contains run-evidence.json; it confirms event=pull_request, sou
 - **Phân biệt run trước:** Run #1315 / ID `47051534592` được tạo trước khi PR cập nhật lên HEAD `42b223c38a3d201b09441ddda18d5e55a166d452`; log của run đó ghi `PR_HEAD_SHA=384a80777f068ca6919a08f85c5231c916fbecfa`. Không dùng #1315 làm exact-head CI cho Entry 129. Run #1317 mới là bằng chứng exact-head tương ứng.
 - **Disposition:** Exact-head contract/unit CI PASS cho HEAD `42b223c38a3d201b09441ddda18d5e55a166d452`; Runtime Auto E2E vẫn NOT RUN. External contracts/authority và W118-14/15/17/18 vẫn BLOCKED; W118 NOT ACCEPTED / NOT RELEASED. PR #68 giữ OPEN / UNMERGED.
 - **Next:** Tiếp tục theo dõi owner-published, revision-pinned contracts và runtime evidence; không suy rộng unit/contract CI thành runtime PASS. Không merge/rebase/push hoặc thay đổi quyền/secret/runtime.
+
+
+## Entry 131 — exact-head CI xác nhận Entry 130
+
+- **Thời điểm:** 2026-12-03 (+07).
+- **Phạm vi:** Read-back PR #68 và GitHub Actions sau khi append Entry 130; chỉ xác minh CI, không thay đổi source/workflow.
+- **PR/branch binding:** Trước lần ghi nhật ký này, PR #68 OPEN / UNMERGED có HEAD `b6efd46758101ff0928d6a30fc347001720a08d4`, base SHA `792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Exact-head CI:** Run #1319 / ID `47052444675`, event `pull_request`, completed / SUCCESS; validate job `144067463177` SUCCESS. Raw log xác nhận `Ran 175 tests in 0.334s`, `TEST_OUTCOME=success`, `PR_HEAD_SHA=b6efd46758101ff0928d6a30fc347001720a08d4`, `PR_BASE_SHA=792bdd71e5345949e0c1f26ff9f95a8513dfa7d5`.
+- **Artifact:** ID `15693815231`, name `w118-run-evidence-47052444675-1`, size 685 bytes; SHA-256 `8ec6ab456a0d557d87fe4cd733b8e3df76dfcbafe9702bcf787d6b351c33c3a4`.
+- **Giới hạn:** `SOURCE_BINDING_STATUS=NOT_RUN`; source-binding step SKIPPED do event là pull_request. Ba job `ack-claim-capture`, `handoff-request-capture`, `review-observation-capture` đều SKIPPED. Đây là contract/unit CI, không phải owner handoff, authenticated ACK, review hoặc runtime evidence.
+- **Disposition:** Exact-head CI PASS cho commit Entry 130 `b6efd46758101ff0928d6a30fc347001720a08d4`; Runtime Auto E2E NOT RUN. PR vẫn OPEN / UNMERGED; W118 ACTIVE / INTEGRATION BLOCKED / NOT ACCEPTED / NOT RELEASED.
+- **Next:** Chỉ chuyển integration khi có contract upstream owner-approved, revision-pinned cùng auth/evidence contract và bằng chứng runtime/source tương ứng. Không merge/rebase/release hoặc gọi API suy đoán.
