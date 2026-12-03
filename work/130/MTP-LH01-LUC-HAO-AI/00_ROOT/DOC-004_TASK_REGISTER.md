@@ -169,3 +169,14 @@ Acceptance:
 - Xu reconciles Kha's report against the original JSON only after Kha submits it.
 
 Until the handoff and report are received, Kha remains PENDING; no review participation or PASS is inferred.
+
+
+## W130-GIT-001 — GitHub synchronization and DOC-007 integrity test scaffold
+- **Status:** SYNCED TO DRAFT PR / CI PENDING.
+- **Branch:** `work/130-luc-hao-ai`.
+- **PR:** https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/87 (Draft, open, not merged).
+- **Delivered:** WORK_MANIFEST + DOC-001..DOC-009; pytest integrity suite; test README; GitHub Actions workflow.
+- **Evidence:** DOC-007 Sandbox/GitHub exact content match (25,959 characters); GitHub blob SHA `1e761928047f3301d4936b8925dd64140eb07f44`.
+- **Not verified:** pytest execution / CI result. Initial workflow-run lookup returned no run records.
+- **Scope guard:** No Core Engine runtime test; no timestamp-to-day-pillar conversion; no Golden promotion; DOC-007 status unchanged.
+- **Next:** Inspect workflow run for PR #87; do not merge until CI and review gates are satisfied.
