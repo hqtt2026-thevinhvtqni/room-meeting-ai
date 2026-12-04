@@ -187,3 +187,12 @@ Until the handoff and report are received, Kha remains PENDING; no review partic
 - **Meaning:** dataset-integrity / expected-vector consistency checks only.
 - **Not covered:** production Core Engine, timestamp/calendar conversion, physical source edition verification, Golden Test approval.
 - **PR #87:** remains Draft / open / unmerged.
+
+
+### W130-GIT-001 / KHA-BLIND-REVIEW — current disposition (2026-12-04)
+- DOC-009 was fetched from GitHub and inspected. It contains the full immutable DOC-007 V0.1 JSON and blind-review instructions.
+- GitHub PR #87 currently has no submitted review records. This is consistent with Kha still being **PENDING / NOT REVIEWED**; no participation is inferred.
+- CI is no longer pending: run `47119586439` completed successfully; job `144299707881` concluded `success`. Earlier run `47119395027` also succeeded with explicit pytest output `65 passed in 0.08s`.
+- The earlier W130-GIT-001 line saying “Not verified: pytest execution / CI result” is superseded by the CI evidence above.
+- Next external dependency: provide DOC-009 (or the exact DOC-007 JSON plus its instructions) to Kha/Gemini in a separate session, without DeepSeek's report or Xu's reconciliation. Await Kha's attributable report before reconciliation.
+- PR #87 remains Draft / open / unmerged. No Golden promotion or merge approval.
