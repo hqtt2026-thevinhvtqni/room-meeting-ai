@@ -430,5 +430,12 @@
   4. Added negative tests for tampered blob reads, immutable metadata, adapter offline behavior, default-deny Gate, QE independence and Founder role.
 - LOCAL VERIFICATION: `python -m pytest -q -W error` on the isolated candidate snapshot: **7 passed, 0 warnings**. This is local candidate logic evidence only; it is not GitHub Actions, source-matched Windows verification, Core/MCP integration, Runtime E2E, QE acceptance or release evidence.
 - BLOCKERS: No verified Core principal/policy API or MCP client contract is available in this branch evidence. Therefore production Gate transitions and Room HQTT MCP saves remain intentionally blocked. Do not infer identity from registry membership, caller `actor`, `auth_verified`, or `authorized=true`; do not reuse W1111 pytest execution grants for Cloud Drive authorization.
-- NEXT: Publish candidate to this branch with exact commit/read-back; then obtain real Core/MCP contracts, implement adapters only against evidenced contracts, run exact-commit CI and runtime E2E, request Kha QE, and leave final acceptance to Vinh.
+- NEXT: Candidate commit and exact GitHub read-back are complete. Obtain real Core/MCP contracts, implement adapters only against evidenced contracts, run exact-commit CI and runtime E2E, request Kha QE, and leave final acceptance to Vinh.
 - SAFETY: No main merge, PR creation, deployment, secrets, provider connection, Core/W1111 source changes, or runtime configuration changes.
+
+
+## 2026-12-06 — Store metadata write boundary tightened
+- FOLLOW-UP REVIEW: Found that a public generic metadata updater could still set gate-related fields even though the Gate defaulted to deny. This would leave a local API path to alter Founder/QE metadata outside the intended Gate service boundary.
+- CHANGE: Public `EvidenceStore.update_meta()` now rejects all mutations; the Gate uses a restricted internal metadata method with an explicit field allowlist. Added regression assertions that direct attempts to set `founder_approved` or `G5` are denied.
+- VERIFICATION: Re-ran `python -m pytest -q -W error` on the isolated candidate: **7 passed, 0 warnings**. This remains local logic evidence only; private Python methods are not a substitute for Core authentication or process isolation.
+- LIMIT: No multi-process locking/transactional audit guarantee; local JSONL remains a diagnostic event log, not WORM. Real Core/MCP integration remains blocked.

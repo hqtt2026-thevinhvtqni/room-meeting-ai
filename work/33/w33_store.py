@@ -135,6 +135,9 @@ class EvidenceStore:
                 "expected_size": meta.get("size"), "actual_size": len(data)}
 
     def update_meta(self, eid, **changes):
+        raise PermissionError("metadata changes are restricted to the Gate service")
+
+    def _set_gate_metadata(self, eid, **changes):
         unknown = set(changes) - _MUTABLE_META
         if unknown:
             raise ValueError(f"metadata fields are immutable: {sorted(unknown)}")

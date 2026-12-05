@@ -42,7 +42,7 @@ def move_gate(store, eid, *, actor, to_gate, authority=None,
             raise GateError("QE phai khac nguoi tao")
         qe = {"actor": subject, "role": role, "verdict": qe_verdict, "note": note}
         if qe_verdict == "FAIL":
-            updated = store.update_meta(eid, qe=qe)
+            updated = store._set_gate_metadata(eid, qe=qe)
             store.append_event({"event": "GATE_QE_FAIL", "evidence_id": eid,
                                 "actor": subject, "note": note})
             return updated

@@ -23,8 +23,10 @@ def test_store_immutable_metadata_and_path_guard():
     with tempfile.TemporaryDirectory() as td:
         s = EvidenceStore(td)
         m = s.save(work_id="W33", title="t", content=b"x")
-        with pytest.raises(ValueError):
+        with pytest.raises(PermissionError):
             s.update_meta(m["evidence_id"], sha256="0"*64)
+        with pytest.raises(PermissionError):
+            s.update_meta(m["evidence_id"], founder_approved=True, gate="G5")
         with pytest.raises(ValueError):
             s.get("../escape")
 
