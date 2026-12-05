@@ -414,3 +414,21 @@
 - SAFETY: Internal ports only, not Core HTTP API. No JWT/OAuth/mTLS selection, route, claims, key URL or token schema invented. No implementation until actual issuer/verifier and policy contract are evidenced. Current UnconfiguredAuthorizer remains DENY ALL.
 - DOC-008 created in Sandbox and GitHub main: 03_ARCHITECTURE/CLOUD_DRIVE_CORE_ADAPTER_DESIGN_GATE_V1.md; GitHub commit 0d8a161b4711af9cb9f13931d81daac6bb5e6b93.
 - No code/runtime/test/secrets/Core changes, no merge or deployment. Gate A Core discovery remains BLOCKED.
+
+
+## 2026-12-06 — W33 branch hardening candidate (Ka delegated execution)
+- AUTHORITY: Vinh delegated Ka to continue W33 implementation. Scope is limited to branch `work/33-room-hqtt-evidence-hub`; `main`, Core, W1111, runtime configuration, credentials and provider setup remain untouched.
+- BASELINE: `6d7d3f154e83b5564803f6e9e159d73a6b4e9975`; branch was verified as one commit ahead / zero behind `main` before changes. No PR existed at the time of inspection.
+- SOURCE FINDINGS:
+  1. `EvidenceStore` used an 8-character evidence ID, wrote blob/metadata directly, allowed arbitrary metadata updates, and returned bytes from `get()` without verifying SHA-256/size.
+  2. `RoomAdapter.save_from_room()` wrote to Store even though `call_mcp()` returned `mcp_called=false`; this could misrepresent an offline sandbox write as an MCP-integrated save.
+  3. Gate accepted caller-supplied actor strings and `founder_confirm=True`; there was no authenticated QE/Founder authority boundary.
+- IMPLEMENTED ON CANDIDATE:
+  1. Store now uses full UUID hex IDs, unique temporary files + atomic replace for blob/metadata publication, validates evidence IDs and stored filenames, restricts mutable metadata fields, and verifies SHA-256 + size on every `get()`. `verify()` reports mismatch without returning unverified bytes. Local JSONL event append is fsynced but is NOT claimed to be WORM/transactional or multi-process safe.
+  2. Room adapter now fails closed when MCP is not configured and does not write evidence to Store on that path.
+  3. Gate now has an injected authority interface and defaults to `DenyAllGateAuthority`; QE and Founder roles and subject binding are checked. The test authority is test-only and does not constitute real authentication.
+  4. Added negative tests for tampered blob reads, immutable metadata, adapter offline behavior, default-deny Gate, QE independence and Founder role.
+- LOCAL VERIFICATION: `python -m pytest -q -W error` on the isolated candidate snapshot: **7 passed, 0 warnings**. This is local candidate logic evidence only; it is not GitHub Actions, source-matched Windows verification, Core/MCP integration, Runtime E2E, QE acceptance or release evidence.
+- BLOCKERS: No verified Core principal/policy API or MCP client contract is available in this branch evidence. Therefore production Gate transitions and Room HQTT MCP saves remain intentionally blocked. Do not infer identity from registry membership, caller `actor`, `auth_verified`, or `authorized=true`; do not reuse W1111 pytest execution grants for Cloud Drive authorization.
+- NEXT: Publish candidate to this branch with exact commit/read-back; then obtain real Core/MCP contracts, implement adapters only against evidenced contracts, run exact-commit CI and runtime E2E, request Kha QE, and leave final acceptance to Vinh.
+- SAFETY: No main merge, PR creation, deployment, secrets, provider connection, Core/W1111 source changes, or runtime configuration changes.
