@@ -92,3 +92,47 @@ Decision: do not monkeypatch Playwright internals, do not add a wrapper that has
 No Gate will be marked PASS from Linux CI, static inspection or self-review alone.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## XU independent review addendum — 2026-12-09
+
+This addendum supersedes earlier "latest candidate HEAD" statements above where they refer to a pre-Run-#41 checkpoint.
+
+### Candidate branch and latest verified state
+
+- W10 candidate branch: `wp-co05/gates-0-3-vi-candidate-20261209`.
+- Latest verified W10 candidate HEAD at this addendum: `1df5f51d153258ff3cf8f6267443ce3d1004e6e7`.
+- Xu verified the branch ref points to that exact commit and read back the architecture decision file added by that commit.
+- Commit `613f876cf53e03e21921b48ea51b2df47f429664` added the SHA-256 manifest. The manifest records source snapshot `02758950263843d58cdeda05f328beb6cef76521`, not the later manifest commit. This is the intended two-commit snapshot pattern.
+- Run #41 / ID `48184661177` was verified as SUCCESS against exact head `613f876cf53e03e21921b48ea51b2df47f429664`. It ran on Linux and covered compile, 15 WP-CO05 tests, Work 10 offline regression, HTTP boundary, legacy-browser fail-closed assertion, dirty-tree manifest rejection, clean-checkout manifest generation and upload. It did not execute Windows Job Object tests or Chromium.
+- No CI run was returned for documentation-only commit `1df5f51d153258ff3cf8f6267443ce3d1004e6e7` at the time of this addendum. Do not attribute Run #41 to that commit.
+
+### Xu architecture decision: Worker-rooted Job Object
+
+Xu added the following design decision to the W10 candidate branch:
+
+[WP-CO05 Xu Playwright Worker / Job Object Decision](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/blob/wp-co05/gates-0-3-vi-candidate-20261209/docs/WP-CO05_XU_PLAYWRIGHT_WORKER_JOB_OBJECT_DECISION_20261209.md)
+
+Commit: `1df5f51d153258ff3cf8f6267443ce3d1004e6e7`.
+
+The design direction is to create a dedicated Python VS1 Worker suspended, assign it to a per-execution Job Object, verify membership and `KILL_ON_JOB_CLOSE`, then resume it. Playwright starts only inside that Worker. Its Node driver and Chromium descendants should inherit Job Object membership by default when created with `CreateProcess` and when breakaway is not permitted.
+
+This is a **source-backed design hypothesis only**. It is not implemented, has not been tested on Windows, and does not change any Gate status. The design requires explicit enumeration of Worker, Node driver, Chromium and helper PIDs; no-breakaway verification; actual kill-on-close and supervisor-crash tests; bounded stdio; and no TCP/CDP debugging endpoint. If any condition fails, keep browser execution blocked.
+
+### Current acceptance state
+
+| Gate / item | Status |
+|---|---|
+| Gate 0 — HTTP bypass | IMPLEMENTED-UNVERIFIED |
+| Gate 1 — VS1 parser / allow-list | IMPLEMENTED-UNVERIFIED |
+| Gate 2 — Chromium isolation | BLOCKED |
+| Gate 3 — Job Object | IMPLEMENTED-UNVERIFIED / Playwright integration BLOCKED |
+| SHA-256 manifest | GENERATED for the nine listed artifacts at source snapshot `02758950263843d58cdeda05f328beb6cef76521` |
+| Independent Windows Test Expert | NOT RUN |
+| Gate 4 — Named Pipe | NOT AUTHORIZED |
+| VS1 execution | NOT AUTHORIZED |
+| Execution Gate | CLOSED |
+
+No PASS is granted. W10 and W14 remain independent. No W14 execution semantics, W14 source, main branch, PC checkout, service, deployment, or production system was changed by this addendum.
