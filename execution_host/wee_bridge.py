@@ -61,6 +61,13 @@ class ExecutionHostBridge:
     def _http_transport(self, url: str, body: bytes, timeout: float) -> tuple[int, bytes]:
         if not self.service_token:
             raise PermissionError("w14_service_token_required")
+        suffix = "/execute"
+        if not url.endswith(suffix):
+            raise PermissionError("w14_endpoint_invalid")
+        try:
+            validate_core_base_url(url[:-len(suffix)])
+        except CoreURLConfigurationError as exc:
+            raise PermissionError("w14_" + str(exc)) from None
         req = request.Request(
             url,
             data=body,
@@ -71,7 +78,7 @@ class ExecutionHostBridge:
             },
             method="POST",
         )
-        with request.urlopen(req, timeout=timeout) as response:
+        with open_core_url(req, timeout=timeout) as response:
             return response.status, response.read()
 
     @staticmethod
@@ -180,7 +187,6 @@ class ExecutionHostBridge:
                     blocker=result.get("reason") or "execution_host_http_" + str(code),
                     grant_id=grant_id, raw=data,
                 )
-            # Do not fall back to request values: the response must bind to this exact call.
             if result.get("work_id") != work_id or result.get("execution_id") != execution_id:
                 return BridgeResult(
                     execution_id, work_id, "BLOCKED",
