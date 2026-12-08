@@ -214,6 +214,10 @@ def validate_fact_specs(specs: Any, fixture: dict) -> None:
                       "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
             _require(reviewer is not None,
                      f"row {query_id}: reviewer required for independent disposition")
+        if status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                      "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
+            _require(resolution in DECISIONS,
+                     f"row {query_id}: resolution required for independent disposition")
         _require(isinstance(row.get("rationale"), str) and row["rationale"].strip(),
                  f"row {query_id}: rationale must be a non-empty string")
         kinds_covered.add(queries[query_id]["kind"])
