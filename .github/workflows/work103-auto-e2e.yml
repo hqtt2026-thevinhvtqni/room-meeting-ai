@@ -132,9 +132,10 @@ jobs:
       - name: Record live integration boundary
         run: |
           {
-            echo "## Live integration"
+            echo "## Runtime integration"
             echo "- Status: NOT RUN / BLOCKED"
-            echo "- Reason: no approved live Core endpoint, service credentials, or integration authorization are supplied to this workflow."
-            echo "- No production endpoint is called; no service is restarted or deployed."
-            echo "- Offline fixture E2E is not evidence of live MCP-to-Core integration."
+            echo "- Reason: no separately deployed, identity-verified new Runtime MCP endpoint, Core credentials, or integration authorization are supplied to this workflow."
+            echo "- Historical MCP :8020 is quarantined and DO NOT USE; this workflow does not probe, restart, activate or send traffic to it."
+            echo "- MCP :8030 is Build/Verification only, not the production Runtime MCP."
+            echo "- Offline fixture E2E is not evidence of live Runtime MCP-to-Core integration."
           } >> "$GITHUB_STEP_SUMMARY"
