@@ -86,7 +86,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          python rag_eval.py --json > "${{ github.workspace }}/w103-retrieval-quality.json" 2>&1
+          python rag_eval.py --json --diagnostics > "${{ github.workspace }}/w103-retrieval-quality.json" 2>&1
           rc=$?
           echo "retrieval_gate_exit_code=$rc" >> "$GITHUB_STEP_SUMMARY"
           if [ "$rc" -eq 0 ]; then
@@ -94,6 +94,29 @@ jobs:
           else
             echo "Retrieval benchmark did not meet its configured floors. This is preserved as a diagnostic failure; it is NOT converted to PASS and does not block collection of the report." >> "$GITHUB_STEP_SUMMARY"
           fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("${{ github.workspace }}/w103-retrieval-quality.json").read_text(encoding="utf-8"))
+          m = report["operating"]
+          lines = [
+              "",
+              "### Retrieval benchmark metrics (diagnostic)",
+              f"- Verdict: **{report['verdict']}**",
+              f"- Operating min_score: {m['min_score']}",
+              f"- Hit@5: {m['hit_at_5']:.3f}; Precision@5: {m['precision_at_5']:.3f}; Recall@5: {m['recall_at_5']:.3f}; MRR: {m['mrr']:.3f}",
+              f"- No-answer accuracy: {m['no_answer_accuracy']:.3f}; answered rate: {m['answered_rate']:.3f}; latency: {m['avg_latency_ms']} ms",
+              f"- Easy leaks: {len(m['easy_leaks'])}; near-miss leaks: {len(m['near_miss_leaks'])}",
+          ]
+          for item in m["no_answer_details"]:
+              if not item["abstained"]:
+                  sources = ", ".join(f"{r['source_id']}#{r['chunk_id']}@{r['score']}" for r in item["results"])
+                  lines.append(f"- Leak ({item['kind']}): {item['query']} → {sources}")
+          with open("${{ github.workspace }}/summary-lines.txt", "w", encoding="utf-8") as handle:
+              handle.write("\\n".join(lines) + "\\n")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\\n".join(lines) + "\\n")
+          PY
           exit 0
       - name: Upload retrieval quality report
         if: always()
