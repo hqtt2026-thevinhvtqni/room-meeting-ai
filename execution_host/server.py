@@ -3,6 +3,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .host import ExecutionHost
@@ -107,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(503, {"status": "BLOCKED", "reason": "core_authority_unavailable"})
                 return
 
-            execution_id = body.get("execution_id")
+            execution_id = body.get("execution_id") or uuid.uuid4().hex
             if execution_id is not None and (
                 not isinstance(execution_id, str)
                 or not execution_id
