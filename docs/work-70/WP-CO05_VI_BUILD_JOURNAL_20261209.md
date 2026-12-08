@@ -36,15 +36,15 @@ Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-the
 
 ## CI evidence
 
-- CI run #13: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48181958915
-- Tested commit: `c2ddf1ceb32de5d329138babe897411c88737784`
+- CI run #14: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182021693
+- Tested commit: `c601ff8827b27e48df1c424720e98059f5004afb`
 - Result: SUCCESS
 - WP-CO05 tests: 14 passed
 - Existing Work 10 offline regression: success
 - Environment: Ubuntu 26.04.1 / CPython 3.12.16
 - Windows Job Object harness: syntax checked only; Windows execution NOT RUN.
 
-A documentation-only commit followed this CI run; no source code changed after the tested candidate. A final CI refresh is still useful to bind the latest handoff document commit.
+The final W10 handoff document was then rebound to this tested candidate and CI run. No source code changed after the tested candidate.
 
 ## Gate status — not accepted
 
