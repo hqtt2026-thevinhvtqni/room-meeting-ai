@@ -79,7 +79,13 @@ def validate_sealed_workspace(
         raise WorkspaceLeaseError("workspace_lease_profile_unsupported")
     if not sealed.snapshot_root.is_absolute() or not sealed.output_root.is_absolute():
         raise WorkspaceLeaseError("workspace_lease_paths_not_absolute")
-    if sealed.snapshot_root.resolve() == sealed.output_root.resolve():
+    snapshot_root = sealed.snapshot_root.resolve()
+    output_root = sealed.output_root.resolve()
+    if (
+        snapshot_root == output_root
+        or snapshot_root in output_root.parents
+        or output_root in snapshot_root.parents
+    ):
         raise WorkspaceLeaseError("workspace_output_must_be_separate")
 
 

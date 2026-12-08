@@ -50,7 +50,18 @@ def test_non_directory_root_is_rejected(tmp_path):
 
 
 def test_windows_ambiguous_components_are_rejected_cross_platform():
-    for name in ("CON.txt", "PRN.log", "COM9.cfg", "LPT1.txt", "trailing.", "trailing "):
+    for name in (
+        "CON.txt",
+        "PRN.log",
+        "CONIN$",
+        "CONOUT$.log",
+        "COM9.cfg",
+        "LPT1.txt",
+        "COM¹.txt",
+        "LPT³.log",
+        "trailing.",
+        "trailing ",
+    ):
         with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
             _validate_windows_component_name(name)
 

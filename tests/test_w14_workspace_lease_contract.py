@@ -63,3 +63,27 @@ def test_sealed_workspace_requires_separate_output_root(tmp_path):
     )
     with pytest.raises(WorkspaceLeaseError, match="workspace_output_must_be_separate"):
         validate_sealed_workspace(sealed, expected_sha256="a" * 64)
+
+
+@pytest.mark.parametrize(
+    ("snapshot_relative", "output_relative"),
+    [
+        ("snapshot", "snapshot/output"),
+        ("snapshot/input", "snapshot"),
+    ],
+)
+def test_sealed_workspace_rejects_nested_roots(
+    tmp_path,
+    snapshot_relative,
+    output_relative,
+):
+    sealed = SealedWorkspace(
+        snapshot_root=tmp_path / snapshot_relative,
+        output_root=tmp_path / output_relative,
+        source_sha256="a" * 64,
+        lease_id="lease-1",
+        enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
+        attestation_id="attest-1",
+    )
+    with pytest.raises(WorkspaceLeaseError, match="workspace_output_must_be_separate"):
+        validate_sealed_workspace(sealed, expected_sha256="a" * 64)

@@ -17,11 +17,15 @@ _EXCLUDED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_
 def _validate_windows_component_name(name: str) -> None:
     component = unicodedata.normalize("NFC", name).rstrip(" .").casefold()
     stem = component.split(".", 1)[0].upper()
+    reserved = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    numbered_device = len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "123456789"
+    superscript_device = len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "¹²³"
     if (
         not component
         or name.endswith((" ", "."))
-        or stem in {"CON", "PRN", "AUX", "NUL"}
-        or (len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "123456789")
+        or stem in reserved
+        or numbered_device
+        or superscript_device
     ):
         raise WorkspaceDigestError("workspace_windows_ambiguous_name")
 
@@ -69,6 +73,7 @@ def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 102
                 raise WorkspaceDigestError("workspace_link_or_reparse_point")
             if not stat.S_ISDIR(info.st_mode):
                 raise WorkspaceDigestError("workspace_non_directory_entry")
+            _validate_windows_component_name(name)
             if name in _EXCLUDED_DIRS:
                 continue
             kept_dirs.append(name)
