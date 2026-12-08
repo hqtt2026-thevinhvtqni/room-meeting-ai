@@ -9,7 +9,8 @@ PARTIAL. The changes in this document harden credential-bearing HTTP destination
 
 - Repository: `hqtt2026-thevinhvtqni/room-meeting-ai`
 - Branch: `work/wp-co05-r04-build-20261208`
-- Latest commit at report creation: `5cfffbb386ad931db7f46f9239942a5d1494c7da`
+- Tested code commit: `5cfffbb386ad931db7f46f9239942a5d1494c7da`
+- Subsequent evidence-doc commit: `dc212955231f9baf4359ef5db95fde6ce72602ed`
 - Core candidate remains separate: `work/wp-co05-core-authority-reconcile-20261208` at `750ad371d8f44a8cf344eec0a7b79fb960ed3975`
 - W10 contract candidate remains separate in `hqtt2026-thevinhvtqni/Computer-Agent`: `work/wp-co05-w10-adapter-contract-20261208` at `78be589078c56d9f7d5b831498312f24f4f3f4c9`
 
@@ -41,7 +42,19 @@ PARTIAL. The changes in this document harden credential-bearing HTTP destination
 
 ## Evidence / verification
 
-Read-back from GitHub at commit `5cfffbb386ad931db7f46f9239942a5d1494c7da` confirmed the files exist with these blob IDs:
+GitHub Actions run `48175356098` checked out exact code commit
+`5cfffbb386ad931db7f46f9239942a5d1494c7da` and completed SUCCESS.
+
+- Job: `focused-transport-tests`
+- Python: 3.12.16
+- Test command: `pytest -q tests/test_w14_core_url.py tests/test_w14_core_grant.py tests/test_w14_wee_bridge_core_url.py`
+- Result: **22 passed in 0.14s**
+- Skips: 0
+- Warnings in test step: none reported
+
+GitHub Actions job logs and step summaries were read back. This is focused Linux CI only; it is not Windows ACL/Job Object evidence and not full regression.
+
+Read-back from GitHub at tested code commit confirmed these blob IDs:
 
 - `execution_host/core_url.py`: `fc8c516c729efd339d5b2684ab75b093f13143d8`
 - `execution_host/core_grant.py`: `b40d4fb4a6b84007733879e81e6db143b091a9f5`
@@ -51,8 +64,6 @@ Read-back from GitHub at commit `5cfffbb386ad931db7f46f9239942a5d1494c7da` confi
 - `tests/test_w14_wee_bridge_core_url.py`: `491216a47d85744b7407c94860db41039158ef0b`
 - `CORE_EXECUTION_AUTHORITY_V1_2_DEPLOYMENT.md`: `aef9f122a68cb1d89d2939ceeb05f5f128146d54`
 - workflow: `01ba45fbd246f4eda19967ec27434f8da65ff1a5`
-
-GitHub Actions run `48175356098` was created for the exact commit. At last observation it was IN_PROGRESS; checkout succeeded, Python setup was in progress, and pytest had not yet started. Do not record test PASS until the run completes successfully and its test step is read back.
 
 No local pytest run was performed in this session.
 
