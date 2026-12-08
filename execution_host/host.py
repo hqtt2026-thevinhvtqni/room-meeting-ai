@@ -381,15 +381,15 @@ class ExecutionHost:
                     "reason": "test_entrypoint_not_bound",
                 }
             else:
-                result["test"] = (
-                    self.execute_command(
-                        execution_ctx,
-                        list(
-                            execution_ctx.test_entrypoint
-                        ),
-                        request.timeout_seconds,
-                    )
+                test_result = self.execute_command(
+                    execution_ctx,
+                    list(execution_ctx.test_entrypoint),
+                    request.timeout_seconds,
                 )
+                result["test"] = test_result
+                if result.get("status") == "PASS" and test_result.get("status") != "PASS":
+                    result["status"] = test_result.get("status") or "FAILED"
+                    result["blocker"] = "test_execution_not_pass"
 
         _, workspace, evidence = validate_context(
             execution_ctx
