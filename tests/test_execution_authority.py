@@ -32,6 +32,10 @@ def make_authority(tmp_path, *, grant_seconds=120):
                 "evidence_root": str(evidence),
                 "source_sha256": "a" * 64,
                 "allowed_purposes": ["pytest_run", "build"],
+                "allowed_operations": [
+                    "list_directory", "read_file", "write_file", "run_pytest",
+                    "run_powershell_script", "validate_acceptance_manifest",
+                ],
             }
         },
         store_path=tmp_path / "authority.jsonl",
@@ -46,6 +50,10 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     grant = authority.issue_grant(identity, "W28", "pytest_run")
     assert "authorized" not in grant
     assert grant["work_id"] == "W28"
+    assert grant["allowed_operations"] == [
+        "list_directory", "read_file", "write_file", "run_pytest",
+        "run_powershell_script", "validate_acceptance_manifest",
+    ]
     assert authority.validate_grant_token(grant["grant_id"], grant["grant_token"])["status"] == "active"
 
 
@@ -266,4 +274,28 @@ def test_run_record_rejects_source_hash_not_bound_to_grant(tmp_path):
             output_refs=[],
             evidence_refs=[],
             handoff_ids=[],
+        )
+
+
+def test_unknown_allowed_operation_rejected(tmp_path):
+    credential = "service-credential-that-is-long-enough-123"
+    digest = hashlib.sha256(credential.encode()).hexdigest()
+    root = tmp_path / "work"
+    (root / "workspace").mkdir(parents=True)
+    (root / "evidence").mkdir()
+    with pytest.raises(Exception, match="invalid_allowed_operations"):
+        ExecutionAuthority(
+            identity_credential_sha256={"mcp-8020": digest},
+            work_policies={
+                "W28": {
+                    "work_name": "W28",
+                    "allowed_identities": ["mcp-8020"],
+                    "workspace_root": str(root),
+                    "execution_workspace": str(root / "workspace"),
+                    "evidence_root": str(root / "evidence"),
+                    "source_sha256": "a" * 64,
+                    "allowed_operations": ["run_arbitrary_shell"],
+                }
+            },
+            store_path=tmp_path / "authority.jsonl",
         )
