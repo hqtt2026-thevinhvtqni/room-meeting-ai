@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — offline CI pipeline verified on commit `2e550f0`; live integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E verified through F06 on commit `ea5f497`; live integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -65,3 +65,18 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Release remains NOT APPROVED. No merge, deploy, or gate promotion is authorized by this document.
 
 — Vi | CODER / BUILD OWNER
+
+
+## 7. Latest Auto E2E verification — F06 (2026-12-08)
+
+- Exact commit: `ea5f497c59b9d668e85b5aec7b44f2072003ebae`.
+- Workflow run #31 / ID `48104130201`: COMPLETED / SUCCESS.
+- Compile: 5 Python modules PASS.
+- Unit/regression: 117 tests PASS, including four new F06 tests for missing capture group, blank/non-string `value_scope`, and runtime rejection of whole-match fallback.
+- Gate B decision-set replay: completed successfully.
+- Corpus fixture diagnostic: completed; report retained.
+- The separate frozen retrieval benchmark `rag_eval.py` returned `verdict=PASS` at operating `min_score=0.35`: hit@5=1.000, precision@5=0.817, recall@5=0.980, MRR=1.000, no-answer accuracy=0.867, answered rate=1.000, average latency=0.03 ms. Its configured floors are hit@5 0.90, precision@5 0.80, recall@5 0.90, MRR 0.90, no-answer accuracy 0.80, answered rate 0.90.
+- No-answer diagnostic still contains two near-miss leaks (ONT optical signal question; Hanoi Q4 revenue question). These are retained as product-quality debt even though the frozen benchmark floors pass.
+- Retrieval report artifact ID `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
+- Offline regression artifact ID `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`.
+- Important separation: this `rag_eval.py` frozen benchmark PASS does NOT override the previously recorded independent corpus-aligned Gate C FAIL (0.300 vs 0.800), DEBT-ES-08, source/citation alignment, blind corpus freeze, or live MCP :8020 → Core :8000 integration. Those remain blocked/pending.
