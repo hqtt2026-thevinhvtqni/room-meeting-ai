@@ -10,6 +10,7 @@ from .identity import RuntimeIdentity
 from .models import WorkContext, ExecutionRequest
 from .core_grant import CoreGrantDenied, CoreGrantUnavailable, verify_core_grant
 from .dispatch_ledger import DurableDispatchLedger, LedgerConflict
+from .source_digest import WorkspaceDigestError, workspace_source_sha256
 
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -138,6 +139,14 @@ class Handler(BaseHTTPRequestHandler):
             req = ExecutionRequest(**request_payload)
             if req.timeout_seconds > grant["max_timeout_seconds"]:
                 self._send(403, {"status": "BLOCKED", "reason": "grant_timeout_exceeded"})
+                return
+            try:
+                actual_source_sha256 = workspace_source_sha256(ctx.execution_workspace)
+            except WorkspaceDigestError:
+                self._send(403, {"status": "BLOCKED", "reason": "workspace_source_digest_unavailable"})
+                return
+            if not hmac.compare_digest(actual_source_sha256, ctx.source_sha256):
+                self._send(403, {"status": "BLOCKED", "reason": "execution_source_digest_mismatch"})
                 return
             if self.ledger is None:
                 self._send(503, {"status": "BLOCKED", "reason": "durable_dispatch_ledger_unavailable"})
