@@ -88,3 +88,30 @@ def test_verify_core_grant_rejects_unknown_operation_scope(monkeypatch):
         core_grant.verify_core_grant(
             "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
         )
+
+
+def test_remote_plain_http_core_url_rejected_before_token_send(monkeypatch):
+    monkeypatch.setenv("ROOM_HOP_CORE_URL", "http://core.example:8000")
+    monkeypatch.setattr(
+        core_grant,
+        "urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not send")),
+    )
+    with pytest.raises(core_grant.CoreGrantUnavailable, match="core_transport_must_use_https"):
+        core_grant.verify_core_grant(
+            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
+        )
+
+
+def test_core_url_userinfo_rejected_before_token_send(monkeypatch):
+    monkeypatch.setenv("ROOM_HOP_CORE_URL", "https://user:dummy-password@core.example:8000")
+    monkeypatch.setattr(
+        core_grant,
+        "urlopen",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not send")),
+    )
+    with pytest.raises(core_grant.CoreGrantUnavailable, match="core_url_invalid"):
+        core_grant.verify_core_grant(
+            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
+        )
+
