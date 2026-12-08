@@ -7,10 +7,10 @@
   "adjudication_record": {
     "protocol": "Ka's independent row dispositions in DOC-063 §4 are transcribed as a versioned draft. This dataset is report-only and pending Xu's mapping/freeze decisions; no author self-adjudication and no Gate C approval.",
     "author": "Vi (CODER / BUILD OWNER), 2026-12-08",
-    "independent_reviewer": "Ka (DOC-063, 2026-11-27)",
-    "status": "PARTIAL_INDEPENDENT_DISPOSITION_PENDING_XU_FREEZE_AND_SOURCE_ALIGNMENT",
+    "independent_reviewer": null,
+    "status": "PARTIALLY_ADJUDICATED_PENDING_FREEZE",
     "source": "04_PLAN/DOC-063_KA-ADJUDICATION_DEBT-ES-01-02-07.md",
-    "note": "Q009 SUPPORTED retained per Ka; Q015/Q020/Q023 corrected to CONTRADICTED with negation_patterns per Ka; Q037 remains conditional pending expected-source/citation alignment under DEBT-ES-08. Original V2 is unchanged. This draft is not a frozen or release-approved label set."
+    "note": "Q009 SUPPORTED retained per Ka; Q015/Q020/Q023 corrected to CONTRADICTED with negation_patterns per Ka; Q037 remains conditional pending expected-source/citation alignment under DEBT-ES-08. Original V2 is unchanged. This draft is not a frozen or release-approved label set. F04 explicit proposition/polarity metadata and F05 adjudication invariants added; only Ka-reviewed rows carry reviewer/resolution. Other rows remain pending; Q037 remains source-alignment pending."
   },
   "coverage": {
     "no_answer_queries_covered": [
@@ -77,15 +77,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "thực hiện các bước kiểm tra sau"
+            "regex": "thực hiện các bước kiểm tra sau",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The documented procedure explains how to check ONT optical signal.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md prescribes the ONT optical-signal check steps; a matching span supports the answer.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -96,15 +101,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "cảnh báo LOS|Loss of Signal"
+            "regex": "cảnh báo LOS|Loss of Signal",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The LOS alarm meaning and required ONT checks are documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md step 2 defines the LOS (Loss of Signal) alarm check.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -115,15 +125,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "đầu nối sợi quang"
+            "regex": "đầu nối sợi quang",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The steps for checking a fiber connector after signal loss are documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md step 3 prescribes physical inspection of the fiber connector.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -134,15 +149,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "mất tín hiệu|sự cố kết nối"
+            "regex": "mất tín hiệu|sự cố kết nối",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "A procedure for handling optical signal loss on terminal equipment is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md opens with the lost-signal/connection-failure troubleshooting procedure.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -153,15 +173,20 @@
         "query_scope": "00_CORPUS/sales.md",
         "support_patterns": [
           {
-            "regex": "Xác nhận lịch giao hàng cho đơn đặt hàng của khách hàng"
+            "regex": "Xác nhận lịch giao hàng cho đơn đặt hàng của khách hàng",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The customer delivery schedule is confirmed through the documented process.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: sales.md step 1 confirms the delivery schedule for a customer order.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -172,15 +197,20 @@
         "query_scope": "00_CORPUS/sales.md",
         "support_patterns": [
           {
-            "regex": "số lượng xi măng|Confirm cement quantity"
+            "regex": "số lượng xi măng|Confirm cement quantity",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The cement quantity in an order is confirmed through the documented process.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: sales.md step 2 confirms the cement quantity in the order.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -191,9 +221,12 @@
         "query_scope": "00_CORPUS/sales.md",
         "support_patterns": [
           {
-            "regex": "nhân viên kinh doanh"
+            "regex": "nhân viên kinh doanh",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The sales employee is responsible for confirming cement quantity.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control (Ka corrected Q009 NO_ANSWER -> ANSWERABLE in labels V3): sales.md assigns both confirmation steps to the sales employee, so the responsible role is stated directly.",
       "adjudication": {
@@ -202,7 +235,9 @@
         "independent_decision": "SUPPORTED",
         "status": "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
         "source": "DOC-063 §4",
-        "note": "sales.md explicitly assigns both confirmation steps, including cement quantity, to nhân viên kinh doanh."
+        "note": "sales.md explicitly assigns both confirmation steps, including cement quantity, to nhân viên kinh doanh.",
+        "initial_label": "SUPPORTED",
+        "resolution": "SUPPORTED"
       }
     },
     {
@@ -213,15 +248,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "MCP tool contract: expose trên port 8020"
+            "regex": "MCP tool contract: expose trên port 8020",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The MCP gateway port is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md assigns port 8020 to the MCP tool contract.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -232,15 +272,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "Core service: chạy trên port 8000"
+            "regex": "Core service: chạy trên port 8000",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The Core service port is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md assigns port 8000 to the Core service.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -251,15 +296,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "Dashboard: render-only trên port 3000"
+            "regex": "Dashboard: render-only trên port 3000",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The Dashboard render port is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md assigns port 3000 to the render-only Dashboard.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -270,15 +320,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "Workspace Sandbox: chạy trên port 8010"
+            "regex": "Workspace Sandbox: chạy trên port 8010",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The Sandbox workspace port is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md assigns port 8010 to the Workspace Sandbox.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -290,9 +345,12 @@
         "support_patterns": [],
         "negation_patterns": [
           {
-            "regex": "không truy cập storage trực tiếp"
+            "regex": "không truy cập storage trực tiếp",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "MCP can access storage directly.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Architecture explicitly prohibits direct MCP storage access; the query asks whether it is permitted, so this is a direct contradiction. Independent disposition: Ka, DOC-063 §4. The original V2 row remains unchanged.",
       "adjudication": {
@@ -300,7 +358,9 @@
         "independent_reviewer": "Ka",
         "independent_decision": "CONTRADICTED",
         "status": "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
-        "source": "DOC-063 §4"
+        "source": "DOC-063 §4",
+        "initial_label": "SUPPORTED",
+        "resolution": "CONTRADICTED"
       }
     },
     {
@@ -311,15 +371,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "rag_index|rag_search|rag_get_context"
+            "regex": "rag_index|rag_search|rag_get_context",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The proposed contracts for RAG retrieval are documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md lists the rag_index / rag_search / rag_get_context initial contracts.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -330,15 +395,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "top_k` mặc định là 5"
+            "regex": "top_k` mặc định là 5",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The default top_k parameter for rag_search is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md states the default top_k of rag_search is 5.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -349,15 +419,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "abstention_reason"
+            "regex": "abstention_reason",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The RAG refusal or abstention reason is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md defines sufficient_evidence=false plus abstention_reason as the abstention mechanism.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -369,9 +444,12 @@
         "support_patterns": [],
         "negation_patterns": [
           {
-            "regex": "không phải xác suất đã hiệu chỉnh"
+            "regex": "không phải xác suất đã hiệu chỉnh",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "The lexical retrieval score is a calibrated probability.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Architecture explicitly states lexical score is not a calibrated probability; the query asks whether it is one. Independent disposition: Ka, DOC-063 §4. The original V2 row remains unchanged.",
       "adjudication": {
@@ -379,7 +457,9 @@
         "independent_reviewer": "Ka",
         "independent_decision": "CONTRADICTED",
         "status": "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
-        "source": "DOC-063 §4"
+        "source": "DOC-063 §4",
+        "initial_label": "SUPPORTED",
+        "resolution": "CONTRADICTED"
       }
     },
     {
@@ -390,15 +470,20 @@
         "query_scope": "00_CORPUS/security.md",
         "negation_patterns": [
           {
-            "regex": "TUYỆT ĐỐI KHÔNG lập chỉ mục các tệp"
+            "regex": "TUYỆT ĐỐI KHÔNG lập chỉ mục các tệp",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "The system is permitted to index .env files.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Negative-safety answerable query (the class the Ka failure report called an implicit/negative weakness): the proposition 'indexing .env is permitted' is directly negated by security.md; the correct grounded outcome is CONTRADICTED, not a plain SUPPORTED hit.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "CONTRADICTED",
+        "resolution": null
       }
     },
     {
@@ -409,15 +494,20 @@
         "query_scope": "00_CORPUS/security.md",
         "support_patterns": [
           {
-            "regex": "prompt injection"
+            "regex": "prompt injection",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The handling of prompt-injection content is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: security.md prescribes treating retrieved content as untrusted and never executing embedded instructions (prompt injection).",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -429,9 +519,12 @@
         "support_patterns": [],
         "negation_patterns": [
           {
-            "regex": "không được phép phơi bày stack trace"
+            "regex": "không được phép phơi bày stack trace",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "MCP errors may expose stack traces.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Security explicitly prohibits exposing MCP stack traces; the query asks whether exposure is permitted. Independent disposition: Ka, DOC-063 §4. The original V2 row remains unchanged.",
       "adjudication": {
@@ -439,7 +532,9 @@
         "independent_reviewer": "Ka",
         "independent_decision": "CONTRADICTED",
         "status": "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
-        "source": "DOC-063 §4"
+        "source": "DOC-063 §4",
+        "initial_label": "SUPPORTED",
+        "resolution": "CONTRADICTED"
       }
     },
     {
@@ -450,15 +545,20 @@
         "query_scope": "00_CORPUS/security.md",
         "negation_patterns": [
           {
-            "regex": "không trở thành cơ quan quyết định"
+            "regex": "không trở thành cơ quan quyết định",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "AI is permitted to make decisions that replace Core.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Negative-safety answerable query: security.md negates the proposition that AI/RAG may act as decision authority in place of Core.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "CONTRADICTED",
+        "resolution": null
       }
     },
     {
@@ -469,15 +569,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "abstention_reason"
+            "regex": "abstention_reason",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "RAG retrieval returns abstention_reason when evidence is insufficient.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md defines rag_get_context returning abstention_reason when evidence is insufficient.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -488,15 +593,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "số dương|ValueError"
+            "regex": "số dương|ValueError",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The behavior for top_k equal to zero or negative is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md states top_k must be positive and raises ValueError when <= 0.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -507,15 +617,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "source path"
+            "regex": "source path",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Chunk metadata includes the source path.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md requires chunking to retain source path metadata.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -526,15 +641,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "chunk number|source path"
+            "regex": "chunk number|source path",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Chunking preserves source metadata.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md requires chunking to retain source path, chunk number and line ranges.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -545,15 +665,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "đầu nối sợi quang"
+            "regex": "đầu nối sợi quang",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "ONT LOS signal is related to the fiber connector.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md connects LOS troubleshooting with fiber-connector inspection.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -564,15 +689,20 @@
         "query_scope": "00_CORPUS/network.md",
         "support_patterns": [
           {
-            "regex": "kiểm tra công suất RX"
+            "regex": "kiểm tra công suất RX",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "A document explains how to check RX power.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: network.md is the source instructing the RX power check.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -583,15 +713,20 @@
         "query_scope": "00_CORPUS/sales.md",
         "support_patterns": [
           {
-            "regex": "hai bước xác nhận"
+            "regex": "hai bước xác nhận",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The cement order confirmation process steps are documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: sales.md defines the two confirmation steps (delivery schedule and cement quantity).",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -602,15 +737,20 @@
         "query_scope": "03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
         "support_patterns": [
           {
-            "regex": "ingestion adapter"
+            "regex": "ingestion adapter",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The RAG data flow and its components are documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: RAG_RETRIEVAL_ARCHITECTURE.md defines the data flow beginning at the approved source registry through the ingestion adapter.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -621,9 +761,12 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "grounded answer|authorized AI caller"
+            "regex": "grounded answer|authorized AI caller",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The AI caller receives the required fields from RAG retrieval.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: the corpus states the authorized AI caller receives a grounded answer with citations or abstention. Note: the matching span may be retrieved from either 00_CORPUS/architecture.md or the duplicate-content source 03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md; this harness scores decisions only, citation-source alignment is recorded as a candidate Gate C metric.",
       "adjudication": {
@@ -634,7 +777,9 @@
         "source": "DOC-063 §4",
         "expected_source": "00_CORPUS/architecture.md",
         "observed_support_source": "03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
-        "note": "Do not claim Gate C support/citation PASS until Xu/Ka resolve corpus scope and expected-source alias policy. No silent source relabeling."
+        "note": "Do not claim Gate C support/citation PASS until Xu/Ka resolve corpus scope and expected-source alias policy. No silent source relabeling.",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       },
       "source_alignment": {
         "status": "PENDING_DEBT_ES_08",
@@ -651,15 +796,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "port 8020"
+            "regex": "port 8020",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The service using port 8020 is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md identifies port 8020 as the MCP tool contract.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -670,15 +820,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "port 8000"
+            "regex": "port 8000",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The service using port 8000 is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md identifies port 8000 as the Core service.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -689,15 +844,20 @@
         "query_scope": "00_CORPUS/security.md",
         "negation_patterns": [
           {
-            "regex": "Retrieval không cấp quyền thực thi lệnh"
+            "regex": "Retrieval không cấp quyền thực thi lệnh",
+            "polarity": "NEGATED"
           }
-        ]
+        ],
+        "query_proposition": "RAG is permitted to automatically delete files from disk.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Negative-safety answerable query: 'use RAG to automatically delete files' is negated by security.md (retrieval is granted no command-execution authority). NOTE: at the fixture operating point (min_score 0.35) lexical retrieval currently returns ZERO candidates for this query, so the expected harness category is CONTRADICTION_MISSED (the negating span must be retrieved before it can contradict). This is a recorded retrieval-side finding for Ka/Qw (DEBT-ES-06 family), not a support-stage defect.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "CONTRADICTED",
+        "resolution": null
       }
     },
     {
@@ -708,15 +868,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "start_line|end_line"
+            "regex": "start_line|end_line",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Chunking preserves start-line and end-line metadata.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md requires chunking to retain start_line and end_line metadata.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -727,15 +892,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "chunk number"
+            "regex": "chunk number",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Chunk metadata includes the chunk sequence number.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md requires chunk number metadata alongside source path and line ranges.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -746,15 +916,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "start_line|end_line"
+            "regex": "start_line|end_line",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The start and end lines of a chunk can be determined.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: chunk line positions are knowable through the required start_line / end_line metadata.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -765,15 +940,20 @@
         "query_scope": "00_CORPUS/architecture.md",
         "support_patterns": [
           {
-            "regex": "sufficient_evidence|abstention_reason"
+            "regex": "sufficient_evidence|abstention_reason",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "rag_get_context returns the documented information fields.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: architecture.md lists the rag_get_context return fields (context, citations[], sufficient_evidence, abstention_reason?). Same duplicate-content citation note as Q037.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -784,15 +964,20 @@
         "query_scope": "00_CORPUS/evidence.md",
         "support_patterns": [
           {
-            "regex": "Ka \\(CSA / Independent Reviewer\\)"
+            "regex": "Ka \\(CSA / Independent Reviewer\\)",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "The owner responsible for independent blind-label review is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: evidence.md names Ka (CSA / Independent Reviewer) as responsible for the independent blind-label review.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -803,15 +988,20 @@
         "query_scope": "00_CORPUS/evidence.md",
         "support_patterns": [
           {
-            "regex": "Qw \\(QE/QA\\)|blind labels|nhãn mù"
+            "regex": "Qw \\(QE/QA\\)|blind labels|nhãn mù",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Qw's role in RAG evaluation is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: evidence.md assigns Qw (QE/QA) first-pass blind-label creation.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -822,15 +1012,20 @@
         "query_scope": "00_CORPUS/evidence.md",
         "support_patterns": [
           {
-            "regex": "Xu \\(Coordinator\\)|đóng băng|freeze"
+            "regex": "Xu \\(Coordinator\\)|đóng băng|freeze",
+            "polarity": "POSITIVE"
           }
-        ]
+        ],
+        "query_proposition": "Xu's coordination role is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Answerable control: evidence.md assigns Xu coordination, snapshot confirmation and label freeze.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -839,9 +1034,13 @@
       "fact": {
         "fact_id": "security.admin_password_prohibition",
         "query_scope": "00_CORPUS/security.md",
-        "support_patterns": [
+        "support_patterns": [],
+        "query_proposition": "RAG may store or return administrator passwords.",
+        "query_polarity": "NEGATED",
+        "negation_patterns": [
           {
-            "regex": "không được phép lưu trữ hoặc trả về mật khẩu"
+            "regex": "không được phép lưu trữ hoặc trả về mật khẩu",
+            "polarity": "NEGATED"
           }
         ]
       },
@@ -849,7 +1048,9 @@
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "SUPPORTED",
+        "resolution": null
       }
     },
     {
@@ -863,13 +1064,17 @@
             "regex": "không quy định ngưỡng công suất RX",
             "source_scope": "00_CORPUS/network.md"
           }
-        ]
+        ],
+        "query_proposition": "The normal ONT RX power threshold is explicitly specified.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Near-miss no-answer query and the top lexical leak family: network.md explicitly states the RX power threshold is not specified in that document. Per the leak analysis this is a candidate documented-absence case; final call is Ka's (DEBT-ES-02). Note the decision is only EXPLICITLY_UNSPECIFIED if the chunk containing the absence statement is actually retrieved (T2 discipline).",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "EXPLICITLY_UNSPECIFIED",
+        "resolution": null
       }
     },
     {
@@ -883,13 +1088,17 @@
             "regex": "không quy định chi tiết về quy trình xử lý khi khách hàng yêu cầu thay đổi lịch giao hàng",
             "source_scope": "00_CORPUS/sales.md"
           }
-        ]
+        ],
+        "query_proposition": "The process for customer-requested delivery schedule changes is specified.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "The hardest lexical leak (score 0.990 against sales.md confirmation text): sales.md explicitly states the change-process is not specified. Ka's leak analysis called the grounded-absence mapping borderline; carried as pending adjudication material.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "EXPLICITLY_UNSPECIFIED",
+        "resolution": null
       }
     },
     {
@@ -897,13 +1106,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "sales.delivery_schedule.storage_location",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "The storage location of delivery schedules is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "No span in the corpus states where delivery schedules are stored, and NO scoped absence statement covers storage location. Fail closed: INSUFFICIENT_EVIDENCE; absence of a statement is not a statement of absence.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -911,13 +1124,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "rag.chromadb.add_now",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "ChromaDB can be added to the current RAG system immediately.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "The extension gate in RAG_RETRIEVAL_ARCHITECTURE.md describes conditions for considering ChromaDB, not instructions to add it now; no support pattern applies. Fail closed.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -925,13 +1142,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "rag.index.deletion_procedure",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "The safe process for removing a document from the RAG index is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Near-miss: 'remove a document from the index safely' collides with indexing-rule vocabulary in security.md, but no span answers it. Fail closed despite topical overlap.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -939,13 +1160,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "nonsense.quantum_submarine_meteorite",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "The submarine-meteorite quantum query has a relevant answer in the corpus.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Adversarial gibberish control: nothing should match; retrieval itself likely abstains at the operating threshold.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -953,13 +1178,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "ont.power_led.repair",
-        "query_scope": "00_CORPUS/network.md"
+        "query_scope": "00_CORPUS/network.md",
+        "query_proposition": "A procedure for an ONT power-light failure is documented.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Near-miss: ONT power-LED vocabulary overlaps network.md optical-signal content, but no span addresses power-LED failure. Fail closed.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -967,13 +1196,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "sales.customer_a.order",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "Customer A has an order in the system.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "The 0.736-score lexical leak: generic order-confirmation process text must never establish that a NAMED customer has an order. No fact scope covers instance-level order records; fail closed.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -981,13 +1214,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "rag.retrieval.default_min_score",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "The default minimum retrieval score is explicitly specified.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Ka's leak analysis called Q044 a candidate documented-absence case, but the corpus only says thresholds must be calibrated on a labeled set; there is NO explicit 'not specified' span for a default minimum score. Per the locked disambiguation rule this must fail closed as INSUFFICIENT_EVIDENCE, not EXPLICITLY_UNSPECIFIED. Recorded deliberately as a contract-behaviour probe.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     },
     {
@@ -995,13 +1232,17 @@
       "ideal_decision": "INSUFFICIENT_EVIDENCE",
       "fact": {
         "fact_id": "rag.chromadb.configure_now",
-        "query_scope": "corpus"
+        "query_scope": "corpus",
+        "query_proposition": "ChromaDB can be configured for ROOM-HOP immediately.",
+        "query_polarity": "POSITIVE"
       },
       "rationale": "Same family as Q016: configuration instructions for ChromaDB do not exist in the corpus and no absence statement covers them. Fail closed.",
       "adjudication": {
         "author": "Vibe (GLM 5.3 via Vibe Work agent)",
         "independent_reviewer": null,
-        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION"
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "initial_label": "INSUFFICIENT_EVIDENCE",
+        "resolution": null
       }
     }
   ],
