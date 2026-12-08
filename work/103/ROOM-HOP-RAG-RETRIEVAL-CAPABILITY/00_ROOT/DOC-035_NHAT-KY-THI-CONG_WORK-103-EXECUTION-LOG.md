@@ -333,3 +333,17 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Boundary:** live MCP :8020 → Core :8000 remains NOT RUN / BLOCKED. Historical retrieval gate FAIL 0.300 vs floor 0.800 unchanged. Contract V4 remains DRAFT; F04–F06 mapping unresolved; PR #89 remains Draft/unmerged.
 - **Next:** continue traceable remediation and contract/test completion; obtain Xu/Ka adjudication for F04–F06; independent QA/review; do not promote Gate A/C or release.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-004 — Tạo Fact Specs V3 DRAFT theo adjudication DOC-063
+- **Time:** 2026-12-08 (UTC+07; session timestamp).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Source:** Ka's independent adjudication report DOC-063 §4; immutable Fact Specs V2 and frozen fixture.
+- **Actions:**
+  1. Created `05_TEST/EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json` (50 rows; V2 untouched).
+  2. Transcribed Ka's dispositions: Q009 SUPPORTED; Q015/Q020/Q023 CONTRADICTED with patterns moved from support to negation; Q037 explicitly remains pending source alignment (expected architecture.md vs observed RAG_RETRIEVAL_ARCHITECTURE.md; no alias approved).
+  3. Added `05_TEST/test_fact_specs_v3_draft.py` to validate schema and the row-level dispositions without promoting labels.
+  4. Added DOC-066 to record rationale, scope boundaries and Xu/Ka follow-up.
+- **Authority caveat:** DOC-063 supports the five row findings. The candidate mapping to Xu's separate F04–F06 labels remains UNCONFIRMED; Vi does not claim Xu approval or freeze.
+- **Status:** V3 DRAFT only; no fixture/label V5/threshold/retrieval code changed; Gate C remains BLOCKED; no Gate or release promotion.
+- **Next:** Auto E2E on the new commit; Ka independent verification; Xu confirm F04–F06 mapping and freeze/attestation; DEBT-ES-08 resolution before Gate C.
+- **Signature:** [KÝ: VI | CODER]
