@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — CI pipeline created; first workflow run queued; live integration remains BLOCKED**
+- Status: **ACTIVE — offline CI pipeline verified on commit `2e550f0`; live integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -56,7 +56,9 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - PR #89 remains Draft and unmerged.
 - DOC-064 Contract V4 remains DRAFT / pending independent review and approval.
 - F01–F03 code/test corrections are present in the PR branch; F04–F06 mapping is unresolved and must not be guessed or self-adjudicated by Vi.
-- First workflow run #2, GitHub Actions run ID `48097524489`, was observed queued/in progress at the time of this document. No conclusion is asserted here.
+- First attempt #2 (run ID `48097524489`) failed before tests because `setup-python` does not accept `cache: false`; Vi removed that unsupported setting in commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`.
+- Verification run #9 (run ID `48097794416`) completed SUCCESS on exact commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`: 5 Python modules compiled; 107 unittest tests passed; Gate B decision-set runner passed all 11 gate-counted rows while retaining pending rows `Q008-PENDING` and `Q037-PENDING`; report-only corpus pipeline completed; both evidence artifacts uploaded (IDs `16183088696` and `16182549265`).
+- Retrieval-quality job completed as a diagnostic/report collection step; its green job status is NOT a retrieval-quality PASS. The prior independent retrieval gate FAIL (0.300 vs 0.800) remains unchanged. Workflow job logs also show a repository `.gitmodules` cleanup warning after successful steps; no W103 source change was made for that unrelated repository condition.
 - Retrieval-quality gate remains FAIL at the previously recorded 0.300 / 0.800 baseline.
 - Live MCP :8020 → Core :8000 integration remains NOT RUN / BLOCKED.
 - Release remains NOT APPROVED. No merge, deploy, or gate promotion is authorized by this document.
