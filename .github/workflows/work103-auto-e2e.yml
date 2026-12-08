@@ -122,12 +122,46 @@ jobs:
               handle.write("\n".join(lines) + "\n")
           PY
           exit 0
+      - name: Evaluate opt-in query-constraint guard experiment (report only)
+        continue-on-error: true
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        shell: bash
+        run: |
+          set +e
+          python rag_eval.py --json --diagnostics --constraint-guard > "${{ github.workspace }}/w103-retrieval-constraints-experiment.json" 2>&1
+          rc=$?
+          echo "constraint_guard_experiment_exit_code=$rc" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("${{ github.workspace }}/w103-retrieval-constraints-experiment.json").read_text(encoding="utf-8"))
+          m = report["operating"]
+          lines = [
+              "",
+              "### Opt-in query-constraint guard experiment (report-only; baseline unchanged)",
+              f"- Guard enabled: {report['constraint_guard']}",
+              f"- Diagnostic verdict: {report['verdict']}",
+              f"- Constraint rejections: {m['constraint_rejection_count']}",
+              f"- Hit@5: {m['hit_at_5']:.3f}; Precision@5: {m['precision_at_5']:.3f}; Recall@5: {m['recall_at_5']:.3f}; MRR: {m['mrr']:.3f}",
+              f"- No-answer accuracy: {m['no_answer_accuracy']:.3f}; answered rate: {m['answered_rate']:.3f}; latency: {m['avg_latency_ms']} ms",
+              f"- Near-miss leaks: {len(m['near_miss_leaks'])}",
+          ]
+          for item in m["no_answer_details"]:
+              if not item["abstained"]:
+                  sources = ", ".join(f"{r['source_id']}#{r['chunk_id']}@{r['score']}" for r in item["results"])
+                  lines.append(f"- Remaining leak ({item['kind']}): {item['query']} → {sources}")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PY
+          exit 0
       - name: Upload retrieval quality report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: w103-retrieval-quality-${{ github.sha }}
-          path: w103-retrieval-quality.json
+          path: |
+            w103-retrieval-quality.json
+            w103-retrieval-constraints-experiment.json
           if-no-files-found: error
           retention-days: 30
 
