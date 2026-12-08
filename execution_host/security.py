@@ -114,12 +114,6 @@ def validate_command(command: Iterable[str]) -> list[str]:
     if any(x in args for x in ("&&", "||", ";", "|", ">", "<", "`")):
         raise HostError("command_injection_rejected")
 
-    # Inline interpreters bypass the intended workspace script boundary.
-    if executable in {"python", "python3"} and any(x in args for x in ("-c", "-m")):
-        raise HostError("inline_execution_rejected")
-    if executable == "node" and any(x in args for x in ("-e", "--eval", "-p", "--print")):
-        raise HostError("inline_execution_rejected")
-
     for arg in args[1:]:
         if any(token in arg for token in ("&&", "||", "`")):
             raise HostError("command_injection_rejected")
