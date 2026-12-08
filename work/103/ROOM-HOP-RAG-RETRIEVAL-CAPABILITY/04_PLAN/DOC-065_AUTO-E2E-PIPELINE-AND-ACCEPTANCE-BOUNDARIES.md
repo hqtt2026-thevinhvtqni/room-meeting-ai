@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — last complete Auto E2E run #88 PASS on `85a67ac`; latest F05 guard change is pending run #100 on `5af8001`; live integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E run #119 PASS on exact code commit `4c28dd3` (137 tests); live Runtime MCP integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -98,6 +98,15 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 
 - After run #88, Vi extended the Decision Set validator so `INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE` rows also require a distinct non-null reviewer and a valid resolution, matching the Fact Specs validator.
 - Added regression test `test_f05_ka_disposition_status_requires_reviewer_and_resolution`.
-- Latest branch head: `5af8001079b90a107cc5884ab2442230072d52ba`.
-- Auto E2E run #100 / `48107965757` was observed PENDING at the time of this update. It is NOT counted as PASS until GitHub reports completion and the job logs are inspected.
-- The last fully verified code/test commit remains `85a67ac184248d7b4e769ff90064e2a478f23684`, run #88 / `48107282056`, 136 tests PASS.
+- Latest F05 hardening is verified on exact code commit `4c28dd3397520f565b8d10553484a7d7f23a9452` by Auto E2E run #119 / `48109107460`: 5 modules compiled and 137 tests PASS.
+- Run #100 / `48107965757` and run #98 / `48107810685` were cancelled by later pushes; they are not counted as PASS. Run #119 is the current successful verification.
+
+
+## 10. Latest verification after Runtime MCP boundary correction
+
+- Exact commit: `4c28dd3397520f565b8d10553484a7d7f23a9452`; run #119 / `48109107460` COMPLETED SUCCESS.
+- 5 modules compiled; 137 unittest tests PASS; Gate B and corpus fixture pipeline completed.
+- Runtime integration summary explicitly confirms NOT RUN / BLOCKED; historical :8020 quarantined/DO NOT USE; no new Runtime MCP endpoint or identity verified; :8030 Build/Verification only.
+- Corpus diagnostic: 49/50 MATCH, no-answer leaks 0, false abstentions 0, Q040 contradiction missed, Q037/Q045 citation misalignment.
+- Retrieval benchmark: PASS at min_score 0.35, with two near-miss leaks; this is separate from independent Gate C FAIL 0.300/0.800.
+- Artifacts and hashes are recorded in DOC-067 / DOC-057.
