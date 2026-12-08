@@ -43,3 +43,37 @@ def test_non_directory_root_is_rejected(tmp_path):
     file_path.write_text("x", encoding="utf-8")
     with pytest.raises(WorkspaceDigestError, match="root_not_plain_directory"):
         workspace_source_sha256(file_path)
+
+
+def test_windows_reserved_names_are_rejected_cross_platform(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "CON.txt").write_text("reserved", encoding="utf-8")
+    with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
+        workspace_source_sha256(root)
+
+
+def test_trailing_dot_and_space_names_are_rejected_cross_platform(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "ambiguous.").write_text("ambiguous", encoding="utf-8")
+    with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
+        workspace_source_sha256(root)
+
+
+def test_case_colliding_paths_are_rejected_on_case_sensitive_hosts(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "Config.json").write_text("one", encoding="utf-8")
+    (root / "config.json").write_text("two", encoding="utf-8")
+    with pytest.raises(WorkspaceDigestError, match="case_or_unicode_collision"):
+        workspace_source_sha256(root)
+
+
+def test_unicode_normalization_collisions_are_rejected(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "caf\u00e9.txt").write_text("one", encoding="utf-8")
+    (root / "cafe\u0301.txt").write_text("two", encoding="utf-8")
+    with pytest.raises(WorkspaceDigestError, match="case_or_unicode_collision"):
+        workspace_source_sha256(root)
