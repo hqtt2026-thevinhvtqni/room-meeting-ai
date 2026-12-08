@@ -114,6 +114,7 @@ jobs:
                   lines.append(f"- Leak ({item['kind']}): {item['query']} → {sources}")
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
               handle.write("\n".join(lines) + "\n")
+          PY
           exit 0
       - name: Upload retrieval quality report
         if: always()
