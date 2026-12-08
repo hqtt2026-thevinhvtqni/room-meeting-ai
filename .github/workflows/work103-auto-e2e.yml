@@ -126,7 +126,7 @@ jobs:
           retention-days: 30
 
   live-integration-status:
-    name: Live MCP 8020 -> Core 8000 integration status
+    name: New Runtime MCP -> Core 8000 integration status (historical 8020 quarantined)
     runs-on: ubuntu-latest
     steps:
       - name: Record live integration boundary
