@@ -34,12 +34,18 @@ def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 102
     base = base.resolve(strict=True)
     digest = hashlib.sha256()
     files: list[Path] = []
-    for current, dirs, names in os.walk(base, topdown=True, followlinks=False):
+    directory_snapshot: dict[Path, tuple[int, int]] = {}
+    def walk_error(_error):
+        raise WorkspaceDigestError("workspace_directory_unreadable")
+    for current, dirs, names in os.walk(base, topdown=True, onerror=walk_error, followlinks=False):
         current_path = Path(current)
+        try:
+            current_info = current_path.stat()
+        except OSError as exc:
+            raise WorkspaceDigestError("workspace_directory_unreadable") from exc
+        directory_snapshot[current_path] = (current_info.st_mtime_ns, current_info.st_ino)
         kept_dirs = []
         for name in sorted(dirs):
-            if name in _EXCLUDED_DIRS:
-                continue
             child = current_path / name
             try:
                 info = child.lstat()
@@ -49,6 +55,8 @@ def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 102
                 raise WorkspaceDigestError("workspace_link_or_reparse_point")
             if not stat.S_ISDIR(info.st_mode):
                 raise WorkspaceDigestError("workspace_non_directory_entry")
+            if name in _EXCLUDED_DIRS:
+                continue
             kept_dirs.append(name)
         dirs[:] = kept_dirs
         for name in sorted(names):
