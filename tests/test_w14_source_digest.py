@@ -1,0 +1,45 @@
+import pytest
+
+from execution_host.source_digest import WorkspaceDigestError, workspace_source_sha256
+
+
+def test_digest_is_stable_and_changes_with_source_bytes(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "app.py").write_text("print('one')\n", encoding="utf-8")
+    first = workspace_source_sha256(root)
+    assert first == workspace_source_sha256(root)
+    (root / "app.py").write_text("print('two')\n", encoding="utf-8")
+    assert workspace_source_sha256(root) != first
+
+
+def test_git_metadata_and_python_caches_are_excluded(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    (root / "app.py").write_text("pass\n", encoding="utf-8")
+    baseline = workspace_source_sha256(root)
+    (root / ".git").mkdir()
+    (root / ".git" / "config").write_text("ignored", encoding="utf-8")
+    (root / "__pycache__").mkdir()
+    (root / "__pycache__" / "module.pyc").write_bytes(b"ignored")
+    assert workspace_source_sha256(root) == baseline
+
+
+def test_symlink_is_rejected_when_platform_supports_it(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside", encoding="utf-8")
+    try:
+        (root / "linked.txt").symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation unavailable on this host")
+    with pytest.raises(WorkspaceDigestError, match="link_or_reparse_point"):
+        workspace_source_sha256(root)
+
+
+def test_non_directory_root_is_rejected(tmp_path):
+    file_path = tmp_path / "not-a-directory"
+    file_path.write_text("x", encoding="utf-8")
+    with pytest.raises(WorkspaceDigestError, match="root_not_plain_directory"):
+        workspace_source_sha256(file_path)
