@@ -41,7 +41,7 @@ Defect (DOC-063 §2 F03): V3 support patterns declare no source scope and `query
 1. `support_patterns` MAY declare an optional non-empty `source_scope`. When declared, a support candidate is admissible iff `scope_covers(pattern.source_scope, candidate.source_id)`; candidates from other sources are skipped (same binding rule as absence, F01 rule 2).
 2. When not declared, support matching behaviour is unchanged from V3 (no candidate filter). This is the documented semantics of `query_scope`: it is metadata of the information need, not a runtime filter.
 3. Expected-source/citation alignment for corpus-aligned evaluation (the Q037/Q045 duplicate-content cases) is a Gate C concern under DEBT-ES-08: Gate C MUST require `expected_source == cited source` (or an explicitly adjudicated alias mapping) before any corpus-aligned PASS. This draft does not open Gate C.
-4. Negation and value patterns are unchanged by this draft.
+4. Negation patterns are unchanged by F01–F03. Value-pattern extraction is amended separately by F06 in §6A.
 
 ## 4. T2 comparison scenarios — disposition recorded (no dataset change)
 
