@@ -562,6 +562,54 @@ class ContractV4CorrectionTests(unittest.TestCase):
         self.assertTrue(summary["passed"])
 
 
+class ValuePatternContractTests(unittest.TestCase):
+    def setUp(self):
+        self.good = copy.deepcopy(DecisionSetValidationTests().good)
+
+    def _row(self):
+        return next(row for row in self.good["rows"] if row["row_id"] == "T6")
+
+    def test_f06_value_pattern_requires_capture_group_one(self):
+        self._row()["fact"]["value_patterns"][0]["regex"] = (
+            "Core service chạy trên port \\d+"
+        )
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("capture group 1", str(ctx.exception))
+
+    def test_f06_value_pattern_requires_nonempty_value_scope(self):
+        self._row()["fact"]["value_patterns"][0]["value_scope"] = " "
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("value_scope", str(ctx.exception))
+
+    def test_f06_value_pattern_rejects_non_string_value_scope(self):
+        self._row()["fact"]["value_patterns"][0]["value_scope"] = 7
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("value_scope", str(ctx.exception))
+
+    def test_f06_runtime_never_falls_back_to_whole_regex_match(self):
+        fact = {
+            "fact_id": "port",
+            "query_scope": "corpus",
+            "value_patterns": [{"regex": r"port \\d+", "value_scope": "current"}],
+        }
+        candidates = [
+            {
+                "source_id": "a.md", "chunk_id": "a#1", "start_line": 1, "end_line": 1,
+                "scope": "current", "text": "Core service port 8000",
+            },
+            {
+                "source_id": "b.md", "chunk_id": "b#1", "start_line": 1, "end_line": 1,
+                "scope": "current", "text": "Core service port 9000",
+            },
+        ]
+        with self.assertRaises(ValueError) as ctx:
+            assess_support("port?", candidates, fact)
+        self.assertIn("capture group 1", str(ctx.exception))
+
+
 class PatternTests(unittest.TestCase):
     def test_patterns_compile_case_insensitive(self):
         compiled = compile_pattern({"regex": "top_k=5"})
