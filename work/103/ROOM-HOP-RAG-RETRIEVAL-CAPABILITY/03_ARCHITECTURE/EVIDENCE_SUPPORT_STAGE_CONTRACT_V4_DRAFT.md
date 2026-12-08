@@ -77,7 +77,7 @@ Q037/Q045 expected-source/citation alignment remains a separate Gate C concern u
 
 - `04_CODE/rag_evidence_support.py` implements F01–F06 draft rules: source binding, scope flag semantics, explicit proposition/polarity, adjudication validation, and value-pattern extraction.
 - `05_TEST/test_rag_evidence_support.py` covers F01–F06, including explicit positive/negative proposition polarity, self-review rejection, adjudication status/field completeness, and F06 capture/value-scope validation. `EVIDENCE_SUPPORT_DECISION_SET_V2_DRAFT.json` is the new versioned runner input; V1 remains immutable. `EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json` carries proposition polarity and row-level adjudication fields; Fact Specs V2 remains immutable.
-- Local run at draft time: 46/46 Gate B tests PASS; `rag_retrieval`/`rag_eval`/corpus-eval suites PASS; Gate B decision-set verdict PASS; corpus diagnostic exit 0. CI run evidence to be attached by Qw (independent tester); Vibe does not self-certify quality.
+- Auto E2E run #146 / `48111081917` on exact commit `750cfd0de441e773a7055e582e1d707a943b5eaf`: 6 Python modules compiled; 147 tests PASS; Gate B V2 DRAFT runner and Fact Specs V3 report-only corpus pipeline completed. Optional query-constraint guard experiment (not default-enabled) improved no-answer accuracy 0.8667→1.000 and reduced near-miss leaks 2→0 without changing hit@5/recall/MRR or threshold. DOC-067/DOC-068 and DOC-057 hold raw artifact digests. Qw independent reproduction and Ka review remain pending.
 
 
 ## 6A. F04 — Query proposition and polarity must be explicit (normative DRAFT)
@@ -134,6 +134,6 @@ This section is a DRAFT correction for independent review. It does not approve C
 
 ## 7. Unchanged (non-goals)
 
-No changes to `rag_retrieval.py`, `rag_eval.py`, frozen fixtures, blind-label sets/Qw V5, thresholds, metric floors, corpus freeze, or the independent corpus-aligned Gate C result (FAIL 0.300 vs 0.800 preserved unchanged). Added versioned Decision Set V2 DRAFT and Fact Specs V3 DRAFT; V1/V2 historical datasets remain unchanged. CI automation was added and verified. No Gate A/B/C/D status change, no live E2E claim, no release claim, no merge.
+No changes to the baseline BM25-lite implementation in `rag_retrieval.py`, frozen fixtures, blind-label sets/Qw V5, thresholds, metric floors, corpus freeze, or the independent corpus-aligned Gate C result (FAIL 0.300 vs 0.800 preserved unchanged). `rag_eval.py` adds only an opt-in `--constraint-guard` experiment; without the flag, baseline behavior is unchanged. Added versioned Decision Set V2 DRAFT and Fact Specs V3 DRAFT; V1/V2 historical datasets remain unchanged. CI automation was added and verified. No Gate A/B/C/D status change, no live E2E claim, no release claim, no merge.
 
 — Original draft: Vibe (GLM 5.3 via Vibe Work agent). F04–F06 amendments and Auto E2E traceability: Vi | CODER. DRAFT for independent review by Ka and adjudication/freeze by Xu; Vinh holds final approval.
