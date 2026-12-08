@@ -134,6 +134,6 @@ This section is a DRAFT correction for independent review. It does not approve C
 
 ## 7. Unchanged (non-goals)
 
-No changes to `rag_retrieval.py`, `rag_eval.py`, thresholds, fixtures, corpus freeze, labels V3, Qw V5, CI workflows, or the independent retrieval gate (FAIL 0.300 vs 0.800 preserved unchanged). No Gate A/B/C/D status change, no E2E claim, no release claim, no merge.
+No changes to `rag_retrieval.py`, `rag_eval.py`, frozen fixtures, blind-label sets/Qw V5, thresholds, metric floors, corpus freeze, or the independent corpus-aligned Gate C result (FAIL 0.300 vs 0.800 preserved unchanged). Added versioned Decision Set V2 DRAFT and Fact Specs V3 DRAFT; V1/V2 historical datasets remain unchanged. CI automation was added and verified. No Gate A/B/C/D status change, no live E2E claim, no release claim, no merge.
 
-— Vibe (GLM 5.3 via Vibe Work agent), DRAFT for independent review by Ka and adjudication by Xu; Vinh holds final approval.
+— Original draft: Vibe (GLM 5.3 via Vibe Work agent). F04–F06 amendments and Auto E2E traceability: Vi | CODER. DRAFT for independent review by Ka and adjudication/freeze by Xu; Vinh holds final approval.
