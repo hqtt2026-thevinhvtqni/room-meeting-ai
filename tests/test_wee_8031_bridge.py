@@ -98,7 +98,7 @@ def test_timeout_or_network_error_is_blocked():
 
 def test_endpoint_is_configurable_and_response_identity_is_strict():
     fake = FakeTransport(payload=success_payload(work_id="W99"))
-    result = ExecutionHostBridge("http://example.test:9", transport=fake).invoke(grant(work_id="W99"), request_body())
+    result = ExecutionHostBridge("http://example.test:9", transport=fake).invoke(grant(), request_body())
     assert result.status == "BLOCKED"
     assert result.blocker == "execution_host_response_identity_mismatch"
     assert fake.calls[0][0] == "http://example.test:9/execute"
