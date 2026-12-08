@@ -444,3 +444,17 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Artifacts:** offline `16188758426`, SHA-256 `ece9e14919f04c583ae67c39a5d15056af02c773aa4301f8bcded3ceeeba7951`; retrieval `16191035394`, SHA-256 `86e4411c87dd38b4c6d3c291484b86bac7227e30c5e9f7bf3bc5045f737e1648`.
 - **Boundary:** no merge/deploy/gate promotion/release. Gate A/C and live Runtime MCP integration remain blocked.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-012 — Auto E2E run #134 xác minh workflow trigger scope
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:45Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `032c9217619ceb6784e3177dc5ce9c3076907a55`.
+- **Run:** #134 / `48109940930` COMPLETED / SUCCESS.
+  - 5 Python modules compiled; 137 tests PASS.
+  - Gate B V2 DRAFT replay and Fact Specs V3 report-only pipeline completed.
+  - Retrieval benchmark diagnostic PASS; two near-miss leaks remain.
+  - Runtime integration job confirms NOT RUN / BLOCKED; new Runtime MCP identity/endpoint not approved; historical :8020 quarantined/DO NOT USE; :8030 Build/Verification only.
+- **CI improvement:** trigger paths narrowed to source/contract/test/workflow files. Journal, register, evidence and handoff-report-only updates no longer cause redundant CI executions. This does not reduce code/test/contract coverage.
+- **Artifacts:** offline `16188533450`, SHA-256 `1825adce2592aa54bfdab350f807abc4d1b32daff9f84fa913e52bf744ca3ccc`; retrieval `16190726756`, SHA-256 `868eb317e34efd8b3e5bfc6a781ab61df296d300ea84f6fd9ee14d5440f37063`.
+- **Boundary:** no live Runtime MCP/Core call, no historical :8020 contact, no merge/deploy/gate promotion/release.
+- **Signature:** [KÝ: VI | CODER]
