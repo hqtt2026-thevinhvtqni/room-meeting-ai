@@ -36,15 +36,15 @@ Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-the
 
 ## CI evidence
 
-- CI run #15: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182142354
-- Tested commit: `71f30c0e011cda9be2d41789a3de1012e9af2f02`
+- CI run #16: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182196237
+- Tested commit: `f377c6d1b38d3e7f84fc1e18fd86b880cc2b39e8`
 - Result: SUCCESS
 - WP-CO05 tests: 14 passed
 - Existing Work 10 offline regression: success
 - Environment: Ubuntu 26.04.1 / CPython 3.12.16
 - Windows Job Object harness: syntax checked only; Windows execution NOT RUN.
 
-The final W10 handoff document was then updated after the tested source commit; no source code changed after CI run #15. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
+The final W10 handoff document was then updated after the tested source commit; no source code changed after CI run #16. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
 
 ## Gate status — not accepted
 
