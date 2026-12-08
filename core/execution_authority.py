@@ -311,6 +311,7 @@ class ExecutionAuthority:
             "grant_token": token,
             "execution_token_ref": grant_id,
             "work_id": work_id,
+            "identity": identity,
             "policy_revision": policy["policy_revision"],
             "work_name": policy["work_name"],
             "workspace_root": policy["workspace_root"],
