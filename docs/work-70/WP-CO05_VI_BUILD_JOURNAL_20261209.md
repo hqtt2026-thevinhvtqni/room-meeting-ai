@@ -224,3 +224,33 @@ The Worker supervisor prototype and its anonymous-pipe protocol are now implemen
 This prototype uses a fixed inert probe Worker, not the real VS1 Worker. The actual Playwright Node driver and Chromium/helper process tree have not been started or enumerated. No TCP CDP, Playwright monkeypatch, Gate 4, VS1 execution or Execution Gate was introduced. Browser launch remains fail-closed; Gate 2 remains BLOCKED and Gate 3 remains INTEGRATION BLOCKED. Independent Windows Test Expert evidence is still required.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## VI final checkpoint — Worker prototype hardening and manifest (2026-12-09)
+
+### Additional safeguards
+- W10 commit `ca6c3c5ba1f0f6e4916939ae3170081c834ca69b`: corrected Windows environment-block construction to preserve embedded NUL separators in a wchar array.
+- W10 commit `d7dbc267dfad1385095d4e61d74ccbf01c162a2a`: Job Object close now reports CloseHandle failure rather than silently discarding the handle.
+- W10 commit `a1a1e76afeeed31eb6e55afc3657fd97c8b292d3`: supervisor cleanup releases pipe/process handles even if Job close fails, then explicitly reports containment as unverified.
+- W10 commit `7ddd8e7785a731fdd3ed9cc44515b0ccfe8ee305`: static assertions cover the sanitized environment and close-failure path.
+- W10 handoff update `9704d940441dde149e76a455c7956d0c9fed2a0b` records these safeguards; candidate static tests also verify the handoff section.
+
+### Latest CI
+- Run #80 / ID `48187339384` — head `ef946c7a766d08fa7f3445ae91c251d4cbc4a1da`; SUCCESS.
+- Ubuntu 26.04.1 / CPython 3.12.16. 18 WP-CO05 tests passed; Work 10 offline regression, source compile, HTTP boundary, legacy browser fail-closed, dirty-tree manifest guard, clean manifest generation and upload passed.
+- This CI run did **not** execute Windows-only Job Object tests. It proves only Linux syntax/static/contract checks.
+
+### Manifest and current W10 candidate
+- Run #80 artifact ID `16228054740`, ZIP SHA-256 `c61867b580417f6b3a55ba36ff540638d8bee183e3f38ae192d22c3bba3f30c9`.
+- The exact generated 11-artifact manifest was committed as `06_EVIDENCE/WP-CO05_SHA256_MANIFEST.json`, W10 commit `fbd6385a1abb02b091b47aeaaf19597b380d1636`.
+- Manifest source snapshot: clean candidate commit `ef946c7a766d08fa7f3445ae91c251d4cbc4a1da`; it includes the fixed Worker supervisor and probe Worker, and intentionally excludes the manifest file itself.
+- Latest W10 candidate HEAD after the manifest commit: `fbd6385a1abb02b091b47aeaaf19597b380d1636`.
+
+### Acceptance boundary
+The test-only Worker supervisor and bounded anonymous-pipe bridge are implemented in candidate code. Actual Windows execution is still NOT RUN. Therefore no claim is made that the approved Windows host permits nested Job assignment, that Worker/child membership works in practice, or that closing the Job kills the real process tree. The actual Playwright Node driver and Chromium/helper tree remain unintegrated and untested.
+
+Gate 2 remains BLOCKED; Gate 3 remains INTEGRATION BLOCKED; independent Windows Test Expert remains NOT RUN. Browser launch stays fail-closed. Gate 4, VS1 execution, W14 dispatch and Execution Gate remain unauthorized/closed. No merge, deploy, PC modification, service change, TCP CDP or Playwright monkeypatch was performed.
+
+[KÝ: VI | CODER]
