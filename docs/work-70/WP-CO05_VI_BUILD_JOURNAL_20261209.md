@@ -379,3 +379,25 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 - Gate 4 / VS1 NOT AUTHORIZED; Execution Gate CLOSED. No merge, deploy, production dispatch, or PC changes.
 
 [KÝ: VI | CODER]
+---
+
+## VI — production Worker integration source trace and safety boundary (2026-12-09)
+
+- Rechecked the W10 candidate branch after the hosted Windows Supervisor-crash test.
+- Confirmed the legacy `agent_runtime.py` is a generic multi-action engine and `browser_adapter.py` launches Playwright directly, outside the candidate Job Object Supervisor. These modules must not be connected to the fixed VS1 operation or used as a fallback.
+- Confirmed `agent_api.py` remains health-only and `wp_co05/browser.py` still rejects browser launch.
+- Confirmed `contract.py` validates structure/digest/expiry only; it does not authenticate a Core grant, prove W14 lease binding or establish replay protection. Authenticated Gate 4 ingress remains absent and fail-closed.
+- Added W10 design record `docs/WP-CO05_PRODUCTION_WORKER_INTEGRATION_BOUNDARY_20261209.md` with the fixed Worker architecture, trust boundaries, lifecycle, failure semantics and 12 mandatory production acceptance tests.
+- Updated SHA-256 manifest generator to include Xu's architecture decision and the new production integration boundary. Added static regression guard to preserve health-only API and fail-closed browser launch.
+- Updated W10 handoff with this source trace and Run #110 result.
+
+### Verification mapping
+- Run #110 / workflow ID `48190767792` tested prior handoff checkpoint SHA `27718b143e7145942769c2d12279f9625f6d8fd1`: overall SUCCESS; Linux candidate-static PASS; Windows suite 5/5 PASS.
+- Run #110 does not include the new design/static-guard commits. A new CI run must validate those changes. Manifest refresh must use the new clean candidate snapshot.
+
+### Boundary
+- This is design and source-trace work only. Production Worker is NOT IMPLEMENTED.
+- No VS1 execution, Gate 4, W14 dispatch, API execution route, direct Playwright fallback, merge, deploy, PC/service/config change.
+- Gate 2 BLOCKED; Gate 3 hosted-runner containment proven but production wiring and target-host validation blocked; Execution Gate CLOSED.
+
+[KÝ: VI | CODER]
