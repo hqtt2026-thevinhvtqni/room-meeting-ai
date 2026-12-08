@@ -1,9 +1,9 @@
 """Work 103 — Evidence-support decision stage (v1, Gate B prototype).
 
 Deterministic five-state support assessment consumed AFTER lexical
-retrieval. Implements the Evidence-Support Stage Contract V3
-(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md) with the
-F01/F02/F03 corrections drafted in the Contract V4 DRAFT
+retrieval. Implements the Evidence-Support Stage Contract V3 baseline with the
+F01/F02/F03 corrections and F06 value-pattern validation drafted in
+Contract V4 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md).
 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md):
     F01 — absence evidence is source-bound (declared non-empty
           source_scope on every absence pattern; a span from any other
@@ -13,6 +13,8 @@ F01/F02/F03 corrections drafted in the Contract V4 DRAFT
           source-local absence stays admissible with scope_limited=false.
     F03 — support patterns may declare source_scope; when declared, a
           support candidate from any other source is inadmissible.
+    F06 — value patterns require a non-empty value_scope and capture group 1;
+          whole-regex fallback is prohibited.
 
 Decisions (locked enum):
     SUPPORTED, EXPLICITLY_UNSPECIFIED, CONTRADICTED,
@@ -218,15 +220,20 @@ def assess_support(query: str, candidates: list, fact: dict,
     values_by_scope: dict = {}
     for pattern in fact.get("value_patterns") or []:
         compiled = compile_pattern(pattern)
-        value_scope = pattern.get("value_scope", "default")
+        if compiled.groups < 1:
+            raise ValueError("value pattern.regex must define capture group 1")
+        value_scope = pattern.get("value_scope")
+        if not (isinstance(value_scope, str) and value_scope.strip()):
+            raise ValueError("value pattern.value_scope must be a non-empty string")
         bucket = values_by_scope.setdefault(value_scope, set())
         for candidate in usable:
             if value_scope != "default" and candidate.get("scope", "default") != value_scope:
                 continue
             match = compiled.search(candidate["text"])
             if match:
-                raw = match.group(1) if match.groups() else match.group(0)
-                bucket.add(raw.strip().casefold())
+                raw = match.group(1)
+                if isinstance(raw, str) and raw.strip():
+                    bucket.add(raw.strip().casefold())
     for value_scope, values in values_by_scope.items():
         if len(values) >= 2:
             return SupportDecision("CONFLICTING_EVIDENCE", "CONFLICTING_VALUES", (), False, dropped)
@@ -311,6 +318,14 @@ def validate_decision_set(data: Any) -> None:
                              (isinstance(declared, str) and declared.strip()),
                              f"row {row['row_id']}: support pattern.source_scope must be "
                              f"a non-empty string when declared")
+            if group == "value_patterns":
+                for pattern in patterns:
+                    compiled = compile_pattern(pattern)
+                    _require(compiled.groups >= 1,
+                             f"row {row['row_id']}: value pattern.regex must define capture group 1")
+                    value_scope = pattern.get("value_scope")
+                    _require(isinstance(value_scope, str) and value_scope.strip(),
+                             f"row {row['row_id']}: value pattern.value_scope must be a non-empty string")
 
         _require(isinstance(row["candidates"], list),
                  f"row {row['row_id']}: candidates must be a list")
