@@ -30,7 +30,7 @@ from rag_evidence_support import DECISIONS  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FIXTURE = REPO_ROOT / "05_TEST" / "EVAL_SET_CORPUS_V4_V3.json"
-DEFAULT_SPECS = REPO_ROOT / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V1.json"
+DEFAULT_SPECS = REPO_ROOT / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json"
 
 
 def _load(path: Path) -> dict:
@@ -71,11 +71,29 @@ def _mini_fixture() -> dict:
 
 
 def _mini_specs(qx2_patterns=None) -> dict:
-    fact = {"fact_id": "test.admin_password.storage", "query_scope": "corpus"}
+    author = "test-builder"
+    pending = {
+        "author": author,
+        "independent_reviewer": None,
+        "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+    }
+    qx2_fact = {
+        "fact_id": "test.admin_password.storage",
+        "query_scope": "corpus",
+        "query_proposition": "Administrator passwords are stored or returned",
+        "query_polarity": "POSITIVE",
+    }
     if qx2_patterns is not None:
-        fact["support_patterns"] = qx2_patterns
+        qx2_fact["support_patterns"] = [
+            {**pattern, "polarity": "POSITIVE"} for pattern in qx2_patterns
+        ]
     return {
-        "dataset_id": "test.mini-specs.v1",
+        "dataset_id": "test.mini-specs.v2",
+        "adjudication_record": {
+            "author": author,
+            "independent_reviewer": None,
+            "status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        },
         "rows": [
             {
                 "query_id": "QX1",
@@ -83,19 +101,28 @@ def _mini_specs(qx2_patterns=None) -> dict:
                 "fact": {
                     "fact_id": "test.core.port",
                     "query_scope": "doc-a.md",
-                    "support_patterns": [{"regex": "chạy trên port 8000"}],
+                    "query_proposition": "Core service runs on a specified port",
+                    "query_polarity": "POSITIVE",
+                    "support_patterns": [
+                        {"regex": "chạy trên port 8000", "polarity": "POSITIVE"}
+                    ],
                 },
                 "rationale": "answerable control",
+                "adjudication": {
+                    **pending, "initial_label": "SUPPORTED", "resolution": None
+                },
             },
             {
                 "query_id": "QX2",
                 "ideal_decision": "INSUFFICIENT_EVIDENCE",
-                "fact": fact,
+                "fact": qx2_fact,
                 "rationale": "no-answer fail-closed row",
+                "adjudication": {
+                    **pending, "initial_label": "INSUFFICIENT_EVIDENCE", "resolution": None
+                },
             },
         ],
     }
-
 
 class ValidationTests(unittest.TestCase):
     def test_default_specs_validate_against_default_fixture(self):
@@ -272,7 +299,7 @@ class CitationAlignmentTests(unittest.TestCase):
             "fact": {
                 "fact_id": "test.core.port9000",
                 "query_scope": "doc-c.md",
-                "support_patterns": [{"regex": "chạy trên port 9000"}],
+                "support_patterns": [{"regex": "chạy trên port 9000", "polarity": "POSITIVE"}],
             },
             "rationale": "relaxed probe row",
         })
