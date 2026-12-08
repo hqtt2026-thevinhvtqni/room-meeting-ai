@@ -492,6 +492,8 @@ class ContractV4CorrectionTests(unittest.TestCase):
         fact = {
             "fact_id": "change_process",
             "query_scope": "corpus",
+            "query_proposition": "Sales schedule-change process is specified",
+            "query_polarity": "POSITIVE",
             "absence_patterns": [{
                 "regex": "kh\u00f4ng quy \u0111\u1ecbnh chi ti\u1ebft v\u1ec1 quy tr\u00ecnh x\u1eed l\u00fd khi kh\u00e1ch h\u00e0ng y\u00eau c\u1ea7u thay \u0111\u1ed5i l\u1ecbch giao h\u00e0ng",
                 "source_scope": "00_CORPUS/sales.md",
@@ -532,8 +534,11 @@ class ContractV4CorrectionTests(unittest.TestCase):
         fact = {
             "fact_id": "top_k_default",
             "query_scope": "00_CORPUS/architecture.md",
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
             "support_patterns": [{
                 "regex": "top_k=5",
+                "polarity": "POSITIVE",
                 "source_scope": "00_CORPUS/architecture.md",
             }],
         }
@@ -575,6 +580,85 @@ class ContractV4CorrectionTests(unittest.TestCase):
         validate_decision_set(copy.deepcopy(self.good))
         summary = run_decision_set(self.good)
         self.assertTrue(summary["passed"])
+
+
+class PolarityAndAdjudicationTests(unittest.TestCase):
+    def setUp(self):
+        self.data = copy.deepcopy(load_decision_set())
+
+    def test_f04_negative_query_is_supported_by_negative_source_pattern(self):
+        fact = {
+            "fact_id": "storage_access",
+            "query_scope": "corpus",
+            "query_proposition": "MCP can access storage directly",
+            "query_polarity": "NEGATED",
+            "negation_patterns": [{
+                "regex": "MCP does not access storage directly",
+                "polarity": "NEGATED",
+            }],
+        }
+        candidate = {
+            "source_id": "architecture.md", "chunk_id": "architecture.md#1",
+            "start_line": 1, "end_line": 1,
+            "text": "MCP does not access storage directly.",
+        }
+        result = assess_support("MCP must not access storage directly?", [candidate], fact)
+        self.assertEqual(result.decision, "SUPPORTED")
+        self.assertEqual(result.reason_code, "SUPPORTED_BY_SOURCE")
+
+    def test_f04_negative_query_is_contradicted_by_positive_source_pattern(self):
+        fact = {
+            "fact_id": "storage_access",
+            "query_scope": "corpus",
+            "query_proposition": "MCP can access storage directly",
+            "query_polarity": "NEGATED",
+            "support_patterns": [{
+                "regex": "MCP accesses storage directly",
+                "polarity": "POSITIVE",
+            }],
+        }
+        candidate = {
+            "source_id": "architecture.md", "chunk_id": "architecture.md#1",
+            "start_line": 1, "end_line": 1,
+            "text": "MCP accesses storage directly.",
+        }
+        result = assess_support("MCP must not access storage directly?", [candidate], fact)
+        self.assertEqual(result.decision, "CONTRADICTED")
+        self.assertEqual(result.reason_code, "NEGATED_BY_SOURCE")
+
+    def test_f04_decision_set_rejects_pattern_polarity_mismatch(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T7")
+        row["fact"]["negation_patterns"][0]["polarity"] = "POSITIVE"
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("negation pattern.polarity", str(ctx.exception))
+
+    def test_f04_decision_set_requires_explicit_query_proposition_and_polarity(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["fact"]["query_polarity"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("query_polarity", str(ctx.exception))
+
+    def test_f05_rejects_self_review(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        row["adjudication"]["independent_reviewer"] = row["adjudication"]["author"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("distinct from author", str(ctx.exception))
+
+    def test_f05_requires_row_initial_label_and_resolution_fields(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["adjudication"]["resolution"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("resolution key is required", str(ctx.exception))
+
+    def test_f05_rejects_invalid_top_level_adjudication_status(self):
+        self.data["adjudication_record"]["status"] = "PASS"
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("status is missing or invalid", str(ctx.exception))
 
 
 class ValuePatternContractTests(unittest.TestCase):
