@@ -347,3 +347,17 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Status:** V3 DRAFT only; no fixture/label V5/threshold/retrieval code changed; Gate C remains BLOCKED; no Gate or release promotion.
 - **Next:** Auto E2E on the new commit; Ka independent verification; Xu confirm F04–F06 mapping and freeze/attestation; DEBT-ES-08 resolution before Gate C.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-005 — Auto E2E xác minh Fact Specs V3 DRAFT
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 15:51Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact commit:** `4fc734c592e3cbf1fc8a4ac9f2b4fcebf78bb2f2`.
+- **Evidence:** GitHub Actions run #21 / ID `48098586153` COMPLETED / SUCCESS.
+  - Compile: 5 Python modules PASS.
+  - Unit/regression: 113 tests PASS, including six `test_fact_specs_v3_draft.py` tests.
+  - Fact Specs V3 DRAFT validates against frozen fixture; Q009/Q015/Q020/Q023 dispositions and Q037 pending-source-alignment checks pass.
+  - Gate B decision-set replay and report-only corpus pipeline completed; offline evidence artifact ID `16183209940`, digest `b9b3f189bb41a2e8ff83552915fac0213ea1fffe07ec78f639b59d14c4b39755`.
+  - Retrieval-quality job is diagnostic/report-only; no retrieval gate PASS inferred.
+- **Status:** Auto E2E offline pipeline PASS on exact commit. Product acceptance remains BLOCKED: independent retrieval quality gate FAIL 0.300/0.800; Gate A freeze/adjudication pending; Gate C/DEBT-ES-08 pending; live MCP :8020 → Core :8000 NOT RUN; PR #89 Draft/unmerged.
+- **Next:** Ka independent review DOC-064 + DOC-066/V3; Xu confirms F04–F06 mapping and corpus freeze; live integration only after approved Core-owned endpoint and authority.
+- **Signature:** [KÝ: VI | CODER]
