@@ -11,7 +11,7 @@ The digest is SHA-256 over a sorted manifest. For each regular file, in UTF-8 re
 5. Exact file bytes
 6. NUL byte
 
-The walk excludes only these directory names: `.git`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`. It rejects symlinks, Windows reparse points, non-regular files, unreadable directories, files over 256 MiB, and detected changes during hashing.
+The walk excludes only these directory names: `.git`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`. It rejects symlinks, Windows reparse points, non-regular files, unreadable directories, files over 256 MiB, Windows reserved device names, trailing-dot/space aliases, case-fold collisions and Unicode-normalization collisions. It compares the opened file identity with the pre-open and post-read path identity, and rechecks directory identities/timestamps after hashing to detect observed additions, deletions or renames during the snapshot.
 
 Example from the repository root:
 
