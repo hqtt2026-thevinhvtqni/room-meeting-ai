@@ -323,3 +323,26 @@ The Worker-rooted inheritance hypothesis is now proven for the test-only Worker 
 The hosted Windows evidence now repeatedly demonstrates the test-only Worker → Node → Chromium headless containment chain, descendant membership, no TCP listener owned by Job members, and kill-on-Job-close. It does not authorize production VS1 execution or merge/deploy. Target-host validation, production Worker wiring, supervisor-crash-specific testing and independent Windows Test Expert sign-off remain outstanding.
 
 [KÝ: VI | CODER]
+
+---
+
+## VI checkpoint — abrupt Supervisor-exit containment probe prepared (2026-12-09)
+
+- W10 candidate added Windows-only test `test_supervisor_crash_closes_job_and_kills_playwright_tree`.
+- The test starts a disposable Supervisor subprocess, asks its fixed Worker to launch the existing about:blank Playwright diagnostic, records the exact Job PID set, and verifies the Supervisor itself is outside that Job.
+- The parent retains synchronization handles for Worker, Node, Chromium and all other active Job members, then forcibly terminates the Supervisor process. The test requires every captured Job member to exit after the OS closes the Supervisor's non-inherited Job handle.
+- Failure cleanup also terminates the disposable Supervisor, so an assertion failure does not intentionally leave a test-created process tree behind.
+- Linux static guard added for the crash-probe's core assertions.
+
+### Exact W10 candidate commits
+- Crash-probe implementation: `c5f68d2ba58687736e93a7355917463f89959fe0`.
+- Static guard: `607ca19beebbea684693b3207ef0f5b0f4780d3d`.
+- Handoff scope record: `9b5f9996115ea70376c70188d668c265d24e5acb`.
+
+### Verification state
+- IMPLEMENTED IN CANDIDATE; Windows runtime result NOT YET VERIFIED.
+- The test is opt-in under the existing isolated Playwright probe environment flag. It must be run by the Windows Actions job against the exact candidate head before any PASS claim.
+- This test does not run VS1, connect to production, enable browser execution, or change Gate 4 / Execution Gate authorization.
+- Gate 2 remains BLOCKED; Gate 3 remains hosted-runner containment proven with target-host and production integration blocked.
+
+[KÝ: VI | CODER]
