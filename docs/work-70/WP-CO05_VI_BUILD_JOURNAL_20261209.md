@@ -305,3 +305,21 @@ No Windows-only test was executed by Run #82. The Worker supervisor prototype re
 The Worker-rooted inheritance hypothesis is now proven for the test-only Worker → Playwright Node → Chromium headless process tree on a GitHub-hosted Windows runner. This is not yet target-host validation or production VS1 integration. Gate 2 remains BLOCKED; Gate 3 is HOSTED WINDOWS CONTAINMENT PROVEN, while target-host validation and production wiring remain blocked. Independent Windows Test Expert sign-off remains NOT RUN. No VS1 execution, Gate 4, production browser path, merge or deploy was authorized.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## VI checkpoint — repeat Windows PASS and final manifest after handoff sync (2026-12-09)
+
+- W10 CI Run #101 / ID `48189010919` — head `8292196401e43548e3e3a4a827b41ca7d4d5d433`; overall SUCCESS.
+- Linux candidate-static: PASS.
+- Windows Job Object / Playwright integration tests: 4/4 PASS again after the handoff evidence was added.
+- This repeat run confirms the committed handoff and static assertions did not change the passing containment behavior.
+- Run #101 manifest artifact ID `16231490393`, ZIP SHA-256 `fe8cbeb031db7649b36ea6d4171c76f55207e0aa1eae0b4ba080509c6bbd6067`.
+- Exact 11-artifact manifest committed to W10 as `06_EVIDENCE/WP-CO05_SHA256_MANIFEST.json`, commit `ede5c1d7698518ebff602fc55613a7f1d7323fa1`; source snapshot is clean commit `8292196401e43548e3e3a4a827b41ca7d4d5d433`.
+- Latest W10 candidate HEAD: `ede5c1d7698518ebff602fc55613a7f1d7323fa1`.
+- W70 Build Journal latest append-only commit: this entry; branch `work/wp-co05-r04-build-20261208`.
+
+The hosted Windows evidence now repeatedly demonstrates the test-only Worker → Node → Chromium headless containment chain, descendant membership, no TCP listener owned by Job members, and kill-on-Job-close. It does not authorize production VS1 execution or merge/deploy. Target-host validation, production Worker wiring, supervisor-crash-specific testing and independent Windows Test Expert sign-off remain outstanding.
+
+[KÝ: VI | CODER]
