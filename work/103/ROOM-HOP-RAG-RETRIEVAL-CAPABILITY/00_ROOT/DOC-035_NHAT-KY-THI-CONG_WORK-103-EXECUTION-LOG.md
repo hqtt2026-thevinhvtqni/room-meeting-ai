@@ -458,3 +458,10 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Artifacts:** offline `16188533450`, SHA-256 `1825adce2592aa54bfdab350f807abc4d1b32daff9f84fa913e52bf744ca3ccc`; retrieval `16190726756`, SHA-256 `868eb317e34efd8b3e5bfc6a781ab61df296d300ea84f6fd9ee14d5440f37063`.
 - **Boundary:** no live Runtime MCP/Core call, no historical :8020 contact, no merge/deploy/gate promotion/release.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-013 — Cập nhật Manifest canonical theo trạng thái Auto E2E và Runtime MCP boundary
+- **Time:** 2026-12-08 (UTC+07).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Action:** Updated DOC-001 to v1.1 on the dedicated Work 103 branch: recorded Vinh's build delegation, active feature branch/PR #89, F01–F06 implementation, versioned datasets, Auto E2E run #134 (137 tests), separate retrieval benchmark PASS vs corpus-aligned Gate C FAIL, and Work 28's historical :8020 quarantine / clean Runtime MCP requirement.
+- **Status:** Manifest now explicitly says Work 103 remains ACTIVE / IN DEVELOPMENT / NOT RELEASE READY; live integration BLOCKED; no merge/deploy/gate promotion/release.
+- **Signature:** [KÝ: VI | CODER]
