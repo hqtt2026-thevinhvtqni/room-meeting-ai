@@ -35,6 +35,7 @@ jobs:
           tests/test_execution_host_aggregate.py
           tests/test_w14_dispatch_ledger.py
           tests/test_w14_source_digest.py
+          tests/test_w14_server_ledger.py
 
   core-authority:
     runs-on: ubuntu-latest
