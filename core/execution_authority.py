@@ -321,7 +321,6 @@ class ExecutionAuthority:
             "purpose": purpose,
             "max_timeout_seconds": max_timeout_seconds,
             "expires_at": _iso(expires),
-            "authorized": True,
         }
 
     def _grant_events(self, grant_id: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
