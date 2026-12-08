@@ -34,7 +34,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: false
       - name: Compile Work 103 Python modules
         shell: bash
         run: |
@@ -82,7 +81,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: false
       - name: Evaluate frozen retrieval benchmark without changing thresholds or labels
         working-directory: ${{ env.W103_ROOT }}/04_CODE
         shell: bash
