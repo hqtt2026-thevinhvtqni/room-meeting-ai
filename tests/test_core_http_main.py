@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 
+EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
+
 from fastapi.testclient import TestClient
 
 
@@ -49,7 +51,7 @@ def test_core_http_entrypoint_mounts_configured_core_grant_authority(tmp_path, m
                 "workspace_root": str(root),
                 "execution_workspace": str(workspace),
                 "evidence_root": str(evidence),
-                "source_sha256": "a" * 64,
+                "source_sha256": EMPTY_WORKSPACE_SHA256,
                 "allowed_purposes": ["room_hop_execute"],
             }
         }),
