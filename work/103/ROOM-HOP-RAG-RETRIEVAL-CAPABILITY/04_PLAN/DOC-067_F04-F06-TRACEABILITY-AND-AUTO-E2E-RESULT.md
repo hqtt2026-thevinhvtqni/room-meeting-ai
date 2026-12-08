@@ -122,3 +122,15 @@ This run verifies the F05 hardening added after run #88. It does not change the 
 - The guard remains opt-in, report-only and pending Ka review/Qw reproduction/Xu approval. It is not enabled in the default runtime or baseline path.
 - DOC-068 records exact near-miss source evidence, Q040 source/label gap, Q037/Q045 DEBT-ES-08 and required adjudication decisions.
 - Offline artifact ID `16188569829`, digest `a19bb6b21c3b2005cc3e08a28c0e3314750e49766d040a674a871584e894d91f`; retrieval artifact ID `16190902551`, digest `d4d479ef061fd1d4087bfedecbbab68e98d5523e83a92de3c8347a19bc901117`.
+
+
+## 10. Contract V4 evidence refresh — Auto E2E run #150
+
+- Exact tested commit: `4729667e481d89e200863c2d8b21efbcc4d705ff`.
+- Run #150 / `48111572574`: COMPLETED / SUCCESS; 6 Python modules compiled; 147 tests PASS.
+- Contract V4 F01–F06 implementation and the optional query-constraint guard experiment remain validated.
+- Baseline benchmark at min_score 0.35: hit@5 1.000; precision@5 0.8167; recall@5 0.980; MRR 1.000; no-answer accuracy 0.8667; answered rate 1.000; latency 0.031 ms; 2 near-miss leaks.
+- Opt-in guard: hit@5 1.000; precision@5 0.8267; recall@5 0.980; MRR 1.000; no-answer accuracy 1.000; answered rate 1.000; latency 0.037 ms; 0 near-miss leaks; 3 constraint rejections.
+- Guard remains optional/report-only pending Ka review, Qw reproduction and Xu approval.
+- Offline artifact ID `16192010111`, SHA-256 `0a4a3571bbfb68dde3839531ca2f7a7251c14c16424f86ab4c8b4f6e3954683f`.
+- Retrieval artifact ID `16190407126`, SHA-256 `fcf95d82c57823b0b9a008f61d145c1787e91b750b2e710901ced60ab59365ce`.
