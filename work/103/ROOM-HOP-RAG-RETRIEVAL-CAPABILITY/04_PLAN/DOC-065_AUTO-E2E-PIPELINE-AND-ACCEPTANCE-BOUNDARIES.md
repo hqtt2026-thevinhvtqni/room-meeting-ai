@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E run #119 PASS on exact code commit `4c28dd3` (137 tests); live Runtime MCP integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E run #126 PASS on exact PR head `f9f47b4` (137 tests); live Runtime MCP integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -110,3 +110,13 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Corpus diagnostic: 49/50 MATCH, no-answer leaks 0, false abstentions 0, Q040 contradiction missed, Q037/Q045 citation misalignment.
 - Retrieval benchmark: PASS at min_score 0.35, with two near-miss leaks; this is separate from independent Gate C FAIL 0.300/0.800.
 - Artifacts and hashes are recorded in DOC-067 / DOC-057.
+
+
+## 11. Current PR-head verification — run #126
+
+- Exact branch head: `f9f47b4fedb45a04d3989441579163d3b58b0456`; workflow run #126 / `48109466289` COMPLETED SUCCESS.
+- 5 modules compiled; 137 tests PASS; Gate B V2 DRAFT runner and Fact Specs V3 report-only pipeline completed.
+- Runtime integration job says NOT RUN / BLOCKED; historical :8020 quarantined/DO NOT USE; :8030 Build/Verification only.
+- Corpus result remains 49/50 MATCH, Q040 contradiction missed, Q037/Q045 citation alignment pending.
+- Frozen retrieval benchmark PASS at min_score 0.35; two near-miss leaks remain.
+- Exact artifacts and digests recorded in DOC-067 and DOC-057.
