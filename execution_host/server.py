@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .host import ExecutionHost
 from .identity import RuntimeIdentity
 from .models import WorkContext, ExecutionRequest
+from .core_grant import CoreGrantDenied, CoreGrantUnavailable, verify_core_grant
 
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -85,19 +86,57 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(413, {"status": "BLOCKED", "reason": "request_body_size_rejected"})
                 return
             body = json.loads(self.rfile.read(length))
-            if not isinstance(body, dict) or not isinstance(body.get("work_context"), dict):
+            if not isinstance(body, dict):
                 self._send(400, {"status": "BLOCKED", "reason": "invalid_request"})
                 return
-            # Authorization is established by the authenticated service boundary,
-            # never by a caller-controlled JSON boolean.
-            context_payload = dict(body["work_context"])
-            context_payload["authorized"] = True
+
+            # WorkContext is constructed only from Core's online grant response.
+            # Caller-supplied authorized/workspace/path fields are never accepted.
+            try:
+                grant = verify_core_grant(
+                    body.get("work_id"),
+                    body.get("grant_id"),
+                    body.get("grant_token"),
+                )
+            except CoreGrantDenied:
+                self._send(403, {"status": "BLOCKED", "reason": "core_grant_denied"})
+                return
+            except CoreGrantUnavailable:
+                self._send(503, {"status": "BLOCKED", "reason": "core_authority_unavailable"})
+                return
+
+            execution_id = body.get("execution_id")
+            if execution_id is not None and (
+                not isinstance(execution_id, str)
+                or not execution_id
+                or len(execution_id) > 128
+            ):
+                self._send(400, {"status": "BLOCKED", "reason": "invalid_execution_id"})
+                return
+
+            context_payload = {
+                "work_id": grant["work_id"],
+                "work_name": grant["work_name"],
+                "workspace_root": grant["workspace_root"],
+                "execution_workspace": grant["execution_workspace"],
+                "evidence_root": grant["evidence_root"],
+                "authorized": True,
+                "grant_id": grant["grant_id"],
+                "policy_revision": grant["policy_revision"],
+                "source_sha256": grant["source_sha256"],
+                "purpose": grant["purpose"],
+                "execution_id": execution_id,
+            }
             ctx = WorkContext(**context_payload)
+
             request_payload = body.get("execution_request", {})
             if not isinstance(request_payload, dict):
                 self._send(400, {"status": "BLOCKED", "reason": "invalid_execution_request"})
                 return
             req = ExecutionRequest(**request_payload)
+            if req.timeout_seconds > grant["max_timeout_seconds"]:
+                self._send(403, {"status": "BLOCKED", "reason": "grant_timeout_exceeded"})
+                return
             result = self.host.execute_work(ctx, req).as_dict()
             self._send(200, result)
         except (ValueError, TypeError, KeyError, json.JSONDecodeError):
