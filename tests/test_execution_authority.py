@@ -6,13 +6,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
-
 from core.execution_authority import (
     AppendOnlyExecutionStore,
     ExecutionAuthority,
     ExecutionAuthorityStoreError,
 )
+
+EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
 
 
 def make_authority(tmp_path, *, grant_seconds=120):
