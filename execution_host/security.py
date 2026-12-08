@@ -13,7 +13,7 @@ class HostError(ValueError):
 
 _SECRET = re.compile(
     r"(?i)(token|secret|password|api[_-]?key|authorization)"
-    r"\\s*[=:]\\s*[^\\s,;]+"
+    r"\s*[=:]\s*[^\s,;]+"
 )
 
 _ALLOWED = {
@@ -103,7 +103,7 @@ def validate_command(command: Iterable[str]) -> list[str]:
     args = list(command)
     if not args:
         raise HostError("invalid_command_arguments")
-    if any(not isinstance(x, str) or not x or "\\x00" in x for x in args):
+    if any(not isinstance(x, str) or not x or "\x00" in x for x in args):
         raise HostError("invalid_command_arguments")
 
     executable = Path(args[0]).stem.lower()
