@@ -27,9 +27,11 @@ jobs:
           cache: pip
       - name: Install focused test dependencies
         run: python -m pip install --upgrade pytest fastapi pydantic
-      - name: Run W14 authority, bridge, ledger and source-digest tests
+      - name: Run Core authority and W14 authority, bridge, ledger and source-digest tests
         run: >-
           python -m pytest -q
+          tests/test_execution_authority.py
+          tests/test_core_http_main.py
           tests/test_w14_core_grant.py
           tests/test_wee_8031_bridge.py
           tests/test_execution_host_aggregate.py
