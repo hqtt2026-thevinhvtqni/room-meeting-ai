@@ -1,4 +1,4 @@
-name: WP-CO-05 W14 focused tests
+name: WP-CO-05 Core and W14 focused tests
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout candidate branch
+      - name: Checkout W14 candidate branch
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -27,13 +27,32 @@ jobs:
           cache: pip
       - name: Install focused test dependencies
         run: python -m pip install --upgrade pytest fastapi pydantic
-      - name: Run Core authority and W14 authority, bridge, ledger and source-digest tests
+      - name: Run W14 authority, bridge, ledger and source-digest tests
         run: >-
           python -m pytest -q
-          tests/test_execution_authority.py
-          tests/test_core_http_main.py
           tests/test_w14_core_grant.py
           tests/test_wee_8031_bridge.py
           tests/test_execution_host_aggregate.py
           tests/test_w14_dispatch_ledger.py
           tests/test_w14_source_digest.py
+
+  core-authority:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Core candidate branch
+        uses: actions/checkout@v4
+        with:
+          repository: hqtt2026-thevinhvtqni/room-meeting-ai
+          ref: work/wp-co05-core-authority-main-integration-20261208
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install focused test dependencies
+        run: python -m pip install --upgrade pytest fastapi pydantic
+      - name: Run Core authority lifecycle and HTTP route tests
+        run: >-
+          python -m pytest -q
+          tests/test_execution_authority.py
+          tests/test_core_http_main.py
