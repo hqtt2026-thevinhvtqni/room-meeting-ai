@@ -72,9 +72,23 @@ If Xu/Ka confirm a different mapping, a V4 amendment will record it; no gate sta
 
 ## 6. Implementation and test evidence (build-level, not approval)
 
-- `04_CODE/rag_evidence_support.py` implements rules 1–3 of §1, §2 and §3 of this draft (F01 binding, F02 flag semantics, F03 optional support `source_scope`).
-- `05_TEST/test_rag_evidence_support.py` adds 12 negative/binding tests: F01 mismatched source, bound source, wildcard, missing `source_scope` (runtime + validator), F02 covered absence with flag disabled, T4b fail-closed retained, F03 mismatched/bound/unbound support, declared-type validator rejection, committed-set regression.
+- `04_CODE/rag_evidence_support.py` implements F01/F02/F03 and the F06 value-pattern validation described in §6A of this draft.
+- `05_TEST/test_rag_evidence_support.py` adds 12 F01–F03 negative/binding tests plus four F06 value-pattern tests: F01 mismatched source, bound source, wildcard, missing `source_scope` (runtime + validator), F02 covered absence with flag disabled, T4b fail-closed retained, F03 mismatched/bound/unbound support, declared-type validator rejection, committed-set regression.
 - Local run at draft time: 46/46 Gate B tests PASS; `rag_retrieval`/`rag_eval`/corpus-eval suites PASS; Gate B decision-set verdict PASS; corpus diagnostic exit 0. CI run evidence to be attached by Qw (independent tester); Vibe does not self-certify quality.
+
+
+## 6A. F06 — Value-pattern extraction must be explicit and typed (normative DRAFT)
+
+Finding basis: the independent repair task pack records that the prior implementation falls back to the entire regex match when a value pattern has no capture group, and does not fully validate `value_scope`. Whole-match fallback can turn labels or surrounding prose into values and produce false conflicts.
+
+V4 draft correction:
+1. Every `value_patterns` entry MUST define capture group 1. A pattern without at least one capturing group is invalid at dataset-validation time and raises a fail-closed validation error at runtime.
+2. Every `value_patterns` entry MUST define a non-empty string `value_scope`; implicit `default`, null, blank, numeric, or other untyped values are invalid.
+3. Value extraction MUST use capture group 1 only. The engine MUST NOT fall back to `match.group(0)`.
+4. If capture group 1 does not participate or contains only whitespace in a particular match, that match contributes no extracted value; it is never replaced with the full match.
+5. Regression tests cover missing capture group, missing/blank/non-string `value_scope`, and runtime rejection of whole-match fallback.
+
+This section is a DRAFT correction for independent review. It does not approve Contract V4 or any gate.
 
 ## 7. Unchanged (non-goals)
 
