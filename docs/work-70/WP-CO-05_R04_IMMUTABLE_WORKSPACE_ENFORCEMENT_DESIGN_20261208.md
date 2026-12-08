@@ -106,3 +106,18 @@ A first code contract has been added:
 - `tests/test_w14_workspace_lease_contract.py` covers fail-closed default behavior, digest mismatch, missing attestation, and output/input separation.
 
 **Explicit limitation:** this is a contract/scaffold only. No Windows broker, ACL/restricted-token implementation, snapshot materializer, handle lease, Job Object integration, or process-launch integration has been implemented. The receipt shape is not itself cryptographic proof; the attestation issuer and verification mechanism remain to be designed and reviewed. R-04 remains BLOCKED / NOT PASS.
+
+
+## 10. Dispatch hard gate added — 2026-12-08
+
+A fail-closed gate now runs in W14 `/execute` after Core grant and source-digest preflight but **before** the durable dispatch ledger claim:
+
+- `require_workspace_lease_integration()` raises `immutable_workspace_lease_not_integrated`.
+- W14 maps this to HTTP 503 / BLOCKED with reason `immutable_workspace_lease_not_integrated`.
+- No dispatch slot is claimed and no child process is launched while the real Windows broker and process-lifetime lease integration are absent.
+- There is no environment-variable or caller-controlled override.
+- A focused unit test asserts that the gate blocks.
+
+This intentionally makes the candidate W14 execution endpoint unavailable until R-04 is implemented. It closes the unsafe path rather than leaving digest-only execution enabled. It does **not** implement the broker or prove Windows enforcement. The source-level gate must still be tested through the HTTP handler and CI.
+
+Current status: R-04 remains BLOCKED / NOT PASS; Windows broker, W10 Job Object lifetime coupling, and Windows 10 build 19045 race tests remain outstanding.
