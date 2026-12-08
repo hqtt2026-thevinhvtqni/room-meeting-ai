@@ -414,3 +414,19 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Integrity correction:** while creating DOC-067, Vi omitted the optional `branch` argument once, so the GitHub Contents API created the file on default `main` (commit `158afca3419131203167ba25dfbc71529a4a5f08`). Vi immediately copied the exact content to the dedicated Work 103 branch (commit `900947431fe6186533e34fffb200b9857caffa07`) and deleted the accidental main-branch file (cleanup commit `1c4ad62ffaeb9dd7b09da8fc160ea7f2534c39c4`). Readback verified the file is present on `work/103-contract-v4-f0106` and returns NOT_FOUND on `main`; the main tree is restored, though the add/delete commits remain in history. No other main-branch file was changed.
 - **Status:** W103 source-of-truth remains the dedicated branch/PR #89. Historical :8020 is not a permitted integration target. PR remains Draft/unmerged.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-010 — Auto E2E run #119 xác minh F05 hardening và Runtime MCP boundary
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 16:41Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `4c28dd3397520f565b8d10553484a7d7f23a9452`.
+- **Run:** GitHub Actions #119 / `48109107460` COMPLETED / SUCCESS.
+  - 5 Python modules compiled.
+  - 137 unit/regression tests PASS, including F04 polarity, F05 adjudication and F06 value-pattern tests.
+  - Gate B V2 DRAFT runner and Fact Specs V3 report-only corpus pipeline completed.
+  - Runtime integration status job explicitly records NOT RUN / BLOCKED, new Runtime MCP identity/endpoint missing, historical :8020 quarantined/DO NOT USE, :8030 Build/Verification only. No live endpoint was contacted.
+  - Corpus summary: 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; expected source misses 2.
+  - Retrieval benchmark PASS at min_score 0.35: hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.022ms; two near-miss leaks remain.
+- **Artifacts:** offline `16190370926`, SHA-256 `7ee707d118c89e7d6a7a0a26f32203a9310588420710f764baa6920f00567da5`; retrieval `16190825592`, SHA-256 `86022aa9badc882a7228a5b25b92e94a9b20cb5b7ae26f3a71e9b67f66b9f7fe`.
+- **Non-blocking warning:** post-job checkout cleanup still reports missing .gitmodules URL for submodule path `room-meeting-ai`; overall workflow success is verified. Vi did not modify unrelated submodule configuration.
+- **Boundary:** historical MCP :8020 is not used; no live Runtime MCP/Core integration, Gate A/C promotion, deployment, merge or release.
+- **Signature:** [KÝ: VI | CODER]
