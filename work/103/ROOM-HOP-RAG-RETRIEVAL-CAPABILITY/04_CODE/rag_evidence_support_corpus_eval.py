@@ -141,11 +141,62 @@ def validate_fact_specs(specs: Any, fixture: dict) -> None:
                  f"row {query_id}: fact.fact_id must be a non-empty string")
         _require(isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip(),
                  f"row {query_id}: fact.query_scope must be a non-empty string")
+        _require(isinstance(fact.get("query_proposition"), str)
+                 and fact["query_proposition"].strip(),
+                 f"row {query_id}: fact.query_proposition must be a non-empty string")
+        _require(fact.get("query_polarity") in ("POSITIVE", "NEGATED"),
+                 f"row {query_id}: fact.query_polarity must be POSITIVE or NEGATED")
         for group in ("support_patterns", "absence_patterns", "negation_patterns", "value_patterns"):
             patterns = fact.get(group) or []
             _require(isinstance(patterns, list), f"row {query_id}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+            if group == "support_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "POSITIVE",
+                             f"row {query_id}: support pattern.polarity must be POSITIVE")
+            if group == "negation_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "NEGATED",
+                             f"row {query_id}: negation pattern.polarity must be NEGATED")
+            if group == "value_patterns":
+                for pattern in patterns:
+                    compiled = compile_pattern(pattern)
+                    _require(compiled.groups >= 1,
+                             f"row {query_id}: value pattern.regex must define capture group 1")
+                    value_scope = pattern.get("value_scope")
+                    _require(isinstance(value_scope, str) and value_scope.strip(),
+                             f"row {query_id}: value pattern.value_scope must be a non-empty string")
+        adjudication = row.get("adjudication")
+        _require(isinstance(adjudication, dict),
+                 f"row {query_id}: adjudication must be an object")
+        author = adjudication.get("author")
+        _require(isinstance(author, str) and author.strip(),
+                 f"row {query_id}: adjudication.author must be a non-empty string")
+        reviewer = adjudication.get("independent_reviewer")
+        _require(reviewer is None or (isinstance(reviewer, str) and reviewer.strip()),
+                 f"row {query_id}: independent_reviewer must be null or a non-empty string")
+        _require(reviewer is None or reviewer != author,
+                 f"row {query_id}: independent reviewer must be distinct from author")
+        status = adjudication.get("status")
+        _require(status in (
+            "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+            "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
+            "PENDING_SOURCE_ALIGNMENT_DEBT_ES_08",
+            "INDEPENDENTLY_ADJUDICATED",
+            "RESOLVED_PENDING_XU_FREEZE",
+        ), f"row {query_id}: adjudication.status is missing or invalid")
+        _require(adjudication.get("initial_label") in DECISIONS,
+                 f"row {query_id}: adjudication.initial_label is missing or invalid")
+        _require("resolution" in adjudication,
+                 f"row {query_id}: adjudication.resolution key is required")
+        resolution = adjudication.get("resolution")
+        _require(resolution is None or resolution in DECISIONS,
+                 f"row {query_id}: adjudication.resolution must be null or a known decision")
+        if status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                      "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
+            _require(reviewer is not None,
+                     f"row {query_id}: reviewer required for independent disposition")
         _require(isinstance(row.get("rationale"), str) and row["rationale"].strip(),
                  f"row {query_id}: rationale must be a non-empty string")
         kinds_covered.add(queries[query_id]["kind"])
