@@ -75,3 +75,5 @@ def test_completion_requires_existing_dispatch_claim(tmp_path):
 # The CI workflow runs this ledger contract suite on the isolated W14 candidate branch.
 
 # CI dependency pin refresh: retain this contract suite as a branch push trigger.
+
+# CI refresh after Core TestClient dependency pinning.
