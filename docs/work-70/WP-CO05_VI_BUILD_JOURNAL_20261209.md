@@ -361,3 +361,21 @@ Run #105 artifact manifest records the pre-correction clean source snapshot `9b5
 Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evidence remains valid within its tested scope, but abrupt Supervisor-exit proof is still pending. No VS1, Gate 4, Execution Gate, production integration, merge or deploy.
 
 [KÝ: VI | CODER]
+---
+
+## VI milestone — Supervisor crash containment PASS on hosted Windows (2026-12-09)
+
+- W10 CI Run #108 / ID `48190611211` tested source SHA `95e40840eb076b8f33195a2639fad757067db1cf`; overall workflow SUCCESS.
+- Linux candidate-static job PASS; Windows compile PASS; Windows runtime suite 5/5 PASS.
+- The new abrupt-exit test started a disposable Supervisor subprocess, launched the fixed about:blank Playwright Worker, verified Supervisor was outside its Worker Job and the Worker/Node/Chromium descendants were alive inside the exact Job, then terminated Supervisor abruptly.
+- All captured Job-member process handles became signaled after Supervisor exit. This verifies that the Supervisor's non-inherited Job handle was closed by OS process teardown and KILL_ON_JOB_CLOSE killed the Worker-rooted Playwright tree without Python cleanup.
+- Existing Windows probes also passed: breakaway containment, parent/child/grandchild kill-on-close, Playwright Node/Chromium direct containment, and fixed Worker/child containment.
+- Run #105 remains recorded as a failed harness attempt due to missing json import; fix commit `ca88e31750642fba3a75eba178813864629a0bc1` was included in Run #108 source and passed.
+- W10 handoff appended section 16 with exact proof scope and limitations.
+
+### Acceptance boundary
+- Proven only on ephemeral GitHub-hosted Windows runner, using the test-only diagnostic Worker and about:blank. Target host remains NOT VERIFIED; production Worker integration NOT DONE.
+- Gate 2 remains BLOCKED; Gate 3 hosted-runner containment proven, target-host and production wiring blocked. Independent Windows Test Expert sign-off NOT RUN.
+- Gate 4 / VS1 NOT AUTHORIZED; Execution Gate CLOSED. No merge, deploy, production dispatch, or PC changes.
+
+[KÝ: VI | CODER]
