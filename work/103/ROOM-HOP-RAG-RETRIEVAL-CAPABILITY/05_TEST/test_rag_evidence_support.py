@@ -654,6 +654,22 @@ class PolarityAndAdjudicationTests(unittest.TestCase):
             validate_decision_set(self.data)
         self.assertIn("resolution key is required", str(ctx.exception))
 
+    def test_f05_adjudicated_row_requires_nonnull_independent_reviewer(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        row["adjudication"]["status"] = "INDEPENDENTLY_ADJUDICATED"
+        row["adjudication"]["resolution"] = "EXPLICITLY_UNSPECIFIED"
+        row["adjudication"]["independent_reviewer"] = None
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("reviewer is required", str(ctx.exception))
+
+    def test_f05_requires_initial_label_field(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["adjudication"]["initial_label"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("initial_label", str(ctx.exception))
+
     def test_f05_rejects_invalid_top_level_adjudication_status(self):
         self.data["adjudication_record"]["status"] = "PASS"
         with self.assertRaises(ValueError) as ctx:
