@@ -25,7 +25,7 @@ The six W10 source blob hashes recorded in the Ka Execution Pack match the exact
 Repository: [Computer-Agent](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent)  
 Candidate branch: [wp-co05/gates-0-3-vi-candidate-20261209](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/tree/wp-co05/gates-0-3-vi-candidate-20261209)
 
-Latest handoff commit at journal update: `fe10d43263e75e3d629a911830758410ba8c6f22`.  
+Latest handoff documentation commit at journal update: `0fa2cc62f4c54452cc2bb3f1e37cbf1cc21cd05a`.  
 Latest code/workflow checkpoint before handoff refresh: `9ce2005f3039c95211d9c7b44990446541f37ea9`.
 
 ### Completed candidate corrections
@@ -53,7 +53,7 @@ Candidate repository inventory covered root entries, `00_ROOT`, `03_ARCHITECTURE
 
 - Run #27 / ID `48183358746`: head `7577bf35df58a2564876a585001d5596df5348dd`; SUCCESS. Compile, 14 WP-CO05 tests, Work 10 offline regression and HTTP boundary check passed. Windows harness syntax-check only.
 - Run #28 / ID `48183501324`: head `cfa4648964167de8414754052810cc99b6e69ca6`; SUCCESS. Compile, 14 WP-CO05 tests, offline regression and HTTP boundary check passed. It included the legacy E2E fail-closed source but preceded the additional CI assertion at `9ce2005`.
-- A final CI run is required after handoff commit `fe10d432` so the added legacy-E2E assertion and refreshed handoff are tested together. Its result is pending verification.
+- Run #30 / ID `48183612498` — head `fe10d43263e75e3d629a911830758410ba8c6f22`; SUCCESS. It tested the refreshed handoff together with the HTTP and legacy-browser fail-closed assertions. Compile, 14 contract tests, Work 10 offline regression and both static boundary checks passed. The latest candidate commits after this run (`664943c`, `0fa2cc6`) are documentation-only CI evidence/formatting updates.
 
 All listed CI is Linux. No Windows process-tree test has been executed.
 
