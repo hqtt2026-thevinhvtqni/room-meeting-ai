@@ -95,3 +95,16 @@ This run verifies the F05 hardening added after run #88. It does not change the 
 - Runtime integration job explicitly reports NOT RUN / BLOCKED. Historical MCP :8020 is quarantined and DO NOT USE; MCP :8030 is Build/Verification only. No live endpoint was contacted.
 - Offline artifact ID `16188758426`, SHA-256 `ece9e14919f04c583ae67c39a5d15056af02c773aa4301f8bcded3ceeeba7951`.
 - Retrieval artifact ID `16191035394`, SHA-256 `86e4411c87dd38b4c6d3c291484b86bac7227e30c5e9f7bf3bc5045f737e1648`.
+
+
+## 8. Latest workflow-definition verification — Auto E2E run #134
+
+- Exact tested commit: `032c9217619ceb6784e3177dc5ce9c3076907a55`.
+- GitHub Actions run #134 / ID `48109940930`: COMPLETED / SUCCESS.
+- 5 Python modules compiled; 137 unit/regression tests passed.
+- Gate B V2 DRAFT replay and Fact Specs V3 report-only corpus pipeline completed.
+- Runtime integration boundary job confirms NOT RUN / BLOCKED; new Runtime MCP endpoint/identity not yet approved; historical MCP :8020 quarantined/DO NOT USE; MCP :8030 Build/Verification only.
+- Frozen retrieval diagnostic remains PASS at min_score 0.35; two near-miss leaks remain. Corpus diagnostic remains 49/50 MATCH, Q040 contradiction missed, Q037/Q045 citation alignment pending.
+- Offline artifact ID `16188533450`, SHA-256 `1825adce2592aa54bfdab350f807abc4d1b32daff9f84fa913e52bf744ca3ccc`.
+- Retrieval artifact ID `16190726756`, SHA-256 `868eb317e34efd8b3e5bfc6a781ab61df296d300ea84f6fd9ee14d5440f37063`.
+- Workflow trigger paths are now limited to Work 103 original scope, architecture/contract, code, tests, and the workflow file. Journal/register/evidence-only updates no longer start redundant Auto E2E runs.
