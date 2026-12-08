@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
-import ipaddress
 import os
 import re
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.parse import quote
+from urllib.request import Request
+
+from .core_url import CoreURLConfigurationError, open_core_url, validate_core_base_url
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -39,32 +40,11 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
     ):
         raise CoreGrantDenied("execution_grant_invalid")
 
-    raw_base = os.environ.get("ROOM_HOP_CORE_URL", "http://127.0.0.1:8000").strip()
+    raw_base = os.environ.get("ROOM_HOP_CORE_URL", "http://127.0.0.1:8000")
     try:
-        parts = urlsplit(raw_base)
-        hostname = parts.hostname
-        # Force parsing the port so malformed ports fail before any credential send.
-        _ = parts.port
-    except ValueError:
-        raise CoreGrantUnavailable("core_url_invalid") from None
-    if (
-        parts.scheme not in {"http", "https"}
-        or not hostname
-        or parts.username is not None
-        or parts.password is not None
-        or parts.query
-        or parts.fragment
-    ):
-        raise CoreGrantUnavailable("core_url_invalid")
-    is_loopback = hostname.lower() == "localhost"
-    if not is_loopback:
-        try:
-            is_loopback = ipaddress.ip_address(hostname).is_loopback
-        except ValueError:
-            is_loopback = False
-    if parts.scheme == "http" and not is_loopback:
-        raise CoreGrantUnavailable("core_transport_must_use_https")
-    base = raw_base.rstrip("/")
+        base = validate_core_base_url(raw_base)
+    except CoreURLConfigurationError as exc:
+        raise CoreGrantUnavailable(str(exc)) from None
     url = (
         f"{base}/works/{quote(work_id, safe='')}/execution-grants/"
         f"{quote(grant_id, safe='')}/validate"
@@ -78,7 +58,7 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
         method="GET",
     )
     try:
-        with urlopen(request, timeout=3.0) as response:
+        with open_core_url(request, timeout=3.0) as response:
             if response.status != 200:
                 raise CoreGrantDenied("execution_grant_invalid")
             raw = response.read(65537)
@@ -125,4 +105,3 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
     ):
         raise CoreGrantDenied("execution_grant_scope_mismatch")
     return grant
-
