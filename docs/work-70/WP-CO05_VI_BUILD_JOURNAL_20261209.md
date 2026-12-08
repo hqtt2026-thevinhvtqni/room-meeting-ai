@@ -29,22 +29,22 @@ Latest code/handoff commit at journal preparation: `c601ff8827b27e48df1c424720e9
 Changes:
 - Gate 0: candidate HTTP API reduced to health-only; execution route removed.
 - Gate 1: strict VS1 parser and negative tests; ingress remains fail-closed because Gate 4 authentication is not authorized.
-- Gate 2: isolated blank-page Chromium observer prototype; not yet independently verified on Windows.
+- Gate 2: Chromium launch explicitly disabled; isolation implementation waits for Gate 3 integration.
 - Gate 3: KILL_ON_JOB_CLOSE Job Object primitive with suspended-create / assign-before-resume sequence, plus Windows parent-child-grandchild harness. Playwright Chromium launcher integration remains blocked.
 
 Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/blob/wp-co05/gates-0-3-vi-candidate-20261209/WP-CO05_VI_CANDIDATE_HANDOFF_GATES_0_3_20261209.md)
 
 ## CI evidence
 
-- CI run #16: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182196237
-- Tested commit: `f377c6d1b38d3e7f84fc1e18fd86b880cc2b39e8`
+- CI run #18: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182323704
+- Tested commit: `aceacf47f37683196661de2028dc8c4b9f39acbb`
 - Result: SUCCESS
 - WP-CO05 tests: 14 passed
 - Existing Work 10 offline regression: success
 - Environment: Ubuntu 26.04.1 / CPython 3.12.16
 - Windows Job Object harness: syntax checked only; Windows execution NOT RUN.
 
-The final W10 handoff document was then updated after the tested source commit; no source code changed after CI run #16. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
+The final W10 handoff document was then updated after the tested source commit; a later docstring-only update clarified Gate 2's disabled state; no runtime behavior changed after CI run #18. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
 
 ## Gate status — not accepted
 
@@ -52,7 +52,7 @@ The final W10 handoff document was then updated after the tested source commit; 
 |---|---|
 | Gate 0 | IMPLEMENTED-UNVERIFIED |
 | Gate 1 | IMPLEMENTED-UNVERIFIED |
-| Gate 2 | IMPLEMENTED-UNVERIFIED |
+| Gate 2 | BLOCKED — browser launch disabled pending Gate 3 integration |
 | Gate 3 | IMPLEMENTED-UNVERIFIED / Chromium integration BLOCKED |
 | Independent Windows Test Expert | NOT RUN |
 | SHA-256 manifest | NOT GENERATED |
