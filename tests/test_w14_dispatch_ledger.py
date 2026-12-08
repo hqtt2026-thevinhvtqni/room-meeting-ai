@@ -79,3 +79,5 @@ def test_completion_requires_existing_dispatch_claim(tmp_path):
 # CI refresh after Core TestClient dependency pinning.
 
 # Trigger CI after adding uvicorn for Core HTTP entrypoint tests.
+
+# CI rerun after adding PyYAML for Core HTTP entrypoint tests.
