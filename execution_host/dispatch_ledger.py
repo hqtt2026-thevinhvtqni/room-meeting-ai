@@ -96,7 +96,7 @@ class DurableDispatchLedger:
 
     def complete(self, *, grant_id: str, execution_id: str, result: dict[str, Any]) -> None:
         encoded = json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        with self._lock, self._connect() as db:
+        with self._lock, closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             cur = db.execute(
                 """UPDATE dispatch_ledger SET state='COMPLETED', result_json=?,
@@ -110,7 +110,7 @@ class DurableDispatchLedger:
             db.execute("COMMIT")
 
     def mark_unknown(self, *, grant_id: str, execution_id: str) -> None:
-        with self._lock, self._connect() as db:
+        with self._lock, closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             db.execute(
                 """UPDATE dispatch_ledger SET state='UNKNOWN_OUTCOME',
