@@ -479,3 +479,16 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Separate unresolved findings:** Q040 still lacks an explicit supporting source span; Q037/Q045 source alignment DEBT-ES-08 open. DOC-068 is the adjudication request.
 - **Artifacts:** offline `16188569829`, SHA-256 `a19bb6b21c3b2005cc3e08a28c0e3314750e49766d040a674a871584e894d91f`; retrieval `16190902551`, SHA-256 `d4d479ef061fd1d4087bfedecbbab68e98d5523e83a92de3c8347a19bc901117`.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-015 — Auto E2E run #150 xác minh Contract V4 và guard experiment
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:53Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `4729667e481d89e200863c2d8b21efbcc4d705ff`.
+- **Run:** #150 / `48111572574` COMPLETED / SUCCESS.
+  - 6 Python modules compiled; 147 tests PASS.
+  - Baseline benchmark: hit@5 1.000; precision@5 0.8167; recall@5 0.980; MRR 1.000; no-answer 0.8667; answered rate 1.000; latency 0.031ms; two near-miss leaks.
+  - Opt-in guard: hit@5 1.000; precision@5 0.8267; recall@5 0.980; MRR 1.000; no-answer 1.000; answered rate 1.000; latency 0.037ms; zero near-miss leaks; three constraints rejected.
+  - Guard remains opt-in/report-only; no threshold/label/fixture change.
+  - Runtime boundary job confirms NOT RUN/BLOCKED; historical :8020 quarantined/DO NOT USE.
+- **Artifacts:** offline `16192010111`, SHA-256 `0a4a3571bbfb68dde3839531ca2f7a7251c14c16424f86ab4c8b4f6e3954683f`; retrieval `16190407126`, SHA-256 `fcf95d82c57823b0b9a008f61d145c1787e91b750b2e710901ced60ab59365ce`.
+- **Signature:** [KÝ: VI | CODER]
