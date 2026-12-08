@@ -1,4 +1,5 @@
 import json
+from execution_host import wee_bridge
 from execution_host.wee_bridge import ExecutionHostBridge
 
 
@@ -101,3 +102,60 @@ def test_endpoint_is_configurable_and_response_identity_is_strict():
     assert result.status == "BLOCKED"
     assert result.blocker == "execution_host_response_identity_mismatch"
     assert fake.calls[0][0] == "http://example.test:9/execute"
+
+
+def test_invoke_for_work_issues_core_grant_then_calls_w14(monkeypatch):
+    core_payload = {
+        "grant_id": "GRANT-" + "a" * 32,
+        "grant_token": "opaque-core-grant-token-long-enough-123",
+        "execution_token_ref": "GRANT-" + "a" * 32,
+        "work_id": "W28",
+        "identity": "w14-execution-host",
+        "policy_revision": "b" * 64,
+        "work_name": "W28",
+        "workspace_root": "C:/work/W28",
+        "execution_workspace": "C:/work/W28/workspace",
+        "evidence_root": "C:/work/W28/evidence",
+        "source_sha256": "c" * 64,
+        "purpose": "room_hop_execute",
+        "max_timeout_seconds": 60,
+        "expires_at": "2026-12-08T15:00:00+00:00",
+    }
+
+    class CoreResponse:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, size=-1): return json.dumps(core_payload).encode()
+
+    captured = {}
+    def core_urlopen(req, timeout):
+        captured["url"] = req.full_url
+        captured["credential"] = req.get_header("X-room-hop-service-credential")
+        return CoreResponse()
+
+    monkeypatch.setenv("ROOM_HOP_CORE_SERVICE_CREDENTIAL", "service-credential-secret")
+    monkeypatch.setattr(wee_bridge.request, "urlopen", core_urlopen)
+
+    def w14_transport(url, body, timeout):
+        sent = json.loads(body)
+        captured["w14_body"] = sent
+        payload = {
+            "execution_id": sent["execution_id"],
+            "work_id": sent["work_id"],
+            "status": "PASS",
+            "exit_code": 0,
+            "grant_id": sent["grant_id"],
+            "policy_revision": "b" * 64,
+            "source_sha256": "c" * 64,
+            "purpose": "room_hop_execute",
+        }
+        return 200, json.dumps(payload).encode()
+
+    bridge = ExecutionHostBridge("http://w14:8031", transport=w14_transport)
+    result = bridge.invoke_for_work("W28", request_body())
+    assert result.status == "PASS"
+    assert captured["url"].endswith("/works/W28/execution-grants")
+    assert captured["credential"] == "service-credential-secret"
+    assert captured["w14_body"]["grant_id"] == core_payload["grant_id"]
+    assert "work_context" not in captured["w14_body"]
