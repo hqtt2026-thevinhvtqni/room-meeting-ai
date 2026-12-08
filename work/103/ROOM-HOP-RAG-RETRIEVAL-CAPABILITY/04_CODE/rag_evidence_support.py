@@ -1,9 +1,8 @@
-"""Work 103 — Evidence-support decision stage (v1, Gate B prototype).
+"""Work 103 — Evidence-support decision stage (v2 draft, Gate B offline prototype).
 
 Deterministic five-state support assessment consumed AFTER lexical
 retrieval. Implements the Evidence-Support Stage Contract V3 baseline with the
-F01–F06 corrections drafted in Contract V4
-(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md).
+F01–F06 draft corrections in Contract V4
 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md):
     F01 — absence evidence is source-bound (declared non-empty
           source_scope on every absence pattern; a span from any other
@@ -33,9 +32,10 @@ Independence requirement (contract section 4 / case T3):
     weights, or short-circuits the support decision. All matching runs
     over span text and declared provenance/scopes only.
 
-This is an isolated Sandbox prototype. It is not wired into Core :8000
-or MCP :8020, and it changes no retrieval code, fixture, threshold, or
-label set.
+This is an offline Git-branch prototype, not wired into Core :8000 or
+MCP :8020. It uses versioned Decision Set V2 DRAFT / Fact Specs V3 DRAFT;
+it does not modify the frozen corpus fixture, blind-label sets, retrieval
+algorithm, operating thresholds, or metric floors.
 
 Usage:
     python rag_evidence_support.py [--decision-set PATH] [--json]
