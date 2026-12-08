@@ -193,7 +193,8 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_all_invalid_candidates_fail_closed(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "RX"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "RX", "polarity": "POSITIVE"}]}
         candidate = self.valid_candidate()
         candidate["chunk_id"] = ""  # invalid provenance, would otherwise match
         decision = assess_support("RX?", [candidate], fact)
@@ -204,7 +205,8 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_invalid_candidates_are_dropped_but_valid_ones_still_count(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "RX"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "RX", "polarity": "POSITIVE"}]}
         invalid = self.valid_candidate()
         invalid["chunk_id"] = ""
         valid = self.valid_candidate()
@@ -229,6 +231,7 @@ class BehaviourTests(unittest.TestCase):
 
     def test_empty_candidates_abstain_without_asserting_absence(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
                 "absence_patterns": [{"regex": "not specified", "source_scope": "a.md"}]}
         decision = assess_support("anything?", [], fact)
         self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
@@ -239,8 +242,10 @@ class BehaviourTests(unittest.TestCase):
         fact = {
             "fact_id": "f",
             "query_scope": "corpus",
-            "negation_patterns": [{"regex": "không được phép"}],
-            "support_patterns": [{"regex": "được phép"}],
+            "query_proposition": "System may perform the action",
+            "query_polarity": "POSITIVE",
+            "negation_patterns": [{"regex": "không được phép", "polarity": "NEGATED"}],
+            "support_patterns": [{"regex": "được phép", "polarity": "POSITIVE"}],
         }
         candidate = {
             "source_id": "a.md", "chunk_id": "a.md#1", "start_line": 1,
@@ -253,6 +258,8 @@ class BehaviourTests(unittest.TestCase):
         fact = {
             "fact_id": "port",
             "query_scope": "corpus",
+            "query_proposition": "Current Core port is specified",
+            "query_polarity": "POSITIVE",
             "value_patterns": [{"regex": "port (\\d+)", "value_scope": "current"}],
         }
         current = {"source_id": "a.md", "chunk_id": "a.md#1", "start_line": 1,
@@ -268,7 +275,8 @@ class BehaviourTests(unittest.TestCase):
 
     def test_citations_carry_exact_provenance(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "top_k=5"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "top_k=5", "polarity": "POSITIVE"}]}
         candidate = {
             "source_id": "00_CORPUS/architecture.md",
             "chunk_id": "00_CORPUS/architecture.md#chunk-2",
@@ -398,6 +406,8 @@ class ContractV4CorrectionTests(unittest.TestCase):
         return {
             "fact_id": "rx_threshold",
             "query_scope": "00_CORPUS/network.md",
+            "query_proposition": "ONT RX threshold is specified",
+            "query_polarity": "POSITIVE",
             "absence_patterns": [absence_pattern],
         }
 
@@ -502,8 +512,11 @@ class ContractV4CorrectionTests(unittest.TestCase):
         fact = {
             "fact_id": "top_k_default",
             "query_scope": "00_CORPUS/architecture.md",
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
             "support_patterns": [{
                 "regex": "top_k=5",
+                "polarity": "POSITIVE",
                 "source_scope": "00_CORPUS/architecture.md",
             }],
         }
@@ -536,7 +549,9 @@ class ContractV4CorrectionTests(unittest.TestCase):
         fact = {
             "fact_id": "top_k_default",
             "query_scope": "corpus",
-            "support_patterns": [{"regex": "top_k=5"}],
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
+            "support_patterns": [{"regex": "top_k=5", "polarity": "POSITIVE"}],
         }
         span = self.candidate(
             "03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
@@ -593,6 +608,8 @@ class ValuePatternContractTests(unittest.TestCase):
         fact = {
             "fact_id": "port",
             "query_scope": "corpus",
+            "query_proposition": "Current Core port is specified",
+            "query_polarity": "POSITIVE",
             "value_patterns": [{"regex": r"port \d+", "value_scope": "current"}],
         }
         candidates = [
