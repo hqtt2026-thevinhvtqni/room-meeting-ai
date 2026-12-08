@@ -66,7 +66,7 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
 
     required_text = (
         "grant_id", "work_id", "work_name", "workspace_root",
-        "execution_workspace", "evidence_root", "purpose", "policy_revision",
+        "execution_workspace", "evidence_root", "identity", "purpose", "policy_revision",
         "source_sha256", "expires_at",
     )
     if any(not isinstance(grant.get(key), str) or not grant[key].strip() for key in required_text):
@@ -74,6 +74,7 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
     if (
         grant["grant_id"] != grant_id
         or grant["work_id"] != work_id
+        or grant["identity"] != os.environ.get("ROOM_HOP_W14_CORE_IDENTITY", "w14-execution-host")
         or grant["purpose"] != "room_hop_execute"
         or not _SHA256.fullmatch(grant["source_sha256"])
         or not _SHA256.fullmatch(grant["policy_revision"])
