@@ -51,8 +51,8 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     assert "authorized" not in grant
     assert grant["work_id"] == "W28"
     assert grant["allowed_operations"] == [
-        "list_directory", "read_file", "write_file", "run_pytest",
-        "run_powershell_script", "validate_acceptance_manifest",
+        "list_directory", "read_file", "run_powershell_script", "run_pytest",
+        "validate_acceptance_manifest", "write_file",
     ]
     assert authority.validate_grant_token(grant["grant_id"], grant["grant_token"])["status"] == "active"
 
