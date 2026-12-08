@@ -564,7 +564,7 @@ class ContractV4CorrectionTests(unittest.TestCase):
 
 class ValuePatternContractTests(unittest.TestCase):
     def setUp(self):
-        self.good = copy.deepcopy(DecisionSetValidationTests().good)
+        self.good = copy.deepcopy(load_decision_set())
 
     def _row(self):
         return next(row for row in self.good["rows"] if row["row_id"] == "T6")
@@ -593,7 +593,7 @@ class ValuePatternContractTests(unittest.TestCase):
         fact = {
             "fact_id": "port",
             "query_scope": "corpus",
-            "value_patterns": [{"regex": r"port \\d+", "value_scope": "current"}],
+            "value_patterns": [{"regex": r"port \d+", "value_scope": "current"}],
         }
         candidates = [
             {
