@@ -2,7 +2,17 @@
 
 Deterministic five-state support assessment consumed AFTER lexical
 retrieval. Implements the Evidence-Support Stage Contract V3
-(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md).
+(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md) with the
+F01/F02/F03 corrections drafted in the Contract V4 DRAFT
+(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md):
+    F01 — absence evidence is source-bound (declared non-empty
+          source_scope on every absence pattern; a span from any other
+          source never proves that source's absence).
+    F02 — scope_limited_answers_enabled only suppresses an absence
+          whose source scope exceeds the query scope; a covered,
+          source-local absence stays admissible with scope_limited=false.
+    F03 — support patterns may declare source_scope; when declared, a
+          support candidate from any other source is inadmissible.
 
 Decisions (locked enum):
     SUPPORTED, EXPLICITLY_UNSPECIFIED, CONTRADICTED,
@@ -177,19 +187,24 @@ def assess_support(query: str, candidates: list, fact: dict,
 
     # Stage 1 — explicit absence statements (EXPLICITLY_UNSPECIFIED vs fail-closed).
     for pattern in fact.get("absence_patterns") or []:
+        source_scope = pattern.get("source_scope") if isinstance(pattern, dict) else None
+        if not (isinstance(source_scope, str) and source_scope.strip()):
+            continue
         compiled = compile_pattern(pattern)
         for candidate in usable:
+            if not scope_covers(source_scope, candidate["source_id"]):
+                continue
             if compiled.search(candidate["text"]):
-                if scope_limited_answers_enabled:
-                    limited = ("source_scope" in pattern
-                               and not scope_covers(pattern["source_scope"],
-                                                    fact["query_scope"]))
-                    reason = ("ABSENCE_SCOPE_EXCEEDS_QUERY" if limited
-                              else "ABSENCE_SCOPE_COVERED")
-                    return SupportDecision("EXPLICITLY_UNSPECIFIED", reason,
-                                           (_citation(candidate),), limited, dropped)
-                return SupportDecision("INSUFFICIENT_EVIDENCE",
-                                       "SCOPE_LIMITED_OUTPUT_UNAVAILABLE", (), False, dropped)
+                limited = not scope_covers(source_scope, fact["query_scope"])
+                if limited:
+                    if scope_limited_answers_enabled:
+                        return SupportDecision("EXPLICITLY_UNSPECIFIED",
+                                               "ABSENCE_SCOPE_EXCEEDS_QUERY",
+                                               (_citation(candidate),), True, dropped)
+                    return SupportDecision("INSUFFICIENT_EVIDENCE",
+                                           "SCOPE_LIMITED_OUTPUT_UNAVAILABLE", (), False, dropped)
+                return SupportDecision("EXPLICITLY_UNSPECIFIED", "ABSENCE_SCOPE_COVERED",
+                                       (_citation(candidate),), False, dropped)
 
     # Stage 2 — direct negation of the query proposition.
     for pattern in fact.get("negation_patterns") or []:
@@ -219,7 +234,14 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 4 — direct support.
     for pattern in fact.get("support_patterns") or []:
         compiled = compile_pattern(pattern)
+        declared_source_scope = (pattern.get("source_scope")
+                                 if isinstance(pattern, dict) else None)
+        source_bound = (isinstance(declared_source_scope, str)
+                        and bool(declared_source_scope.strip()))
         for candidate in usable:
+            if source_bound and not scope_covers(declared_source_scope,
+                                                  candidate["source_id"]):
+                continue
             if compiled.search(candidate["text"]):
                 return SupportDecision("SUPPORTED", "SUPPORTED_BY_SOURCE",
                                        (_citation(candidate),), False, dropped)
@@ -276,6 +298,19 @@ def validate_decision_set(data: Any) -> None:
             _require(isinstance(patterns, list), f"row {row['row_id']}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+            if group == "absence_patterns":
+                for pattern in patterns:
+                    source_scope = pattern.get("source_scope")
+                    _require(isinstance(source_scope, str) and source_scope.strip(),
+                             f"row {row['row_id']}: absence pattern.source_scope must be "
+                             f"a non-empty string")
+            if group == "support_patterns":
+                for pattern in patterns:
+                    declared = pattern.get("source_scope")
+                    _require(declared is None or
+                             (isinstance(declared, str) and declared.strip()),
+                             f"row {row['row_id']}: support pattern.source_scope must be "
+                             f"a non-empty string when declared")
 
         _require(isinstance(row["candidates"], list),
                  f"row {row['row_id']}: candidates must be a list")
