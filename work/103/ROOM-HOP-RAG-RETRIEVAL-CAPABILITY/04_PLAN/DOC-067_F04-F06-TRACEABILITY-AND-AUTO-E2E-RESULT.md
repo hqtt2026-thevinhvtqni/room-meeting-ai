@@ -108,3 +108,17 @@ This run verifies the F05 hardening added after run #88. It does not change the 
 - Offline artifact ID `16188533450`, SHA-256 `1825adce2592aa54bfdab350f807abc4d1b32daff9f84fa913e52bf744ca3ccc`.
 - Retrieval artifact ID `16190726756`, SHA-256 `868eb317e34efd8b3e5bfc6a781ab61df296d300ea84f6fd9ee14d5440f37063`.
 - Workflow trigger paths are now limited to Work 103 original scope, architecture/contract, code, tests, and the workflow file. Journal/register/evidence-only updates no longer start redundant Auto E2E runs.
+
+
+## 9. Optional query-constraint guard experiment — run #146
+
+- Added `04_CODE/rag_query_constraints.py` and opt-in `--constraint-guard` in `rag_eval.py`; baseline retrieval remains unchanged unless the flag is supplied.
+- Deterministic constraints: exact region `khu X`; exact `chi nhánh [location]`; same-sentence co-location of `doanh thu` and `quý N`.
+- Exact commit `750cfd0de441e773a7055e582e1d707a943b5eaf`; Auto E2E run #146 / `48111081917` SUCCESS; 6 modules compiled, 147 tests passed.
+- Baseline vs guarded at frozen min_score 0.35:
+  - Hit@5 1.000 → 1.000; precision@5 0.8167 → 0.8267; recall@5 0.980 → 0.980; MRR 1.000 → 1.000.
+  - No-answer accuracy 0.8667 → 1.000; answered rate 1.000 → 1.000; latency 0.030 → 0.034 ms.
+  - Near-miss leaks 2 → 0; constraint rejections 3.
+- The guard remains opt-in, report-only and pending Ka review/Qw reproduction/Xu approval. It is not enabled in the default runtime or baseline path.
+- DOC-068 records exact near-miss source evidence, Q040 source/label gap, Q037/Q045 DEBT-ES-08 and required adjudication decisions.
+- Offline artifact ID `16188569829`, digest `a19bb6b21c3b2005cc3e08a28c0e3314750e49766d040a674a871584e894d91f`; retrieval artifact ID `16190902551`, digest `d4d479ef061fd1d4087bfedecbbab68e98d5523e83a92de3c8347a19bc901117`.
