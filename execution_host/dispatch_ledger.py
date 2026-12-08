@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 import threading
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,7 @@ class DurableDispatchLedger:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute(
                 """
                 CREATE TABLE IF NOT EXISTS dispatch_ledger (
@@ -69,7 +70,7 @@ class DurableDispatchLedger:
         request: dict[str, Any],
     ) -> dict[str, Any]:
         digest = self.fingerprint(work_id, request)
-        with self._lock, self._connect() as db:
+        with self._lock, closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 """SELECT work_id, request_sha256, state, result_json
