@@ -1,6 +1,10 @@
 import pytest
 
-from execution_host.source_digest import WorkspaceDigestError, workspace_source_sha256
+from execution_host.source_digest import (
+    WorkspaceDigestError,
+    _validate_windows_component_name,
+    workspace_source_sha256,
+)
 
 
 def test_digest_is_stable_and_changes_with_source_bytes(tmp_path):
@@ -45,12 +49,10 @@ def test_non_directory_root_is_rejected(tmp_path):
         workspace_source_sha256(file_path)
 
 
-def test_windows_reserved_names_are_rejected_cross_platform(tmp_path):
-    root = tmp_path / "workspace"
-    root.mkdir()
-    (root / "CON.txt").write_text("reserved", encoding="utf-8")
-    with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
-        workspace_source_sha256(root)
+def test_windows_ambiguous_components_are_rejected_cross_platform():
+    for name in ("CON.txt", "PRN.log", "COM9.cfg", "LPT1.txt", "trailing.", "trailing "):
+        with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
+            _validate_windows_component_name(name)
 
 
 def test_trailing_dot_and_space_names_are_rejected_cross_platform(tmp_path):
