@@ -41,7 +41,7 @@ Defect (DOC-063 §2 F03): V3 support patterns declare no source scope and `query
 1. `support_patterns` MAY declare an optional non-empty `source_scope`. When declared, a support candidate is admissible iff `scope_covers(pattern.source_scope, candidate.source_id)`; candidates from other sources are skipped (same binding rule as absence, F01 rule 2).
 2. When not declared, support matching behaviour is unchanged from V3 (no candidate filter). This is the documented semantics of `query_scope`: it is metadata of the information need, not a runtime filter.
 3. Expected-source/citation alignment for corpus-aligned evaluation (the Q037/Q045 duplicate-content cases) is a Gate C concern under DEBT-ES-08: Gate C MUST require `expected_source == cited source` (or an explicitly adjudicated alias mapping) before any corpus-aligned PASS. This draft does not open Gate C.
-4. Negation patterns are unchanged by F01–F03. Value-pattern extraction is amended separately by F06 in §6A.
+4. Negation patterns are unchanged by F01–F03. Value-pattern extraction is amended separately by F06 in §6C.
 
 ## 4. T2 comparison scenarios — disposition recorded (no dataset change)
 
@@ -72,12 +72,51 @@ If Xu/Ka confirm a different mapping, a V4 amendment will record it; no gate sta
 
 ## 6. Implementation and test evidence (build-level, not approval)
 
-- `04_CODE/rag_evidence_support.py` implements F01/F02/F03 and the F06 value-pattern validation described in §6A of this draft.
+- `04_CODE/rag_evidence_support.py` implements F01–F06 draft rules: source binding, scope flag semantics, explicit proposition/polarity, adjudication validation, and value-pattern extraction.
 - `05_TEST/test_rag_evidence_support.py` adds 12 F01–F03 negative/binding tests plus four F06 value-pattern tests: F01 mismatched source, bound source, wildcard, missing `source_scope` (runtime + validator), F02 covered absence with flag disabled, T4b fail-closed retained, F03 mismatched/bound/unbound support, declared-type validator rejection, committed-set regression.
 - Local run at draft time: 46/46 Gate B tests PASS; `rag_retrieval`/`rag_eval`/corpus-eval suites PASS; Gate B decision-set verdict PASS; corpus diagnostic exit 0. CI run evidence to be attached by Qw (independent tester); Vibe does not self-certify quality.
 
 
-## 6A. F06 — Value-pattern extraction must be explicit and typed (normative DRAFT)
+## 6A. F04 — Query proposition and polarity must be explicit (normative DRAFT)
+
+Every fact used by the evidence-support stage MUST declare:
+1. `query_proposition`: a non-empty string describing the affirmative/base proposition being evaluated.
+2. `query_polarity`: exactly `POSITIVE` or `NEGATED`, describing whether the query asks for the base proposition or its negation.
+
+Every `support_patterns` entry MUST declare `polarity: POSITIVE`; every `negation_patterns` entry MUST declare `polarity: NEGATED`. Pattern polarity is relative to the base proposition, not inferred from the query wording or regex match.
+
+For a matched evidence pattern:
+- If pattern polarity equals query polarity, the evidence supports the query proposition and the decision is `SUPPORTED`.
+- If pattern polarity differs from query polarity, the evidence contradicts the query proposition and the decision is `CONTRADICTED`.
+- Missing/invalid proposition, query polarity, or pattern polarity is a validation error; runtime must fail closed rather than infer polarity from topical text.
+
+Examples:
+- Positive query: “MCP can access storage directly”; source says “MCP does not access storage directly” → `CONTRADICTED`.
+- Negative query: “MCP cannot access storage directly”; source says “MCP does not access storage directly” → `SUPPORTED`.
+- Q050 asks whether policy prohibits storing/returning admin passwords; its base proposition is “RAG may store or return administrator passwords” with query polarity `NEGATED`. The source prohibition is therefore supporting evidence, not a contradiction.
+
+Absence and value-pattern handling remain governed by their separate clauses. This clause does not permit semantic labels to be inferred from lexical retrieval score.
+
+## 6B. F05 — Adjudication records must be complete and non-self-reviewed (normative DRAFT)
+
+The decision-set and Fact Specs validators MUST validate both the top-level adjudication record and every row-level adjudication record.
+
+Top-level:
+1. `adjudication_record.author` MUST be a non-empty string.
+2. `adjudication_record.status` MUST be a recognized status; arbitrary strings such as `PASS` are invalid.
+3. `independent_reviewer` may be null only while the dataset is explicitly pending or partially adjudicated. If non-null, it MUST be a non-empty identity distinct from the author.
+4. A fully adjudicated top-level status requires an independent reviewer. A partial/pending status must not be presented as final approval.
+
+Per row:
+1. `author`, `status`, `initial_label`, and the `resolution` key MUST be present; `initial_label` and non-null `resolution` MUST be valid decision enums.
+2. If an independent reviewer is supplied, the identity MUST be non-empty and distinct from the row author.
+3. A row marked independently adjudicated/dispositioned MUST have a non-null independent reviewer and a valid non-null resolution.
+4. A pending row may have null reviewer and null resolution, but MUST carry an explicit pending status. Such a row remains pending and cannot be represented as independently approved.
+5. Missing fields, invalid status, self-review, or an adjudicated row without reviewer/resolution MUST be rejected.
+
+This permits the current Work 103 datasets to remain explicitly pending where no independent review has occurred; it does not fabricate a reviewer, freeze labels, or open Gate A/C.
+
+## 6C. F06 — Value-pattern extraction must be explicit and typed (normative DRAFT)
 
 Finding basis: the independent repair task pack records that the prior implementation falls back to the entire regex match when a value pattern has no capture group, and does not fully validate `value_scope`. Whole-match fallback can turn labels or surrounding prose into values and produce false conflicts.
 
