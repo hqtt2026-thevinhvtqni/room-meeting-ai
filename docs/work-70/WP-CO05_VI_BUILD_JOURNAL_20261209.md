@@ -136,3 +136,32 @@ This is a **source-backed design hypothesis only**. It is not implemented, has n
 | Execution Gate | CLOSED |
 
 No PASS is granted. W10 and W14 remain independent. No W14 execution semantics, W14 source, main branch, PC checkout, service, deployment, or production system was changed by this addendum.
+
+
+---
+
+## VI implementation addendum — Worker-rooted Job Object experiment (2026-12-09)
+
+Xu's Worker-rooted Job Object architecture decision was accepted as an experiment direction, not as proof of containment. Vi continued on the W10 candidate branch only.
+
+### Candidate changes
+
+- W10 commit `6fdc7e30b52468cdf210292a40719e54df6c040a`: hardened `04_CODE/wp_co05/job_object.py`. After setting Job limits, the code queries effective flags and rejects either `JOB_OBJECT_LIMIT_BREAKAWAY_OK` or `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`. Before resuming the suspended root process, it calls `IsProcessInJob(process, intended_job)`; a mismatch terminates the still-suspended process and fails closed. Added exact PID membership and active-process accounting helpers.
+- W10 commit `d51ab4b99b86327a20c5e09cb33799962a216229`: extended the Windows process-tree harness to check Worker/root, child and grandchild membership in the exact Job Object and verify Job accounting includes all three before close. The existing post-close wait still requires every PID to terminate.
+- W10 commit `4d6951fb1d05f91dd99d179cf38bc113fc99252f`: added Linux static guards that exact membership verification precedes `ResumeThread` and both breakaway flags are explicitly checked.
+- W10 commit `982f09bd90a49e64454e7a7289070ab96200c99e`: refreshed candidate handoff with the implementation boundary and remaining blockers.
+
+### What this proves / does not prove
+
+The source now checks exact membership for the suspended root before resume, and the Windows-only harness is prepared to check descendants. However, no Windows host execution has occurred. The test has not yet demonstrated that the root/child/grandchild actually join the Job on Windows. More importantly, no real Playwright Node driver or Chromium/helper process has been launched under this design. The stdio bridge with explicit handle allow-list is not implemented. The existing browser observer remains fail-closed; Gate 2 remains BLOCKED and Gate 3 remains INTEGRATION BLOCKED.
+
+Linux CI can only validate syntax and static behavior. It cannot prove Windows Job Object inheritance, nested-job compatibility, breakaway resistance, kill-on-close or supervisor-crash behavior. No VS1 execution, Gate 4, W14 dispatch, merge, deploy, PC change or service/config change was performed.
+
+### Required next proof
+
+1. Execute the updated harness on the approved isolated Windows host and preserve raw logs, Windows build, Python version, candidate SHA, PIDs, exact Job membership/accounting and post-close exit evidence.
+2. Only after that passes, implement the bounded supervisor↔Worker pipe with explicit inherited-handle allow-list.
+3. Then test the actual bundled Playwright Node driver and Chromium/helper process set under the same Job, including Supervisor termination and no-debug-listener checks.
+4. Keep browser launch disabled unless every mandatory condition in Xu's decision document is met.
+
+[KÝ: VI | CODER]
