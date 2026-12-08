@@ -2,8 +2,8 @@
 
 Deterministic five-state support assessment consumed AFTER lexical
 retrieval. Implements the Evidence-Support Stage Contract V3 baseline with the
-F01/F02/F03 corrections and F06 value-pattern validation drafted in
-Contract V4 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md).
+F01–F06 corrections drafted in Contract V4
+(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md).
 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md):
     F01 — absence evidence is source-bound (declared non-empty
           source_scope on every absence pattern; a span from any other
@@ -13,6 +13,10 @@ Contract V4 (03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md).
           source-local absence stays admissible with scope_limited=false.
     F03 — support patterns may declare source_scope; when declared, a
           support candidate from any other source is inadmissible.
+    F04 — every fact declares a base query_proposition and query_polarity;
+          support/negation patterns declare polarity relative to that base.
+    F05 — top-level and per-row adjudication records are schema-checked;
+          self-review and incomplete adjudicated rows are rejected.
     F06 — value patterns require a non-empty value_scope and capture group 1;
           whole-regex fallback is prohibited.
 
