@@ -372,3 +372,24 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Artifacts:** offline evidence `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`; retrieval report `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
 - **Boundary:** this benchmark PASS is not the independent corpus-aligned Gate C result. Historical Gate C remains FAIL 0.300/0.800; DEBT-ES-08, corpus freeze, independent review and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged; no release promotion.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-007 — Hoàn thiện F04/F05, version hóa decision set và xác minh Auto E2E run #88
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:32Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Task basis:** W103-WP-V4-01 authoritative repair task pack; Git-only implementation on `work/103-contract-v4-f0106`; Sandbox used as instruction/reference only.
+- **Changes:**
+  1. F04: added base `query_proposition`, `query_polarity` and base-relative pattern polarity. Matching evidence supports only when its polarity equals the query polarity; mismatch is CONTRADICTED. Q050 is explicitly NEGATED and its negative-source pattern supports it.
+  2. F05: strengthened decision-set and Fact Specs validators for top-level/row status, author/reviewer distinction, required initial_label/resolution, and reviewer+resolution on independently dispositioned rows. Pending rows remain pending; no reviewer fabricated.
+  3. Created `EVIDENCE_SUPPORT_DECISION_SET_V2_DRAFT.json`; original V1 untouched; default Gate B runner uses V2 DRAFT.
+  4. Extended Fact Specs V3 DRAFT with proposition/polarity and row-level adjudication fields; original Fact Specs V2 and frozen corpus fixture unchanged.
+  5. Updated corpus-eval default specs to V3 DRAFT and preserved the actual `PARTIALLY_ADJUDICATED_PENDING_FREEZE` status in report output.
+  6. Fixed Auto E2E retrieval diagnostic summary heredoc and ensured diagnostics artifact is valid JSON; previous run #76 was cancelled and run #82 failed while wiring new schema; these were not reported as PASS.
+- **Verification:** run #88 / `48107282056` COMPLETED / SUCCESS on exact commit `85a67ac184248d7b4e769ff90064e2a478f23684`.
+  - 5 modules compiled; 136 tests PASS.
+  - Gate B V2 DRAFT: 11 counted rows PASS; Q008/Q037 pending.
+  - Corpus pipeline: 49/50 MATCH; 0 no-answer leaks; 0 false abstentions; 1 contradiction missed (Q040); 2 citation misaligned (Q037/Q045); 2 expected-source misses.
+  - Retrieval benchmark: PASS at min_score 0.35; hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; avg latency 0.021ms; two near-miss leaks remain.
+  - Offline artifact `16189460561`, SHA-256 `fb090aa12a65c00485400f35b5a95cb1b5bf4b8359f7d5a9e2783dffbd7f422b`; retrieval artifact `16189475876`, SHA-256 `9f9540551bc5f41a054ebc560f121768df2be88c7dd1e8a8d7028f80883a5418`.
+- **Interpretation:** Q037/Q045 source alignment remains DEBT-ES-08; Q040 remains CONTRADICTION_MISSED / INSUFFICIENT_EVIDENCE at the frozen operating point. No threshold, ideal label, expected source, fixture or blind-label change. Independent corpus-aligned Gate C FAIL 0.300/0.800 remains separate and unchanged.
+- **Status:** F01–F06 implementation + offline Auto E2E build checks PASS on exact commit. Contract V4 DRAFT, independent review, corpus freeze, Gate C and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged.
+- **Signature:** [KÝ: VI | CODER]
