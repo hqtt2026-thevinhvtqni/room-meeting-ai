@@ -83,3 +83,5 @@ def test_completion_requires_existing_dispatch_claim(tmp_path):
 # CI rerun after adding PyYAML for Core HTTP entrypoint tests.
 
 # Include W14 HTTP route integration coverage in CI.
+
+# Trigger Windows ledger/digest CI validation.
