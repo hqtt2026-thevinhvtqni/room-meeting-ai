@@ -66,3 +66,19 @@ Accordingly:
 - Read-only retrieval must use a Core-owned retrieval service/adapter and approved source registry; it must not access Workspace/DB directly.
 - Execution Host :8031 is an execution boundary, not assumed to be part of read-only RAG retrieval.
 - Live integration remains NOT RUN / BLOCKED until Work 28 supplies verified Runtime MCP identity, approved endpoint and Core contract, with explicit authorization.
+
+
+## 6. Latest exact-head verification — Auto E2E run #119
+
+- Tested commit: `4c28dd3397520f565b8d10553484a7d7f23a9452`.
+- GitHub Actions run #119 / ID `48109107460`: COMPLETED / SUCCESS.
+- 5 Python modules compiled; 137 unittest tests passed.
+- Gate B Decision Set V2 DRAFT replay and Fact Specs V3 report-only corpus pipeline completed.
+- Corpus summary unchanged: `PARTIALLY_ADJUDICATED_PENDING_FREEZE`; 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; 2 expected-source misses.
+- Frozen retrieval benchmark: PASS at min_score 0.35; hit@5 1.000, precision@5 0.817, recall@5 0.980, MRR 1.000, no-answer accuracy 0.867, answered rate 1.000, latency 0.022 ms. Near-miss leaks remain: ONT khu C optical signal and Hanoi Q4 revenue.
+- Runtime integration job completed SUCCESS as a boundary/status job only. Its summary explicitly says NOT RUN / BLOCKED, no new Runtime MCP endpoint/identity/authorization is supplied, historical MCP :8020 is quarantined and DO NOT USE, and MCP :8030 is Build/Verification only. No live endpoint was contacted.
+- Offline artifact ID `16190370926`, SHA-256 `7ee707d118c89e7d6a7a0a26f32203a9310588420710f764baa6920f00567da5`.
+- Retrieval diagnostic artifact ID `16190825592`, SHA-256 `86022aa9badc882a7228a5b25b92e94a9b20cb5b7ae26f3a71e9b67f66b9f7fe`.
+- The workflow's post-job checkout cleanup still emits a non-blocking repository warning: `fatal: No url found for submodule path 'room-meeting-ai' in .gitmodules`. Overall run conclusion remains SUCCESS; no unrelated repository submodule edit was made.
+
+This run verifies the F05 hardening added after run #88. It does not change the release/acceptance boundary in §4.
