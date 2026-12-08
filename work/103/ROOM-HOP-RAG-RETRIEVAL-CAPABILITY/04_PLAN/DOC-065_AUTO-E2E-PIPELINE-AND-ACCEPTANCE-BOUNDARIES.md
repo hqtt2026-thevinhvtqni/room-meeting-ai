@@ -23,7 +23,7 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 | S3 — Decision-set replay | Run `rag_evidence_support.py --json` | Schema valid and every gate-counted decision matches | Gate B evidence only; pending rows stay pending |
 | S4 — Fixture pipeline | Run `rag_evidence_support_corpus_eval.py --json` | Fixture/spec validation and pipeline execution complete; report retained | Report-only diagnostic; does not approve ideal labels or Gate C |
 | S5 — Retrieval quality | Run `rag_eval.py --json`; retain exit code and report | Must meet frozen metric floors to qualify as a retrieval-quality PASS | Current known baseline remains FAIL (no-answer accuracy 0.300 vs floor 0.800); diagnostic job preserves the failure rather than masking it as a release PASS |
-| S6 — Live integration | Explicitly report live MCP :8020 → Core :8000 status | Requires separately approved endpoint, auth, source provenance, and authorized integration test | Currently NOT RUN / BLOCKED; offline fixture tests are not live integration evidence |
+| S6 — Live integration | Explicitly report new Runtime MCP → Core :8000 status | Requires separately approved endpoint, auth, source provenance, and authorized integration test | Currently NOT RUN / BLOCKED; offline fixture tests are not live integration evidence |
 
 ## 3. Triggers and retained evidence
 
@@ -61,7 +61,7 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Verification run #21 (run ID `48098586153`) completed SUCCESS on exact commit `4fc734c592e3cbf1fc8a4ac9f2b4fcebf78bb2f2`: 5 Python modules compiled; 113 unittest tests passed, including six Fact Specs V3 draft validation tests; Gate B replay and report-only corpus pipeline completed; offline evidence artifact ID `16183209940` uploaded. The retrieval diagnostic job also completed and retained its report.
 - Retrieval-quality job completed as a diagnostic/report collection step; its green job status is NOT a retrieval-quality PASS. The prior independent retrieval gate FAIL (0.300 vs 0.800) remains unchanged. Workflow job logs also show a repository `.gitmodules` cleanup warning after successful steps; no W103 source change was made for that unrelated repository condition.
 - Retrieval-quality gate remains FAIL at the previously recorded 0.300 / 0.800 baseline.
-- Live MCP :8020 → Core :8000 integration remains NOT RUN / BLOCKED.
+- new Runtime MCP → Core :8000 integration remains NOT RUN / BLOCKED.
 - Release remains NOT APPROVED. No merge, deploy, or gate promotion is authorized by this document.
 
 — Vi | CODER / BUILD OWNER
@@ -79,7 +79,7 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - No-answer diagnostic still contains two near-miss leaks (ONT optical signal question; Hanoi Q4 revenue question). These are retained as product-quality debt even though the frozen benchmark floors pass.
 - Retrieval report artifact ID `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
 - Offline regression artifact ID `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`.
-- Important separation: this `rag_eval.py` frozen benchmark PASS does NOT override the previously recorded independent corpus-aligned Gate C FAIL (0.300 vs 0.800), DEBT-ES-08, source/citation alignment, blind corpus freeze, or live MCP :8020 → Core :8000 integration. Those remain blocked/pending.
+- Important separation: this `rag_eval.py` frozen benchmark PASS does NOT override the previously recorded independent corpus-aligned Gate C FAIL (0.300 vs 0.800), DEBT-ES-08, source/citation alignment, blind corpus freeze, or new Runtime MCP → Core :8000 integration. Those remain blocked/pending.
 
 
 ## 8. F01–F06 verification — Auto E2E run #88
