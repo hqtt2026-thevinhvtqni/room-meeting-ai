@@ -57,10 +57,44 @@ class FactSpecsV3DraftTests(unittest.TestCase):
         self.assertEqual(row["adjudication"]["independent_decision"],
                          "CONDITIONAL_SOURCE_ALIGNMENT_REQUIRED")
 
+    def test_f04_every_row_has_explicit_query_proposition_and_polarity(self):
+        for row in self.specs["rows"]:
+            with self.subTest(query_id=row["query_id"]):
+                self.assertTrue(row["fact"]["query_proposition"].strip())
+                self.assertIn(row["fact"]["query_polarity"], ("POSITIVE", "NEGATED"))
+
+    def test_f04_q050_is_an_explicit_negative_proposition(self):
+        row = self.rows["Q050"]
+        self.assertEqual(row["fact"]["query_polarity"], "NEGATED")
+        self.assertFalse(row["fact"].get("support_patterns"))
+        self.assertTrue(row["fact"].get("negation_patterns"))
+        self.assertEqual(row["fact"]["negation_patterns"][0]["polarity"], "NEGATED")
+
+    def test_f05_ka_dispositions_have_distinct_reviewer_and_resolution(self):
+        for query_id in ("Q009", "Q015", "Q020", "Q023"):
+            with self.subTest(query_id=query_id):
+                adjudication = self.rows[query_id]["adjudication"]
+                self.assertEqual(adjudication["independent_reviewer"], "Ka")
+                self.assertNotEqual(adjudication["independent_reviewer"], adjudication["author"])
+                self.assertEqual(adjudication["initial_label"], "SUPPORTED")
+                self.assertIn(adjudication["resolution"], ("SUPPORTED", "CONTRADICTED"))
+
+    def test_f05_q037_is_reviewed_but_resolution_pending_source_alignment(self):
+        adjudication = self.rows["Q037"]["adjudication"]
+        self.assertEqual(adjudication["independent_reviewer"], "Ka")
+        self.assertIsNone(adjudication["resolution"])
+        self.assertEqual(adjudication["status"], "PENDING_SOURCE_ALIGNMENT_DEBT_ES_08")
+
+    def test_f05_pending_rows_have_explicit_null_resolution(self):
+        for row in self.specs["rows"]:
+            if row["adjudication"]["status"] == "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION":
+                self.assertIn("initial_label", row["adjudication"])
+                self.assertIsNone(row["adjudication"]["resolution"])
+
     def test_dataset_is_explicitly_not_frozen_or_gate_approved(self):
         self.assertEqual(
             self.specs["adjudication_record"]["status"],
-            "PARTIAL_INDEPENDENT_DISPOSITION_PENDING_XU_FREEZE_AND_SOURCE_ALIGNMENT",
+            "PARTIALLY_ADJUDICATED_PENDING_FREEZE",
         )
 
 
