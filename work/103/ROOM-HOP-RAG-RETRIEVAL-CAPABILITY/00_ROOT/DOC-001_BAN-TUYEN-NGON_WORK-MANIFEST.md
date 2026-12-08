@@ -91,3 +91,6 @@ DOC-001 Manifest → DOC-055 Document Register → DOC-056 Standardization/Migra
 - Live integration remains BLOCKED: Work 28 has quarantined historical :8020; new Runtime MCP identity/endpoint and approved Core-owned retrieval contract are not yet verified. No live endpoint has been contacted.
 - Work 103 remains ACTIVE / IN DEVELOPMENT / NOT RELEASE READY. No merge, deployment, Gate A/C promotion or release approval is implied by CI PASS.
 
+
+- Optional query-constraint guard experiment (run #146, 147 tests): baseline no-answer accuracy 0.8667 with two near-miss leaks; opt-in guard no-answer accuracy 1.000 with zero near-miss leaks, unchanged hit@5/recall/MRR and no threshold/label changes. Guard remains opt-in pending independent review.
+- DOC-068 records Q040 source/label adjudication request and Q037/Q045 DEBT-ES-08; no silent label/source correction.
