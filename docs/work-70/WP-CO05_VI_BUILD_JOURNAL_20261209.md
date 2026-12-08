@@ -346,3 +346,18 @@ The hosted Windows evidence now repeatedly demonstrates the test-only Worker →
 - Gate 2 remains BLOCKED; Gate 3 remains hosted-runner containment proven with target-host and production integration blocked.
 
 [KÝ: VI | CODER]
+---
+
+## VI incident note — Run #105 Windows harness correction (2026-12-09)
+
+- Run #105 / ID `48190395462` tested source SHA `9b5f9996115ea70376c70188d668c265d24e5acb`.
+- Linux candidate-static: PASS. Windows compilation: PASS. Four existing Windows runtime tests: PASS.
+- The new Supervisor-crash test stopped at `json.loads` with `NameError: json is not defined`; the test module lacked a top-level `import json`. Therefore the crash-containment assertion was NOT executed and no PASS is claimed.
+- Corrected by adding `import json` in W10 commit `ca88e31750642fba3a75eba178813864629a0bc1`.
+- Handoff records Run #105 as FAIL and the exact cause; a new Windows run against the corrected source is required.
+
+Run #105 artifact manifest records the pre-correction clean source snapshot `9b5f9996115ea70376c70188d668c265d24e5acb`; it is not the hash manifest for the later correction commit.
+
+Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evidence remains valid within its tested scope, but abrupt Supervisor-exit proof is still pending. No VS1, Gate 4, Execution Gate, production integration, merge or deploy.
+
+[KÝ: VI | CODER]
