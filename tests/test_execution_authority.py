@@ -268,3 +268,27 @@ def test_policy_drift_invalidates_previously_issued_grant(tmp_path):
     )
     with pytest.raises(PermissionError, match="execution_grant_policy_changed"):
         changed.validate_grant_token(grant["grant_id"], grant["grant_token"])
+
+
+def test_revoked_grant_cannot_record_run(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    authority.revoke_grant(grant["grant_id"])
+    with pytest.raises(PermissionError, match="execution_grant_revoked"):
+        authority.record_run(
+            grant["grant_id"],
+            grant_token=grant["grant_token"],
+            source_sha256="a" * 64,
+            exit_status="PASS",
+            output_refs=["stdout:after-revoke"],
+            evidence_refs=["evidence:after-revoke"],
+            handoff_ids=["handoff:after-revoke"],
+        )
+
+
+def test_grant_cannot_be_revoked_twice(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    authority.revoke_grant(grant["grant_id"])
+    with pytest.raises(PermissionError, match="execution_grant_not_active"):
+        authority.revoke_grant(grant["grant_id"])
