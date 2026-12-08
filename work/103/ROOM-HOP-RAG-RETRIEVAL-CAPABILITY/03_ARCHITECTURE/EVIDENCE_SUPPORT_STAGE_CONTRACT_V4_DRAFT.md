@@ -60,20 +60,23 @@ Per DOC-062 §2 and the T2 discipline ("absence of retrieval is never evidence o
 
 Vibe does not mutate `EVIDENCE_SUPPORT_DECISION_SET_V1.json` or `EVIDENCE_SUPPORT_FACT_SPECS_V2.json` in this draft. Versioned dataset corrections (Fact Specs V3, row-level B5 records) remain with the independent adjudication flow (Ka) and Xu's corpus/freeze attestation.
 
-## 5. Findings mapping — transparency note for independent review
+## 5. Findings mapping — authoritative task-pack alignment
 
-The Work 103 Git branch records DOC-063 findings F01–F03 (contract defects) and five confirmed Fact Specs V2 row findings (Q009, Q015, Q020, Q023, Q037). The build directive references "six findings F01–F06 confirmed by Xu"; labels F04–F06 were not found on the Git branch at head `a50384d` (searched all Work 103 branches). Candidate referents, recorded here for adjudication ONLY (Vibe does not self-adjudicate):
+The authoritative Work Package V4 repair task pack in the Work 103 Sandbox explicitly defines all six findings. Sandbox is used only as instruction/reference; implementation artifacts remain Git-only.
 
-- F04 (candidate) — Fact Specs V2 polarity corrections Q015/Q020/Q023 (DOC-063 §4)
-- F05 (candidate) — Q037 source alignment / citation alignment (DEBT-ES-08)
-- F06 (candidate) — Q009 SUPPORTED correction against Qw V5 (DOC-063 §4)
+- F01 — mandatory non-empty absence `source_scope`; runtime fail-closed.
+- F02 — bind absence candidate `source_id` to declared `source_scope`.
+- F03 — correct scope-limited feature-flag semantics; preserve covered source-local absence.
+- F04 — explicit base `query_proposition` and `query_polarity`; every support/negation pattern carries its base-proposition polarity. Q015/Q020/Q023 remain positive-query / negative-source contradictions; Q050 is a negative query supported by a negative source.
+- F05 — validate top-level and row-level adjudication status, author/reviewer distinction, initial label and resolution. Pending rows remain explicitly pending; no reviewer is fabricated.
+- F06 — value patterns require capture group 1 and a non-empty typed `value_scope`; no whole-match fallback.
 
-If Xu/Ka confirm a different mapping, a V4 amendment will record it; no gate status depends on this mapping.
+Q037/Q045 expected-source/citation alignment remains a separate Gate C concern under DEBT-ES-08; it is not F05. Q009/Q015/Q020/Q023 independent row dispositions are recorded in Fact Specs V3 DRAFT from Ka DOC-063 §4. The task-pack alignment guides implementation but does not itself constitute independent review, Xu freeze approval, or Vinh acceptance.
 
 ## 6. Implementation and test evidence (build-level, not approval)
 
 - `04_CODE/rag_evidence_support.py` implements F01–F06 draft rules: source binding, scope flag semantics, explicit proposition/polarity, adjudication validation, and value-pattern extraction.
-- `05_TEST/test_rag_evidence_support.py` adds 12 F01–F03 negative/binding tests plus four F06 value-pattern tests: F01 mismatched source, bound source, wildcard, missing `source_scope` (runtime + validator), F02 covered absence with flag disabled, T4b fail-closed retained, F03 mismatched/bound/unbound support, declared-type validator rejection, committed-set regression.
+- `05_TEST/test_rag_evidence_support.py` covers F01–F06, including explicit positive/negative proposition polarity, self-review rejection, adjudication status/field completeness, and F06 capture/value-scope validation. `EVIDENCE_SUPPORT_DECISION_SET_V2_DRAFT.json` is the new versioned runner input; V1 remains immutable. `EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json` carries proposition polarity and row-level adjudication fields; Fact Specs V2 remains immutable.
 - Local run at draft time: 46/46 Gate B tests PASS; `rag_retrieval`/`rag_eval`/corpus-eval suites PASS; Gate B decision-set verdict PASS; corpus diagnostic exit 0. CI run evidence to be attached by Qw (independent tester); Vibe does not self-certify quality.
 
 
