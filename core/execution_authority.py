@@ -19,6 +19,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .execution_source_digest import WorkspaceDigestError, workspace_source_sha256
+
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _WORK_ID = re.compile(r"^W[0-9]+$")
 _ALLOWED_RUN_STATES = {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}
@@ -278,6 +280,15 @@ class ExecutionAuthority:
             raise KeyError("unknown_work")
         if not self.is_identity_allowed_for_work(identity, work_id):
             raise PermissionError("caller_not_authorized_for_work")
+        # Core independently verifies the policy's source binding at grant time.
+        # W14 repeats this check immediately before execution; neither check
+        # substitutes for R-04 handle-based enforcement.
+        try:
+            actual_source_sha256 = workspace_source_sha256(policy["execution_workspace"])
+        except WorkspaceDigestError as exc:
+            raise PermissionError("execution_workspace_source_unavailable") from exc
+        if not hmac.compare_digest(actual_source_sha256, policy["source_sha256"].lower()):
+            raise PermissionError("execution_workspace_source_digest_mismatch")
         if not isinstance(purpose, str) or purpose not in policy["allowed_purposes"]:
             raise PermissionError("execution_purpose_not_allowed")
         lifetime = self.default_grant_seconds if grant_seconds is None else grant_seconds
