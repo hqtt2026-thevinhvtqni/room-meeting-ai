@@ -71,3 +71,5 @@ def test_completion_requires_existing_dispatch_claim(tmp_path):
             execution_id="missing",
             result={"status": "PASS"},
         )
+
+# The CI workflow runs this ledger contract suite on the isolated W14 candidate branch.
