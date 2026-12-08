@@ -34,6 +34,7 @@ def valid_grant():
         "execution_workspace": "C:/work/W28/workspace",
         "evidence_root": "C:/work/W28/evidence",
         "max_timeout_seconds": 60,
+        "allowed_operations": ["list_directory", "read_file"],
         "expires_at": "2026-12-08T15:00:00+00:00",
     }
 
@@ -74,6 +75,16 @@ def test_verify_core_grant_fails_closed_when_core_unavailable(monkeypatch):
 
     monkeypatch.setattr(core_grant, "urlopen", unavailable)
     with pytest.raises(core_grant.CoreGrantUnavailable, match="core_authority_unavailable"):
+        core_grant.verify_core_grant(
+            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
+        )
+
+
+def test_verify_core_grant_rejects_unknown_operation_scope(monkeypatch):
+    payload = valid_grant()
+    payload["allowed_operations"] = ["run_arbitrary_shell"]
+    monkeypatch.setattr(core_grant, "urlopen", lambda req, timeout: FakeResponse(payload))
+    with pytest.raises(core_grant.CoreGrantDenied, match="execution_grant_operation_scope_invalid"):
         core_grant.verify_core_grant(
             "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
         )
