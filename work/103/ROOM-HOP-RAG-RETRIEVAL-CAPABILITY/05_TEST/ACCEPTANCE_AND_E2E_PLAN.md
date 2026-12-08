@@ -21,12 +21,13 @@
       Next: load_approved_text_files tests for huge files and non-UTF-8 bytes.
 
 ## Integration gates
-- [ ] Read Work 28 manifest/contracts and live MCP tool inventory.
+- [x] Read Work 28 manifest and architecture decision: historical :8020 is quarantined; Runtime MCP must be cleanly rebuilt.
+- [ ] Verify the new Runtime MCP deployment identity, address, tool inventory and schema; do not probe historical :8020.
 - [ ] Trace the actual Core service and approved repository abstraction; do not wire MCP to storage directly.
 - [ ] Add Core-owned service/API contract using existing project conventions.
-- [ ] Add MCP schema + adapter only after Core contract is stable.
+- [ ] Add new Runtime MCP schema + adapter only after Core contract is stable; MCP :8030 remains build/verification only.
 - [ ] Test source allowlisting and identity/authorization behavior.
-- [ ] Live E2E: MCP :8020 -> Core :8000 -> retrieval service -> canonical source -> returned citation -> source readback.
+- [ ] Live E2E: newly deployed and identity-verified Runtime MCP (endpoint TBD) -> Core :8000 authorization/Work context -> Core-owned retrieval service -> approved source -> returned citation -> source readback. Historical MCP :8020 is quarantined and DO NOT USE.
 - [ ] Negative E2E: unapproved scope denied, empty query rejected, no evidence abstains, injected document commands are not followed, secrets are not indexed.
 - [ ] Record raw command, exit code, timestamp, environment, test report, and source/commit identity.
 
