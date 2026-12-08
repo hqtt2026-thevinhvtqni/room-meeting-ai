@@ -14,6 +14,18 @@ class WorkspaceDigestError(RuntimeError):
 _EXCLUDED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
 
 
+def _validate_windows_component_name(name: str) -> None:
+    component = unicodedata.normalize("NFC", name).rstrip(" .").casefold()
+    stem = component.split(".", 1)[0].upper()
+    if (
+        not component
+        or name.endswith((" ", "."))
+        or stem in {"CON", "PRN", "AUX", "NUL"}
+        or (len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "123456789")
+    ):
+        raise WorkspaceDigestError("workspace_windows_ambiguous_name")
+
+
 def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 1024 * 1024) -> str:
     """Hash a deterministic workspace source manifest.
 
@@ -71,15 +83,8 @@ def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 102
                 raise WorkspaceDigestError("workspace_link_or_reparse_point")
             if not stat.S_ISREG(info.st_mode):
                 raise WorkspaceDigestError("workspace_non_regular_file")
-            component = unicodedata.normalize("NFC", name).rstrip(" .").casefold()
-            stem = component.split(".", 1)[0].upper()
-            if (
-                not component
-                or name.endswith((" ", "."))
-                or stem in {"CON", "PRN", "AUX", "NUL"}
-                or (len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "123456789")
-            ):
-                raise WorkspaceDigestError("workspace_windows_ambiguous_name")
+            _validate_windows_component_name(name)
+            component = unicodedata.normalize("NFC", name).casefold()
             relative_name = child.relative_to(base).as_posix()
             relative_key = unicodedata.normalize("NFC", relative_name).casefold()
             previous_name = windows_names.get(relative_key)
