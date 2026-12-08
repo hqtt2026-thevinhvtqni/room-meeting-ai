@@ -1,0 +1,83 @@
+# Work 103 — Evidence-Support Stage Interface Contract V4 (DRAFT)
+
+- Document ID: DOC-064
+- Author: Vibe (GLM 5.3 via Vibe Work agent), under Vinh's Git-only build authorization (Work 103)
+- Date: 2026-12-08 (UTC+07:00)
+- Status: **DRAFT — PENDING INDEPENDENT REVIEW AND APPROVAL. Vibe does not self-approve contracts, does not open Gate A/C, does not merge.**
+- Basis:
+  - Contract V3 (frozen): `03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md`, git blob `4c19b678e9ff37062081c0420c9de96f2852adfd`, SHA-256 (UTF-8, per DOC-063) `d0397e435bd166fc64a400eb838ad12b30f6694f468faff66d8b8bcaae14f826`
+  - DOC-063 — Ka independent adjudication DEBT-ES-01/02/07 (findings F01, F02, F03; Fact Specs V2 row findings)
+  - DOC-062 §2 — T2 comparison discipline (Q004/Q008 documented absence; Q044 contract probe; Q037/Q045 duplicate-content citation; Q040 retrieval miss; Q015/Q023 negative-form)
+  - Frozen source: `04_CODE/rag_evidence_support.py` (Gate B prototype) and `05_TEST/` suites at branch head before this draft
+- Scope of this draft: corrects Contract V3 sections 2 and 3 only. V3 is preserved unchanged; nothing is deleted. Upon approval, V4 supersedes V3 §2/§3; every other V3 section remains in force.
+
+## 1. F01 — Absence evidence must be bound to the candidate's actual source (normative)
+
+Defect (DOC-063 §2 F01): V3 §3 defined absence by source scope, but the stage checked `pattern.source_scope` against `fact.query_scope` without verifying that the matching candidate's `source_id` is that source; the validator did not require a non-empty `source_scope`.
+
+V4 rules (locked upon approval):
+
+1. Every `absence_patterns` entry MUST declare a non-empty string `source_scope`. Dataset validation rejects violations.
+2. A candidate span is admissible absence evidence for a pattern iff `scope_covers(pattern.source_scope, candidate.source_id)` (equal, or `source_scope == "*"`) AND the span text matches the pattern regex.
+3. A span from any other source NEVER proves absence in the declared source, even if the regex matches. Such spans are skipped, not cited, and not reported as absence.
+4. An absence pattern without a valid `source_scope` is inadmissible at runtime (the stage fails closed to `NO_ADEQUATE_SUPPORT` for that pattern) and invalid at dataset level.
+
+## 2. F02 — Scope-limited flag must not disable covered source-local absence (normative)
+
+Defect (DOC-063 §2 F02): with `scope_limited_answers_enabled=false`, V3 code returned `INSUFFICIENT_EVIDENCE` for every matched absence pattern, including fully source-local absences that V3 §3 explicitly permits.
+
+V4 rules (locked upon approval):
+
+1. Compute `limited = not scope_covers(pattern.source_scope, fact.query_scope)` for each admissible absence match (F01 binding applies first).
+2. If `limited` is true: the flag decides — enabled → `EXPLICITLY_UNSPECIFIED`, `scope_limited=true`, reason `ABSENCE_SCOPE_EXCEEDS_QUERY`; disabled → `INSUFFICIENT_EVIDENCE`, reason `SCOPE_LIMITED_OUTPUT_UNAVAILABLE` (T4b fail-closed preserved).
+3. If `limited` is false (covered, source-local absence): return `EXPLICITLY_UNSPECIFIED`, `scope_limited=false`, reason `ABSENCE_SCOPE_COVERED`, regardless of the flag. T1 behaviour unchanged.
+
+## 3. F03 — Support-source scope semantics: versioned decision (normative)
+
+Defect (DOC-063 §2 F03): V3 support patterns declare no source scope and `query_scope` does not constrain support candidates (observable in Fact Specs V2/Q037). DOC-063 requires an explicit rule.
+
+**V4 decision: `query_scope` does NOT filter support candidates.** Rationale: `query_scope` names the information need's scope (a source id such as `00_CORPUS/architecture.md`, or a corpus-level scope such as `corpus`); enforcing it as a candidate filter would require implicit scope hierarchies (e.g. treating `corpus` as "any source"), which V3 §3 forbids, and would break declared semantics of existing gate-counted rows without adjudication. Instead:
+
+1. `support_patterns` MAY declare an optional non-empty `source_scope`. When declared, a support candidate is admissible iff `scope_covers(pattern.source_scope, candidate.source_id)`; candidates from other sources are skipped (same binding rule as absence, F01 rule 2).
+2. When not declared, support matching behaviour is unchanged from V3 (no candidate filter). This is the documented semantics of `query_scope`: it is metadata of the information need, not a runtime filter.
+3. Expected-source/citation alignment for corpus-aligned evaluation (the Q037/Q045 duplicate-content cases) is a Gate C concern under DEBT-ES-08: Gate C MUST require `expected_source == cited source` (or an explicitly adjudicated alias mapping) before any corpus-aligned PASS. This draft does not open Gate C.
+4. Negation and value patterns are unchanged by this draft.
+
+## 4. T2 comparison scenarios — disposition recorded (no dataset change)
+
+Per DOC-062 §2 and the T2 discipline ("absence of retrieval is never evidence of absence"), the stage-side consumption rules for the eight comparison queries:
+
+| Query | Consumption rule under V4 |
+|---|---|
+| Q004 | `EXPLICITLY_UNSPECIFIED` only when the network.md chunk containing the explicit RX-threshold absence statement is actually retrieved (F01 binding enforces the source) |
+| Q008 | Same rule on sales.md; never inferred from other sales chunks; T4a/T4b govern the scope-limited variants |
+| Q015 | Negative-form row — belongs in `negation_patterns` (DOC-063 §4); dataset correction deferred to a versioned Fact Specs V3, NOT edited in V2 |
+| Q023 | Negative-form row (stack-trace exposure) — same treatment as Q015 |
+| Q037 | Support text lives in `03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md`, not the named fixture — resolved by F03 rule 3 (Gate C / DEBT-ES-08) and a versioned dataset correction |
+| Q040 | Retrieval-side miss (rank-1 span rejected by threshold; DEBT-ES-06). The stage correctly returns `INSUFFICIENT_EVIDENCE` when no candidate survives retrieval; no stage-side change |
+| Q044 | Contract probe: the corpus does not explicitly state that a default minimum score is unspecified → `INSUFFICIENT_EVIDENCE`; asserting `EXPLICITLY_UNSPECIFIED` requires an explicit absence statement in a retrieved bound chunk |
+| Q045 | Duplicate-content citation family with Q037 — Gate C / DEBT-ES-08 alignment; no stage-side change |
+
+Vibe does not mutate `EVIDENCE_SUPPORT_DECISION_SET_V1.json` or `EVIDENCE_SUPPORT_FACT_SPECS_V2.json` in this draft. Versioned dataset corrections (Fact Specs V3, row-level B5 records) remain with the independent adjudication flow (Ka) and Xu's corpus/freeze attestation.
+
+## 5. Findings mapping — transparency note for independent review
+
+The Work 103 Git branch records DOC-063 findings F01–F03 (contract defects) and five confirmed Fact Specs V2 row findings (Q009, Q015, Q020, Q023, Q037). The build directive references "six findings F01–F06 confirmed by Xu"; labels F04–F06 were not found on the Git branch at head `a50384d` (searched all Work 103 branches). Candidate referents, recorded here for adjudication ONLY (Vibe does not self-adjudicate):
+
+- F04 (candidate) — Fact Specs V2 polarity corrections Q015/Q020/Q023 (DOC-063 §4)
+- F05 (candidate) — Q037 source alignment / citation alignment (DEBT-ES-08)
+- F06 (candidate) — Q009 SUPPORTED correction against Qw V5 (DOC-063 §4)
+
+If Xu/Ka confirm a different mapping, a V4 amendment will record it; no gate status depends on this mapping.
+
+## 6. Implementation and test evidence (build-level, not approval)
+
+- `04_CODE/rag_evidence_support.py` implements rules 1–3 of §1, §2 and §3 of this draft (F01 binding, F02 flag semantics, F03 optional support `source_scope`).
+- `05_TEST/test_rag_evidence_support.py` adds 12 negative/binding tests: F01 mismatched source, bound source, wildcard, missing `source_scope` (runtime + validator), F02 covered absence with flag disabled, T4b fail-closed retained, F03 mismatched/bound/unbound support, declared-type validator rejection, committed-set regression.
+- Local run at draft time: 46/46 Gate B tests PASS; `rag_retrieval`/`rag_eval`/corpus-eval suites PASS; Gate B decision-set verdict PASS; corpus diagnostic exit 0. CI run evidence to be attached by Qw (independent tester); Vibe does not self-certify quality.
+
+## 7. Unchanged (non-goals)
+
+No changes to `rag_retrieval.py`, `rag_eval.py`, thresholds, fixtures, corpus freeze, labels V3, Qw V5, CI workflows, or the independent retrieval gate (FAIL 0.300 vs 0.800 preserved unchanged). No Gate A/B/C/D status change, no E2E claim, no release claim, no merge.
+
+— Vibe (GLM 5.3 via Vibe Work agent), DRAFT for independent review by Ka and adjudication by Xu; Vinh holds final approval.

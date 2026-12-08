@@ -287,3 +287,16 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Time:** 2026-11-27 (UTC+07; minute not captured).
 - **Correction:** The `12:xx` text in LOG-W103-20261127-004 is a placeholder, not an asserted clock time. The verified event ordering and Git commit references remain unchanged.
 - **Reason:** Preserve the append-only journal while explicitly correcting an imprecise timestamp.
+
+## LOG-W103-20261208-001 — Contract V4 DRAFT (DOC-064) + code/test corrections F01/F02/F03 (Vibe)
+- **Time:** 2026-12-08 16:40 (UTC+07; session timestamp).
+- **Actor:** Vibe (GLM 5.3 via Vibe Work agent), under Vinh's Git-only authorization; Xu decision "ACCEPT RECEIPT" moved Vibe to Contract V4 → code corrections → tests → SHA-256 → delivery report.
+- **Scope:** Contract draft + Gate B stage corrections only. No changes to `rag_retrieval.py`, `rag_eval.py`, thresholds, fixtures, labels V3, Qw V5, CI workflows, decision set V1 or fact specs V2. No gate promoted; no merge.
+- **Actions:**
+  1. Authored DOC-064 `03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md` (status DRAFT — PENDING APPROVAL): F01 absence source-binding (mandatory non-empty `source_scope`; candidate `source_id` must be bound or wildcard), F02 flag semantics (only exceeding-scope absences suppressed when scope-limited output disabled; covered source-local absence stays admissible), F03 versioned decision (`query_scope` does NOT filter support candidates; optional declared support `source_scope`; citation alignment stays with Gate C / DEBT-ES-08), T2 disposition for Q004/Q008/Q015/Q023/Q037/Q040/Q044/Q045, and a findings-mapping transparency note (F04–F06 labels not found on Git; candidate referents recorded for Xu/Ka adjudication).
+  2. Corrected `04_CODE/rag_evidence_support.py` accordingly (absence binding + flag semantics + optional support `source_scope`; validator requires non-empty absence `source_scope`, validates declared support `source_scope` type).
+  3. Extended `05_TEST/test_rag_evidence_support.py` with 12 negative/binding tests (ContractV4CorrectionTests).
+  4. Local verification: Gate B suite 46/46 PASS; `test_rag_retrieval` / `test_rag_eval` / `test_rag_evidence_support_corpus_eval` PASS; decision-set runner verdict PASS (11 gate rows); corpus diagnostic exit 0. CI run evidence to be attached by Qw.
+  5. Registered DOC-064 (DOC-055) and EVD-015 (DOC-057); SHA-256 of the three changed/added artifacts recorded in EVD-015.
+- **Status:** DONE for draft + build-level corrections. DOC-064 is a DRAFT — Vibe does not self-approve, does not open Gate A/C, does not merge. Gate statuses unchanged: Gate A OPEN/BLOCKED; Gate C BLOCKED; independent retrieval gate FAIL preserved (0.300 vs 0.800); Integration BLOCKED; Release NOT PASS. No release claim.
+- **Next:** Ka independent review of DOC-064 + the F01/F02/F03 implementation; Qw runs CI/tests independently; Xu adjudicates the findings mapping and approves/amends the contract; Vinh holds final approval.
