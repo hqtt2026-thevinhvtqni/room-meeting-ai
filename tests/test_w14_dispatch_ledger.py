@@ -77,3 +77,5 @@ def test_completion_requires_existing_dispatch_claim(tmp_path):
 # CI dependency pin refresh: retain this contract suite as a branch push trigger.
 
 # CI refresh after Core TestClient dependency pinning.
+
+# Trigger CI after adding uvicorn for Core HTTP entrypoint tests.
