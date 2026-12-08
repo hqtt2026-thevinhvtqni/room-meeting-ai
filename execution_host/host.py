@@ -314,6 +314,10 @@ class ExecutionHost:
             "blocker": blocker,
             "isolation": "PASS",
             "authorization": ctx.authorized,
+            "grant_id": ctx.grant_id,
+            "policy_revision": ctx.policy_revision,
+            "source_sha256": ctx.source_sha256,
+            "purpose": ctx.purpose,
             "artifacts": [],
             "cleanup": {
                 "process_reaped": (
@@ -442,6 +446,10 @@ class ExecutionHost:
             runtime_bind_address=(
                 self.runtime_identity.bind_address
             ),
+            grant_id=execution_ctx.grant_id,
+            policy_revision=execution_ctx.policy_revision,
+            source_sha256=execution_ctx.source_sha256,
+            purpose=execution_ctx.purpose,
         )
 
     def start_service(
