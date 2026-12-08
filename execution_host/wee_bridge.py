@@ -6,6 +6,7 @@ import uuid
 from dataclasses import asdict, dataclass, is_dataclass
 from typing import Any, Callable
 from urllib import error, request
+from urllib.parse import quote
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,50 @@ class ExecutionHostBridge:
         if is_dataclass(value):
             return asdict(value)
         raise TypeError("grant_must_be_mapping_or_dataclass")
+
+    def invoke_for_work(self, work_id: str, execution_request: Any) -> BridgeResult:
+        """Ask Core for a W14-scoped grant, then forward that grant to W14."""
+        credential = os.getenv("ROOM_HOP_CORE_SERVICE_CREDENTIAL", "")
+        core_url = os.getenv("ROOM_HOP_CORE_URL", "http://127.0.0.1:8000").rstrip("/")
+        if not credential:
+            return BridgeResult(None, work_id, "BLOCKED", blocker="core_service_credential_required")
+        try:
+            run = self._to_dict(execution_request)
+            timeout = run.get("timeout_seconds", 30)
+            if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 900:
+                return BridgeResult(None, work_id, "BLOCKED", blocker="invalid_execution_timeout")
+            body = json.dumps(
+                {"purpose": "room_hop_execute", "max_timeout_seconds": int(timeout)},
+                separators=(",", ":"),
+            ).encode("utf-8")
+            req = request.Request(
+                f"{core_url}/works/{quote(work_id, safe='')}/execution-grants",
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "X-ROOM-HOP-SERVICE-CREDENTIAL": credential,
+                },
+                method="POST",
+            )
+            with request.urlopen(req, timeout=3.0) as response:
+                if response.status != 200:
+                    return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_http_" + str(response.status))
+                raw = response.read(65537)
+                if len(raw) > 65536:
+                    return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_response_too_large")
+            grant = json.loads(raw.decode("utf-8"))
+            if not isinstance(grant, dict) or grant.get("work_id") != work_id:
+                return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_response_invalid")
+            if grant.get("identity") != os.getenv("ROOM_HOP_W14_CORE_IDENTITY", "w14-execution-host"):
+                return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_identity_mismatch")
+            return self.invoke(grant, run)
+        except error.HTTPError as exc:
+            return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_http_" + str(exc.code))
+        except (error.URLError, TimeoutError, OSError) as exc:
+            return BridgeResult(None, work_id, "BLOCKED", blocker="core_authority_unavailable:" + type(exc).__name__)
+        except (ValueError, UnicodeError, TypeError) as exc:
+            return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_invalid:" + type(exc).__name__)
 
     def invoke(self, grant: Any, execution_request: Any) -> BridgeResult:
         try:
