@@ -193,6 +193,12 @@ def assess_support(query: str, candidates: list, fact: dict,
         raise ValueError("fact.fact_id must be a non-empty string")
     if not (isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip()):
         raise ValueError("fact.query_scope must be a non-empty string")
+    if not (isinstance(fact.get("query_proposition"), str)
+            and fact["query_proposition"].strip()):
+        raise ValueError("fact.query_proposition must be a non-empty string")
+    query_polarity = fact.get("query_polarity")
+    if query_polarity not in QUERY_POLARITIES:
+        raise ValueError("fact.query_polarity must be POSITIVE or NEGATED")
 
     usable = [c for c in candidates if candidate_provenance_valid(c)]
     dropped = tuple(_candidate_label(c) for c in candidates
@@ -227,8 +233,13 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 2 — direct negation of the query proposition.
     for pattern in fact.get("negation_patterns") or []:
         compiled = compile_pattern(pattern)
+        if pattern.get("polarity") != ("NEGATED" if query_polarity == "POSITIVE" else "POSITIVE"):
+            raise ValueError("negation pattern.polarity must be opposite query_polarity")
         for candidate in usable:
             if compiled.search(candidate["text"]):
+                if query_polarity == "NEGATED":
+                    return SupportDecision("SUPPORTED", "SUPPORTED_BY_SOURCE",
+                                           (_citation(candidate),), False, dropped)
                 return SupportDecision("CONTRADICTED", "NEGATED_BY_SOURCE",
                                        (_citation(candidate),), False, dropped)
 
@@ -257,6 +268,8 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 4 — direct support.
     for pattern in fact.get("support_patterns") or []:
         compiled = compile_pattern(pattern)
+        if pattern.get("polarity") != query_polarity:
+            raise ValueError("support pattern.polarity must equal query_polarity")
         declared_source_scope = (pattern.get("source_scope")
                                  if isinstance(pattern, dict) else None)
         source_bound = (isinstance(declared_source_scope, str)
@@ -266,6 +279,9 @@ def assess_support(query: str, candidates: list, fact: dict,
                                                   candidate["source_id"]):
                 continue
             if compiled.search(candidate["text"]):
+                if query_polarity == "NEGATED":
+                    return SupportDecision("CONTRADICTED", "NEGATED_BY_SOURCE",
+                                           (_citation(candidate),), False, dropped)
                 return SupportDecision("SUPPORTED", "SUPPORTED_BY_SOURCE",
                                        (_citation(candidate),), False, dropped)
 
