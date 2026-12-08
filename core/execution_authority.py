@@ -17,7 +17,7 @@ import time
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _WORK_ID = re.compile(r"^W[0-9]+$")
@@ -127,6 +127,56 @@ class AppendOnlyExecutionStore:
                 pass
 
 
+    def append_guarded(
+        self,
+        event_type: str,
+        payload: dict[str, Any],
+        guard: Callable[[list[dict[str, Any]], dict[str, Any]], None],
+    ) -> dict[str, Any]:
+        """Atomically validate journal state and append under one writer lock."""
+        lock_fd: int | None = None
+        deadline = time.monotonic() + self.lock_wait_seconds
+        while lock_fd is None:
+            try:
+                lock_fd = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                os.write(lock_fd, str(os.getpid()).encode("ascii"))
+                os.fsync(lock_fd)
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise ExecutionAuthorityStoreError("execution_store_busy_or_stale_lock")
+                time.sleep(0.025)
+        try:
+            events = self._read_verified()
+            guard(events, payload)
+            previous = events[-1]["record_sha256"] if events else "0" * 64
+            event = {
+                "event_id": str(uuid.uuid4()),
+                "event_type": event_type,
+                "recorded_at": _iso(_utcnow()),
+                "previous_sha256": previous,
+                **payload,
+            }
+            digest = hashlib.sha256(_canonical(event)).hexdigest()
+            record = {**event, "record_sha256": digest}
+            encoded = _canonical(record) + b"\n"
+            fd = os.open(self.path, os.O_CREAT | os.O_APPEND | os.O_WRONLY, 0o600)
+            try:
+                written = os.write(fd, encoded)
+                if written != len(encoded):
+                    raise ExecutionAuthorityStoreError("execution_store_short_write")
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            return record
+        finally:
+            if lock_fd is not None:
+                os.close(lock_fd)
+            try:
+                os.unlink(self.lock_path)
+            except FileNotFoundError:
+                pass
+
+
 class ExecutionAuthority:
     """Core's sole authority for service identity and Work-scoped grants."""
 
@@ -168,7 +218,17 @@ class ExecutionAuthority:
             purposes = policy.get("allowed_purposes", ["pytest_run"])
             if not isinstance(purposes, list) or not purposes or any(not isinstance(x, str) or not x.strip() for x in purposes):
                 raise ExecutionAuthorityConfigError("invalid_allowed_purposes")
-            self._work_policies[work_id] = {**policy, "allowed_purposes": list(purposes)}
+            policy_body = {k: v for k, v in policy.items() if k != "policy_revision"}
+            policy_revision = hashlib.sha256(_canonical(policy_body)).hexdigest()
+            supplied_revision = policy.get("policy_revision")
+            if supplied_revision is not None and (
+                not isinstance(supplied_revision, str)
+                or not hmac.compare_digest(supplied_revision.lower(), policy_revision)
+            ):
+                raise ExecutionAuthorityConfigError("work_policy_revision_mismatch")
+            self._work_policies[work_id] = {
+                **policy, "allowed_purposes": list(purposes), "policy_revision": policy_revision
+            }
         if not (1 <= default_grant_seconds <= max_grant_seconds <= 900):
             raise ExecutionAuthorityConfigError("invalid_grant_lifetime_policy")
         self.default_grant_seconds = default_grant_seconds
@@ -231,6 +291,12 @@ class ExecutionAuthority:
             "identity": identity,
             "purpose": purpose,
             "max_timeout_seconds": max_timeout_seconds,
+            "policy_revision": policy["policy_revision"],
+            "source_sha256": policy["source_sha256"].lower(),
+            "work_name": policy["work_name"],
+            "workspace_root": policy["workspace_root"],
+            "execution_workspace": policy["execution_workspace"],
+            "evidence_root": policy["evidence_root"],
             "issued_at": _iso(issued),
             "expires_at": _iso(expires),
             "token_sha256": hashlib.sha256(token.encode("utf-8")).hexdigest(),
@@ -241,6 +307,7 @@ class ExecutionAuthority:
             "grant_token": token,
             "execution_token_ref": grant_id,
             "work_id": work_id,
+            "policy_revision": policy["policy_revision"],
             "work_name": policy["work_name"],
             "workspace_root": policy["workspace_root"],
             "execution_workspace": policy["execution_workspace"],
@@ -271,18 +338,26 @@ class ExecutionAuthority:
             raise PermissionError("execution_grant_revoked")
         if _utcnow() >= datetime.fromisoformat(issued["expires_at"]):
             raise PermissionError("execution_grant_expired")
+        current_policy = self._work_policies.get(issued["work_id"])
+        if current_policy is None or not hmac.compare_digest(
+            current_policy["policy_revision"], issued.get("policy_revision", "")
+        ):
+            raise PermissionError("execution_grant_policy_changed")
         return {
             "grant_id": grant_id,
             "work_id": issued["work_id"],
             "identity": issued["identity"],
             "purpose": issued["purpose"],
             "max_timeout_seconds": issued.get("max_timeout_seconds", 60),
+            "policy_revision": issued["policy_revision"],
+            "source_sha256": issued["source_sha256"],
+            "work_name": issued["work_name"],
+            "workspace_root": issued["workspace_root"],
+            "execution_workspace": issued["execution_workspace"],
+            "evidence_root": issued["evidence_root"],
             "issued_at": issued["issued_at"],
             "expires_at": issued["expires_at"],
             "status": "active",
-            **{k: self._work_policies[issued["work_id"]][k] for k in (
-                "work_name", "workspace_root", "execution_workspace", "evidence_root", "source_sha256"
-            )},
         }
 
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
@@ -304,10 +379,18 @@ class ExecutionAuthority:
         }
 
     def revoke_grant(self, grant_id: str) -> dict[str, Any]:
-        status = self.get_grant_status(grant_id)
-        if status["status"] != "active":
-            raise PermissionError("execution_grant_not_active")
-        self.store.append("GRANT_REVOKED", {"grant_id": grant_id, "work_id": status["work_id"]})
+        def require_active(events: list[dict[str, Any]], payload: dict[str, Any]) -> None:
+            matching = [e for e in events if e.get("grant_id") == grant_id]
+            issued = next((e for e in matching if e.get("event_type") == "GRANT_ISSUED"), None)
+            if issued is None:
+                raise KeyError("unknown_grant")
+            if any(e.get("event_type") == "GRANT_REVOKED" for e in matching):
+                raise PermissionError("execution_grant_not_active")
+            if _utcnow() >= datetime.fromisoformat(issued["expires_at"]):
+                raise PermissionError("execution_grant_not_active")
+            payload["work_id"] = issued["work_id"]
+
+        self.store.append_guarded("GRANT_REVOKED", {"grant_id": grant_id}, require_active)
         return {"grant_id": grant_id, "status": "revoked"}
 
     def record_run(
@@ -319,21 +402,39 @@ class ExecutionAuthority:
         issued, _ = self._grant_events(grant_id)
         if not isinstance(source_sha256, str) or not _SHA256.fullmatch(source_sha256):
             raise ValueError("invalid_source_sha256")
+        if not hmac.compare_digest(source_sha256.lower(), issued["source_sha256"]):
+            raise PermissionError("execution_source_digest_mismatch")
         if exit_status not in _ALLOWED_RUN_STATES:
             raise ValueError("invalid_exit_status")
         for name, values in (("output_refs", output_refs), ("evidence_refs", evidence_refs), ("handoff_ids", handoff_ids)):
             if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
                 raise ValueError("invalid_" + name)
-        return self.store.append("RUN_RECORDED", {
+        def require_active(events: list[dict[str, Any]], payload: dict[str, Any]) -> None:
+            matching = [e for e in events if e.get("grant_id") == grant_id]
+            current = next((e for e in matching if e.get("event_type") == "GRANT_ISSUED"), None)
+            if current is None:
+                raise KeyError("unknown_grant")
+            if any(e.get("event_type") == "GRANT_REVOKED" for e in matching):
+                raise PermissionError("execution_grant_revoked")
+            if _utcnow() >= datetime.fromisoformat(current["expires_at"]):
+                raise PermissionError("execution_grant_expired")
+            token_digest = hashlib.sha256(grant_token.encode("utf-8")).hexdigest()
+            if not hmac.compare_digest(token_digest, current["token_sha256"]):
+                raise PermissionError("execution_grant_invalid")
+            if not hmac.compare_digest(source_sha256.lower(), current["source_sha256"]):
+                raise PermissionError("execution_source_digest_mismatch")
+
+        return self.store.append_guarded("RUN_RECORDED", {
             "grant_id": grant_id,
             "work_id": issued["work_id"],
             "identity": issued["identity"],
+            "policy_revision": issued["policy_revision"],
             "source_sha256": source_sha256.lower(),
             "exit_status": exit_status,
             "output_refs": list(output_refs),
             "evidence_refs": list(evidence_refs),
             "handoff_ids": list(handoff_ids),
-        })
+        }, require_active)
 
 
 __all__ = [
