@@ -299,6 +299,8 @@ class CitationAlignmentTests(unittest.TestCase):
             "fact": {
                 "fact_id": "test.core.port9000",
                 "query_scope": "doc-c.md",
+                "query_proposition": "Core service runs on port 9000",
+                "query_polarity": "POSITIVE",
                 "support_patterns": [{"regex": "chạy trên port 9000", "polarity": "POSITIVE"}],
             },
             "rationale": "relaxed probe row",
