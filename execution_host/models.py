@@ -52,6 +52,10 @@ class ExecutionResult:
     runtime_pid: int | None = None
     runtime_platform: str | None = None
     runtime_bind_address: str | None = None
+    grant_id: str | None = None
+    policy_revision: str | None = None
+    source_sha256: str | None = None
+    purpose: str | None = None
     def as_dict(self): return asdict(self)
 
 def new_execution_id() -> str: return uuid.uuid4().hex
