@@ -361,3 +361,14 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Status:** Auto E2E offline pipeline PASS on exact commit. Product acceptance remains BLOCKED: independent retrieval quality gate FAIL 0.300/0.800; Gate A freeze/adjudication pending; Gate C/DEBT-ES-08 pending; live MCP :8020 → Core :8000 NOT RUN; PR #89 Draft/unmerged.
 - **Next:** Ka independent review DOC-064 + DOC-066/V3; Xu confirms F04–F06 mapping and corpus freeze; live integration only after approved Core-owned endpoint and authority.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-006 — F06 value-pattern repair and Auto E2E run #31
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 16:17Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Repair:** Implemented F06 in `rag_evidence_support.py`: every value pattern now requires capture group 1 and non-empty string `value_scope`; runtime never falls back to `match.group(0)`. If group 1 is absent/blank for a particular match, no value is extracted from that match.
+- **Contract:** amended DOC-064 V4 DRAFT §6A; V3 remains immutable; DOC-064 still pending independent review/approval.
+- **Tests:** added four F06 tests. Exact commit `ea5f497c59b9d668e85b5aec7b44f2072003ebae`; Auto E2E run #31 / `48104130201` COMPLETED SUCCESS; 5 modules compile; 117 unittest tests PASS; Gate B runner and fixture diagnostic completed.
+- **Frozen retrieval benchmark:** `rag_eval.py` verdict PASS at min_score 0.35: hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.03 ms. Configured floors: 0.90/0.80/0.90/0.90/0.80/0.90 respectively. Two near-miss leaks remain: ONT optical signal and Hanoi Q4 revenue.
+- **Artifacts:** offline evidence `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`; retrieval report `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
+- **Boundary:** this benchmark PASS is not the independent corpus-aligned Gate C result. Historical Gate C remains FAIL 0.300/0.800; DEBT-ES-08, corpus freeze, independent review and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged; no release promotion.
+- **Signature:** [KÝ: VI | CODER]
