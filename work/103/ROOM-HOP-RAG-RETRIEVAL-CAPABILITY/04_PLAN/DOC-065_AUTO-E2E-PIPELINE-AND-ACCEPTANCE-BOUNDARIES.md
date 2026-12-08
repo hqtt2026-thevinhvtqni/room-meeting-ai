@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E verified through F06 on commit `ea5f497`; live integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E verified through F01–F06 on commit `85a67ac`; live integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -80,3 +80,15 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Retrieval report artifact ID `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
 - Offline regression artifact ID `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`.
 - Important separation: this `rag_eval.py` frozen benchmark PASS does NOT override the previously recorded independent corpus-aligned Gate C FAIL (0.300 vs 0.800), DEBT-ES-08, source/citation alignment, blind corpus freeze, or live MCP :8020 → Core :8000 integration. Those remain blocked/pending.
+
+
+## 8. F01–F06 verification — Auto E2E run #88
+
+- Exact commit: `85a67ac184248d7b4e769ff90064e2a478f23684`.
+- Workflow run #88 / ID `48107282056`: COMPLETED / SUCCESS.
+- Compile: 5 modules PASS; unittest suite: 136 PASS.
+- Gate B decision set V2 DRAFT: all 11 counted rows PASS; Q008-PENDING and Q037-PENDING remain pending.
+- Corpus pipeline with Fact Specs V3 DRAFT: report status `PARTIALLY_ADJUDICATED_PENDING_FREEZE`; 49/50 MATCH; no-answer leaks 0; false abstentions 0; contradiction missed 1 (Q040); citation misaligned 2 (Q037/Q045); expected source missed 2. No labels, expected sources, thresholds or metric floors were changed.
+- Frozen retrieval benchmark: PASS at min_score 0.35; hit@5=1.000, precision@5=0.817, recall@5=0.980, MRR=1.000, no-answer accuracy=0.867, answered rate=1.000, latency=0.021 ms. Two near-miss leaks remain.
+- Offline artifact ID `16189460561`, digest `fb090aa12a65c00485400f35b5a95cb1b5bf4b8359f7d5a9e2783dffbd7f422b`; retrieval artifact ID `16189475876`, digest `9f9540551bc5f41a054ebc560f121768df2be88c7dd1e8a8d7028f80883a5418`.
+- DOC-067 records traceability and row-level limitations. Q040, Q037/Q045 and DEBT-ES-08 remain unresolved; no Gate C or release promotion.
