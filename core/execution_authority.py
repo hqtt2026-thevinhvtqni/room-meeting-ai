@@ -225,12 +225,32 @@ class ExecutionAuthority:
         grant_id = "GRANT-" + uuid.uuid4().hex
         issued = _utcnow()
         expires = issued + timedelta(seconds=lifetime)
-        self.store.append("GRANT_ISSUED", {
-            "grant_id": grant_id,
+        scope = {
             "work_id": work_id,
             "identity": identity,
             "purpose": purpose,
+            "work_name": policy["work_name"],
+            "workspace_root": policy["workspace_root"],
+            "execution_workspace": policy["execution_workspace"],
+            "evidence_root": policy["evidence_root"],
+            "source_sha256": policy["source_sha256"],
             "max_timeout_seconds": max_timeout_seconds,
+        }
+        policy_view = {
+            "work_id": work_id,
+            "work_name": policy["work_name"],
+            "workspace_root": policy["workspace_root"],
+            "execution_workspace": policy["execution_workspace"],
+            "evidence_root": policy["evidence_root"],
+            "source_sha256": policy["source_sha256"],
+            "allowed_identities": sorted(policy["allowed_identities"]),
+            "allowed_purposes": sorted(policy["allowed_purposes"]),
+        }
+        policy_revision = hashlib.sha256(_canonical(policy_view)).hexdigest()
+        scope["policy_revision"] = policy_revision
+        self.store.append("GRANT_ISSUED", {
+            "grant_id": grant_id,
+            **scope,
             "issued_at": _iso(issued),
             "expires_at": _iso(expires),
             "token_sha256": hashlib.sha256(token.encode("utf-8")).hexdigest(),
@@ -240,16 +260,8 @@ class ExecutionAuthority:
             "grant_id": grant_id,
             "grant_token": token,
             "execution_token_ref": grant_id,
-            "work_id": work_id,
-            "work_name": policy["work_name"],
-            "workspace_root": policy["workspace_root"],
-            "execution_workspace": policy["execution_workspace"],
-            "evidence_root": policy["evidence_root"],
-            "source_sha256": policy["source_sha256"],
-            "purpose": purpose,
-            "max_timeout_seconds": max_timeout_seconds,
+            **scope,
             "expires_at": _iso(expires),
-            "authorized": True,
         }
 
     def _grant_events(self, grant_id: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
@@ -271,18 +283,26 @@ class ExecutionAuthority:
             raise PermissionError("execution_grant_revoked")
         if _utcnow() >= datetime.fromisoformat(issued["expires_at"]):
             raise PermissionError("execution_grant_expired")
+        scope_fields = (
+            "work_id", "identity", "purpose", "work_name", "workspace_root",
+            "execution_workspace", "evidence_root", "source_sha256",
+            "policy_revision", "max_timeout_seconds",
+        )
+        if any(not isinstance(issued.get(key), (str, int)) or not issued[key] for key in scope_fields):
+            raise PermissionError("execution_grant_scope_unavailable")
+        if (
+            not isinstance(issued["source_sha256"], str)
+            or not _SHA256.fullmatch(issued["source_sha256"])
+            or not isinstance(issued["policy_revision"], str)
+            or not _SHA256.fullmatch(issued["policy_revision"])
+        ):
+            raise PermissionError("execution_grant_scope_unavailable")
         return {
             "grant_id": grant_id,
-            "work_id": issued["work_id"],
-            "identity": issued["identity"],
-            "purpose": issued["purpose"],
-            "max_timeout_seconds": issued.get("max_timeout_seconds", 60),
+            **{key: issued[key] for key in scope_fields},
             "issued_at": issued["issued_at"],
             "expires_at": issued["expires_at"],
             "status": "active",
-            **{k: self._work_policies[issued["work_id"]][k] for k in (
-                "work_name", "workspace_root", "execution_workspace", "evidence_root", "source_sha256"
-            )},
         }
 
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
@@ -319,6 +339,13 @@ class ExecutionAuthority:
         issued, _ = self._grant_events(grant_id)
         if not isinstance(source_sha256, str) or not _SHA256.fullmatch(source_sha256):
             raise ValueError("invalid_source_sha256")
+        bound_source_sha256 = issued.get("source_sha256")
+        if (
+            not isinstance(bound_source_sha256, str)
+            or not _SHA256.fullmatch(bound_source_sha256)
+            or not hmac.compare_digest(source_sha256.lower(), bound_source_sha256)
+        ):
+            raise PermissionError("run_source_sha256_mismatch")
         if exit_status not in _ALLOWED_RUN_STATES:
             raise ValueError("invalid_exit_status")
         for name, values in (("output_refs", output_refs), ("evidence_refs", evidence_refs), ("handoff_ids", handoff_ids)):
