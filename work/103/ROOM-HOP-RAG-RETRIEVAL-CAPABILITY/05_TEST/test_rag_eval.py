@@ -227,5 +227,27 @@ class CommittedSetTests(unittest.TestCase):
         self.assertLessEqual(op, 0.40)
 
 
+class QueryConstraintGuardExperimentTests(unittest.TestCase):
+    def test_guard_reduces_known_near_miss_leaks_without_changing_frozen_labels(self):
+        data = load_eval_set()
+        docs = [Document(d["source_id"], d["title"], d["text"]) for d in data["documents"]]
+        index = RetrievalIndex(index_documents(docs, **data["chunking"]))
+        top_k = data["retrieval"]["top_k"]
+        threshold = data["retrieval"]["operating_min_score"]
+
+        baseline = evaluate(index, data["labeled_queries"], data["no_answer_queries"],
+                            top_k, threshold)
+        guarded = evaluate(index, data["labeled_queries"], data["no_answer_queries"],
+                           top_k, threshold, constraint_guard=True)
+
+        self.assertTrue(guarded["constraint_guard_enabled"])
+        self.assertEqual(guarded["hit_at_5"], baseline["hit_at_5"])
+        self.assertEqual(guarded["recall_at_5"], baseline["recall_at_5"])
+        self.assertGreater(guarded["no_answer_accuracy"], baseline["no_answer_accuracy"])
+        self.assertLess(len(guarded["near_miss_leaks"]), len(baseline["near_miss_leaks"]))
+        self.assertEqual(data["retrieval"]["operating_min_score"], threshold)
+        self.assertEqual(data["no_answer_queries"], load_eval_set()["no_answer_queries"])
+
+
 if __name__ == "__main__":
     unittest.main()

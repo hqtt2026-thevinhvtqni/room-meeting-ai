@@ -3,7 +3,7 @@
 Runs the real retrieval pipeline (rag_retrieval RetrievalIndex) at the
 corpus fixture operating point, feeds the retrieved spans to the
 evidence-support stage (rag_evidence_support.assess_support) with
-AUTHORED fact specs (EVIDENCE_SUPPORT_FACT_SPECS_V1.json), and reports
+versioned Fact Specs V3 DRAFT (EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json), and reports
 the five-state decision per query.
 
 It additionally reports two diagnostic signals (still report-only):
@@ -18,8 +18,9 @@ This harness is a DIAGNOSTIC, not a gate:
 - It always exits 0 when the evaluation itself completes (report-only),
   even if every row mismatches its authored ideal decision.
 - It exits 1 only on fixture/spec loading or validation errors.
-- Ideal decisions in the specs are AUTHORED and PENDING INDEPENDENT
-  ADJUDICATION (Ka, DEBT-ES-02). Results are adjudication material.
+- Fact Specs V3 is a PARTIALLY ADJUDICATED DRAFT: rows without a recorded
+  independent disposition remain pending; Q037 source alignment is unresolved.
+  Results remain adjudication material, not Gate C approval.
 
 Independence (contract section 4) is preserved end to end: retrieval
 scores order candidates only and are never read by the support decision.
@@ -45,7 +46,7 @@ from rag_retrieval import Document, RetrievalIndex, index_documents  # noqa: E40
 from rag_evidence_support import DECISIONS, assess_support, compile_pattern  # noqa: E402
 
 DEFAULT_FIXTURE_PATH = CODE_DIR.parent / "05_TEST" / "EVAL_SET_CORPUS_V4_V3.json"
-DEFAULT_SPECS_PATH = CODE_DIR.parent / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V1.json"
+DEFAULT_SPECS_PATH = CODE_DIR.parent / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json"
 
 # Refusal-to-answer family for the FALSE_ABSTENTION category.
 # CONFLICTING_EVIDENCE is deliberately NOT here: the stage found evidence
@@ -122,6 +123,23 @@ def validate_fact_specs(specs: Any, fixture: dict) -> None:
              "dataset_id must be a non-empty string")
     _require(isinstance(specs.get("rows"), list) and specs["rows"],
              "rows must be a non-empty list")
+    top_adj = specs.get("adjudication_record")
+    _require(isinstance(top_adj, dict), "adjudication_record must be an object")
+    top_author = top_adj.get("author")
+    _require(isinstance(top_author, str) and top_author.strip(),
+             "adjudication_record.author must be a non-empty string")
+    top_reviewer = top_adj.get("independent_reviewer")
+    _require(top_reviewer is None or (isinstance(top_reviewer, str) and top_reviewer.strip()),
+             "adjudication_record.independent_reviewer must be null or a non-empty string")
+    _require(top_reviewer is None or top_reviewer != top_author,
+             "adjudication_record reviewer must be distinct from author")
+    _require(top_adj.get("status") in (
+        "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "PARTIALLY_ADJUDICATED_PENDING_FREEZE",
+        "INDEPENDENTLY_ADJUDICATED_PENDING_FREEZE",
+        "PARTIAL_INDEPENDENT_DISPOSITION_PENDING_XU_FREEZE_AND_SOURCE_ALIGNMENT",
+        "ADJUDICATED",
+    ), "adjudication_record.status is missing or invalid")
     queries = build_query_map(fixture)
     seen = set()
     kinds_covered = set()
@@ -141,11 +159,66 @@ def validate_fact_specs(specs: Any, fixture: dict) -> None:
                  f"row {query_id}: fact.fact_id must be a non-empty string")
         _require(isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip(),
                  f"row {query_id}: fact.query_scope must be a non-empty string")
+        _require(isinstance(fact.get("query_proposition"), str)
+                 and fact["query_proposition"].strip(),
+                 f"row {query_id}: fact.query_proposition must be a non-empty string")
+        _require(fact.get("query_polarity") in ("POSITIVE", "NEGATED"),
+                 f"row {query_id}: fact.query_polarity must be POSITIVE or NEGATED")
         for group in ("support_patterns", "absence_patterns", "negation_patterns", "value_patterns"):
             patterns = fact.get(group) or []
             _require(isinstance(patterns, list), f"row {query_id}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+            if group == "support_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "POSITIVE",
+                             f"row {query_id}: support pattern.polarity must be POSITIVE")
+            if group == "negation_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "NEGATED",
+                             f"row {query_id}: negation pattern.polarity must be NEGATED")
+            if group == "value_patterns":
+                for pattern in patterns:
+                    compiled = compile_pattern(pattern)
+                    _require(compiled.groups >= 1,
+                             f"row {query_id}: value pattern.regex must define capture group 1")
+                    value_scope = pattern.get("value_scope")
+                    _require(isinstance(value_scope, str) and value_scope.strip(),
+                             f"row {query_id}: value pattern.value_scope must be a non-empty string")
+        adjudication = row.get("adjudication")
+        _require(isinstance(adjudication, dict),
+                 f"row {query_id}: adjudication must be an object")
+        author = adjudication.get("author")
+        _require(isinstance(author, str) and author.strip(),
+                 f"row {query_id}: adjudication.author must be a non-empty string")
+        reviewer = adjudication.get("independent_reviewer")
+        _require(reviewer is None or (isinstance(reviewer, str) and reviewer.strip()),
+                 f"row {query_id}: independent_reviewer must be null or a non-empty string")
+        _require(reviewer is None or reviewer != author,
+                 f"row {query_id}: independent reviewer must be distinct from author")
+        status = adjudication.get("status")
+        _require(status in (
+            "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+            "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
+            "PENDING_SOURCE_ALIGNMENT_DEBT_ES_08",
+            "INDEPENDENTLY_ADJUDICATED",
+            "RESOLVED_PENDING_XU_FREEZE",
+        ), f"row {query_id}: adjudication.status is missing or invalid")
+        _require(adjudication.get("initial_label") in DECISIONS,
+                 f"row {query_id}: adjudication.initial_label is missing or invalid")
+        _require("resolution" in adjudication,
+                 f"row {query_id}: adjudication.resolution key is required")
+        resolution = adjudication.get("resolution")
+        _require(resolution is None or resolution in DECISIONS,
+                 f"row {query_id}: adjudication.resolution must be null or a known decision")
+        if status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                      "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
+            _require(reviewer is not None,
+                     f"row {query_id}: reviewer required for independent disposition")
+        if status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                      "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
+            _require(resolution in DECISIONS,
+                     f"row {query_id}: resolution required for independent disposition")
         _require(isinstance(row.get("rationale"), str) and row["rationale"].strip(),
                  f"row {query_id}: rationale must be a non-empty string")
         kinds_covered.add(queries[query_id]["kind"])
@@ -259,7 +332,7 @@ def run_corpus_eval(fixture: dict, specs: dict) -> dict:
         "n_expected_source_missed": sum(1 for r in results if r["expected_in_top_k"] is False),
     }
     return {"dataset_id": specs.get("dataset_id"), "report_only": True,
-            "adjudication_status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+            "adjudication_status": specs["adjudication_record"]["status"],
             "results": results, "summary": summary}
 
 

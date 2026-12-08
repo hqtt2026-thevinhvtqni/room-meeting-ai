@@ -287,3 +287,208 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Time:** 2026-11-27 (UTC+07; minute not captured).
 - **Correction:** The `12:xx` text in LOG-W103-20261127-004 is a placeholder, not an asserted clock time. The verified event ordering and Git commit references remain unchanged.
 - **Reason:** Preserve the append-only journal while explicitly correcting an imprecise timestamp.
+
+## LOG-W103-20261208-001 — Contract V4 DRAFT (DOC-064) + code/test corrections F01/F02/F03 (Vibe)
+- **Time:** 2026-12-08 16:40 (UTC+07; session timestamp).
+- **Actor:** Vibe (GLM 5.3 via Vibe Work agent), under Vinh's Git-only authorization; Xu decision "ACCEPT RECEIPT" moved Vibe to Contract V4 → code corrections → tests → SHA-256 → delivery report.
+- **Scope:** Contract draft + Gate B stage corrections only. No changes to `rag_retrieval.py`, `rag_eval.py`, thresholds, fixtures, labels V3, Qw V5, CI workflows, decision set V1 or fact specs V2. No gate promoted; no merge.
+- **Actions:**
+  1. Authored DOC-064 `03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md` (status DRAFT — PENDING APPROVAL): F01 absence source-binding (mandatory non-empty `source_scope`; candidate `source_id` must be bound or wildcard), F02 flag semantics (only exceeding-scope absences suppressed when scope-limited output disabled; covered source-local absence stays admissible), F03 versioned decision (`query_scope` does NOT filter support candidates; optional declared support `source_scope`; citation alignment stays with Gate C / DEBT-ES-08), T2 disposition for Q004/Q008/Q015/Q023/Q037/Q040/Q044/Q045, and a findings-mapping transparency note (F04–F06 labels not found on Git; candidate referents recorded for Xu/Ka adjudication).
+  2. Corrected `04_CODE/rag_evidence_support.py` accordingly (absence binding + flag semantics + optional support `source_scope`; validator requires non-empty absence `source_scope`, validates declared support `source_scope` type).
+  3. Extended `05_TEST/test_rag_evidence_support.py` with 12 negative/binding tests (ContractV4CorrectionTests).
+  4. Local verification: Gate B suite 46/46 PASS; `test_rag_retrieval` / `test_rag_eval` / `test_rag_evidence_support_corpus_eval` PASS; decision-set runner verdict PASS (11 gate rows); corpus diagnostic exit 0. CI run evidence to be attached by Qw.
+  5. Registered DOC-064 (DOC-055) and EVD-015 (DOC-057); SHA-256 of the three changed/added artifacts recorded in EVD-015.
+- **Status:** DONE for draft + build-level corrections. DOC-064 is a DRAFT — Vibe does not self-approve, does not open Gate A/C, does not merge. Gate statuses unchanged: Gate A OPEN/BLOCKED; Gate C BLOCKED; independent retrieval gate FAIL preserved (0.300 vs 0.800); Integration BLOCKED; Release NOT PASS. No release claim.
+- **Next:** Ka independent review of DOC-064 + the F01/F02/F03 implementation; Qw runs CI/tests independently; Xu adjudicates the findings mapping and approves/amends the contract; Vinh holds final approval.
+
+## LOG-W103-20261208-002 — Vi nhận ủy quyền Build Owner; thiết lập Auto E2E (GitHub Actions)
+- **Time:** 2026-12-08 (UTC+07; session timestamp, minute not asserted).
+- **Actor:** Vi | CODER / BUILD OWNER; delegated by Vinh in this conversation.
+- **Scope:** kế thừa PR #89 và nhánh `work/103-contract-v4-f0106`; thiết lập kiểm thử tự động offline có ranh giới rõ; không tự adjudicate findings F04–F06; không merge/deploy.
+- **Actions:**
+  1. READ/TRACE PR #89, commit `e52c3642a0fc12bf4ebdec8826d6f2ada2edcc7e` và `ea6dca0c4a70736dedebd4c33ed314711022c79d`; xác nhận PR Draft, chưa có review, workflow runs cho commit `ea6dca0` không có.
+  2. Thêm `.github/workflows/work103-auto-e2e.yml` trên nhánh Work 103. Commit: `81ae6c0c9e7f77eb964a537d8e895cb3ee6e7887`; workflow blob: `4bef3a0b5e28ea6b42d0221b8168947d01bc2d21`.
+  3. Workflow có compile, unittest discovery, Gate B decision-set replay, corpus fixture diagnostic, retrieval-quality diagnostic và trạng thái live integration. Retrieval FAIL được ghi nhận tường minh; không đổi threshold/label; live integration được đánh dấu NOT RUN/BLOCKED, không gọi production.
+  4. GitHub Actions run #2 / ID `48097524489` được GitHub trả về trạng thái queued, sau đó các job được thấy in_progress. Chưa có kết quả hoàn tất tại thời điểm ghi log.
+  5. Tạo DOC-065 mô tả pipeline, triggers, evidence retention, stop rules, phân quyền review/QA/adjudication và ranh giới nghiệm thu.
+- **Status:** BUILD STEP — AUTOMATION WIRED / FIRST RUN IN PROGRESS. Không phải test PASS, acceptance hay release. PR #89 Draft, unmerged.
+- **Next:** đọc kết quả run #48097524489; sửa lỗi workflow/test nếu có; hoàn thiện F04–F06 sau khi có nguồn adjudication đủ thẩm quyền; bàn giao Ka/Qw/Xu độc lập; chỉ thực hiện live integration khi có Core/MCP authority và endpoint được duyệt.
+- **Integrity:** chỉ thêm workflow và DOC-065 trên branch; không sửa V3, labels, fixtures, thresholds, retrieval gate hoặc main.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-003 — Sửa workflow và xác minh Auto E2E lần đầu
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 15:47Z; no unsupported local-minute claim).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Scope:** sửa lỗi cấu hình CI phát hiện ở lần chạy đầu; xác minh pipeline trên commit chính xác; không đổi code retrieval, thresholds, fixtures, labels hay gate disposition.
+- **Findings / correction:**
+  1. Run #2 `48097524489` failed before tests: `actions/setup-python` rejects `cache: false`; offline tests were skipped. Đây là lỗi cấu hình workflow, không phải lỗi test của Work 103.
+  2. Removed the unsupported cache setting; fix commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`.
+- **Verification:** GitHub Actions run #9 `48097794416` COMPLETED / SUCCESS on exact commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`.
+  - Compile: 5 Python modules PASS.
+  - Unit/regression: 107 tests PASS.
+  - Gate B decision set: all 11 gate-counted rows PASS; pending rows remain `Q008-PENDING`, `Q037-PENDING` and are not promoted.
+  - Fixture retrieval → evidence-support diagnostic: completed; report artifact uploaded.
+  - Retrieval-quality diagnostic: report collected; a green diagnostic job does NOT mean retrieval quality gate PASS.
+  - Artifacts: offline evidence ID `16183088696`, digest `5c293b47551044ea9ec9c73c56f081c5f15c7bec9686f5285fd4fd315dad555c`; retrieval report ID `16182549265`, digest `84c8c5f50e0d2a73202817c1dec1cfc63d8cf42a845233d0f38807de02daa171`.
+- **Boundary:** live MCP :8020 → Core :8000 remains NOT RUN / BLOCKED. Historical retrieval gate FAIL 0.300 vs floor 0.800 unchanged. Contract V4 remains DRAFT; F04–F06 mapping unresolved; PR #89 remains Draft/unmerged.
+- **Next:** continue traceable remediation and contract/test completion; obtain Xu/Ka adjudication for F04–F06; independent QA/review; do not promote Gate A/C or release.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-004 — Tạo Fact Specs V3 DRAFT theo adjudication DOC-063
+- **Time:** 2026-12-08 (UTC+07; session timestamp).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Source:** Ka's independent adjudication report DOC-063 §4; immutable Fact Specs V2 and frozen fixture.
+- **Actions:**
+  1. Created `05_TEST/EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json` (50 rows; V2 untouched).
+  2. Transcribed Ka's dispositions: Q009 SUPPORTED; Q015/Q020/Q023 CONTRADICTED with patterns moved from support to negation; Q037 explicitly remains pending source alignment (expected architecture.md vs observed RAG_RETRIEVAL_ARCHITECTURE.md; no alias approved).
+  3. Added `05_TEST/test_fact_specs_v3_draft.py` to validate schema and the row-level dispositions without promoting labels.
+  4. Added DOC-066 to record rationale, scope boundaries and Xu/Ka follow-up.
+- **Authority caveat:** DOC-063 supports the five row findings. The candidate mapping to Xu's separate F04–F06 labels remains UNCONFIRMED; Vi does not claim Xu approval or freeze.
+- **Status:** V3 DRAFT only; no fixture/label V5/threshold/retrieval code changed; Gate C remains BLOCKED; no Gate or release promotion.
+- **Next:** Auto E2E on the new commit; Ka independent verification; Xu confirm F04–F06 mapping and freeze/attestation; DEBT-ES-08 resolution before Gate C.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-005 — Auto E2E xác minh Fact Specs V3 DRAFT
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 15:51Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact commit:** `4fc734c592e3cbf1fc8a4ac9f2b4fcebf78bb2f2`.
+- **Evidence:** GitHub Actions run #21 / ID `48098586153` COMPLETED / SUCCESS.
+  - Compile: 5 Python modules PASS.
+  - Unit/regression: 113 tests PASS, including six `test_fact_specs_v3_draft.py` tests.
+  - Fact Specs V3 DRAFT validates against frozen fixture; Q009/Q015/Q020/Q023 dispositions and Q037 pending-source-alignment checks pass.
+  - Gate B decision-set replay and report-only corpus pipeline completed; offline evidence artifact ID `16183209940`, digest `b9b3f189bb41a2e8ff83552915fac0213ea1fffe07ec78f639b59d14c4b39755`.
+  - Retrieval-quality job is diagnostic/report-only; no retrieval gate PASS inferred.
+- **Status:** Auto E2E offline pipeline PASS on exact commit. Product acceptance remains BLOCKED: independent retrieval quality gate FAIL 0.300/0.800; Gate A freeze/adjudication pending; Gate C/DEBT-ES-08 pending; live MCP :8020 → Core :8000 NOT RUN; PR #89 Draft/unmerged.
+- **Next:** Ka independent review DOC-064 + DOC-066/V3; Xu confirms F04–F06 mapping and corpus freeze; live integration only after approved Core-owned endpoint and authority.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-006 — F06 value-pattern repair and Auto E2E run #31
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 16:17Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Repair:** Implemented F06 in `rag_evidence_support.py`: every value pattern now requires capture group 1 and non-empty string `value_scope`; runtime never falls back to `match.group(0)`. If group 1 is absent/blank for a particular match, no value is extracted from that match.
+- **Contract:** amended DOC-064 V4 DRAFT §6A; V3 remains immutable; DOC-064 still pending independent review/approval.
+- **Tests:** added four F06 tests. Exact commit `ea5f497c59b9d668e85b5aec7b44f2072003ebae`; Auto E2E run #31 / `48104130201` COMPLETED SUCCESS; 5 modules compile; 117 unittest tests PASS; Gate B runner and fixture diagnostic completed.
+- **Frozen retrieval benchmark:** `rag_eval.py` verdict PASS at min_score 0.35: hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.03 ms. Configured floors: 0.90/0.80/0.90/0.90/0.80/0.90 respectively. Two near-miss leaks remain: ONT optical signal and Hanoi Q4 revenue.
+- **Artifacts:** offline evidence `16187124810`, digest `ea7a312d8d8daa37e9f9fcd7c1990ce76560add29ebfa0a4b2f0a4ddec49fbff`; retrieval report `16188025578`, digest `4364d1d783aaaf50a28fa44461d589089b4e7fb98e722495ea103b08feef278b`.
+- **Boundary:** this benchmark PASS is not the independent corpus-aligned Gate C result. Historical Gate C remains FAIL 0.300/0.800; DEBT-ES-08, corpus freeze, independent review and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged; no release promotion.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-007 — Hoàn thiện F04/F05, version hóa decision set và xác minh Auto E2E run #88
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:32Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Task basis:** W103-WP-V4-01 authoritative repair task pack; Git-only implementation on `work/103-contract-v4-f0106`; Sandbox used as instruction/reference only.
+- **Changes:**
+  1. F04: added base `query_proposition`, `query_polarity` and base-relative pattern polarity. Matching evidence supports only when its polarity equals the query polarity; mismatch is CONTRADICTED. Q050 is explicitly NEGATED and its negative-source pattern supports it.
+  2. F05: strengthened decision-set and Fact Specs validators for top-level/row status, author/reviewer distinction, required initial_label/resolution, and reviewer+resolution on independently dispositioned rows. Pending rows remain pending; no reviewer fabricated.
+  3. Created `EVIDENCE_SUPPORT_DECISION_SET_V2_DRAFT.json`; original V1 untouched; default Gate B runner uses V2 DRAFT.
+  4. Extended Fact Specs V3 DRAFT with proposition/polarity and row-level adjudication fields; original Fact Specs V2 and frozen corpus fixture unchanged.
+  5. Updated corpus-eval default specs to V3 DRAFT and preserved the actual `PARTIALLY_ADJUDICATED_PENDING_FREEZE` status in report output.
+  6. Fixed Auto E2E retrieval diagnostic summary heredoc and ensured diagnostics artifact is valid JSON; previous run #76 was cancelled and run #82 failed while wiring new schema; these were not reported as PASS.
+- **Verification:** run #88 / `48107282056` COMPLETED / SUCCESS on exact commit `85a67ac184248d7b4e769ff90064e2a478f23684`.
+  - 5 modules compiled; 136 tests PASS.
+  - Gate B V2 DRAFT: 11 counted rows PASS; Q008/Q037 pending.
+  - Corpus pipeline: 49/50 MATCH; 0 no-answer leaks; 0 false abstentions; 1 contradiction missed (Q040); 2 citation misaligned (Q037/Q045); 2 expected-source misses.
+  - Retrieval benchmark: PASS at min_score 0.35; hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; avg latency 0.021ms; two near-miss leaks remain.
+  - Offline artifact `16189460561`, SHA-256 `fb090aa12a65c00485400f35b5a95cb1b5bf4b8359f7d5a9e2783dffbd7f422b`; retrieval artifact `16189475876`, SHA-256 `9f9540551bc5f41a054ebc560f121768df2be88c7dd1e8a8d7028f80883a5418`.
+- **Interpretation:** Q037/Q045 source alignment remains DEBT-ES-08; Q040 remains CONTRADICTION_MISSED / INSUFFICIENT_EVIDENCE at the frozen operating point. No threshold, ideal label, expected source, fixture or blind-label change. Independent corpus-aligned Gate C FAIL 0.300/0.800 remains separate and unchanged.
+- **Status:** F01–F06 implementation + offline Auto E2E build checks PASS on exact commit. Contract V4 DRAFT, independent review, corpus freeze, Gate C and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-008 — F05 hardening sau run #88; Auto E2E run #100 đang chờ
+- **Time:** 2026-12-08 (UTC+07; current session; minute not asserted).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Change:** Extended `validate_decision_set` so `INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE` rows also require non-null reviewer distinct from author and a valid resolution, matching the Fact Specs validator.
+- **Regression:** Added `test_f05_ka_disposition_status_requires_reviewer_and_resolution`.
+- **Latest branch head:** `5af8001079b90a107cc5884ab2442230072d52ba`.
+- **Verification status:** Auto E2E run #100 / `48107965757` observed PENDING; not counted as PASS. Run #98 for prior head `07cfbd5` was cancelled by a later branch push. Last complete verified run remains #88 / `48107282056` on `85a67ac184248d7b4e769ff90064e2a478f23684`, 136 tests PASS.
+- **Boundary:** no blind labels, fixtures, thresholds, metric floors, live integration or release status changed. PR #89 remains Draft/unmerged.
+- **Next:** inspect run #100 final conclusion and logs; if PASS, update DOC-067/EVD-021 to the exact tested head; if FAIL, repair only the failing contract/test and rerun.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-009 — Reconcile Work 28 Runtime MCP quarantine; correct accidental default-branch file write
+- **Time:** 2026-12-08 (UTC+07; current session).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Authoritative external dependency read:** Work 28 manifest on `work/28-mcp-tooling-platform`, blob `7b7f566c6d678550f17c196ee3b4589c8362a67f`; Architecture Decision V2 (AD-W28-20261103-001), blob `3720ee455e5bb8e07de1bc4b4756615506ed5799`.
+- **Finding:** Work 28 explicitly marks the historical MCP :8020 listener QUARANTINED / DO NOT USE and prohibits all requests, tests, probes, restarts, activation, mutation or traffic. Runtime MCP must be a clean separate deployment with new service/process identity and explicit migration evidence. MCP :8030 is Build/Verification only; Core :8000 remains sole authority.
+- **W103 response:** updated RAG architecture, acceptance plan, DOC-065, DOC-067 and Auto E2E workflow to target a newly deployed identity-verified Runtime MCP (endpoint TBD) behind Core authorization. No historical :8020 listener was contacted. Live integration remains NOT RUN / BLOCKED.
+- **Integrity correction:** while creating DOC-067, Vi omitted the optional `branch` argument once, so the GitHub Contents API created the file on default `main` (commit `158afca3419131203167ba25dfbc71529a4a5f08`). Vi immediately copied the exact content to the dedicated Work 103 branch (commit `900947431fe6186533e34fffb200b9857caffa07`) and deleted the accidental main-branch file (cleanup commit `1c4ad62ffaeb9dd7b09da8fc160ea7f2534c39c4`). Readback verified the file is present on `work/103-contract-v4-f0106` and returns NOT_FOUND on `main`; the main tree is restored, though the add/delete commits remain in history. No other main-branch file was changed.
+- **Status:** W103 source-of-truth remains the dedicated branch/PR #89. Historical :8020 is not a permitted integration target. PR remains Draft/unmerged.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-010 — Auto E2E run #119 xác minh F05 hardening và Runtime MCP boundary
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 16:41Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `4c28dd3397520f565b8d10553484a7d7f23a9452`.
+- **Run:** GitHub Actions #119 / `48109107460` COMPLETED / SUCCESS.
+  - 5 Python modules compiled.
+  - 137 unit/regression tests PASS, including F04 polarity, F05 adjudication and F06 value-pattern tests.
+  - Gate B V2 DRAFT runner and Fact Specs V3 report-only corpus pipeline completed.
+  - Runtime integration status job explicitly records NOT RUN / BLOCKED, new Runtime MCP identity/endpoint missing, historical :8020 quarantined/DO NOT USE, :8030 Build/Verification only. No live endpoint was contacted.
+  - Corpus summary: 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; expected source misses 2.
+  - Retrieval benchmark PASS at min_score 0.35: hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.022ms; two near-miss leaks remain.
+- **Artifacts:** offline `16190370926`, SHA-256 `7ee707d118c89e7d6a7a0a26f32203a9310588420710f764baa6920f00567da5`; retrieval `16190825592`, SHA-256 `86022aa9badc882a7228a5b25b92e94a9b20cb5b7ae26f3a71e9b67f66b9f7fe`.
+- **Non-blocking warning:** post-job checkout cleanup still reports missing .gitmodules URL for submodule path `room-meeting-ai`; overall workflow success is verified. Vi did not modify unrelated submodule configuration.
+- **Boundary:** historical MCP :8020 is not used; no live Runtime MCP/Core integration, Gate A/C promotion, deployment, merge or release.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-011 — Auto E2E run #126 trên PR head
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:43Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested head:** `f9f47b4fedb45a04d3989441579163d3b58b0456`.
+- **Run:** #126 / `48109466289` COMPLETED / SUCCESS.
+  - 5 modules compiled; 137 unit/regression tests PASS.
+  - Gate B V2 DRAFT replay and Fact Specs V3 corpus report-only pipeline completed.
+  - Runtime boundary job explicitly states NOT RUN/BLOCKED; historical MCP :8020 quarantined/DO NOT USE; MCP :8030 Build/Verification only; no live endpoint contacted.
+  - Corpus report: 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; expected-source misses 2.
+  - Frozen retrieval benchmark PASS at min_score 0.35; hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.022ms; two near-miss leaks remain.
+- **Artifacts:** offline `16188758426`, SHA-256 `ece9e14919f04c583ae67c39a5d15056af02c773aa4301f8bcded3ceeeba7951`; retrieval `16191035394`, SHA-256 `86e4411c87dd38b4c6d3c291484b86bac7227e30c5e9f7bf3bc5045f737e1648`.
+- **Boundary:** no merge/deploy/gate promotion/release. Gate A/C and live Runtime MCP integration remain blocked.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-012 — Auto E2E run #134 xác minh workflow trigger scope
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:45Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `032c9217619ceb6784e3177dc5ce9c3076907a55`.
+- **Run:** #134 / `48109940930` COMPLETED / SUCCESS.
+  - 5 Python modules compiled; 137 tests PASS.
+  - Gate B V2 DRAFT replay and Fact Specs V3 report-only pipeline completed.
+  - Retrieval benchmark diagnostic PASS; two near-miss leaks remain.
+  - Runtime integration job confirms NOT RUN / BLOCKED; new Runtime MCP identity/endpoint not approved; historical :8020 quarantined/DO NOT USE; :8030 Build/Verification only.
+- **CI improvement:** trigger paths narrowed to source/contract/test/workflow files. Journal, register, evidence and handoff-report-only updates no longer cause redundant CI executions. This does not reduce code/test/contract coverage.
+- **Artifacts:** offline `16188533450`, SHA-256 `1825adce2592aa54bfdab350f807abc4d1b32daff9f84fa913e52bf744ca3ccc`; retrieval `16190726756`, SHA-256 `868eb317e34efd8b3e5bfc6a781ab61df296d300ea84f6fd9ee14d5440f37063`.
+- **Boundary:** no live Runtime MCP/Core call, no historical :8020 contact, no merge/deploy/gate promotion/release.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-013 — Cập nhật Manifest canonical theo trạng thái Auto E2E và Runtime MCP boundary
+- **Time:** 2026-12-08 (UTC+07).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Action:** Updated DOC-001 to v1.1 on the dedicated Work 103 branch: recorded Vinh's build delegation, active feature branch/PR #89, F01–F06 implementation, versioned datasets, Auto E2E run #134 (137 tests), separate retrieval benchmark PASS vs corpus-aligned Gate C FAIL, and Work 28's historical :8020 quarantine / clean Runtime MCP requirement.
+- **Status:** Manifest now explicitly says Work 103 remains ACTIVE / IN DEVELOPMENT / NOT RELEASE READY; live integration BLOCKED; no merge/deploy/gate promotion/release.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-014 — Thử nghiệm query-constraint guard để xử lý near-miss leaks
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:51Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Changes:** Added `rag_query_constraints.py` and opt-in `--constraint-guard` mode in `rag_eval.py`; added unit/integration regression tests; workflow now collects a separate report-only experiment artifact. Baseline retrieval behavior and threshold remain unchanged unless the opt-in flag is used.
+- **Exact commit:** `750cfd0de441e773a7055e582e1d707a943b5eaf`; run #146 / `48111081917` COMPLETED / SUCCESS.
+  - 6 Python modules compiled; 147 tests PASS.
+  - Baseline: hit@5 1.000; precision@5 0.8167; recall@5 0.980; MRR 1.000; no-answer accuracy 0.8667; answered rate 1.000; latency 0.030ms; 2 near-miss leaks.
+  - Guarded: hit@5 1.000; precision@5 0.8267; recall@5 0.980; MRR 1.000; no-answer accuracy 1.000; answered rate 1.000; latency 0.034ms; 0 near-miss leaks; 3 constraint rejections.
+  - Explicit region/location/measure-period checks filtered the khu B candidate for a khu C query and the Q3/forecast-Q4 report for the Hà Nội Q4 revenue query. A mismatched-region candidate on one answerable query was rejected, but expected-source hit/recall remained unchanged.
+- **Decision boundary:** guard remains opt-in/report-only, not enabled by default; Ka independent review, Qw reproduction and Xu approval required.
+- **Separate unresolved findings:** Q040 still lacks an explicit supporting source span; Q037/Q045 source alignment DEBT-ES-08 open. DOC-068 is the adjudication request.
+- **Artifacts:** offline `16188569829`, SHA-256 `a19bb6b21c3b2005cc3e08a28c0e3314750e49766d040a674a871584e894d91f`; retrieval `16190902551`, SHA-256 `d4d479ef061fd1d4087bfedecbbab68e98d5523e83a92de3c8347a19bc901117`.
+- **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-015 — Auto E2E run #150 xác minh Contract V4 và guard experiment
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:53Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested commit:** `4729667e481d89e200863c2d8b21efbcc4d705ff`.
+- **Run:** #150 / `48111572574` COMPLETED / SUCCESS.
+  - 6 Python modules compiled; 147 tests PASS.
+  - Baseline benchmark: hit@5 1.000; precision@5 0.8167; recall@5 0.980; MRR 1.000; no-answer 0.8667; answered rate 1.000; latency 0.031ms; two near-miss leaks.
+  - Opt-in guard: hit@5 1.000; precision@5 0.8267; recall@5 0.980; MRR 1.000; no-answer 1.000; answered rate 1.000; latency 0.037ms; zero near-miss leaks; three constraints rejected.
+  - Guard remains opt-in/report-only; no threshold/label/fixture change.
+  - Runtime boundary job confirms NOT RUN/BLOCKED; historical :8020 quarantined/DO NOT USE.
+- **Artifacts:** offline `16192010111`, SHA-256 `0a4a3571bbfb68dde3839531ca2f7a7251c14c16424f86ab4c8b4f6e3954683f`; retrieval `16190407126`, SHA-256 `fcf95d82c57823b0b9a008f61d145c1787e91b750b2e710901ced60ab59365ce`.
+- **Signature:** [KÝ: VI | CODER]

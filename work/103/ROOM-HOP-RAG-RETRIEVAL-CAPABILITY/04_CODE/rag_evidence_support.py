@@ -1,8 +1,23 @@
-"""Work 103 — Evidence-support decision stage (v1, Gate B prototype).
+"""Work 103 — Evidence-support decision stage (v2 draft, Gate B offline prototype).
 
 Deterministic five-state support assessment consumed AFTER lexical
-retrieval. Implements the Evidence-Support Stage Contract V3
-(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md).
+retrieval. Implements the Evidence-Support Stage Contract V3 baseline with the
+F01–F06 draft corrections in Contract V4
+(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4_DRAFT.md):
+    F01 — absence evidence is source-bound (declared non-empty
+          source_scope on every absence pattern; a span from any other
+          source never proves that source's absence).
+    F02 — scope_limited_answers_enabled only suppresses an absence
+          whose source scope exceeds the query scope; a covered,
+          source-local absence stays admissible with scope_limited=false.
+    F03 — support patterns may declare source_scope; when declared, a
+          support candidate from any other source is inadmissible.
+    F04 — every fact declares a base query_proposition and query_polarity;
+          support/negation patterns declare polarity relative to that base.
+    F05 — top-level and per-row adjudication records are schema-checked;
+          self-review and incomplete adjudicated rows are rejected.
+    F06 — value patterns require a non-empty value_scope and capture group 1;
+          whole-regex fallback is prohibited.
 
 Decisions (locked enum):
     SUPPORTED, EXPLICITLY_UNSPECIFIED, CONTRADICTED,
@@ -17,9 +32,10 @@ Independence requirement (contract section 4 / case T3):
     weights, or short-circuits the support decision. All matching runs
     over span text and declared provenance/scopes only.
 
-This is an isolated Sandbox prototype. It is not wired into Core :8000
-or MCP :8020, and it changes no retrieval code, fixture, threshold, or
-label set.
+This is an offline Git-branch prototype, not wired into Core :8000 or
+MCP :8020. It uses versioned Decision Set V2 DRAFT / Fact Specs V3 DRAFT;
+it does not modify the frozen corpus fixture, blind-label sets, retrieval
+algorithm, operating thresholds, or metric floors.
 
 Usage:
     python rag_evidence_support.py [--decision-set PATH] [--json]
@@ -36,7 +52,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 DEFAULT_DECISION_SET_PATH = (
-    Path(__file__).resolve().parents[1] / "05_TEST" / "EVIDENCE_SUPPORT_DECISION_SET_V1.json"
+    Path(__file__).resolve().parents[1] / "05_TEST" / "EVIDENCE_SUPPORT_DECISION_SET_V2_DRAFT.json"
 )
 
 DECISIONS = (
@@ -71,6 +87,22 @@ REQUIRED_ROW_KEYS = (
 REQUIRED_TOP_KEYS = (
     "dataset_id", "version", "required_case_families", "required_decisions",
     "scope_matching_rule", "rows", "adjudication_record",
+)
+
+QUERY_POLARITIES = ("POSITIVE", "NEGATED")
+TOP_ADJUDICATION_STATUSES = (
+    "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+    "PARTIALLY_ADJUDICATED_PENDING_FREEZE",
+    "INDEPENDENTLY_ADJUDICATED_PENDING_FREEZE",
+    "ADJUDICATED",
+)
+ROW_ADJUDICATION_STATUSES = (
+    "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+    "PENDING_INDEPENDENT_ADJUDICATION",
+    "INDEPENDENTLY_ADJUDICATED",
+    "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE",
+    "PENDING_SOURCE_ALIGNMENT_DEBT_ES_08",
+    "RESOLVED_PENDING_XU_FREEZE",
 )
 
 
@@ -165,6 +197,12 @@ def assess_support(query: str, candidates: list, fact: dict,
         raise ValueError("fact.fact_id must be a non-empty string")
     if not (isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip()):
         raise ValueError("fact.query_scope must be a non-empty string")
+    if not (isinstance(fact.get("query_proposition"), str)
+            and fact["query_proposition"].strip()):
+        raise ValueError("fact.query_proposition must be a non-empty string")
+    query_polarity = fact.get("query_polarity")
+    if query_polarity not in QUERY_POLARITIES:
+        raise ValueError("fact.query_polarity must be POSITIVE or NEGATED")
 
     usable = [c for c in candidates if candidate_provenance_valid(c)]
     dropped = tuple(_candidate_label(c) for c in candidates
@@ -177,25 +215,35 @@ def assess_support(query: str, candidates: list, fact: dict,
 
     # Stage 1 — explicit absence statements (EXPLICITLY_UNSPECIFIED vs fail-closed).
     for pattern in fact.get("absence_patterns") or []:
+        source_scope = pattern.get("source_scope") if isinstance(pattern, dict) else None
+        if not (isinstance(source_scope, str) and source_scope.strip()):
+            continue
         compiled = compile_pattern(pattern)
         for candidate in usable:
+            if not scope_covers(source_scope, candidate["source_id"]):
+                continue
             if compiled.search(candidate["text"]):
-                if scope_limited_answers_enabled:
-                    limited = ("source_scope" in pattern
-                               and not scope_covers(pattern["source_scope"],
-                                                    fact["query_scope"]))
-                    reason = ("ABSENCE_SCOPE_EXCEEDS_QUERY" if limited
-                              else "ABSENCE_SCOPE_COVERED")
-                    return SupportDecision("EXPLICITLY_UNSPECIFIED", reason,
-                                           (_citation(candidate),), limited, dropped)
-                return SupportDecision("INSUFFICIENT_EVIDENCE",
-                                       "SCOPE_LIMITED_OUTPUT_UNAVAILABLE", (), False, dropped)
+                limited = not scope_covers(source_scope, fact["query_scope"])
+                if limited:
+                    if scope_limited_answers_enabled:
+                        return SupportDecision("EXPLICITLY_UNSPECIFIED",
+                                               "ABSENCE_SCOPE_EXCEEDS_QUERY",
+                                               (_citation(candidate),), True, dropped)
+                    return SupportDecision("INSUFFICIENT_EVIDENCE",
+                                           "SCOPE_LIMITED_OUTPUT_UNAVAILABLE", (), False, dropped)
+                return SupportDecision("EXPLICITLY_UNSPECIFIED", "ABSENCE_SCOPE_COVERED",
+                                       (_citation(candidate),), False, dropped)
 
     # Stage 2 — direct negation of the query proposition.
     for pattern in fact.get("negation_patterns") or []:
         compiled = compile_pattern(pattern)
+        if pattern.get("polarity") != "NEGATED":
+            raise ValueError("negation pattern.polarity must be NEGATED relative to the base proposition")
         for candidate in usable:
             if compiled.search(candidate["text"]):
+                if query_polarity == "NEGATED":
+                    return SupportDecision("SUPPORTED", "SUPPORTED_BY_SOURCE",
+                                           (_citation(candidate),), False, dropped)
                 return SupportDecision("CONTRADICTED", "NEGATED_BY_SOURCE",
                                        (_citation(candidate),), False, dropped)
 
@@ -203,15 +251,20 @@ def assess_support(query: str, candidates: list, fact: dict,
     values_by_scope: dict = {}
     for pattern in fact.get("value_patterns") or []:
         compiled = compile_pattern(pattern)
-        value_scope = pattern.get("value_scope", "default")
+        if compiled.groups < 1:
+            raise ValueError("value pattern.regex must define capture group 1")
+        value_scope = pattern.get("value_scope")
+        if not (isinstance(value_scope, str) and value_scope.strip()):
+            raise ValueError("value pattern.value_scope must be a non-empty string")
         bucket = values_by_scope.setdefault(value_scope, set())
         for candidate in usable:
             if value_scope != "default" and candidate.get("scope", "default") != value_scope:
                 continue
             match = compiled.search(candidate["text"])
             if match:
-                raw = match.group(1) if match.groups() else match.group(0)
-                bucket.add(raw.strip().casefold())
+                raw = match.group(1)
+                if isinstance(raw, str) and raw.strip():
+                    bucket.add(raw.strip().casefold())
     for value_scope, values in values_by_scope.items():
         if len(values) >= 2:
             return SupportDecision("CONFLICTING_EVIDENCE", "CONFLICTING_VALUES", (), False, dropped)
@@ -219,8 +272,20 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 4 — direct support.
     for pattern in fact.get("support_patterns") or []:
         compiled = compile_pattern(pattern)
+        if pattern.get("polarity") != "POSITIVE":
+            raise ValueError("support pattern.polarity must be POSITIVE relative to the base proposition")
+        declared_source_scope = (pattern.get("source_scope")
+                                 if isinstance(pattern, dict) else None)
+        source_bound = (isinstance(declared_source_scope, str)
+                        and bool(declared_source_scope.strip()))
         for candidate in usable:
+            if source_bound and not scope_covers(declared_source_scope,
+                                                  candidate["source_id"]):
+                continue
             if compiled.search(candidate["text"]):
+                if query_polarity == "NEGATED":
+                    return SupportDecision("CONTRADICTED", "NEGATED_BY_SOURCE",
+                                           (_citation(candidate),), False, dropped)
                 return SupportDecision("SUPPORTED", "SUPPORTED_BY_SOURCE",
                                        (_citation(candidate),), False, dropped)
 
@@ -242,6 +307,23 @@ def validate_decision_set(data: Any) -> None:
         _require(decision in DECISIONS, f"required_decisions contains unknown decision: {decision}")
     _require(isinstance(data["scope_matching_rule"], str) and data["scope_matching_rule"].strip(),
              "scope_matching_rule must be a non-empty string")
+
+    top_adj = data["adjudication_record"]
+    _require(isinstance(top_adj, dict), "adjudication_record must be an object")
+    top_author = top_adj.get("author")
+    _require(isinstance(top_author, str) and top_author.strip(),
+             "adjudication_record.author must be a non-empty string")
+    top_reviewer = top_adj.get("independent_reviewer")
+    _require(top_reviewer is None or (isinstance(top_reviewer, str) and top_reviewer.strip()),
+             "adjudication_record.independent_reviewer must be null or a non-empty string")
+    _require(top_reviewer is None or top_reviewer != top_author,
+             "adjudication_record reviewer must be distinct from author")
+    top_status = top_adj.get("status")
+    _require(top_status in TOP_ADJUDICATION_STATUSES,
+             "adjudication_record.status is missing or invalid")
+    if top_status in ("INDEPENDENTLY_ADJUDICATED_PENDING_FREEZE", "ADJUDICATED"):
+        _require(top_reviewer is not None,
+                 "top-level independent reviewer is required for adjudicated status")
 
     rows = data["rows"]
     _require(isinstance(rows, list) and len(rows) >= len(data["required_case_families"]),
@@ -271,11 +353,45 @@ def validate_decision_set(data: Any) -> None:
                  f"row {row['row_id']}: fact.fact_id must be a non-empty string")
         _require(isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip(),
                  f"row {row['row_id']}: fact.query_scope must be a non-empty string")
+        _require(isinstance(fact.get("query_proposition"), str)
+                 and fact["query_proposition"].strip(),
+                 f"row {row['row_id']}: fact.query_proposition must be a non-empty string")
+        _require(fact.get("query_polarity") in QUERY_POLARITIES,
+                 f"row {row['row_id']}: fact.query_polarity must be POSITIVE or NEGATED")
         for group in PATTERN_GROUPS:
             patterns = fact.get(group) or []
             _require(isinstance(patterns, list), f"row {row['row_id']}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+            if group == "support_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "POSITIVE",
+                             f"row {row['row_id']}: support pattern.polarity must be POSITIVE relative to the base proposition")
+            if group == "negation_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == "NEGATED",
+                             f"row {row['row_id']}: negation pattern.polarity must be NEGATED relative to the base proposition")
+            if group == "absence_patterns":
+                for pattern in patterns:
+                    source_scope = pattern.get("source_scope")
+                    _require(isinstance(source_scope, str) and source_scope.strip(),
+                             f"row {row['row_id']}: absence pattern.source_scope must be "
+                             f"a non-empty string")
+            if group == "support_patterns":
+                for pattern in patterns:
+                    declared = pattern.get("source_scope")
+                    _require(declared is None or
+                             (isinstance(declared, str) and declared.strip()),
+                             f"row {row['row_id']}: support pattern.source_scope must be "
+                             f"a non-empty string when declared")
+            if group == "value_patterns":
+                for pattern in patterns:
+                    compiled = compile_pattern(pattern)
+                    _require(compiled.groups >= 1,
+                             f"row {row['row_id']}: value pattern.regex must define capture group 1")
+                    value_scope = pattern.get("value_scope")
+                    _require(isinstance(value_scope, str) and value_scope.strip(),
+                             f"row {row['row_id']}: value pattern.value_scope must be a non-empty string")
 
         _require(isinstance(row["candidates"], list),
                  f"row {row['row_id']}: candidates must be a list")
@@ -287,11 +403,34 @@ def validate_decision_set(data: Any) -> None:
                  f"row {row['row_id']}: rationale must be a non-empty string")
         adjudication = row["adjudication"]
         _require(isinstance(adjudication, dict), f"row {row['row_id']}: adjudication must be an object")
-        _require(isinstance(adjudication.get("author"), str) and adjudication["author"].strip(),
+        author = adjudication.get("author")
+        _require(isinstance(author, str) and author.strip(),
                  f"row {row['row_id']}: adjudication.author must be a non-empty string")
         reviewer = adjudication.get("independent_reviewer")
-        _require(reviewer is None or isinstance(reviewer, str),
-                 f"row {row['row_id']}: adjudication.independent_reviewer must be a string or null")
+        _require(reviewer is None or (isinstance(reviewer, str) and reviewer.strip()),
+                 f"row {row['row_id']}: adjudication.independent_reviewer must be null or a non-empty string")
+        _require(reviewer is None or reviewer != author,
+                 f"row {row['row_id']}: independent reviewer must be distinct from author")
+        row_status = adjudication.get("status")
+        _require(row_status in ROW_ADJUDICATION_STATUSES,
+                 f"row {row['row_id']}: adjudication.status is missing or invalid")
+        _require(adjudication.get("initial_label") in DECISIONS,
+                 f"row {row['row_id']}: adjudication.initial_label is missing or invalid")
+        _require("resolution" in adjudication,
+                 f"row {row['row_id']}: adjudication.resolution key is required")
+        resolution = adjudication.get("resolution")
+        _require(resolution is None or resolution in DECISIONS,
+                 f"row {row['row_id']}: adjudication.resolution must be null or a known decision")
+        if row_status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                          "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
+            _require(reviewer is not None,
+                     f"row {row['row_id']}: independent reviewer is required for adjudicated status")
+            _require(resolution in DECISIONS,
+                     f"row {row['row_id']}: resolution is required for adjudicated status")
+        if row_status in ("AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+                          "PENDING_INDEPENDENT_ADJUDICATION"):
+            _require(resolution is None,
+                     f"row {row['row_id']}: pending adjudication cannot have a resolution")
 
         if row["gate_counted"]:
             counted_families.add(row["case_family"])

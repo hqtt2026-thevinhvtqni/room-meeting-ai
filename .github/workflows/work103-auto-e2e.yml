@@ -1,0 +1,181 @@
+name: Work 103 Auto E2E (offline evidence pipeline)
+
+on:
+  pull_request:
+    paths:
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/01_ORIGINAL/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/03_ARCHITECTURE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/05_TEST/**"
+      - ".github/workflows/work103-auto-e2e.yml"
+  push:
+    branches:
+      - "work/103-contract-v4-f0106"
+    paths:
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/01_ORIGINAL/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/03_ARCHITECTURE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/05_TEST/**"
+      - ".github/workflows/work103-auto-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work103-auto-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  W103_ROOT: work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY
+
+jobs:
+  offline-regression:
+    name: Offline regression and contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Work 103 Python modules
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import py_compile
+          root = Path("work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE")
+          files = sorted(root.glob("*.py"))
+          if not files:
+              raise SystemExit("No Work 103 Python modules found")
+          for path in files:
+              py_compile.compile(str(path), doraise=True)
+          print(f"compiled={len(files)}")
+          PY
+      - name: Run complete Work 103 unittest suite
+        run: |
+          python -m unittest discover \
+            -s "${W103_ROOT}/05_TEST" \
+            -p "test_*.py" -v
+      - name: Run Gate B decision-set runner
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        run: python rag_evidence_support.py --json
+      - name: Run report-only corpus pipeline (retrieval -> evidence support)
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        run: |
+          python rag_evidence_support_corpus_eval.py --json > "${{ github.workspace }}/w103-corpus-diagnostic.json"
+      - name: Upload offline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w103-offline-e2e-evidence-${{ github.sha }}
+          path: |
+            w103-corpus-diagnostic.json
+            ${{ env.W103_ROOT }}/04_CODE/__pycache__/
+          if-no-files-found: warn
+          retention-days: 30
+
+  retrieval-quality-diagnostic:
+    name: Retrieval quality gate (diagnostic, not release approval)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Evaluate frozen retrieval benchmark without changing thresholds or labels
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        shell: bash
+        run: |
+          set +e
+          python rag_eval.py --json --diagnostics > "${{ github.workspace }}/w103-retrieval-quality.json" 2>&1
+          rc=$?
+          echo "retrieval_gate_exit_code=$rc" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -eq 0 ]; then
+            echo "Retrieval benchmark meets its configured floors on this exact commit." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Retrieval benchmark did not meet its configured floors. This is preserved as a diagnostic failure; it is NOT converted to PASS and does not block collection of the report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("${{ github.workspace }}/w103-retrieval-quality.json").read_text(encoding="utf-8"))
+          m = report["operating"]
+          lines = [
+              "",
+              "### Retrieval benchmark metrics (diagnostic)",
+              f"- Verdict: **{report['verdict']}**",
+              f"- Operating min_score: {m['min_score']}",
+              f"- Hit@5: {m['hit_at_5']:.3f}; Precision@5: {m['precision_at_5']:.3f}; Recall@5: {m['recall_at_5']:.3f}; MRR: {m['mrr']:.3f}",
+              f"- No-answer accuracy: {m['no_answer_accuracy']:.3f}; answered rate: {m['answered_rate']:.3f}; latency: {m['avg_latency_ms']} ms",
+              f"- Easy leaks: {len(m['easy_leaks'])}; near-miss leaks: {len(m['near_miss_leaks'])}",
+          ]
+          for item in m["no_answer_details"]:
+              if not item["abstained"]:
+                  sources = ", ".join(f"{r['source_id']}#{r['chunk_id']}@{r['score']}" for r in item["results"])
+                  lines.append(f"- Leak ({item['kind']}): {item['query']} → {sources}")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PY
+          exit 0
+      - name: Evaluate opt-in query-constraint guard experiment (report only)
+        continue-on-error: true
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        shell: bash
+        run: |
+          set +e
+          python rag_eval.py --json --diagnostics --constraint-guard > "${{ github.workspace }}/w103-retrieval-constraints-experiment.json" 2>&1
+          rc=$?
+          echo "constraint_guard_experiment_exit_code=$rc" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("${{ github.workspace }}/w103-retrieval-constraints-experiment.json").read_text(encoding="utf-8"))
+          m = report["operating"]
+          lines = [
+              "",
+              "### Opt-in query-constraint guard experiment (report-only; baseline unchanged)",
+              f"- Guard enabled: {report['constraint_guard']}",
+              f"- Diagnostic verdict: {report['verdict']}",
+              f"- Constraint rejections: {m['constraint_rejection_count']}",
+              f"- Hit@5: {m['hit_at_5']:.3f}; Precision@5: {m['precision_at_5']:.3f}; Recall@5: {m['recall_at_5']:.3f}; MRR: {m['mrr']:.3f}",
+              f"- No-answer accuracy: {m['no_answer_accuracy']:.3f}; answered rate: {m['answered_rate']:.3f}; latency: {m['avg_latency_ms']} ms",
+              f"- Near-miss leaks: {len(m['near_miss_leaks'])}",
+          ]
+          for item in m["no_answer_details"]:
+              if not item["abstained"]:
+                  sources = ", ".join(f"{r['source_id']}#{r['chunk_id']}@{r['score']}" for r in item["results"])
+                  lines.append(f"- Remaining leak ({item['kind']}): {item['query']} → {sources}")
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+              handle.write("\n".join(lines) + "\n")
+          PY
+          exit 0
+      - name: Upload retrieval quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w103-retrieval-quality-${{ github.sha }}
+          path: |
+            w103-retrieval-quality.json
+            w103-retrieval-constraints-experiment.json
+          if-no-files-found: error
+          retention-days: 30
+
+  live-integration-status:
+    name: New Runtime MCP -> Core 8000 integration status (historical 8020 quarantined)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record live integration boundary
+        run: |
+          {
+            echo "## Runtime integration"
+            echo "- Status: NOT RUN / BLOCKED"
+            echo "- Reason: no separately deployed, identity-verified new Runtime MCP endpoint, Core credentials, or integration authorization are supplied to this workflow."
+            echo "- Historical MCP :8020 is quarantined and DO NOT USE; this workflow does not probe, restart, activate or send traffic to it."
+            echo "- MCP :8030 is Build/Verification only, not the production Runtime MCP."
+            echo "- Offline fixture E2E is not evidence of live Runtime MCP-to-Core integration."
+          } >> "$GITHUB_STEP_SUMMARY"

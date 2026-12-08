@@ -8,7 +8,7 @@ baseline gate: exit code 1 if ANY metric falls below the floors in
 EVAL_SET.json or if the set fails schema validation.
 
 Usage:
-    python rag_eval.py [--json]
+    python rag_eval.py [--json] [--constraint-guard]
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from rag_retrieval import Document, RetrievalIndex, index_documents
+from rag_query_constraints import filter_results
 
 EVAL_SET_PATH = Path(__file__).resolve().parents[1] / "05_TEST" / "EVAL_SET.json"
 
@@ -140,12 +141,16 @@ def mrr(retrieved: list[str], expected: list[str]) -> float:
 
 
 def evaluate(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
-             top_k: int, min_score: float) -> dict:
+             top_k: int, min_score: float, constraint_guard: bool = False) -> dict:
     hits, precs, recs, mrrs, answered = [], [], [], [], []
     misses: list[str] = []
     miss_details: list[dict] = []
+    constraint_rejections: list[dict] = []
     for item in labeled:
         results = index.search(item["query"], top_k=top_k, min_score=min_score)
+        if constraint_guard:
+            results, rejected = filter_results(item["query"], results)
+            constraint_rejections.extend({"query": item["query"], **entry} for entry in rejected)
         retrieved = [r.source_id for r in results]
         expected = item["expected"]
         hits.append(hit_at_k(retrieved, expected, top_k))
@@ -167,7 +172,9 @@ def evaluate(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
 
     start = time.perf_counter()
     for item in labeled:
-        index.search(item["query"], top_k=top_k, min_score=min_score)
+        results = index.search(item["query"], top_k=top_k, min_score=min_score)
+        if constraint_guard:
+            filter_results(item["query"], results)
     latency_ms = (time.perf_counter() - start) * 1000.0 / max(1, len(labeled))
 
     abstained = []
@@ -177,6 +184,9 @@ def evaluate(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
     for item in no_answer:
         q = item["query"]
         results = index.search(q, top_k=top_k, min_score=min_score)
+        if constraint_guard:
+            results, rejected = filter_results(q, results)
+            constraint_rejections.extend({"query": q, **entry} for entry in rejected)
         empty = not results
         abstained.append(1 if empty else 0)
         no_answer_details.append({"query": q, "kind": item["kind"], "abstained": empty,
@@ -190,6 +200,9 @@ def evaluate(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
 
     return {
         "min_score": min_score,
+        "constraint_guard_enabled": constraint_guard,
+        "constraint_rejection_count": len(constraint_rejections),
+        "constraint_rejections": constraint_rejections,
         "n_labeled": len(labeled),
         "n_no_answer": len(no_answer),
         "hit_at_5": mean(hits) if hits else 0.0,
@@ -208,11 +221,13 @@ def evaluate(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
 
 
 def sweep(index: RetrievalIndex, labeled: list[dict], no_answer: list[dict],
-          top_k: int, low: float = 0.05, high: float = 0.60, step: float = 0.05) -> list[dict]:
+          top_k: int, low: float = 0.05, high: float = 0.60, step: float = 0.05,
+          constraint_guard: bool = False) -> list[dict]:
     rows = []
     t = low
     while t <= high + 1e-9:
-        rows.append(evaluate(index, labeled, no_answer, top_k, round(t, 2)))
+        rows.append(evaluate(index, labeled, no_answer, top_k, round(t, 2),
+                             constraint_guard=constraint_guard))
         t += step
     return rows
 
@@ -232,6 +247,8 @@ def main() -> int:
                         help="path to a labeled evaluation JSON file (default: 05_TEST/EVAL_SET.json)")
     parser.add_argument("--diagnostics", action="store_true",
                         help="include per-query expected/retrieved source IDs, chunk IDs, and scores")
+    parser.add_argument("--constraint-guard", action="store_true",
+                        help="run the opt-in deterministic hard-constraint filter experiment")
     args = parser.parse_args()
 
     data = load_eval_set(args.eval_set)  # load + validate; raises on any schema violation
@@ -241,19 +258,23 @@ def main() -> int:
     top_k = data["retrieval"]["top_k"]
     op = data["retrieval"]["operating_min_score"]
 
-    rows = sweep(index, data["labeled_queries"], data["no_answer_queries"], top_k)
-    metrics = evaluate(index, data["labeled_queries"], data["no_answer_queries"], top_k, op)
+    rows = sweep(index, data["labeled_queries"], data["no_answer_queries"], top_k,
+                 constraint_guard=args.constraint_guard)
+    metrics = evaluate(index, data["labeled_queries"], data["no_answer_queries"], top_k, op,
+                       constraint_guard=args.constraint_guard)
     passed, failures = gate_verdict(metrics, data["baseline_gate"])
     verdict = "PASS" if passed else "FAIL"
 
     if args.json:
         payload = {"operating": metrics, "verdict": verdict,
+                   "constraint_guard": args.constraint_guard,
                    "sweep": [{k: r[k] for k in ("min_score", "hit_at_5", "precision_at_5",
                                                  "recall_at_5", "mrr", "answered_rate",
                                                  "no_answer_accuracy")} for r in rows]}
         if not args.diagnostics:
             payload["operating"].pop("miss_details", None)
             payload["operating"].pop("no_answer_details", None)
+            payload["operating"].pop("constraint_rejections", None)
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print("min_score  hit@5  prec@5  rec@5   mrr    ansrd  no_ans")

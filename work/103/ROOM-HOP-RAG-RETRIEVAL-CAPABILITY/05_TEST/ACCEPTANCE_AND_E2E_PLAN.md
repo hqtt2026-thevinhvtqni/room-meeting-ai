@@ -21,12 +21,13 @@
       Next: load_approved_text_files tests for huge files and non-UTF-8 bytes.
 
 ## Integration gates
-- [ ] Read Work 28 manifest/contracts and live MCP tool inventory.
+- [x] Read Work 28 manifest and architecture decision: historical :8020 is quarantined; Runtime MCP must be cleanly rebuilt.
+- [ ] Verify the new Runtime MCP deployment identity, address, tool inventory and schema; do not probe historical :8020.
 - [ ] Trace the actual Core service and approved repository abstraction; do not wire MCP to storage directly.
 - [ ] Add Core-owned service/API contract using existing project conventions.
-- [ ] Add MCP schema + adapter only after Core contract is stable.
+- [ ] Add new Runtime MCP schema + adapter only after Core contract is stable; MCP :8030 remains build/verification only.
 - [ ] Test source allowlisting and identity/authorization behavior.
-- [ ] Live E2E: MCP :8020 -> Core :8000 -> retrieval service -> canonical source -> returned citation -> source readback.
+- [ ] Live E2E: newly deployed and identity-verified Runtime MCP (endpoint TBD) -> Core :8000 authorization/Work context -> Core-owned retrieval service -> approved source -> returned citation -> source readback. Historical MCP :8020 is quarantined and DO NOT USE.
 - [ ] Negative E2E: unapproved scope denied, empty query rejected, no evidence abstains, injected document commands are not followed, secrets are not indexed.
 - [ ] Record raw command, exit code, timestamp, environment, test report, and source/commit identity.
 
@@ -81,7 +82,7 @@ This latest addendum supersedes earlier interim adjudication/status statements w
 - Existing synthetic benchmark: PASS, limited to its own eight-document fixture.
 - Manifest V4 + Ka V3 corpus-aligned retrieval baseline: **FAIL**.
 - Corpus production approval and blind annotation provenance: BLOCKED / not certified.
-- MCP :8020 → Core :8000 → retrieval → source-readback and negative E2E: CLOSED / NOT RUN.
+- New Runtime MCP (clean deployment; endpoint TBD) → Core :8000 → retrieval → source-readback and negative E2E: CLOSED / NOT RUN. Historical MCP :8020 is quarantined and DO NOT USE.
 - Overall Work 103: **ACTIVE / BLOCKED**. Next work is error analysis and a measured retrieval improvement on the same fixture; do not claim release readiness until all metrics and integration gates have their own evidence.
 
 
@@ -110,4 +111,4 @@ This latest addendum supersedes earlier interim adjudication/status statements w
 - Design proposal created: `06_EVIDENCE/KA_EVIDENCE_SUPPORT_STAGE_DESIGN_PROPOSAL_V1_20261029.md`. It is proposal only, not implemented or architecture-approved. It defines a separate support decision stage, provenance, fail-closed behavior, independent adjudication and offline test gates.
 - The reported local commit `36f9a6e` was not present at GitHub branch HEAD when checked. Ka has now synced the leak-analysis findings as a separately committed GitHub artifact: `06_EVIDENCE/KA_NO_ANSWER_LEAK_ANALYSIS_20261029.md` (commit `b956ec70c0f966cca426dafb6347c16d76147c2d`). This is a content sync, not proof that the user's original local commit object was pushed.
 - No change to retrieval/evaluator code, fixture, thresholds, Qw V5 or labels V3. Q008 remains borderline; Q037 remains pending any separately versioned adjudication.
-- Decision: **W103 ACTIVE / BLOCKED**. No implementation approval, production approval, merge, or live MCP :8020 → Core :8000 E2E authorization.
+- Decision: **W103 ACTIVE / BLOCKED**. No implementation approval, production approval, merge, or live new-Runtime-MCP → Core :8000 E2E authorization. Historical MCP :8020 is quarantined and DO NOT USE.

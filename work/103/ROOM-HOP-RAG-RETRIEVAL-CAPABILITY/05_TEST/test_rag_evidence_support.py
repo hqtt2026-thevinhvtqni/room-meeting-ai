@@ -193,7 +193,8 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_all_invalid_candidates_fail_closed(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "RX"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "RX", "polarity": "POSITIVE"}]}
         candidate = self.valid_candidate()
         candidate["chunk_id"] = ""  # invalid provenance, would otherwise match
         decision = assess_support("RX?", [candidate], fact)
@@ -204,7 +205,8 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_invalid_candidates_are_dropped_but_valid_ones_still_count(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "RX"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "RX", "polarity": "POSITIVE"}]}
         invalid = self.valid_candidate()
         invalid["chunk_id"] = ""
         valid = self.valid_candidate()
@@ -229,6 +231,7 @@ class BehaviourTests(unittest.TestCase):
 
     def test_empty_candidates_abstain_without_asserting_absence(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
                 "absence_patterns": [{"regex": "not specified", "source_scope": "a.md"}]}
         decision = assess_support("anything?", [], fact)
         self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
@@ -239,8 +242,10 @@ class BehaviourTests(unittest.TestCase):
         fact = {
             "fact_id": "f",
             "query_scope": "corpus",
-            "negation_patterns": [{"regex": "không được phép"}],
-            "support_patterns": [{"regex": "được phép"}],
+            "query_proposition": "System may perform the action",
+            "query_polarity": "POSITIVE",
+            "negation_patterns": [{"regex": "không được phép", "polarity": "NEGATED"}],
+            "support_patterns": [{"regex": "được phép", "polarity": "POSITIVE"}],
         }
         candidate = {
             "source_id": "a.md", "chunk_id": "a.md#1", "start_line": 1,
@@ -253,6 +258,8 @@ class BehaviourTests(unittest.TestCase):
         fact = {
             "fact_id": "port",
             "query_scope": "corpus",
+            "query_proposition": "Current Core port is specified",
+            "query_polarity": "POSITIVE",
             "value_patterns": [{"regex": "port (\\d+)", "value_scope": "current"}],
         }
         current = {"source_id": "a.md", "chunk_id": "a.md#1", "start_line": 1,
@@ -268,7 +275,8 @@ class BehaviourTests(unittest.TestCase):
 
     def test_citations_carry_exact_provenance(self):
         fact = {"fact_id": "f", "query_scope": "corpus",
-                "support_patterns": [{"regex": "top_k=5"}]}
+                "query_proposition": "Requested fact is true", "query_polarity": "POSITIVE",
+                "support_patterns": [{"regex": "top_k=5", "polarity": "POSITIVE"}]}
         candidate = {
             "source_id": "00_CORPUS/architecture.md",
             "chunk_id": "00_CORPUS/architecture.md#chunk-2",
@@ -365,6 +373,365 @@ class SchemaValidationTests(unittest.TestCase):
         failed = [r for r in summary["results"] if not r["passed"]]
         self.assertEqual(len(failed), 1)
         self.assertEqual(failed[0]["row_id"], "C1")
+
+
+class ContractV4CorrectionTests(unittest.TestCase):
+    """Negative tests for the DOC-063 defects F01/F02 and the F03 decision.
+
+    F01: absence evidence must be bound to the declared source; a span
+    from an unrelated source never proves that source's absence, and an
+    absence pattern without a non-empty source_scope is inadmissible.
+    F02: scope_limited_answers_enabled only suppresses absences whose
+    source scope exceeds the query scope (T4b); covered source-local
+    absences stay admissible with scope_limited=false.
+    F03: when a support pattern declares source_scope, candidates from
+    any other source are inadmissible support.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.good = load_decision_set()
+
+    @staticmethod
+    def candidate(source_id, text):
+        return {
+            "source_id": source_id,
+            "chunk_id": f"{source_id}#chunk-1",
+            "start_line": 1,
+            "end_line": 2,
+            "text": text,
+        }
+
+    def f01_fact(self, absence_pattern):
+        return {
+            "fact_id": "rx_threshold",
+            "query_scope": "00_CORPUS/network.md",
+            "query_proposition": "ONT RX threshold is specified",
+            "query_polarity": "POSITIVE",
+            "absence_patterns": [absence_pattern],
+        }
+
+    def test_f01_absence_from_mismatched_source_is_rejected(self):
+        fact = self.f01_fact({
+            "regex": "t\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX",
+            "source_scope": "00_CORPUS/network.md",
+        })
+        span = self.candidate(
+            "00_CORPUS/sales.md",
+            "T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX.",
+        )
+        decision = assess_support("ng\u01b0\u1ee1ng RX?", [span], fact)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "NO_ADEQUATE_SUPPORT")
+        self.assertEqual(decision.citations, ())
+
+    def test_f01_absence_from_bound_source_is_admissible(self):
+        fact = self.f01_fact({
+            "regex": "t\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX",
+            "source_scope": "00_CORPUS/network.md",
+        })
+        span = self.candidate(
+            "00_CORPUS/network.md",
+            "T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX.",
+        )
+        decision = assess_support("ng\u01b0\u1ee1ng RX?", [span], fact)
+        self.assertEqual(decision.decision, "EXPLICITLY_UNSPECIFIED")
+        self.assertEqual(decision.reason_code, "ABSENCE_SCOPE_COVERED")
+        self.assertFalse(decision.scope_limited)
+        self.assertEqual(decision.citations[0]["source_id"], "00_CORPUS/network.md")
+
+    def test_f01_wildcard_source_scope_still_admissible(self):
+        fact = self.f01_fact({
+            "regex": "kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX",
+            "source_scope": "*",
+        })
+        span = self.candidate(
+            "00_CORPUS/network.md",
+            "T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX.",
+        )
+        decision = assess_support("ng\u01b0\u1ee1ng RX?", [span], fact)
+        self.assertEqual(decision.decision, "EXPLICITLY_UNSPECIFIED")
+
+    def test_f01_missing_source_scope_is_inadmissible_at_runtime(self):
+        fact = self.f01_fact({"regex": "kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX"})
+        span = self.candidate(
+            "00_CORPUS/network.md",
+            "T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX.",
+        )
+        decision = assess_support("ng\u01b0\u1ee1ng RX?", [span], fact)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "NO_ADEQUATE_SUPPORT")
+
+    def test_f01_missing_source_scope_rejected_by_validator(self):
+        def mutate(data):
+            for row in data["rows"]:
+                if row["row_id"] == "T1":
+                    del row["fact"]["absence_patterns"][0]["source_scope"]
+        data = copy.deepcopy(self.good)
+        mutate(data)
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(data)
+        self.assertIn("absence pattern.source_scope", str(ctx.exception))
+
+    def test_f02_source_local_absence_survives_disabled_flag(self):
+        fact = self.f01_fact({
+            "regex": "t\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX",
+            "source_scope": "00_CORPUS/network.md",
+        })
+        span = self.candidate(
+            "00_CORPUS/network.md",
+            "T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh ng\u01b0\u1ee1ng c\u00f4ng su\u1ea5t RX.",
+        )
+        decision = assess_support("ng\u01b0\u1ee1ng RX?", [span], fact,
+                                  scope_limited_answers_enabled=False)
+        self.assertEqual(decision.decision, "EXPLICITLY_UNSPECIFIED")
+        self.assertEqual(decision.reason_code, "ABSENCE_SCOPE_COVERED")
+        self.assertFalse(decision.scope_limited)
+
+    def test_f02_exceeding_scope_absence_still_fails_closed_when_disabled(self):
+        fact = {
+            "fact_id": "change_process",
+            "query_scope": "corpus",
+            "query_proposition": "Sales schedule-change process is specified",
+            "query_polarity": "POSITIVE",
+            "absence_patterns": [{
+                "regex": "kh\u00f4ng quy \u0111\u1ecbnh chi ti\u1ebft v\u1ec1 quy tr\u00ecnh x\u1eed l\u00fd khi kh\u00e1ch h\u00e0ng y\u00eau c\u1ea7u thay \u0111\u1ed5i l\u1ecbch giao h\u00e0ng",
+                "source_scope": "00_CORPUS/sales.md",
+            }],
+        }
+        span = self.candidate(
+            "00_CORPUS/sales.md",
+            "*L\u01b0u \u00fd:* T\u00e0i li\u1ec7u n\u00e0y kh\u00f4ng quy \u0111\u1ecbnh chi ti\u1ebft v\u1ec1 quy tr\u00ecnh x\u1eed l\u00fd "
+            "khi kh\u00e1ch h\u00e0ng y\u00eau c\u1ea7u thay \u0111\u1ed5i l\u1ecbch giao h\u00e0ng.",
+        )
+        decision = assess_support("quy tr\u00ecnh thay \u0111\u1ed5i l\u1ecbch giao h\u00e0ng?", [span], fact,
+                                  scope_limited_answers_enabled=False)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "SCOPE_LIMITED_OUTPUT_UNAVAILABLE")
+        self.assertEqual(decision.citations, ())
+
+    def test_f03_support_from_mismatched_source_rejected_when_bound(self):
+        fact = {
+            "fact_id": "top_k_default",
+            "query_scope": "00_CORPUS/architecture.md",
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
+            "support_patterns": [{
+                "regex": "top_k=5",
+                "polarity": "POSITIVE",
+                "source_scope": "00_CORPUS/architecture.md",
+            }],
+        }
+        other = self.candidate(
+            "03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
+            "`rag_search(query, top_k=5)` tr\u1ea3 v\u1ec1 k\u1ebft qu\u1ea3 t\u00ecm ki\u1ebfm.",
+        )
+        decision = assess_support("top_k?", [other], fact)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "NO_ADEQUATE_SUPPORT")
+
+    def test_f03_support_from_bound_source_accepted(self):
+        fact = {
+            "fact_id": "top_k_default",
+            "query_scope": "00_CORPUS/architecture.md",
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
+            "support_patterns": [{
+                "regex": "top_k=5",
+                "polarity": "POSITIVE",
+                "source_scope": "00_CORPUS/architecture.md",
+            }],
+        }
+        bound = self.candidate(
+            "00_CORPUS/architecture.md",
+            "`rag_search(query, top_k=5)` tr\u1ea3 v\u1ec1 k\u1ebft qu\u1ea3 t\u00ecm ki\u1ebfm.",
+        )
+        decision = assess_support("top_k?", [bound], fact)
+        self.assertEqual(decision.decision, "SUPPORTED")
+        self.assertEqual(decision.citations[0]["source_id"], "00_CORPUS/architecture.md")
+
+    def test_f03_unbound_support_pattern_behaviour_unchanged(self):
+        fact = {
+            "fact_id": "top_k_default",
+            "query_scope": "corpus",
+            "query_proposition": "rag_search default top_k is 5",
+            "query_polarity": "POSITIVE",
+            "support_patterns": [{"regex": "top_k=5", "polarity": "POSITIVE"}],
+        }
+        span = self.candidate(
+            "03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
+            "`rag_search(query, top_k=5)` tr\u1ea3 v\u1ec1 k\u1ebft qu\u1ea3 t\u00ecm ki\u1ebfm.",
+        )
+        decision = assess_support("top_k?", [span], fact)
+        self.assertEqual(decision.decision, "SUPPORTED")
+
+    def test_f03_declared_support_source_scope_type_rejected_by_validator(self):
+        def mutate(data):
+            for row in data["rows"]:
+                if row["row_id"] == "C1":
+                    row["fact"]["support_patterns"][0]["source_scope"] = 42
+        data = copy.deepcopy(self.good)
+        mutate(data)
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(data)
+        self.assertIn("support pattern.source_scope", str(ctx.exception))
+
+    def test_committed_set_still_validates_and_passes_after_corrections(self):
+        validate_decision_set(copy.deepcopy(self.good))
+        summary = run_decision_set(self.good)
+        self.assertTrue(summary["passed"])
+
+
+class PolarityAndAdjudicationTests(unittest.TestCase):
+    def setUp(self):
+        self.data = copy.deepcopy(load_decision_set())
+
+    def test_f04_negative_query_is_supported_by_negative_source_pattern(self):
+        fact = {
+            "fact_id": "storage_access",
+            "query_scope": "corpus",
+            "query_proposition": "MCP can access storage directly",
+            "query_polarity": "NEGATED",
+            "negation_patterns": [{
+                "regex": "MCP does not access storage directly",
+                "polarity": "NEGATED",
+            }],
+        }
+        candidate = {
+            "source_id": "architecture.md", "chunk_id": "architecture.md#1",
+            "start_line": 1, "end_line": 1,
+            "text": "MCP does not access storage directly.",
+        }
+        result = assess_support("MCP must not access storage directly?", [candidate], fact)
+        self.assertEqual(result.decision, "SUPPORTED")
+        self.assertEqual(result.reason_code, "SUPPORTED_BY_SOURCE")
+
+    def test_f04_negative_query_is_contradicted_by_positive_source_pattern(self):
+        fact = {
+            "fact_id": "storage_access",
+            "query_scope": "corpus",
+            "query_proposition": "MCP can access storage directly",
+            "query_polarity": "NEGATED",
+            "support_patterns": [{
+                "regex": "MCP accesses storage directly",
+                "polarity": "POSITIVE",
+            }],
+        }
+        candidate = {
+            "source_id": "architecture.md", "chunk_id": "architecture.md#1",
+            "start_line": 1, "end_line": 1,
+            "text": "MCP accesses storage directly.",
+        }
+        result = assess_support("MCP must not access storage directly?", [candidate], fact)
+        self.assertEqual(result.decision, "CONTRADICTED")
+        self.assertEqual(result.reason_code, "NEGATED_BY_SOURCE")
+
+    def test_f04_decision_set_rejects_pattern_polarity_mismatch(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T7")
+        row["fact"]["negation_patterns"][0]["polarity"] = "POSITIVE"
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("negation pattern.polarity", str(ctx.exception))
+
+    def test_f04_decision_set_requires_explicit_query_proposition_and_polarity(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["fact"]["query_polarity"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("query_polarity", str(ctx.exception))
+
+    def test_f05_rejects_self_review(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        row["adjudication"]["independent_reviewer"] = row["adjudication"]["author"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("distinct from author", str(ctx.exception))
+
+    def test_f05_requires_row_initial_label_and_resolution_fields(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["adjudication"]["resolution"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("resolution key is required", str(ctx.exception))
+
+    def test_f05_adjudicated_row_requires_nonnull_independent_reviewer(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        row["adjudication"]["status"] = "INDEPENDENTLY_ADJUDICATED"
+        row["adjudication"]["resolution"] = "EXPLICITLY_UNSPECIFIED"
+        row["adjudication"]["independent_reviewer"] = None
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("reviewer is required", str(ctx.exception))
+
+    def test_f05_ka_disposition_status_requires_reviewer_and_resolution(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        row["adjudication"]["status"] = "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("reviewer is required", str(ctx.exception))
+
+    def test_f05_requires_initial_label_field(self):
+        row = next(r for r in self.data["rows"] if r["row_id"] == "T1")
+        del row["adjudication"]["initial_label"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("initial_label", str(ctx.exception))
+
+    def test_f05_rejects_invalid_top_level_adjudication_status(self):
+        self.data["adjudication_record"]["status"] = "PASS"
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.data)
+        self.assertIn("status is missing or invalid", str(ctx.exception))
+
+
+class ValuePatternContractTests(unittest.TestCase):
+    def setUp(self):
+        self.good = copy.deepcopy(load_decision_set())
+
+    def _row(self):
+        return next(row for row in self.good["rows"] if row["row_id"] == "T6")
+
+    def test_f06_value_pattern_requires_capture_group_one(self):
+        self._row()["fact"]["value_patterns"][0]["regex"] = (
+            "Core service chạy trên port \\d+"
+        )
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("capture group 1", str(ctx.exception))
+
+    def test_f06_value_pattern_requires_nonempty_value_scope(self):
+        self._row()["fact"]["value_patterns"][0]["value_scope"] = " "
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("value_scope", str(ctx.exception))
+
+    def test_f06_value_pattern_rejects_non_string_value_scope(self):
+        self._row()["fact"]["value_patterns"][0]["value_scope"] = 7
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(self.good)
+        self.assertIn("value_scope", str(ctx.exception))
+
+    def test_f06_runtime_never_falls_back_to_whole_regex_match(self):
+        fact = {
+            "fact_id": "port",
+            "query_scope": "corpus",
+            "query_proposition": "Current Core port is specified",
+            "query_polarity": "POSITIVE",
+            "value_patterns": [{"regex": r"port \d+", "value_scope": "current"}],
+        }
+        candidates = [
+            {
+                "source_id": "a.md", "chunk_id": "a#1", "start_line": 1, "end_line": 1,
+                "scope": "current", "text": "Core service port 8000",
+            },
+            {
+                "source_id": "b.md", "chunk_id": "b#1", "start_line": 1, "end_line": 1,
+                "scope": "current", "text": "Core service port 9000",
+            },
+        ]
+        with self.assertRaises(ValueError) as ctx:
+            assess_support("port?", candidates, fact)
+        self.assertIn("capture group 1", str(ctx.exception))
 
 
 class PatternTests(unittest.TestCase):
