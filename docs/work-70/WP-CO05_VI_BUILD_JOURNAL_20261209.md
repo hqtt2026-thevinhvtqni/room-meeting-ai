@@ -401,3 +401,13 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 - Gate 2 BLOCKED; Gate 3 hosted-runner containment proven but production wiring and target-host validation blocked; Execution Gate CLOSED.
 
 [KÝ: VI | CODER]
+---
+
+## VI incident note — Run #115 static guard wording mismatch (2026-12-09)
+
+- Run #115 / workflow ID `48191272937` tested W10 handoff checkpoint SHA `187c9db92c5322baac43698c65c19ff861a2e53b`.
+- Linux candidate-static failed only because a new source guard expected a literal phrase that differed from the semantically equivalent wording in the design document. The assertion did not reveal a runtime or containment regression.
+- Corrected the guard to match the actual design text in W10 commit `55bac737592c8c2a393bcb174f8d1e85deb009ff`.
+- Run #115 remains FAIL. A fresh workflow on the corrected candidate is required before claiming this integration-boundary checkpoint verified.
+
+[KÝ: VI | CODER]
