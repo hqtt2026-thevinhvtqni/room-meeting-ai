@@ -91,6 +91,37 @@ class FactSpecsV3DraftTests(unittest.TestCase):
                 self.assertIn("initial_label", row["adjudication"])
                 self.assertIsNone(row["adjudication"]["resolution"])
 
+    def test_f04_validator_rejects_missing_query_polarity(self):
+        import copy
+        draft = copy.deepcopy(self.specs)
+        del draft["rows"][0]["fact"]["query_polarity"]
+        with self.assertRaises(ValueError):
+            validate_fact_specs(draft, self.fixture)
+
+    def test_f04_validator_rejects_wrong_pattern_polarity(self):
+        import copy
+        draft = copy.deepcopy(self.specs)
+        row = next(x for x in draft["rows"] if x["query_id"] == "Q015")
+        row["fact"]["negation_patterns"][0]["polarity"] = "POSITIVE"
+        with self.assertRaises(ValueError):
+            validate_fact_specs(draft, self.fixture)
+
+    def test_f05_validator_rejects_self_review(self):
+        import copy
+        draft = copy.deepcopy(self.specs)
+        row = next(x for x in draft["rows"] if x["query_id"] == "Q009")
+        row["adjudication"]["independent_reviewer"] = row["adjudication"]["author"]
+        with self.assertRaises(ValueError):
+            validate_fact_specs(draft, self.fixture)
+
+    def test_f05_validator_rejects_missing_resolution_field(self):
+        import copy
+        draft = copy.deepcopy(self.specs)
+        row = next(x for x in draft["rows"] if x["query_id"] == "Q001")
+        del row["adjudication"]["resolution"]
+        with self.assertRaises(ValueError):
+            validate_fact_specs(draft, self.fixture)
+
     def test_dataset_is_explicitly_not_frozen_or_gate_approved(self):
         self.assertEqual(
             self.specs["adjudication_record"]["status"],
