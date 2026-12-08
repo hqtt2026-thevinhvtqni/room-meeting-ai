@@ -254,3 +254,19 @@ The test-only Worker supervisor and bounded anonymous-pipe bridge are implemente
 Gate 2 remains BLOCKED; Gate 3 remains INTEGRATION BLOCKED; independent Windows Test Expert remains NOT RUN. Browser launch stays fail-closed. Gate 4, VS1 execution, W14 dispatch and Execution Gate remain unauthorized/closed. No merge, deploy, PC modification, service change, TCP CDP or Playwright monkeypatch was performed.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## VI checkpoint — cleanup regression and final manifest refresh (2026-12-09)
+
+- W10 commit `e9fd73b21ddd9713d06700c731bf93ea5576e407`: hardened the Windows Worker integration test so its process wait handles are closed even when supervisor cleanup reports an error.
+- CI Run #82 / ID `48187495761` — exact head `e9fd73b21ddd9713d06700c731bf93ea5576e407`; SUCCESS.
+- 18 WP-CO05 tests passed; Work 10 offline regression, compile, HTTP boundary, legacy E2E fail-closed, dirty manifest guard, clean manifest generation and upload passed.
+- Run #82 artifact ID `16229438940`, ZIP SHA-256 `b280545a5496941f9806e594f04e7c9aac6e4616de4a2ae0d306d34fd3dbb219`.
+- The generated 11-artifact manifest was committed as W10 commit `9fddf32eacb4c0b3e478bb780675be66aa4e8c0c`; it records clean source commit `e9fd73b21ddd9713d06700c731bf93ea5576e407`.
+- Latest W10 candidate HEAD: `9fddf32eacb4c0b3e478bb780675be66aa4e8c0c`.
+
+No Windows-only test was executed by Run #82. The Worker supervisor prototype remains Windows-unverified, and Playwright/Chromium integration remains outstanding. Browser execution stays fail-closed.
+
+[KÝ: VI | CODER]
