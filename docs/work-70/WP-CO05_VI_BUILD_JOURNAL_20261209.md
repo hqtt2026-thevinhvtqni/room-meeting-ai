@@ -36,15 +36,15 @@ Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-the
 
 ## CI evidence
 
-- CI run #14: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182021693
-- Tested commit: `c601ff8827b27e48df1c424720e98059f5004afb`
+- CI run #15: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182142354
+- Tested commit: `71f30c0e011cda9be2d41789a3de1012e9af2f02`
 - Result: SUCCESS
 - WP-CO05 tests: 14 passed
 - Existing Work 10 offline regression: success
 - Environment: Ubuntu 26.04.1 / CPython 3.12.16
 - Windows Job Object harness: syntax checked only; Windows execution NOT RUN.
 
-The final W10 handoff document was then rebound to this tested candidate and CI run. No source code changed after the tested candidate.
+The final W10 handoff document was then updated after the tested source commit; no source code changed after CI run #15. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
 
 ## Gate status — not accepted
 
@@ -67,7 +67,7 @@ Continue without PC intervention:
 2. Expand source-wide route/listener/alternate-entry-point inventory and prove no hidden HTTP execution path remains.
 3. Extend fault-injection and browser isolation coverage.
 4. Refresh CI on the final handoff commit.
-5. Prepare independent Windows Test Expert evidence package and SHA-256 manifest only from actual final artifacts.
+5. Prepare independent Windows Test Expert evidence package and run the included SHA-256 manifest generator only from the actual final artifact checkout.
 
 No Gate will be marked PASS from Linux CI, static inspection or self-review alone.
 
