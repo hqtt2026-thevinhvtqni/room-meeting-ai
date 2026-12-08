@@ -44,7 +44,7 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     authority, credential, _ = make_authority(tmp_path)
     identity = authority.authenticate(credential)
     grant = authority.issue_grant(identity, "W28", "pytest_run")
-    assert grant["authorized"] is True
+    assert "authorized" not in grant
     assert grant["work_id"] == "W28"
     assert authority.validate_grant_token(grant["grant_id"], grant["grant_token"])["status"] == "active"
 
@@ -188,8 +188,22 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
             "handoff_ids": ["handoff:1"],
         },
     )
-    assert recorded.status_code == 200
-    assert recorded.json()["source_sha256"] == "b" * 64
+    assert recorded.status_code == 403
+    assert recorded.json()["detail"] == "run_source_sha256_mismatch"
+
+    bound_recorded = client.post(
+        f"/works/W28/execution-grants/{grant['grant_id']}/runs",
+        headers={"Authorization": "Bearer " + grant["grant_token"]},
+        json={
+            "source_sha256": "a" * 64,
+            "exit_status": "PASS",
+            "output_refs": ["stdout:1"],
+            "evidence_refs": ["evidence:1"],
+            "handoff_ids": ["handoff:1"],
+        },
+    )
+    assert bound_recorded.status_code == 200
+    assert bound_recorded.json()["source_sha256"] == "a" * 64
 
     revoked = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/revoke",
@@ -225,3 +239,31 @@ def test_unconfigured_authority_returns_503():
     )
     assert response.status_code == 503
     assert response.json()["detail"] == "execution_authority_not_configured"
+
+
+def test_grant_binds_issue_time_source_and_policy_revision(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    issued_source = grant["source_sha256"]
+    issued_revision = grant["policy_revision"]
+    authority._work_policies["W28"]["source_sha256"] = "c" * 64
+
+    validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
+    assert validated["source_sha256"] == issued_source == "a" * 64
+    assert validated["policy_revision"] == issued_revision
+    assert "authorized" not in grant
+
+
+def test_run_record_rejects_source_hash_not_bound_to_grant(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    with pytest.raises(PermissionError, match="run_source_sha256_mismatch"):
+        authority.record_run(
+            grant["grant_id"],
+            grant_token=grant["grant_token"],
+            source_sha256="b" * 64,
+            exit_status="PASS",
+            output_refs=[],
+            evidence_refs=[],
+            handoff_ids=[],
+        )
