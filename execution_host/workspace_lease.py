@@ -81,3 +81,15 @@ def validate_sealed_workspace(
         raise WorkspaceLeaseError("workspace_lease_paths_not_absolute")
     if sealed.snapshot_root.resolve() == sealed.output_root.resolve():
         raise WorkspaceLeaseError("workspace_output_must_be_separate")
+
+
+def require_workspace_lease_integration() -> None:
+    """Block dispatch until a real Windows lease broker is wired end-to-end.
+
+    This deliberately has no environment-variable override. A configuration
+    flag or caller assertion must never turn the current receipt scaffold into
+    a claimed OS security boundary.
+    """
+    raise WorkspaceLeaseError(
+        "immutable_workspace_lease_not_integrated"
+    )
