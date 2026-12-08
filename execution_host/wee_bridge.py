@@ -8,6 +8,8 @@ from typing import Any, Callable
 from urllib import error, request
 from urllib.parse import quote
 
+from .core_url import CoreURLConfigurationError, open_core_url, validate_core_base_url
+
 
 @dataclass(frozen=True)
 class BridgeResult:
@@ -85,10 +87,11 @@ class ExecutionHostBridge:
     def invoke_for_work(self, work_id: str, execution_request: Any) -> BridgeResult:
         """Ask Core for a W14-scoped grant, then forward that grant to W14."""
         credential = os.getenv("ROOM_HOP_CORE_SERVICE_CREDENTIAL", "")
-        core_url = os.getenv("ROOM_HOP_CORE_URL", "http://127.0.0.1:8000").rstrip("/")
+        raw_core_url = os.getenv("ROOM_HOP_CORE_URL", "http://127.0.0.1:8000")
         if not credential:
             return BridgeResult(None, work_id, "BLOCKED", blocker="core_service_credential_required")
         try:
+            core_url = validate_core_base_url(raw_core_url)
             run = self._to_dict(execution_request)
             timeout = run.get("timeout_seconds", 30)
             if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 900:
@@ -107,7 +110,7 @@ class ExecutionHostBridge:
                 },
                 method="POST",
             )
-            with request.urlopen(req, timeout=3.0) as response:
+            with open_core_url(req, timeout=3.0) as response:
                 if response.status != 200:
                     return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_http_" + str(response.status))
                 raw = response.read(65537)
@@ -119,6 +122,8 @@ class ExecutionHostBridge:
             if grant.get("identity") != os.getenv("ROOM_HOP_W14_CORE_IDENTITY", "w14-execution-host"):
                 return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_identity_mismatch")
             return self.invoke(grant, run)
+        except CoreURLConfigurationError as exc:
+            return BridgeResult(None, work_id, "BLOCKED", blocker=str(exc))
         except error.HTTPError as exc:
             return BridgeResult(None, work_id, "BLOCKED", blocker="core_grant_issue_http_" + str(exc.code))
         except (error.URLError, TimeoutError, OSError) as exc:
