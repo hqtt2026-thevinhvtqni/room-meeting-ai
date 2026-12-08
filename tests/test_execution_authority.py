@@ -46,7 +46,10 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     grant = authority.issue_grant(identity, "W28", "pytest_run")
     assert grant["authorized"] is True
     assert grant["work_id"] == "W28"
-    assert authority.validate_grant_token(grant["grant_id"], grant["grant_token"])["status"] == "active"
+    assert grant["policy_revision"]
+    validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
+    assert validated["status"] == "active"
+    assert validated["source_sha256"] == "a" * 64
 
 
 def test_bad_credential_and_wrong_work_fail_closed(tmp_path):
@@ -95,6 +98,7 @@ def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
         handoff_ids=["handoff-1"],
     )
     assert record["grant_id"] == grant["grant_id"]
+    assert record["policy_revision"] == grant["policy_revision"]
     assert record["source_sha256"] == "a" * 64
     events = AppendOnlyExecutionStore(path).read_events()
     assert [e["event_type"] for e in events] == ["GRANT_ISSUED", "RUN_RECORDED"]
@@ -177,11 +181,25 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
     assert validated.status_code == 200
     assert validated.json()["status"] == "active"
 
-    recorded = client.post(
+    wrong_source = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/runs",
         headers={"Authorization": "Bearer " + grant["grant_token"]},
         json={
             "source_sha256": "b" * 64,
+            "exit_status": "PASS",
+            "output_refs": ["stdout:wrong"],
+            "evidence_refs": ["evidence:wrong"],
+            "handoff_ids": ["handoff:wrong"],
+        },
+    )
+    assert wrong_source.status_code == 403
+    assert wrong_source.json()["detail"] == "execution_source_digest_mismatch"
+
+    recorded = client.post(
+        f"/works/W28/execution-grants/{grant['grant_id']}/runs",
+        headers={"Authorization": "Bearer " + grant["grant_token"]},
+        json={
+            "source_sha256": "a" * 64,
             "exit_status": "PASS",
             "output_refs": ["stdout:1"],
             "evidence_refs": ["evidence:1"],
@@ -189,7 +207,7 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
         },
     )
     assert recorded.status_code == 200
-    assert recorded.json()["source_sha256"] == "b" * 64
+    assert recorded.json()["source_sha256"] == "a" * 64
 
     revoked = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/revoke",
@@ -225,3 +243,28 @@ def test_unconfigured_authority_returns_503():
     )
     assert response.status_code == 503
     assert response.json()["detail"] == "execution_authority_not_configured"
+
+
+def test_policy_drift_invalidates_previously_issued_grant(tmp_path):
+    authority, credential, path = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    root = tmp_path / "work"
+    changed = ExecutionAuthority(
+        identity_credential_sha256={
+            "mcp-8020": hashlib.sha256(credential.encode()).hexdigest()
+        },
+        work_policies={
+            "W28": {
+                "work_name": "MCP-8020-TOOLING-PLATFORM",
+                "allowed_identities": ["mcp-8020"],
+                "workspace_root": str(root),
+                "execution_workspace": str(root / "workspace"),
+                "evidence_root": str(root / "evidence"),
+                "source_sha256": "c" * 64,
+                "allowed_purposes": ["pytest_run", "build"],
+            }
+        },
+        store_path=path,
+    )
+    with pytest.raises(PermissionError, match="execution_grant_policy_changed"):
+        changed.validate_grant_token(grant["grant_id"], grant["grant_token"])
