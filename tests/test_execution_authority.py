@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
+
 from core.execution_authority import (
     AppendOnlyExecutionStore,
     ExecutionAuthority,
@@ -30,7 +32,7 @@ def make_authority(tmp_path, *, grant_seconds=120):
                 "workspace_root": str(root),
                 "execution_workspace": str(workspace),
                 "evidence_root": str(evidence),
-                "source_sha256": "a" * 64,
+                "source_sha256": EMPTY_WORKSPACE_SHA256,
                 "allowed_purposes": ["pytest_run", "build"],
             }
         },
@@ -339,3 +341,11 @@ def test_concurrent_revoke_and_run_are_serialized(tmp_path):
     else:
         assert run_result == "denied"
         assert "RUN_RECORDED" not in kinds
+
+
+def test_grant_issuance_rejects_workspace_source_mismatch(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    workspace = tmp_path / "work" / "workspace"
+    (workspace / "changed.py").write_text("changed after policy load", encoding="utf-8")
+    with pytest.raises(PermissionError, match="execution_workspace_source_digest_mismatch"):
+        authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
