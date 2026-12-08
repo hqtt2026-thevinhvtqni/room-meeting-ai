@@ -112,11 +112,8 @@ jobs:
               if not item["abstained"]:
                   sources = ", ".join(f"{r['source_id']}#{r['chunk_id']}@{r['score']}" for r in item["results"])
                   lines.append(f"- Leak ({item['kind']}): {item['query']} → {sources}")
-          with open("${{ github.workspace }}/summary-lines.txt", "w", encoding="utf-8") as handle:
-              handle.write("\\n".join(lines) + "\\n")
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
-              handle.write("\\n".join(lines) + "\\n")
-          PY
+              handle.write("\n".join(lines) + "\n")
           exit 0
       - name: Upload retrieval quality report
         if: always()
