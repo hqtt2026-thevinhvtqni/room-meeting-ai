@@ -94,3 +94,15 @@ Tests must record Windows build, account/token identity, ACLs, handle access/sha
 R-04 remains **BLOCKED / NOT PASS** until the Windows enforcement implementation and race/fault-injection tests pass on the exact target Windows 10 build 19045, and the integrated Core -> W14 -> W10 runtime path proves that the launched process consumed only the grant-bound sealed snapshot.
 
 This document is an implementation decision and test contract. It is not evidence that enforcement has already been implemented or runtime-verified.
+
+
+## 9. Implementation progress — 2026-12-08
+
+A first code contract has been added:
+
+- `execution_host/workspace_lease.py` defines the typed `SealedWorkspace` receipt and `WorkspaceLeaseProvider` interface.
+- The default `UnavailableWorkspaceLeaseProvider` raises `immutable_workspace_broker_not_configured`; it does not emulate a security boundary with read-only flags or digest checks.
+- Receipt validation binds the sealed snapshot digest to the expected grant digest, requires a lease ID and attestation ID, requires the reviewed Windows enforcement profile name, and requires a separate absolute output root.
+- `tests/test_w14_workspace_lease_contract.py` covers fail-closed default behavior, digest mismatch, missing attestation, and output/input separation.
+
+**Explicit limitation:** this is a contract/scaffold only. No Windows broker, ACL/restricted-token implementation, snapshot materializer, handle lease, Job Object integration, or process-launch integration has been implemented. The receipt shape is not itself cryptographic proof; the attestation issuer and verification mechanism remain to be designed and reviewed. R-04 remains BLOCKED / NOT PASS.
