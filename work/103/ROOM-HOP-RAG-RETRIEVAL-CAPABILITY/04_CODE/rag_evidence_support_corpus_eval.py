@@ -332,7 +332,7 @@ def run_corpus_eval(fixture: dict, specs: dict) -> dict:
         "n_expected_source_missed": sum(1 for r in results if r["expected_in_top_k"] is False),
     }
     return {"dataset_id": specs.get("dataset_id"), "report_only": True,
-            "adjudication_status": "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+            "adjudication_status": specs["adjudication_record"]["status"],
             "results": results, "summary": summary}
 
 
