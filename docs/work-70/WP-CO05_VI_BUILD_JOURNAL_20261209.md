@@ -6,11 +6,11 @@ Workstream: W70 / WP-CO05 — Security Gates 0–3
 
 ## Authority and boundaries
 
-Vi has taken over implementation from the prepared Ka execution pack as requested by Anh Vinh. This is an implementation takeover only; it does not change the authority boundary in the execution pack.
+Vi continues implementation from Ka's execution pack under Xu's independent architecture review.
 
-- W10 source is isolated on candidate branch `wp-co05/gates-0-3-vi-candidate-20261209`.
+- W10 source changes are isolated on candidate branch `wp-co05/gates-0-3-vi-candidate-20261209`.
 - W10 `main` was not modified.
-- W14 `work/wp-co05-r04-build-20261208` remains documentation-only in this activity; no W14 execution semantics were changed.
+- W14 `work/wp-co05-r04-build-20261208` was used only for this journal update; no W14 execution semantics were changed.
 - No PC checkout, running process, service, policy, firewall, registry or credential was touched.
 - No execution API was called; no merge, deploy, release or Gate 4 work occurred.
 
@@ -23,51 +23,61 @@ The six W10 source blob hashes recorded in the Ka Execution Pack match the exact
 ## Candidate implementation
 
 Repository: [Computer-Agent](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent)  
-Candidate branch: [wp-co05/gates-0-3-vi-candidate-20261209](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/tree/wp-co05/gates-0-3-vi-candidate-20261209)  
-Latest code/handoff commit at journal preparation: `c601ff8827b27e48df1c424720e98059f5004afb)
+Candidate branch: [wp-co05/gates-0-3-vi-candidate-20261209](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/tree/wp-co05/gates-0-3-vi-candidate-20261209)
 
-Changes:
-- Gate 0: candidate HTTP API reduced to health-only; execution route removed.
-- Gate 1: strict VS1 parser and negative tests; ingress remains fail-closed because Gate 4 authentication is not authorized.
-- Gate 2: Chromium launch explicitly disabled; isolation implementation waits for Gate 3 integration.
-- Gate 3: KILL_ON_JOB_CLOSE Job Object primitive with suspended-create / assign-before-resume sequence, plus Windows parent-child-grandchild harness. Playwright Chromium launcher integration remains blocked.
+Latest handoff commit at journal update: `fe10d43263e75e3d629a911830758410ba8c6f22`.  
+Latest code/workflow checkpoint before handoff refresh: `9ce2005f3039c95211d9c7b44990446541f37ea9`.
 
-Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/blob/wp-co05/gates-0-3-vi-candidate-20261209/WP-CO05_VI_CANDIDATE_HANDOFF_GATES_0_3_20261209.md)
+### Completed candidate corrections
+
+1. Windows process-tree harness: corrected argv positions for `python -c`; checks three unique PIDs, confirms each process alive before Job close, then waits for each to terminate. Commit `48d6cafb6908501d76e14fccfbf8ce575c10eb95`.
+2. SHA-256 generator: refuses dirty working tree/index and wrong branch; records branch, source commit, Git blob, file size and SHA-256. Commit `11e11bb7218519c5baecb80d432743e16bec058e`.
+3. Job Object primitive: fixed query DWORD type scope defect found during source review. Commit `7577bf35df58a2564876a585001d5596df5348dd`.
+4. Legacy browser bypass: candidate copy of `05_TEST/e2e_real_browser.py` now exits BLOCKED before starting its local HTTP listener or Playwright browser. Commit `cfa4648964167de8414754052810cc99b6e69ca6`.
+5. Candidate CI: added an assertion that the legacy real-browser script remains fail-closed. Commit `9ce2005f3039c95211d9c7b44990446541f37ea9`.
+6. Handoff: reconciled commit checkpoints and recorded the candidate source inventory and Gate limitations. Commit `fe10d43263e75e3d629a911830758410ba8c6f22`.
+
+Detailed handoff: [WP-CO05 Vi Candidate Handoff](https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/blob/wp-co05/gates-0-3-vi-candidate-20261209/WP-CO05_VI_CANDIDATE_HANDOFF_GATES_0_3_20261209.md).
+
+## Source inventory findings
+
+Candidate repository inventory covered root entries, `00_ROOT`, `03_ARCHITECTURE`, `04_CODE`, `05_TEST`, `06_EVIDENCE`, `07_RELEASE`, `08_DASHBOARD` and `.github/workflows`.
+
+- `04_CODE/agent_api.py` is the only HTTP listener implementation found under `04_CODE`; it is health-only and has no execution imports.
+- `05_TEST/e2e_real_browser.py` was an independent direct execution/browser-launch path; it is now fail-closed on the candidate.
+- `agent_runtime.py` and `browser_adapter.py` remain in source for compatibility, but candidate HTTP and E2E entrypoints no longer invoke them.
+- The separate legacy workflow `.github/workflows/real-browser-e2e.yml` still targets the old `work-10-sandbox-handoff-20261006` branch; manual dispatch on the candidate reaches the guarded script and exits BLOCKED.
+- External service definitions, packaging, deployment configuration and runtime listeners outside this repository are not yet independently verified.
 
 ## CI evidence
 
-- CI run #19: https://github.com/hqtt2026-thevinhvtqni/Computer-Agent/actions/runs/48182425575
-- Tested commit: `62a7c69881073c0b581352825194d24d10987a89`
-- Result: SUCCESS
-- WP-CO05 tests: 14 passed
-- Existing Work 10 offline regression: success
-- Environment: Ubuntu 26.04.1 / CPython 3.12.16
-- Windows Job Object harness: syntax checked only; Windows execution NOT RUN.
+- Run #27 / ID `48183358746`: head `7577bf35df58a2564876a585001d5596df5348dd`; SUCCESS. Compile, 14 WP-CO05 tests, Work 10 offline regression and HTTP boundary check passed. Windows harness syntax-check only.
+- Run #28 / ID `48183501324`: head `cfa4648964167de8414754052810cc99b6e69ca6`; SUCCESS. Compile, 14 WP-CO05 tests, offline regression and HTTP boundary check passed. It included the legacy E2E fail-closed source but preceded the additional CI assertion at `9ce2005`.
+- A final CI run is required after handoff commit `fe10d432` so the added legacy-E2E assertion and refreshed handoff are tested together. Its result is pending verification.
 
-The final W10 handoff document was then updated after the tested source commit; a later docstring-only update clarified Gate 2's disabled state; CI run #19 completed successfully against the latest W10 handoff commit. A reproducible SHA-256 manifest generator is now included, but the manifest itself remains NOT GENERATED until the final approved artifact checkout is hashed.
+All listed CI is Linux. No Windows process-tree test has been executed.
 
 ## Gate status — not accepted
 
 | Gate | Status |
 |---|---|
-| Gate 0 | IMPLEMENTED-UNVERIFIED |
-| Gate 1 | IMPLEMENTED-UNVERIFIED |
-| Gate 2 | BLOCKED — browser launch disabled pending Gate 3 integration |
+| Gate 0 | IMPLEMENTED-UNVERIFIED — external deployment/listener evidence remains missing |
+| Gate 1 | IMPLEMENTED-UNVERIFIED — strict parser only; no authenticated Grant or replay store |
+| Gate 2 | BLOCKED — browser execution disabled |
 | Gate 3 | IMPLEMENTED-UNVERIFIED / Chromium integration BLOCKED |
 | Independent Windows Test Expert | NOT RUN |
 | SHA-256 manifest | NOT GENERATED |
 | Gate 4 — Named Pipe | NOT AUTHORIZED |
-| VS1 | NOT AUTHORIZED |
+| VS1 execution | NOT AUTHORIZED |
 | Execution Gate | CLOSED |
 
 ## Next work
 
-Continue without PC intervention:
-1. Resolve the Playwright-to-Job-Object process creation integration safely, or keep the browser path disabled.
-2. Expand source-wide route/listener/alternate-entry-point inventory and prove no hidden HTTP execution path remains.
-3. Extend fault-injection and browser isolation coverage.
-4. Refresh CI on the final handoff commit.
-5. Prepare independent Windows Test Expert evidence package and run the included SHA-256 manifest generator only from the actual final artifact checkout.
+1. Verify final candidate CI on the handoff commit.
+2. Continue safe investigation of Playwright Chromium suspended-launch integration; if unsupported, preserve fail-closed behavior.
+3. Obtain independent evidence for external service definitions, startup scripts and runtime listeners.
+4. Run the corrected process-tree harness only on the approved isolated Windows Execution Host.
+5. Generate the SHA-256 manifest only from a clean checkout of the finalized candidate branch; the generator exists, but the actual manifest does not.
 
 No Gate will be marked PASS from Linux CI, static inspection or self-review alone.
 
