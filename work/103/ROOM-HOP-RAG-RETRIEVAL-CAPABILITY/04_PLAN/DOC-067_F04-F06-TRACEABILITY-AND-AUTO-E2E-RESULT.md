@@ -82,3 +82,16 @@ Accordingly:
 - The workflow's post-job checkout cleanup still emits a non-blocking repository warning: `fatal: No url found for submodule path 'room-meeting-ai' in .gitmodules`. Overall run conclusion remains SUCCESS; no unrelated repository submodule edit was made.
 
 This run verifies the F05 hardening added after run #88. It does not change the release/acceptance boundary in §4.
+
+
+## 7. Current PR-head verification — Auto E2E run #126
+
+- Exact tested branch head: `f9f47b4fedb45a04d3989441579163d3b58b0456`.
+- GitHub Actions run #126 / ID `48109466289`: COMPLETED / SUCCESS.
+- 5 Python modules compiled; 137 unit/regression tests passed.
+- Gate B Decision Set V2 DRAFT replay and Fact Specs V3 report-only corpus pipeline completed.
+- Corpus summary: `PARTIALLY_ADJUDICATED_PENDING_FREEZE`; 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; expected source misses 2.
+- Frozen retrieval benchmark remains PASS at min_score 0.35: hit@5 1.000, precision@5 0.817, recall@5 0.980, MRR 1.000, no-answer accuracy 0.867, answered rate 1.000, latency 0.022 ms; two near-miss leaks remain.
+- Runtime integration job explicitly reports NOT RUN / BLOCKED. Historical MCP :8020 is quarantined and DO NOT USE; MCP :8030 is Build/Verification only. No live endpoint was contacted.
+- Offline artifact ID `16188758426`, SHA-256 `ece9e14919f04c583ae67c39a5d15056af02c773aa4301f8bcded3ceeeba7951`.
+- Retrieval artifact ID `16191035394`, SHA-256 `86e4411c87dd38b4c6d3c291484b86bac7227e30c5e9f7bf3bc5045f737e1648`.
