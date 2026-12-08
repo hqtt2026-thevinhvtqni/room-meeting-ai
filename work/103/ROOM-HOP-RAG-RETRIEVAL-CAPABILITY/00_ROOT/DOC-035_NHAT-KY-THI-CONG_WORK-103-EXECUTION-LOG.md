@@ -430,3 +430,17 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Non-blocking warning:** post-job checkout cleanup still reports missing .gitmodules URL for submodule path `room-meeting-ai`; overall workflow success is verified. Vi did not modify unrelated submodule configuration.
 - **Boundary:** historical MCP :8020 is not used; no live Runtime MCP/Core integration, Gate A/C promotion, deployment, merge or release.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-011 — Auto E2E run #126 trên PR head
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:43Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Exact tested head:** `f9f47b4fedb45a04d3989441579163d3b58b0456`.
+- **Run:** #126 / `48109466289` COMPLETED / SUCCESS.
+  - 5 modules compiled; 137 unit/regression tests PASS.
+  - Gate B V2 DRAFT replay and Fact Specs V3 corpus report-only pipeline completed.
+  - Runtime boundary job explicitly states NOT RUN/BLOCKED; historical MCP :8020 quarantined/DO NOT USE; MCP :8030 Build/Verification only; no live endpoint contacted.
+  - Corpus report: 49/50 MATCH; no-answer leaks 0; false abstentions 0; Q040 contradiction missed; Q037/Q045 citation misaligned; expected-source misses 2.
+  - Frozen retrieval benchmark PASS at min_score 0.35; hit@5 1.000; precision@5 0.817; recall@5 0.980; MRR 1.000; no-answer accuracy 0.867; answered rate 1.000; latency 0.022ms; two near-miss leaks remain.
+- **Artifacts:** offline `16188758426`, SHA-256 `ece9e14919f04c583ae67c39a5d15056af02c773aa4301f8bcded3ceeeba7951`; retrieval `16191035394`, SHA-256 `86e4411c87dd38b4c6d3c291484b86bac7227e30c5e9f7bf3bc5045f737e1648`.
+- **Boundary:** no merge/deploy/gate promotion/release. Gate A/C and live Runtime MCP integration remain blocked.
+- **Signature:** [KÝ: VI | CODER]
