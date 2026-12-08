@@ -1,0 +1,36 @@
+name: WP-CO05 W14 Core transport security
+
+on:
+  push:
+    branches:
+      - work/wp-co05-r04-build-20261208
+  pull_request:
+    paths:
+      - execution_host/core_url.py
+      - execution_host/core_grant.py
+      - execution_host/wee_bridge.py
+      - tests/test_w14_core_url.py
+      - tests/test_w14_core_grant.py
+      - tests/test_w14_wee_bridge_core_url.py
+      - .github/workflows/wp-co05-w14-core-transport.yml
+
+permissions:
+  contents: read
+
+jobs:
+  focused-transport-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test runner
+        run: python -m pip install --disable-pip-version-check pytest
+      - name: Run W14 credential transport tests
+        run: >-
+          python -m pytest -q
+          tests/test_w14_core_url.py
+          tests/test_w14_core_grant.py
+          tests/test_w14_wee_bridge_core_url.py
