@@ -44,7 +44,7 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     authority, credential, _ = make_authority(tmp_path)
     identity = authority.authenticate(credential)
     grant = authority.issue_grant(identity, "W28", "pytest_run")
-    assert grant["authorized"] is True
+    assert "authorized" not in grant
     assert grant["work_id"] == "W28"
     assert grant["policy_revision"]
     validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
