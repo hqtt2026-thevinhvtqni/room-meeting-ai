@@ -270,3 +270,38 @@ Gate 2 remains BLOCKED; Gate 3 remains INTEGRATION BLOCKED; independent Windows 
 No Windows-only test was executed by Run #82. The Worker supervisor prototype remains Windows-unverified, and Playwright/Chromium integration remains outstanding. Browser execution stays fail-closed.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## VI milestone — actual Playwright process-tree containment on Windows (2026-12-09)
+
+### Run #99 evidence
+- W10 candidate source SHA: `d9e08005a945dbbce285b3aea49a85af241c34ac`.
+- GitHub Actions run #99 / ID `48188755098`: overall SUCCESS.
+- Linux candidate-static job: PASS.
+- Windows hosted runner: Python 3.12.10; pinned Playwright 1.56.0; Chromium installed in an isolated runner-temp browser directory.
+- Windows-only tests: 4/4 PASS:
+  1. breakaway child cannot escape the intended Job Object;
+  2. parent/child/grandchild terminate on Job close;
+  3. Playwright Node + Chromium descendants are in the Job and terminate on Job close;
+  4. inert Worker + fixed child are in the Job and terminate on Job close.
+
+### Actual process evidence
+- The Playwright probe launches only about:blank, evaluates 1+1, and keeps the Playwright session alive for inspection.
+- Job PID enumeration and Toolhelp ancestry snapshot identified the Worker, Node driver and Chromium headless executable (headless_shell.exe), plus helper processes.
+- Every observed descendant was in the exact Job PID list and passed IsProcessInJob against the intended Job.
+- All captured Job-member process handles became signaled after Job close.
+- netstat audit found no TCP LISTENING socket owned by a Job member. This confirms the tested Playwright launch used the pipe-based path and did not create a TCP CDP listener.
+- The first Playwright run (#98) failed only because the test expected chrome.exe while the installed Chromium headless build is headless_shell.exe; the assertion was corrected. Run #99 passed.
+- The first Windows job (#84) also exposed and corrected the Python -c argv indexing in the parent/child/grandchild harness, and clarified that a CREATE_BREAKAWAY_FROM_JOB request may be permitted by an outer Job while still remaining contained in the W10 Job. The test now verifies exact membership rather than requiring OS denial.
+
+### Candidate/handoff
+- W10 handoff commit: `170b7c4b51bf85c1cebd2a95d3c86b0e16240962`, adding Run #99 evidence and updated gate interpretation.
+- W10 static test commit: `8292196401e43548e3e3a4a827b41ca7d4d5d433`, asserting the handoff records this evidence.
+- CI Run #101 / ID `48189010919` is currently re-running both Linux and Windows jobs on the updated handoff/test commit so the next manifest snapshot can include the evidence record.
+
+### Acceptance boundary
+The Worker-rooted inheritance hypothesis is now proven for the test-only Worker → Playwright Node → Chromium headless process tree on a GitHub-hosted Windows runner. This is not yet target-host validation or production VS1 integration. Gate 2 remains BLOCKED; Gate 3 is HOSTED WINDOWS CONTAINMENT PROVEN, while target-host validation and production wiring remain blocked. Independent Windows Test Expert sign-off remains NOT RUN. No VS1 execution, Gate 4, production browser path, merge or deploy was authorized.
+
+[KÝ: VI | CODER]
