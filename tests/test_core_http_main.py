@@ -71,7 +71,7 @@ def test_core_http_entrypoint_mounts_configured_core_grant_authority(tmp_path, m
     grant = issued.json()
     assert grant["work_id"] == "W28"
     assert grant["identity"] == "w14-execution-host"
-    assert grant["source_sha256"] == "a" * 64
+    assert grant["source_sha256"] == EMPTY_WORKSPACE_SHA256
 
     validated = client.get(
         f"/works/W28/execution-grants/{grant['grant_id']}/validate",
