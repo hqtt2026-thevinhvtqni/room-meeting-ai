@@ -3,13 +3,19 @@ name: Work 103 Auto E2E (offline evidence pipeline)
 on:
   pull_request:
     paths:
-      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/01_ORIGINAL/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/03_ARCHITECTURE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/05_TEST/**"
       - ".github/workflows/work103-auto-e2e.yml"
   push:
     branches:
       - "work/103-contract-v4-f0106"
     paths:
-      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/01_ORIGINAL/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/03_ARCHITECTURE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE/**"
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/05_TEST/**"
       - ".github/workflows/work103-auto-e2e.yml"
   workflow_dispatch:
 
