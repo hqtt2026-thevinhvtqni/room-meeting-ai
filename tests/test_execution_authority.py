@@ -292,3 +292,50 @@ def test_grant_cannot_be_revoked_twice(tmp_path):
     authority.revoke_grant(grant["grant_id"])
     with pytest.raises(PermissionError, match="execution_grant_not_active"):
         authority.revoke_grant(grant["grant_id"])
+
+
+def test_concurrent_revoke_and_run_are_serialized(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    authority, credential, path = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    start = Barrier(3)
+
+    def record():
+        start.wait()
+        try:
+            authority.record_run(
+                grant["grant_id"],
+                grant_token=grant["grant_token"],
+                source_sha256="a" * 64,
+                exit_status="PASS",
+                output_refs=["stdout:race"],
+                evidence_refs=["evidence:race"],
+                handoff_ids=["handoff:race"],
+            )
+            return "recorded"
+        except PermissionError:
+            return "denied"
+
+    def revoke():
+        start.wait()
+        authority.revoke_grant(grant["grant_id"])
+        return "revoked"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        run_future = pool.submit(record)
+        revoke_future = pool.submit(revoke)
+        start.wait()
+        run_result = run_future.result(timeout=5)
+        revoke_result = revoke_future.result(timeout=5)
+
+    assert revoke_result == "revoked"
+    events = AppendOnlyExecutionStore(path).read_events()
+    kinds = [event["event_type"] for event in events]
+    assert kinds[-1] == "GRANT_REVOKED"
+    if run_result == "recorded":
+        assert kinds[-2] == "RUN_RECORDED"
+    else:
+        assert run_result == "denied"
+        assert "RUN_RECORDED" not in kinds
