@@ -11,6 +11,10 @@ class WorkContext:
     execution_workspace: str
     evidence_root: str
     authorized: bool
+    grant_id: str | None = None
+    policy_revision: str | None = None
+    source_sha256: str | None = None
+    purpose: str | None = None
     execution_id: str | None = None
     repository: str | None = None
     repository_root: str | None = None
