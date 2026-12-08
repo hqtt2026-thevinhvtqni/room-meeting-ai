@@ -233,8 +233,8 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 2 — direct negation of the query proposition.
     for pattern in fact.get("negation_patterns") or []:
         compiled = compile_pattern(pattern)
-        if pattern.get("polarity") != ("NEGATED" if query_polarity == "POSITIVE" else "POSITIVE"):
-            raise ValueError("negation pattern.polarity must be opposite query_polarity")
+        if pattern.get("polarity") != "NEGATED":
+            raise ValueError("negation pattern.polarity must be NEGATED relative to the base proposition")
         for candidate in usable:
             if compiled.search(candidate["text"]):
                 if query_polarity == "NEGATED":
@@ -268,8 +268,8 @@ def assess_support(query: str, candidates: list, fact: dict,
     # Stage 4 — direct support.
     for pattern in fact.get("support_patterns") or []:
         compiled = compile_pattern(pattern)
-        if pattern.get("polarity") != query_polarity:
-            raise ValueError("support pattern.polarity must equal query_polarity")
+        if pattern.get("polarity") != "POSITIVE":
+            raise ValueError("support pattern.polarity must be POSITIVE relative to the base proposition")
         declared_source_scope = (pattern.get("source_scope")
                                  if isinstance(pattern, dict) else None)
         source_bound = (isinstance(declared_source_scope, str)
@@ -361,13 +361,12 @@ def validate_decision_set(data: Any) -> None:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
             if group == "support_patterns":
                 for pattern in patterns:
-                    _require(pattern.get("polarity") == fact["query_polarity"],
-                             f"row {row['row_id']}: support pattern.polarity must equal query_polarity")
+                    _require(pattern.get("polarity") == "POSITIVE",
+                             f"row {row['row_id']}: support pattern.polarity must be POSITIVE relative to the base proposition")
             if group == "negation_patterns":
-                opposite = "NEGATED" if fact["query_polarity"] == "POSITIVE" else "POSITIVE"
                 for pattern in patterns:
-                    _require(pattern.get("polarity") == opposite,
-                             f"row {row['row_id']}: negation pattern.polarity must be opposite query_polarity")
+                    _require(pattern.get("polarity") == "NEGATED",
+                             f"row {row['row_id']}: negation pattern.polarity must be NEGATED relative to the base proposition")
             if group == "absence_patterns":
                 for pattern in patterns:
                     source_scope = pattern.get("source_scope")
