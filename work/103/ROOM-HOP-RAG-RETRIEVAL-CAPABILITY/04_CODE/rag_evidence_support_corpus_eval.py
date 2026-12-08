@@ -3,7 +3,7 @@
 Runs the real retrieval pipeline (rag_retrieval RetrievalIndex) at the
 corpus fixture operating point, feeds the retrieved spans to the
 evidence-support stage (rag_evidence_support.assess_support) with
-AUTHORED fact specs (EVIDENCE_SUPPORT_FACT_SPECS_V1.json), and reports
+versioned Fact Specs V3 DRAFT (EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json), and reports
 the five-state decision per query.
 
 It additionally reports two diagnostic signals (still report-only):
@@ -18,8 +18,9 @@ This harness is a DIAGNOSTIC, not a gate:
 - It always exits 0 when the evaluation itself completes (report-only),
   even if every row mismatches its authored ideal decision.
 - It exits 1 only on fixture/spec loading or validation errors.
-- Ideal decisions in the specs are AUTHORED and PENDING INDEPENDENT
-  ADJUDICATION (Ka, DEBT-ES-02). Results are adjudication material.
+- Fact Specs V3 is a PARTIALLY ADJUDICATED DRAFT: rows without a recorded
+  independent disposition remain pending; Q037 source alignment is unresolved.
+  Results remain adjudication material, not Gate C approval.
 
 Independence (contract section 4) is preserved end to end: retrieval
 scores order candidates only and are never read by the support decision.
@@ -45,7 +46,7 @@ from rag_retrieval import Document, RetrievalIndex, index_documents  # noqa: E40
 from rag_evidence_support import DECISIONS, assess_support, compile_pattern  # noqa: E402
 
 DEFAULT_FIXTURE_PATH = CODE_DIR.parent / "05_TEST" / "EVAL_SET_CORPUS_V4_V3.json"
-DEFAULT_SPECS_PATH = CODE_DIR.parent / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V1.json"
+DEFAULT_SPECS_PATH = CODE_DIR.parent / "05_TEST" / "EVIDENCE_SUPPORT_FACT_SPECS_V3_DRAFT.json"
 
 # Refusal-to-answer family for the FALSE_ABSTENTION category.
 # CONFLICTING_EVIDENCE is deliberately NOT here: the stage found evidence
