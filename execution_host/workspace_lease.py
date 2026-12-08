@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ContextManager, Protocol
+
+
+class WorkspaceLeaseError(RuntimeError):
+    """A grant-bound immutable workspace lease could not be established."""
+
+
+@dataclass(frozen=True)
+class SealedWorkspace:
+    """Attested result returned by a privileged workspace-sealing broker.
+
+    The broker, not this Python process, must enforce the Windows security
+    boundary: protected parent namespace, restricted execution token/ACL,
+    immutable source tree, and a separate writable output tree. Paths and a
+    digest alone are not proof of those properties.
+    """
+
+    snapshot_root: Path
+    output_root: Path
+    source_sha256: str
+    lease_id: str
+    enforcement_profile: str
+    attestation_id: str
+
+
+class WorkspaceLeaseProvider(Protocol):
+    def acquire(
+        self,
+        *,
+        source_root: Path,
+        expected_sha256: str,
+        execution_id: str,
+    ) -> ContextManager[SealedWorkspace]:
+        """Seal the exact source snapshot and retain its lease until exit."""
+        ...
+
+
+class UnavailableWorkspaceLeaseProvider:
+    """Safe default until a reviewed Windows broker is installed.
+
+    Deliberately does not emulate immutability with chmod/read-only flags or
+    file handles. A caller must treat this as BLOCKED and must not launch a
+    child process.
+    """
+
+    def acquire(
+        self,
+        *,
+        source_root: Path,
+        expected_sha256: str,
+        execution_id: str,
+    ) -> ContextManager[SealedWorkspace]:
+        raise WorkspaceLeaseError(
+            "immutable_workspace_broker_not_configured"
+        )
+
+
+def validate_sealed_workspace(
+    sealed: SealedWorkspace,
+    *,
+    expected_sha256: str,
+) -> None:
+    """Validate broker receipt fields before W14 may launch a process.
+
+    This validates binding/shape only. The broker's OS enforcement and
+    attestation must be independently verified by Windows integration tests.
+    """
+    if not isinstance(sealed, SealedWorkspace):
+        raise WorkspaceLeaseError("invalid_workspace_lease_receipt")
+    if not expected_sha256 or sealed.source_sha256 != expected_sha256:
+        raise WorkspaceLeaseError("workspace_lease_digest_mismatch")
+    if not sealed.lease_id or not sealed.attestation_id:
+        raise WorkspaceLeaseError("workspace_lease_attestation_missing")
+    if sealed.enforcement_profile != "WINDOWS_RESTRICTED_IMMUTABLE_V1":
+        raise WorkspaceLeaseError("workspace_lease_profile_unsupported")
+    if not sealed.snapshot_root.is_absolute() or not sealed.output_root.is_absolute():
+        raise WorkspaceLeaseError("workspace_lease_paths_not_absolute")
+    if sealed.snapshot_root.resolve() == sealed.output_root.resolve():
+        raise WorkspaceLeaseError("workspace_output_must_be_separate")
