@@ -56,7 +56,10 @@ def test_windows_reserved_names_are_rejected_cross_platform(tmp_path):
 def test_trailing_dot_and_space_names_are_rejected_cross_platform(tmp_path):
     root = tmp_path / "workspace"
     root.mkdir()
-    (root / "ambiguous.").write_text("ambiguous", encoding="utf-8")
+    candidate = root / "ambiguous."
+    candidate.write_text("ambiguous", encoding="utf-8")
+    if not any(item.name == "ambiguous." for item in root.iterdir()):
+        pytest.skip("host filesystem normalizes trailing-dot names")
     with pytest.raises(WorkspaceDigestError, match="windows_ambiguous_name"):
         workspace_source_sha256(root)
 
@@ -66,6 +69,8 @@ def test_case_colliding_paths_are_rejected_on_case_sensitive_hosts(tmp_path):
     root.mkdir()
     (root / "Config.json").write_text("one", encoding="utf-8")
     (root / "config.json").write_text("two", encoding="utf-8")
+    if len(list(root.iterdir())) != 2:
+        pytest.skip("host filesystem is case-insensitive")
     with pytest.raises(WorkspaceDigestError, match="case_or_unicode_collision"):
         workspace_source_sha256(root)
 
