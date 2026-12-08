@@ -300,3 +300,18 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
   5. Registered DOC-064 (DOC-055) and EVD-015 (DOC-057); SHA-256 of the three changed/added artifacts recorded in EVD-015.
 - **Status:** DONE for draft + build-level corrections. DOC-064 is a DRAFT — Vibe does not self-approve, does not open Gate A/C, does not merge. Gate statuses unchanged: Gate A OPEN/BLOCKED; Gate C BLOCKED; independent retrieval gate FAIL preserved (0.300 vs 0.800); Integration BLOCKED; Release NOT PASS. No release claim.
 - **Next:** Ka independent review of DOC-064 + the F01/F02/F03 implementation; Qw runs CI/tests independently; Xu adjudicates the findings mapping and approves/amends the contract; Vinh holds final approval.
+
+## LOG-W103-20261208-002 — Vi nhận ủy quyền Build Owner; thiết lập Auto E2E (GitHub Actions)
+- **Time:** 2026-12-08 (UTC+07; session timestamp, minute not asserted).
+- **Actor:** Vi | CODER / BUILD OWNER; delegated by Vinh in this conversation.
+- **Scope:** kế thừa PR #89 và nhánh `work/103-contract-v4-f0106`; thiết lập kiểm thử tự động offline có ranh giới rõ; không tự adjudicate findings F04–F06; không merge/deploy.
+- **Actions:**
+  1. READ/TRACE PR #89, commit `e52c3642a0fc12bf4ebdec8826d6f2ada2edcc7e` và `ea6dca0c4a70736dedebd4c33ed314711022c79d`; xác nhận PR Draft, chưa có review, workflow runs cho commit `ea6dca0` không có.
+  2. Thêm `.github/workflows/work103-auto-e2e.yml` trên nhánh Work 103. Commit: `81ae6c0c9e7f77eb964a537d8e895cb3ee6e7887`; workflow blob: `4bef3a0b5e28ea6b42d0221b8168947d01bc2d21`.
+  3. Workflow có compile, unittest discovery, Gate B decision-set replay, corpus fixture diagnostic, retrieval-quality diagnostic và trạng thái live integration. Retrieval FAIL được ghi nhận tường minh; không đổi threshold/label; live integration được đánh dấu NOT RUN/BLOCKED, không gọi production.
+  4. GitHub Actions run #2 / ID `48097524489` được GitHub trả về trạng thái queued, sau đó các job được thấy in_progress. Chưa có kết quả hoàn tất tại thời điểm ghi log.
+  5. Tạo DOC-065 mô tả pipeline, triggers, evidence retention, stop rules, phân quyền review/QA/adjudication và ranh giới nghiệm thu.
+- **Status:** BUILD STEP — AUTOMATION WIRED / FIRST RUN IN PROGRESS. Không phải test PASS, acceptance hay release. PR #89 Draft, unmerged.
+- **Next:** đọc kết quả run #48097524489; sửa lỗi workflow/test nếu có; hoàn thiện F04–F06 sau khi có nguồn adjudication đủ thẩm quyền; bàn giao Ka/Qw/Xu độc lập; chỉ thực hiện live integration khi có Core/MCP authority và endpoint được duyệt.
+- **Integrity:** chỉ thêm workflow và DOC-065 trên branch; không sửa V3, labels, fixtures, thresholds, retrieval gate hoặc main.
+- **Signature:** [KÝ: VI | CODER]
