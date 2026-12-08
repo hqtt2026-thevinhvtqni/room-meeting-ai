@@ -11,6 +11,14 @@ from urllib.request import Request, urlopen
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _WORK_ID = re.compile(r"^W[0-9]+$")
 _GRANT_ID = re.compile(r"^GRANT-[0-9a-f]{32}$")
+_ALLOWED_OPERATIONS = frozenset({
+    "list_directory",
+    "read_file",
+    "write_file",
+    "run_pytest",
+    "run_powershell_script",
+    "validate_acceptance_manifest",
+})
 
 
 class CoreGrantDenied(PermissionError):
@@ -71,6 +79,13 @@ def verify_core_grant(work_id: str, grant_id: str, grant_token: str) -> dict:
     )
     if any(not isinstance(grant.get(key), str) or not grant[key].strip() for key in required_text):
         raise CoreGrantUnavailable("core_grant_response_incomplete")
+    allowed_operations = grant.get("allowed_operations")
+    if (
+        not isinstance(allowed_operations, list)
+        or any(not isinstance(op, str) or op not in _ALLOWED_OPERATIONS for op in allowed_operations)
+        or len(allowed_operations) != len(set(allowed_operations))
+    ):
+        raise CoreGrantDenied("execution_grant_operation_scope_invalid")
     if (
         grant["grant_id"] != grant_id
         or grant["work_id"] != work_id
