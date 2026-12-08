@@ -304,6 +304,23 @@ def validate_decision_set(data: Any) -> None:
     _require(isinstance(data["scope_matching_rule"], str) and data["scope_matching_rule"].strip(),
              "scope_matching_rule must be a non-empty string")
 
+    top_adj = data["adjudication_record"]
+    _require(isinstance(top_adj, dict), "adjudication_record must be an object")
+    top_author = top_adj.get("author")
+    _require(isinstance(top_author, str) and top_author.strip(),
+             "adjudication_record.author must be a non-empty string")
+    top_reviewer = top_adj.get("independent_reviewer")
+    _require(top_reviewer is None or (isinstance(top_reviewer, str) and top_reviewer.strip()),
+             "adjudication_record.independent_reviewer must be null or a non-empty string")
+    _require(top_reviewer is None or top_reviewer != top_author,
+             "adjudication_record reviewer must be distinct from author")
+    top_status = top_adj.get("status")
+    _require(top_status in TOP_ADJUDICATION_STATUSES,
+             "adjudication_record.status is missing or invalid")
+    if top_status in ("INDEPENDENTLY_ADJUDICATED_PENDING_FREEZE", "ADJUDICATED"):
+        _require(top_reviewer is not None,
+                 "top-level independent reviewer is required for adjudicated status")
+
     rows = data["rows"]
     _require(isinstance(rows, list) and len(rows) >= len(data["required_case_families"]),
              "rows must be a list covering every required case family")
@@ -332,11 +349,25 @@ def validate_decision_set(data: Any) -> None:
                  f"row {row['row_id']}: fact.fact_id must be a non-empty string")
         _require(isinstance(fact.get("query_scope"), str) and fact["query_scope"].strip(),
                  f"row {row['row_id']}: fact.query_scope must be a non-empty string")
+        _require(isinstance(fact.get("query_proposition"), str)
+                 and fact["query_proposition"].strip(),
+                 f"row {row['row_id']}: fact.query_proposition must be a non-empty string")
+        _require(fact.get("query_polarity") in QUERY_POLARITIES,
+                 f"row {row['row_id']}: fact.query_polarity must be POSITIVE or NEGATED")
         for group in PATTERN_GROUPS:
             patterns = fact.get(group) or []
             _require(isinstance(patterns, list), f"row {row['row_id']}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+            if group == "support_patterns":
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == fact["query_polarity"],
+                             f"row {row['row_id']}: support pattern.polarity must equal query_polarity")
+            if group == "negation_patterns":
+                opposite = "NEGATED" if fact["query_polarity"] == "POSITIVE" else "POSITIVE"
+                for pattern in patterns:
+                    _require(pattern.get("polarity") == opposite,
+                             f"row {row['row_id']}: negation pattern.polarity must be opposite query_polarity")
             if group == "absence_patterns":
                 for pattern in patterns:
                     source_scope = pattern.get("source_scope")
@@ -369,11 +400,33 @@ def validate_decision_set(data: Any) -> None:
                  f"row {row['row_id']}: rationale must be a non-empty string")
         adjudication = row["adjudication"]
         _require(isinstance(adjudication, dict), f"row {row['row_id']}: adjudication must be an object")
-        _require(isinstance(adjudication.get("author"), str) and adjudication["author"].strip(),
+        author = adjudication.get("author")
+        _require(isinstance(author, str) and author.strip(),
                  f"row {row['row_id']}: adjudication.author must be a non-empty string")
         reviewer = adjudication.get("independent_reviewer")
-        _require(reviewer is None or isinstance(reviewer, str),
-                 f"row {row['row_id']}: adjudication.independent_reviewer must be a string or null")
+        _require(reviewer is None or (isinstance(reviewer, str) and reviewer.strip()),
+                 f"row {row['row_id']}: adjudication.independent_reviewer must be null or a non-empty string")
+        _require(reviewer is None or reviewer != author,
+                 f"row {row['row_id']}: independent reviewer must be distinct from author")
+        row_status = adjudication.get("status")
+        _require(row_status in ROW_ADJUDICATION_STATUSES,
+                 f"row {row['row_id']}: adjudication.status is missing or invalid")
+        _require(adjudication.get("initial_label") in DECISIONS,
+                 f"row {row['row_id']}: adjudication.initial_label is missing or invalid")
+        _require("resolution" in adjudication,
+                 f"row {row['row_id']}: adjudication.resolution key is required")
+        resolution = adjudication.get("resolution")
+        _require(resolution is None or resolution in DECISIONS,
+                 f"row {row['row_id']}: adjudication.resolution must be null or a known decision")
+        if row_status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE"):
+            _require(reviewer is not None,
+                     f"row {row['row_id']}: independent reviewer is required for adjudicated status")
+            _require(resolution in DECISIONS,
+                     f"row {row['row_id']}: resolution is required for adjudicated status")
+        if row_status in ("AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+                          "PENDING_INDEPENDENT_ADJUDICATION"):
+            _require(resolution is None,
+                     f"row {row['row_id']}: pending adjudication cannot have a resolution")
 
         if row["gate_counted"]:
             counted_families.add(row["case_family"])
