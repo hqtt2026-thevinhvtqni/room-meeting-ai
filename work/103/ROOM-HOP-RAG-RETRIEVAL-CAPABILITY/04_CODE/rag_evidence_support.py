@@ -421,7 +421,8 @@ def validate_decision_set(data: Any) -> None:
         resolution = adjudication.get("resolution")
         _require(resolution is None or resolution in DECISIONS,
                  f"row {row['row_id']}: adjudication.resolution must be null or a known decision")
-        if row_status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE"):
+        if row_status in ("INDEPENDENTLY_ADJUDICATED", "RESOLVED_PENDING_XU_FREEZE",
+                          "INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE"):
             _require(reviewer is not None,
                      f"row {row['row_id']}: independent reviewer is required for adjudicated status")
             _require(resolution in DECISIONS,
