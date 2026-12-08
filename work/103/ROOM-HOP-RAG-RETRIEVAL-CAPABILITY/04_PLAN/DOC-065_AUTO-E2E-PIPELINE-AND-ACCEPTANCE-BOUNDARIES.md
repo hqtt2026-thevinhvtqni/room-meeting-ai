@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E run #126 PASS on exact PR head `f9f47b4` (137 tests); live Runtime MCP integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E run #134 PASS on exact workflow/code head `032c921` (137 tests); live Runtime MCP integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -120,3 +120,11 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Corpus result remains 49/50 MATCH, Q040 contradiction missed, Q037/Q045 citation alignment pending.
 - Frozen retrieval benchmark PASS at min_score 0.35; two near-miss leaks remain.
 - Exact artifacts and digests recorded in DOC-067 and DOC-057.
+
+
+## 12. Workflow trigger-scope verification — run #134
+
+- Workflow trigger paths now cover Work 103 scope/requirements, architecture contracts, implementation code, tests, and the workflow itself.
+- Journal, document-register, evidence-register and handoff-report-only updates are excluded from automatic triggers to avoid redundant CI runs.
+- Exact workflow commit `032c9217619ceb6784e3177dc5ce9c3076907a55`; run #134 / `48109940930` COMPLETED SUCCESS; 5 modules compiled and 137 tests passed.
+- Runtime integration status remains NOT RUN / BLOCKED; historical MCP :8020 quarantined/DO NOT USE.
