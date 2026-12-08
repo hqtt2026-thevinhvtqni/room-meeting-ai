@@ -393,3 +393,14 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Interpretation:** Q037/Q045 source alignment remains DEBT-ES-08; Q040 remains CONTRADICTION_MISSED / INSUFFICIENT_EVIDENCE at the frozen operating point. No threshold, ideal label, expected source, fixture or blind-label change. Independent corpus-aligned Gate C FAIL 0.300/0.800 remains separate and unchanged.
 - **Status:** F01–F06 implementation + offline Auto E2E build checks PASS on exact commit. Contract V4 DRAFT, independent review, corpus freeze, Gate C and live MCP :8020 → Core :8000 remain pending/blocked. PR #89 remains Draft/unmerged.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-008 — F05 hardening sau run #88; Auto E2E run #100 đang chờ
+- **Time:** 2026-12-08 (UTC+07; current session; minute not asserted).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Change:** Extended `validate_decision_set` so `INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE` rows also require non-null reviewer distinct from author and a valid resolution, matching the Fact Specs validator.
+- **Regression:** Added `test_f05_ka_disposition_status_requires_reviewer_and_resolution`.
+- **Latest branch head:** `5af8001079b90a107cc5884ab2442230072d52ba`.
+- **Verification status:** Auto E2E run #100 / `48107965757` observed PENDING; not counted as PASS. Run #98 for prior head `07cfbd5` was cancelled by a later branch push. Last complete verified run remains #88 / `48107282056` on `85a67ac184248d7b4e769ff90064e2a478f23684`, 136 tests PASS.
+- **Boundary:** no blind labels, fixtures, thresholds, metric floors, live integration or release status changed. PR #89 remains Draft/unmerged.
+- **Next:** inspect run #100 final conclusion and logs; if PASS, update DOC-067/EVD-021 to the exact tested head; if FAIL, repair only the failing contract/test and rerun.
+- **Signature:** [KÝ: VI | CODER]
