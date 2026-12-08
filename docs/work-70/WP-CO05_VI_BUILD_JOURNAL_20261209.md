@@ -196,3 +196,31 @@ Linux CI can only validate syntax and static behavior. It cannot prove Windows J
 This is still a hardened native Job Object primitive and an expanded Windows test harness—not a complete Worker supervisor. A dedicated production Worker entrypoint, bounded supervisor↔Worker stdio bridge with explicit handle allow-list, actual Playwright Node driver membership test and actual Chromium/helper membership test remain outstanding. Browser launch remains fail-closed. No Windows execution evidence exists yet; no Gate is promoted to PASS.
 
 [KÝ: VI | CODER]
+
+---
+
+## VI implementation addendum — fixed Worker supervisor prototype (2026-12-09)
+
+### Candidate implementation
+
+- W10 commit `d418a3fd3f1f29854f9a23de4f7501cc5c8c8bfe`: added `04_CODE/wp_co05/worker_supervisor.py`, a test-only supervisor that launches a fixed Python probe Worker suspended, creates anonymous pipes, and restricts inherited handles using `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` to the Worker-side stdin/stdout handles. It assigns the suspended Worker to the Job Object, verifies exact membership, then resumes it. It uses a minimal environment allow-list rather than inheriting the supervisor's full environment.
+- W10 commit `e68a9969039ffdc8f351b33364228cd66859d756`: added `job_probe_worker.py`, an inert Worker that accepts only a fixed `spawn_probe` request and starts one fixed Python sleep child. It does not import Playwright, expose a socket, navigate, or accept VS1 work.
+- W10 commit `d149160c855d6888e31d19ffcaa82c4435d212e6` (then cleanup hardening at `4a3f1166c332f295036ce684a9d164f3d1498156`): added a Windows-only integration test to verify both Worker and child belong to the exact Job, Job accounting sees both, and both terminate after Job close.
+- W10 commit `55cbce3e4a9373ae12d8c305ccd202f06389c589`: included the two new Worker files in the SHA-256 manifest inventory.
+- W10 handoff refreshed at `5676e39a40a4f55855487ce184a1f83beb16c026` to distinguish the inert probe supervisor from a production VS1 Worker.
+
+### CI and manifest
+
+- Two intermediate CI failures (#67 and #72) were caused by an over-broad static assertion that treated explanatory docstring text as a Playwright import. The assertion was corrected to parse Python AST imports; no runtime/browser path was enabled by the correction.
+- Run #73 / ID `48186956289` — head `1543e4228c60aed3e0cd466a344c545f43fbcb1f`; SUCCESS.
+- Linux runner: Ubuntu 26.04.1 / CPython 3.12.16. 18 WP-CO05 tests passed; Work 10 offline regression, compile, HTTP boundary, legacy E2E fail-closed, dirty-manifest guard, clean manifest generation and artifact upload passed.
+- Run #73 artifact ID `16229797202`, ZIP SHA-256 `6ba5d072f57fac60caf636464b22ff059b9397295198563675e78d73016ed423`.
+- The exact generated manifest was committed to W10 at `06_EVIDENCE/WP-CO05_SHA256_MANIFEST.json`, commit `df00b2ce885aeacdc89d2cf5a29ab91e885b7359`. It records clean source commit `1543e4228c60aed3e0cd466a344c545f43fbcb1f`, hashes 11 artifacts and excludes itself.
+
+### Proof boundary / acceptance
+
+The Worker supervisor prototype and its anonymous-pipe protocol are now implemented on the candidate, but **have not run on Windows**. Therefore no evidence yet proves that CreateProcessW with the attribute handle list works in the approved host context, that nested Job assignment succeeds, or that the Worker and child actually inherit membership and die on close. The Windows-only tests are skipped on Linux CI.
+
+This prototype uses a fixed inert probe Worker, not the real VS1 Worker. The actual Playwright Node driver and Chromium/helper process tree have not been started or enumerated. No TCP CDP, Playwright monkeypatch, Gate 4, VS1 execution or Execution Gate was introduced. Browser launch remains fail-closed; Gate 2 remains BLOCKED and Gate 3 remains INTEGRATION BLOCKED. Independent Windows Test Expert evidence is still required.
+
+[KÝ: VI | CODER]
