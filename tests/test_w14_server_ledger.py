@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer
 from execution_host.dispatch_ledger import DurableDispatchLedger
 from execution_host.source_digest import workspace_source_sha256
 from execution_host import server as server_module
+from execution_host import host as host_module
 
 
 class FakeResult:
@@ -100,29 +101,86 @@ def request_body(execution_id="stable-exec-1", command=None):
     }
 
 
-def test_execute_replay_returns_stored_result_without_second_host_call(monkeypatch, tmp_path):
+class ClaimSpy:
+    def __init__(self):
+        self.claim_calls = 0
+        self.complete_calls = 0
+        self.unknown_calls = 0
+
+    def claim(self, **kwargs):
+        self.claim_calls += 1
+        raise AssertionError("ledger claim must not run before the R-04 gate")
+
+    def complete(self, **kwargs):
+        self.complete_calls += 1
+
+    def mark_unknown(self, **kwargs):
+        self.unknown_calls += 1
+
+
+def test_http_execute_blocks_before_ledger_or_process_when_lease_unavailable(monkeypatch, tmp_path):
     httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    ledger = ClaimSpy()
+    process_launches = []
+
+    def deny_process_start(*args, **kwargs):
+        process_launches.append((args, kwargs))
+        raise AssertionError("no process may launch before an immutable lease")
+
+    monkeypatch.setattr(server_module.Handler, "ledger", ledger)
+    monkeypatch.setattr(host_module.subprocess, "Popen", deny_process_start)
     try:
-        first_status, first = post(host_header, request_body())
-        second_status, second = post(host_header, request_body())
-        assert first_status == 200
-        assert second_status == 200
-        assert second == first
-        assert host.calls == 1
+        status, payload = post(host_header, request_body())
+        assert status == 503
+        assert payload == {
+            "status": "BLOCKED",
+            "reason": "immutable_workspace_lease_not_integrated",
+        }
+        assert ledger.claim_calls == 0
+        assert ledger.complete_calls == 0
+        assert ledger.unknown_calls == 0
+        assert host.calls == 0
+        assert process_launches == []
+        assert payload.get("status") not in {"PASS", "COMPLETED"}
     finally:
         httpd.shutdown()
         thread.join(timeout=2)
         httpd.server_close()
 
 
-def test_execute_duplicate_key_with_changed_payload_is_rejected(monkeypatch, tmp_path):
+def test_execute_replay_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path):
     httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
     try:
-        assert post(host_header, request_body())[0] == 200
-        status, payload = post(host_header, request_body(command=["python", "other.py"]))
-        assert status == 409
-        assert payload["reason"] == "execution_key_conflict"
-        assert host.calls == 1
+        first_status, first = post(host_header, request_body())
+        second_status, second = post(host_header, request_body())
+        expected = {
+            "status": "BLOCKED",
+            "reason": "immutable_workspace_lease_not_integrated",
+        }
+        assert first_status == second_status == 503
+        assert first == second == expected
+        assert host.calls == 0
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=2)
+        httpd.server_close()
+
+
+def test_execute_changed_payload_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path):
+    httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    try:
+        first_status, first = post(host_header, request_body())
+        changed_status, changed = post(
+            host_header,
+            request_body(command=["python", "other.py"]),
+        )
+        expected = {
+            "status": "BLOCKED",
+            "reason": "immutable_workspace_lease_not_integrated",
+        }
+        assert first_status == changed_status == 503
+        assert first == changed == expected
+        assert host.calls == 0
     finally:
         httpd.shutdown()
         thread.join(timeout=2)
