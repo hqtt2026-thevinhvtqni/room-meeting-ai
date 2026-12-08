@@ -51,9 +51,9 @@ Candidate repository inventory covered root entries, `00_ROOT`, `03_ARCHITECTURE
 
 ## CI evidence
 
-- Run #27 / ID `48183358746`: head `7577bf35df58a2564876a585001d5596df5348dd`; SUCCESS. Compile, 14 WP-CO05 tests, Work 10 offline regression and HTTP boundary check passed. Windows harness syntax-check only.
+- Run #27 / ID `48183358746`: head `7577bf35df58a2564876a585001d5596df5348dd`; SUCCESS. Compile, 15 WP-CO05 tests, Work 10 offline regression and HTTP boundary check passed. Windows harness syntax-check only.
 - Run #28 / ID `48183501324`: head `cfa4648964167de8414754052810cc99b6e69ca6`; SUCCESS. Compile, 14 WP-CO05 tests, offline regression and HTTP boundary check passed. It included the legacy E2E fail-closed source but preceded the additional CI assertion at `9ce2005`.
-- Run #30 / ID `48183612498` — head `fe10d43263e75e3d629a911830758410ba8c6f22`; SUCCESS. It tested the refreshed handoff together with the HTTP and legacy-browser fail-closed assertions. Compile, 14 contract tests, Work 10 offline regression and both static boundary checks passed. The latest candidate commits after this run (`664943c`, `0fa2cc6`) are documentation-only CI evidence/formatting updates.
+- Run #30 / ID `48183612498` — head `fe10d43263e75e3d629a911830758410ba8c6f22`; SUCCESS. It tested the refreshed handoff together with the HTTP and legacy-browser fail-closed assertions. Compile, 15 contract tests, Work 10 offline regression and both static boundary checks passed. The latest candidate commits after this run (`664943c`, `0fa2cc6`) are documentation-only CI evidence/formatting updates.
 
 All listed CI is Linux. No Windows process-tree test has been executed.
 
