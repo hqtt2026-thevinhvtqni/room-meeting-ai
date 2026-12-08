@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 
-EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
-
 from fastapi.testclient import TestClient
+
+EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
 
 
 def test_core_http_entrypoint_keeps_meeting_api_and_fails_closed_without_authority(
