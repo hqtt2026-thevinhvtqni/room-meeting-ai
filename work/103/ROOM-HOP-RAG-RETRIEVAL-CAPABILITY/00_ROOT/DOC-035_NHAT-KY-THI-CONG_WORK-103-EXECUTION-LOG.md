@@ -465,3 +465,17 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Action:** Updated DOC-001 to v1.1 on the dedicated Work 103 branch: recorded Vinh's build delegation, active feature branch/PR #89, F01–F06 implementation, versioned datasets, Auto E2E run #134 (137 tests), separate retrieval benchmark PASS vs corpus-aligned Gate C FAIL, and Work 28's historical :8020 quarantine / clean Runtime MCP requirement.
 - **Status:** Manifest now explicitly says Work 103 remains ACTIVE / IN DEVELOPMENT / NOT RELEASE READY; live integration BLOCKED; no merge/deploy/gate promotion/release.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-014 — Thử nghiệm query-constraint guard để xử lý near-miss leaks
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamp 16:51Z).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Changes:** Added `rag_query_constraints.py` and opt-in `--constraint-guard` mode in `rag_eval.py`; added unit/integration regression tests; workflow now collects a separate report-only experiment artifact. Baseline retrieval behavior and threshold remain unchanged unless the opt-in flag is used.
+- **Exact commit:** `750cfd0de441e773a7055e582e1d707a943b5eaf`; run #146 / `48111081917` COMPLETED / SUCCESS.
+  - 6 Python modules compiled; 147 tests PASS.
+  - Baseline: hit@5 1.000; precision@5 0.8167; recall@5 0.980; MRR 1.000; no-answer accuracy 0.8667; answered rate 1.000; latency 0.030ms; 2 near-miss leaks.
+  - Guarded: hit@5 1.000; precision@5 0.8267; recall@5 0.980; MRR 1.000; no-answer accuracy 1.000; answered rate 1.000; latency 0.034ms; 0 near-miss leaks; 3 constraint rejections.
+  - Explicit region/location/measure-period checks filtered the khu B candidate for a khu C query and the Q3/forecast-Q4 report for the Hà Nội Q4 revenue query. A mismatched-region candidate on one answerable query was rejected, but expected-source hit/recall remained unchanged.
+- **Decision boundary:** guard remains opt-in/report-only, not enabled by default; Ka independent review, Qw reproduction and Xu approval required.
+- **Separate unresolved findings:** Q040 still lacks an explicit supporting source span; Q037/Q045 source alignment DEBT-ES-08 open. DOC-068 is the adjudication request.
+- **Artifacts:** offline `16188569829`, SHA-256 `a19bb6b21c3b2005cc3e08a28c0e3314750e49766d040a674a871584e894d91f`; retrieval `16190902551`, SHA-256 `d4d479ef061fd1d4087bfedecbbab68e98d5523e83a92de3c8347a19bc901117`.
+- **Signature:** [KÝ: VI | CODER]
