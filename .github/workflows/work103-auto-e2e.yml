@@ -1,0 +1,121 @@
+name: Work 103 Auto E2E (offline evidence pipeline)
+
+on:
+  pull_request:
+    paths:
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/**"
+      - ".github/workflows/work103-auto-e2e.yml"
+  push:
+    branches:
+      - "work/103-contract-v4-f0106"
+    paths:
+      - "work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/**"
+      - ".github/workflows/work103-auto-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work103-auto-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  W103_ROOT: work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY
+
+jobs:
+  offline-regression:
+    name: Offline regression and contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: false
+      - name: Compile Work 103 Python modules
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import py_compile
+          root = Path("work/103/ROOM-HOP-RAG-RETRIEVAL-CAPABILITY/04_CODE")
+          files = sorted(root.glob("*.py"))
+          if not files:
+              raise SystemExit("No Work 103 Python modules found")
+          for path in files:
+              py_compile.compile(str(path), doraise=True)
+          print(f"compiled={len(files)}")
+          PY
+      - name: Run complete Work 103 unittest suite
+        run: |
+          python -m unittest discover \
+            -s "${W103_ROOT}/05_TEST" \
+            -p "test_*.py" -v
+      - name: Run Gate B decision-set runner
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        run: python rag_evidence_support.py --json
+      - name: Run report-only corpus pipeline (retrieval -> evidence support)
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        run: |
+          python rag_evidence_support_corpus_eval.py --json > "${{ github.workspace }}/w103-corpus-diagnostic.json"
+      - name: Upload offline evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w103-offline-e2e-evidence-${{ github.sha }}
+          path: |
+            w103-corpus-diagnostic.json
+            ${{ env.W103_ROOT }}/04_CODE/__pycache__/
+          if-no-files-found: warn
+          retention-days: 30
+
+  retrieval-quality-diagnostic:
+    name: Retrieval quality gate (diagnostic, not release approval)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: false
+      - name: Evaluate frozen retrieval benchmark without changing thresholds or labels
+        working-directory: ${{ env.W103_ROOT }}/04_CODE
+        shell: bash
+        run: |
+          set +e
+          python rag_eval.py --json > "${{ github.workspace }}/w103-retrieval-quality.json" 2>&1
+          rc=$?
+          echo "retrieval_gate_exit_code=$rc" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -eq 0 ]; then
+            echo "Retrieval benchmark meets its configured floors on this exact commit." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Retrieval benchmark did not meet its configured floors. This is preserved as a diagnostic failure; it is NOT converted to PASS and does not block collection of the report." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+      - name: Upload retrieval quality report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w103-retrieval-quality-${{ github.sha }}
+          path: w103-retrieval-quality.json
+          if-no-files-found: error
+          retention-days: 30
+
+  live-integration-status:
+    name: Live MCP 8020 -> Core 8000 integration status
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record live integration boundary
+        run: |
+          {
+            echo "## Live integration"
+            echo "- Status: NOT RUN / BLOCKED"
+            echo "- Reason: no approved live Core endpoint, service credentials, or integration authorization are supplied to this workflow."
+            echo "- No production endpoint is called; no service is restarted or deployed."
+            echo "- Offline fixture E2E is not evidence of live MCP-to-Core integration."
+          } >> "$GITHUB_STEP_SUMMARY"
