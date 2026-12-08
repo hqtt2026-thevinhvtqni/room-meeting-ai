@@ -48,9 +48,21 @@ Artifacts:
 This result proves the versioned offline contract and fixture pipeline executes on the exact commit. It does NOT prove:
 - independent Gate A corpus freeze/blind adjudication;
 - Gate C corpus-aligned source/citation PASS (DEBT-ES-08 remains OPEN);
-- live MCP :8020 → Core :8000 execution path;
+- new Runtime MCP → Core :8000 execution path;
 - production deployment or release readiness.
 
 PR #89 remains Draft and unmerged. Ka independent review, Qw independent reproduction, Xu adjudication/freeze attestation, and Vinh final acceptance remain outstanding.
 
 — Vi | CODER / BUILD OWNER
+
+
+## 5. Work 28 runtime boundary reconciliation
+
+Vi read the current Work 28 manifest and Architecture Decision V2 on branch `work/28-mcp-tooling-platform`. Work 28 explicitly quarantines the historical MCP :8020 listener and prohibits all probes, tests, restarts, activation, mutation or traffic. Runtime MCP must be a clean, separately deployed service with a new process/service identity and explicit migration evidence. MCP :8030 remains Build/Verification only.
+
+Accordingly:
+- Work 103 does not treat historical :8020 as a live integration target.
+- The future RAG tool interface must use a newly deployed and identity-verified Runtime MCP target (address TBD) with Core :8000 as the sole authorization/application authority.
+- Read-only retrieval must use a Core-owned retrieval service/adapter and approved source registry; it must not access Workspace/DB directly.
+- Execution Host :8031 is an execution boundary, not assumed to be part of read-only RAG retrieval.
+- Live integration remains NOT RUN / BLOCKED until Work 28 supplies verified Runtime MCP identity, approved endpoint and Core contract, with explicit authorization.
