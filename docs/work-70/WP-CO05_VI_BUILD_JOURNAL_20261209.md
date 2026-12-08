@@ -411,3 +411,22 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 - Run #115 remains FAIL. A fresh workflow on the corrected candidate is required before claiming this integration-boundary checkpoint verified.
 
 [KÝ: VI | CODER]
+---
+
+## VI milestone — production boundary static checks PASS (2026-12-09)
+
+- W10 Run #116 / workflow ID `48191334726`: overall SUCCESS.
+- Linux candidate-static PASS; Windows Job Object/Playwright suite PASS 5/5.
+- Linux static suite passed 20 WP-CO05 contract/boundary tests, existing Work 10 offline regression, health-only API checks, dirty-tree manifest guard and SHA-256 artifact generation.
+- Windows suite repeated all five tests including abrupt Supervisor termination.
+- Source snapshot recorded by Run #116 manifest artifact: `c663e5cb2f3ac70f273935713359265fa329085d`.
+- Production integration boundary document, source trace and static guard passed. This is architecture verification only; no production Worker code has been enabled or implemented.
+- Handoff section 19 records Run #116 and exact proof boundary. Run #115's test wording mismatch remains recorded as FAIL; the corrected source passed in Run #116.
+
+### Current disposition
+- Hosted Windows containment + abrupt Supervisor exit: PASS within test-only diagnostic scope.
+- Production Worker: NOT IMPLEMENTED. Generic AgentRuntime/PlaywrightBrowserAdapter remain disconnected; health-only API and fail-closed browser guard remain intact.
+- Gate 2 BLOCKED; Gate 3 target host and production integration blocked; Gate 4 / VS1 not authorized; Execution Gate closed.
+- Next build unit is a separate fixed-purpose production Worker implementation, but it must remain fail-closed until trusted Core/W14 authority and release approvals are implemented and independently verified.
+
+[KÝ: VI | CODER]
