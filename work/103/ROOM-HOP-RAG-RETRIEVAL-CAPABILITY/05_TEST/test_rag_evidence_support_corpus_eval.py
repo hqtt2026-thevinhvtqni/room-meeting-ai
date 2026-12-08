@@ -221,6 +221,15 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(qx2["category"], "NO_ANSWER_LEAK")
         self.assertEqual(report["summary"]["n_no_answer_leak"], 1)
 
+    def test_report_preserves_partial_adjudication_status_from_specs(self):
+        fixture = _load(DEFAULT_FIXTURE)
+        specs = _load(DEFAULT_SPECS)
+        report = corpus_eval.run_corpus_eval(fixture, specs)
+        self.assertEqual(report["adjudication_status"],
+                         specs["adjudication_record"]["status"])
+        self.assertEqual(report["adjudication_status"],
+                         "PARTIALLY_ADJUDICATED_PENDING_FREEZE")
+
     def test_report_summary_counts_are_consistent(self):
         report = corpus_eval.run_corpus_eval(_mini_fixture(), _mini_specs())
         s = report["summary"]
