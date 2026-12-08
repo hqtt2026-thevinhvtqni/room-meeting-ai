@@ -11,6 +11,7 @@ from .models import WorkContext, ExecutionRequest
 from .core_grant import CoreGrantDenied, CoreGrantUnavailable, verify_core_grant
 from .dispatch_ledger import DurableDispatchLedger, LedgerConflict
 from .source_digest import WorkspaceDigestError, workspace_source_sha256
+from .workspace_lease import WorkspaceLeaseError, require_workspace_lease_integration
 
 
 MAX_BODY_BYTES = 1024 * 1024
@@ -147,6 +148,17 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if not hmac.compare_digest(actual_source_sha256, ctx.source_sha256):
                 self._send(403, {"status": "BLOCKED", "reason": "execution_source_digest_mismatch"})
+                return
+            # R-04 hard gate: digest preflight is not an immutable workspace
+            # lease. Do not consume a durable dispatch slot or launch a child
+            # until the reviewed Windows broker is integrated end-to-end.
+            try:
+                require_workspace_lease_integration()
+            except WorkspaceLeaseError:
+                self._send(503, {
+                    "status": "BLOCKED",
+                    "reason": "immutable_workspace_lease_not_integrated",
+                })
                 return
             if self.ledger is None:
                 self._send(503, {"status": "BLOCKED", "reason": "durable_dispatch_ledger_unavailable"})
