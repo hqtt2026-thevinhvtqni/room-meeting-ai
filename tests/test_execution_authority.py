@@ -51,7 +51,7 @@ def test_authenticate_and_issue_work_scoped_grant(tmp_path):
     assert grant["policy_revision"]
     validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
     assert validated["status"] == "active"
-    assert validated["source_sha256"] == "a" * 64
+    assert validated["source_sha256"] == EMPTY_WORKSPACE_SHA256
 
 
 def test_bad_credential_and_wrong_work_fail_closed(tmp_path):
@@ -93,7 +93,7 @@ def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
     record = authority.record_run(
         grant["grant_id"],
         grant_token=grant["grant_token"],
-        source_sha256="a" * 64,
+        source_sha256=EMPTY_WORKSPACE_SHA256,
         exit_status="PASS",
         output_refs=["stdout:run-1", "stderr:run-1"],
         evidence_refs=["evidence:run-1"],
@@ -101,7 +101,7 @@ def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
     )
     assert record["grant_id"] == grant["grant_id"]
     assert record["policy_revision"] == grant["policy_revision"]
-    assert record["source_sha256"] == "a" * 64
+    assert record["source_sha256"] == EMPTY_WORKSPACE_SHA256
     events = AppendOnlyExecutionStore(path).read_events()
     assert [e["event_type"] for e in events] == ["GRANT_ISSUED", "RUN_RECORDED"]
     assert events[-1]["handoff_ids"] == ["handoff-1"]
@@ -133,7 +133,7 @@ def test_work_paths_cannot_escape_work_root(tmp_path):
                     "workspace_root": str(root),
                     "execution_workspace": str(outside),
                     "evidence_root": str(root / "evidence"),
-                    "source_sha256": "a" * 64,
+                    "source_sha256": EMPTY_WORKSPACE_SHA256,
                 }
             },
             store_path=tmp_path / "authority.jsonl",
@@ -201,7 +201,7 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
         f"/works/W28/execution-grants/{grant['grant_id']}/runs",
         headers={"Authorization": "Bearer " + grant["grant_token"]},
         json={
-            "source_sha256": "a" * 64,
+            "source_sha256": EMPTY_WORKSPACE_SHA256,
             "exit_status": "PASS",
             "output_refs": ["stdout:1"],
             "evidence_refs": ["evidence:1"],
@@ -209,7 +209,7 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
         },
     )
     assert recorded.status_code == 200
-    assert recorded.json()["source_sha256"] == "a" * 64
+    assert recorded.json()["source_sha256"] == EMPTY_WORKSPACE_SHA256
 
     revoked = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/revoke",
@@ -280,7 +280,7 @@ def test_revoked_grant_cannot_record_run(tmp_path):
         authority.record_run(
             grant["grant_id"],
             grant_token=grant["grant_token"],
-            source_sha256="a" * 64,
+            source_sha256=EMPTY_WORKSPACE_SHA256,
             exit_status="PASS",
             output_refs=["stdout:after-revoke"],
             evidence_refs=["evidence:after-revoke"],
@@ -310,7 +310,7 @@ def test_concurrent_revoke_and_run_are_serialized(tmp_path):
             authority.record_run(
                 grant["grant_id"],
                 grant_token=grant["grant_token"],
-                source_sha256="a" * 64,
+                source_sha256=EMPTY_WORKSPACE_SHA256,
                 exit_status="PASS",
                 output_refs=["stdout:race"],
                 evidence_refs=["evidence:race"],
