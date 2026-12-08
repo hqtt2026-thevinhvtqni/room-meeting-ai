@@ -22,6 +22,14 @@ from typing import Any
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _WORK_ID = re.compile(r"^W[0-9]+$")
 _ALLOWED_RUN_STATES = {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}
+_ALLOWED_EXECUTION_OPERATIONS = frozenset({
+    "list_directory",
+    "read_file",
+    "write_file",
+    "run_pytest",
+    "run_powershell_script",
+    "validate_acceptance_manifest",
+})
 
 
 class ExecutionAuthorityConfigError(RuntimeError):
@@ -168,7 +176,18 @@ class ExecutionAuthority:
             purposes = policy.get("allowed_purposes", ["pytest_run"])
             if not isinstance(purposes, list) or not purposes or any(not isinstance(x, str) or not x.strip() for x in purposes):
                 raise ExecutionAuthorityConfigError("invalid_allowed_purposes")
-            self._work_policies[work_id] = {**policy, "allowed_purposes": list(purposes)}
+            operations = policy.get("allowed_operations", [])
+            if (
+                not isinstance(operations, list)
+                or any(not isinstance(op, str) or op not in _ALLOWED_EXECUTION_OPERATIONS for op in operations)
+                or len(operations) != len(set(operations))
+            ):
+                raise ExecutionAuthorityConfigError("invalid_allowed_operations")
+            self._work_policies[work_id] = {
+                **policy,
+                "allowed_purposes": list(purposes),
+                "allowed_operations": sorted(operations),
+            }
         if not (1 <= default_grant_seconds <= max_grant_seconds <= 900):
             raise ExecutionAuthorityConfigError("invalid_grant_lifetime_policy")
         self.default_grant_seconds = default_grant_seconds
@@ -234,6 +253,7 @@ class ExecutionAuthority:
             "execution_workspace": policy["execution_workspace"],
             "evidence_root": policy["evidence_root"],
             "source_sha256": policy["source_sha256"],
+            "allowed_operations": list(policy["allowed_operations"]),
             "max_timeout_seconds": max_timeout_seconds,
         }
         policy_view = {
@@ -243,6 +263,7 @@ class ExecutionAuthority:
             "execution_workspace": policy["execution_workspace"],
             "evidence_root": policy["evidence_root"],
             "source_sha256": policy["source_sha256"],
+            "allowed_operations": list(policy["allowed_operations"]),
             "allowed_identities": sorted(policy["allowed_identities"]),
             "allowed_purposes": sorted(policy["allowed_purposes"]),
         }
@@ -297,9 +318,17 @@ class ExecutionAuthority:
             or not _SHA256.fullmatch(issued["policy_revision"])
         ):
             raise PermissionError("execution_grant_scope_unavailable")
+        allowed_operations = issued.get("allowed_operations")
+        if (
+            not isinstance(allowed_operations, list)
+            or any(not isinstance(op, str) or op not in _ALLOWED_EXECUTION_OPERATIONS for op in allowed_operations)
+            or len(allowed_operations) != len(set(allowed_operations))
+        ):
+            raise PermissionError("execution_grant_scope_unavailable")
         return {
             "grant_id": grant_id,
             **{key: issued[key] for key in scope_fields},
+            "allowed_operations": allowed_operations,
             "issued_at": issued["issued_at"],
             "expires_at": issued["expires_at"],
             "status": "active",
