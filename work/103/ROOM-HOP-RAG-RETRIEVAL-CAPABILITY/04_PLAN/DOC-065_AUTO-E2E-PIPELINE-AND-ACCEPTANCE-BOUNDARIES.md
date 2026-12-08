@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E run #146 PASS on exact guard-experiment head `750cfd0` (147 tests); live Runtime MCP integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E run #150 PASS on exact Contract V4 head `4729667` (147 tests); live Runtime MCP integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -139,3 +139,11 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Baseline at same operating point: precision@5 0.8167, no-answer accuracy 0.8667, latency 0.030ms, near-miss leaks 2. Hit/recall/MRR/answered rate unchanged.
 - Guard remains opt-in / report-only pending Ka review, Qw reproduction and Xu approval. It is not default-enabled.
 - DOC-068 contains Q040 source/label adjudication request and Q037/Q045 DEBT-ES-08 follow-up.
+
+
+## 14. Contract V4 evidence refresh — run #150
+
+- Exact commit `4729667e481d89e200863c2d8b21efbcc4d705ff`; run #150 / `48111572574` COMPLETED SUCCESS; 6 modules compiled, 147 tests PASS.
+- Baseline and opt-in guard diagnostics were both collected. Guard metrics remain: no-answer accuracy 1.000, 0 near-miss leaks, unchanged hit/recall/MRR; 3 constraint rejections; latency 0.037ms.
+- No default activation of the guard; independent review/QA and Xu approval remain pending.
+- Runtime integration still NOT RUN / BLOCKED; historical :8020 quarantined/DO NOT USE.
