@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E verified through F01–F06 on commit `85a67ac`; live integration remains BLOCKED**
+- Status: **ACTIVE — last complete Auto E2E run #88 PASS on `85a67ac`; latest F05 guard change is pending run #100 on `5af8001`; live integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -92,3 +92,12 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Frozen retrieval benchmark: PASS at min_score 0.35; hit@5=1.000, precision@5=0.817, recall@5=0.980, MRR=1.000, no-answer accuracy=0.867, answered rate=1.000, latency=0.021 ms. Two near-miss leaks remain.
 - Offline artifact ID `16189460561`, digest `fb090aa12a65c00485400f35b5a95cb1b5bf4b8359f7d5a9e2783dffbd7f422b`; retrieval artifact ID `16189475876`, digest `9f9540551bc5f41a054ebc560f121768df2be88c7dd1e8a8d7028f80883a5418`.
 - DOC-067 records traceability and row-level limitations. Q040, Q037/Q045 and DEBT-ES-08 remain unresolved; no Gate C or release promotion.
+
+
+## 9. Post-run #88 F05 hardening — verification pending
+
+- After run #88, Vi extended the Decision Set validator so `INDEPENDENTLY_DISPOSITIONED_BY_KA_PENDING_XU_FREEZE` rows also require a distinct non-null reviewer and a valid resolution, matching the Fact Specs validator.
+- Added regression test `test_f05_ka_disposition_status_requires_reviewer_and_resolution`.
+- Latest branch head: `5af8001079b90a107cc5884ab2442230072d52ba`.
+- Auto E2E run #100 / `48107965757` was observed PENDING at the time of this update. It is NOT counted as PASS until GitHub reports completion and the job logs are inspected.
+- The last fully verified code/test commit remains `85a67ac184248d7b4e769ff90064e2a478f23684`, run #88 / `48107282056`, 136 tests PASS.
