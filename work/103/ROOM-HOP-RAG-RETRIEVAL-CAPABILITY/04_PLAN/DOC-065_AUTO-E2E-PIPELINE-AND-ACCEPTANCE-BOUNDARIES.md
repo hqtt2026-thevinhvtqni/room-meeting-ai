@@ -3,7 +3,7 @@
 - Document ID: DOC-065
 - Date: 2026-12-08 (UTC+07)
 - Owner: Vi — CODER / Build Owner, under Vinh's explicit delegation
-- Status: **ACTIVE — Auto E2E run #134 PASS on exact workflow/code head `032c921` (137 tests); live Runtime MCP integration remains BLOCKED**
+- Status: **ACTIVE — Auto E2E run #146 PASS on exact guard-experiment head `750cfd0` (147 tests); live Runtime MCP integration remains BLOCKED**
 - Branch: `work/103-contract-v4-f0106`
 - Workflow: `.github/workflows/work103-auto-e2e.yml`
 
@@ -128,3 +128,14 @@ The pipeline is an engineering verification mechanism. It is not an acceptance a
 - Journal, document-register, evidence-register and handoff-report-only updates are excluded from automatic triggers to avoid redundant CI runs.
 - Exact workflow commit `032c9217619ceb6784e3177dc5ce9c3076907a55`; run #134 / `48109940930` COMPLETED SUCCESS; 5 modules compiled and 137 tests passed.
 - Runtime integration status remains NOT RUN / BLOCKED; historical MCP :8020 quarantined/DO NOT USE.
+
+
+## 13. Opt-in query-constraint guard experiment — run #146
+
+- Exact commit: `750cfd0de441e773a7055e582e1d707a943b5eaf`; run #146 / `48111081917` COMPLETED SUCCESS.
+- 6 modules compiled; 147 tests PASS.
+- Baseline `rag_eval.py` remains unchanged when `--constraint-guard` is omitted.
+- Opt-in guard experiment at min_score 0.35: hit@5 1.000, precision@5 0.8267, recall@5 0.980, MRR 1.000, no-answer accuracy 1.000, answered rate 1.000, latency 0.034ms, near-miss leaks 0; 3 constraint rejections.
+- Baseline at same operating point: precision@5 0.8167, no-answer accuracy 0.8667, latency 0.030ms, near-miss leaks 2. Hit/recall/MRR/answered rate unchanged.
+- Guard remains opt-in / report-only pending Ka review, Qw reproduction and Xu approval. It is not default-enabled.
+- DOC-068 contains Q040 source/label adjudication request and Q037/Q045 DEBT-ES-08 follow-up.
