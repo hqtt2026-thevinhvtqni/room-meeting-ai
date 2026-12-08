@@ -315,3 +315,21 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Next:** đọc kết quả run #48097524489; sửa lỗi workflow/test nếu có; hoàn thiện F04–F06 sau khi có nguồn adjudication đủ thẩm quyền; bàn giao Ka/Qw/Xu độc lập; chỉ thực hiện live integration khi có Core/MCP authority và endpoint được duyệt.
 - **Integrity:** chỉ thêm workflow và DOC-065 trên branch; không sửa V3, labels, fixtures, thresholds, retrieval gate hoặc main.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-003 — Sửa workflow và xác minh Auto E2E lần đầu
+- **Time:** 2026-12-08 (UTC+07; GitHub Actions timestamps 15:47Z; no unsupported local-minute claim).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Scope:** sửa lỗi cấu hình CI phát hiện ở lần chạy đầu; xác minh pipeline trên commit chính xác; không đổi code retrieval, thresholds, fixtures, labels hay gate disposition.
+- **Findings / correction:**
+  1. Run #2 `48097524489` failed before tests: `actions/setup-python` rejects `cache: false`; offline tests were skipped. Đây là lỗi cấu hình workflow, không phải lỗi test của Work 103.
+  2. Removed the unsupported cache setting; fix commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`.
+- **Verification:** GitHub Actions run #9 `48097794416` COMPLETED / SUCCESS on exact commit `2e550f0f4179812c54a2d1b5c5fd9adea534c302`.
+  - Compile: 5 Python modules PASS.
+  - Unit/regression: 107 tests PASS.
+  - Gate B decision set: all 11 gate-counted rows PASS; pending rows remain `Q008-PENDING`, `Q037-PENDING` and are not promoted.
+  - Fixture retrieval → evidence-support diagnostic: completed; report artifact uploaded.
+  - Retrieval-quality diagnostic: report collected; a green diagnostic job does NOT mean retrieval quality gate PASS.
+  - Artifacts: offline evidence ID `16183088696`, digest `5c293b47551044ea9ec9c73c56f081c5f15c7bec9686f5285fd4fd315dad555c`; retrieval report ID `16182549265`, digest `84c8c5f50e0d2a73202817c1dec1cfc63d8cf42a845233d0f38807de02daa171`.
+- **Boundary:** live MCP :8020 → Core :8000 remains NOT RUN / BLOCKED. Historical retrieval gate FAIL 0.300 vs floor 0.800 unchanged. Contract V4 remains DRAFT; F04–F06 mapping unresolved; PR #89 remains Draft/unmerged.
+- **Next:** continue traceable remediation and contract/test completion; obtain Xu/Ka adjudication for F04–F06; independent QA/review; do not promote Gate A/C or release.
+- **Signature:** [KÝ: VI | CODER]
