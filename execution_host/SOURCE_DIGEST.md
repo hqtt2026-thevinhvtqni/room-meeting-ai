@@ -1,6 +1,6 @@
 # W14 workspace source digest v1
 
-The Core candidate contains a byte-for-byte aligned implementation at `core.execution_source_digest`; Core re-hashes the configured Work workspace at grant issuance. W14 repeats the same manifest check immediately before durable dispatch claim.
+The Core candidate contains a byte-for-byte aligned implementation at `core.execution_source_digest`; Core re-hashes the configured Work workspace at grant issuance. A digest mismatch or inaccessible workspace prevents grant issuance. W14 repeats the same manifest check immediately before durable dispatch claim.
 
 Core's Work policy field `source_sha256` must be generated from the exact directory configured as `execution_workspace`, using `execution_host.source_digest.workspace_source_sha256(path)`.
 
