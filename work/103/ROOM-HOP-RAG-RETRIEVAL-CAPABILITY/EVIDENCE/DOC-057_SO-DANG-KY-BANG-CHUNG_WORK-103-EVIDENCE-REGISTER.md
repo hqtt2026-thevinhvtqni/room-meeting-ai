@@ -40,3 +40,4 @@ Do not infer PASS from a file existing or from a different commit's CI. Never ov
 - Report commit: `fce400abd8687bb992638673c264ae65019a9709`.
 - The four SHA-256 values in DOC-063 are hashes of the exact UTF-8 text returned by GitHub's content API; they are not claimed as raw on-disk byte hashes. Git blob SHA anchors independently match DOC-062.
 - Disposition remains report-only: DEBT-ES-01 FAIL; DEBT-ES-02 PARTIAL / FREEZE BLOCKED; DEBT-ES-07 FAIL. No gate or release status is promoted.
+| EVD-016 | Work 103 Auto E2E workflow + runbook | `.github/workflows/work103-auto-e2e.yml`; `04_PLAN/DOC-065_AUTO-E2E-PIPELINE-AND-ACCEPTANCE-BOUNDARIES.md` | Workflow commit `81ae6c0c9e7f77eb964a537d8e895cb3ee6e7887`; workflow file Git blob `4bef3a0b5e28ea6b42d0221b8168947d01bc2d21`; Actions run #48097524489 observed queued/in progress; final outcome pending. Automation is offline/fixture only; retrieval gate and live integration are not promoted. |
