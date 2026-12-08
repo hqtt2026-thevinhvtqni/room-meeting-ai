@@ -404,3 +404,13 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Boundary:** no blind labels, fixtures, thresholds, metric floors, live integration or release status changed. PR #89 remains Draft/unmerged.
 - **Next:** inspect run #100 final conclusion and logs; if PASS, update DOC-067/EVD-021 to the exact tested head; if FAIL, repair only the failing contract/test and rerun.
 - **Signature:** [KÝ: VI | CODER]
+
+## LOG-W103-20261208-009 — Reconcile Work 28 Runtime MCP quarantine; correct accidental default-branch file write
+- **Time:** 2026-12-08 (UTC+07; current session).
+- **Actor:** Vi | CODER / BUILD OWNER.
+- **Authoritative external dependency read:** Work 28 manifest on `work/28-mcp-tooling-platform`, blob `7b7f566c6d678550f17c196ee3b4589c8362a67f`; Architecture Decision V2 (AD-W28-20261103-001), blob `3720ee455e5bb8e07de1bc4b4756615506ed5799`.
+- **Finding:** Work 28 explicitly marks the historical MCP :8020 listener QUARANTINED / DO NOT USE and prohibits all requests, tests, probes, restarts, activation, mutation or traffic. Runtime MCP must be a clean separate deployment with new service/process identity and explicit migration evidence. MCP :8030 is Build/Verification only; Core :8000 remains sole authority.
+- **W103 response:** updated RAG architecture, acceptance plan, DOC-065, DOC-067 and Auto E2E workflow to target a newly deployed identity-verified Runtime MCP (endpoint TBD) behind Core authorization. No historical :8020 listener was contacted. Live integration remains NOT RUN / BLOCKED.
+- **Integrity correction:** while creating DOC-067, Vi omitted the optional `branch` argument once, so the GitHub Contents API created the file on default `main` (commit `158afca3419131203167ba25dfbc71529a4a5f08`). Vi immediately copied the exact content to the dedicated Work 103 branch (commit `900947431fe6186533e34fffb200b9857caffa07`) and deleted the accidental main-branch file (cleanup commit `1c4ad62ffaeb9dd7b09da8fc160ea7f2534c39c4`). Readback verified the file is present on `work/103-contract-v4-f0106` and returns NOT_FOUND on `main`; the main tree is restored, though the add/delete commits remain in history. No other main-branch file was changed.
+- **Status:** W103 source-of-truth remains the dedicated branch/PR #89. Historical :8020 is not a permitted integration target. PR remains Draft/unmerged.
+- **Signature:** [KÝ: VI | CODER]
