@@ -122,6 +122,23 @@ def validate_fact_specs(specs: Any, fixture: dict) -> None:
              "dataset_id must be a non-empty string")
     _require(isinstance(specs.get("rows"), list) and specs["rows"],
              "rows must be a non-empty list")
+    top_adj = specs.get("adjudication_record")
+    _require(isinstance(top_adj, dict), "adjudication_record must be an object")
+    top_author = top_adj.get("author")
+    _require(isinstance(top_author, str) and top_author.strip(),
+             "adjudication_record.author must be a non-empty string")
+    top_reviewer = top_adj.get("independent_reviewer")
+    _require(top_reviewer is None or (isinstance(top_reviewer, str) and top_reviewer.strip()),
+             "adjudication_record.independent_reviewer must be null or a non-empty string")
+    _require(top_reviewer is None or top_reviewer != top_author,
+             "adjudication_record reviewer must be distinct from author")
+    _require(top_adj.get("status") in (
+        "AUTHORED_PENDING_INDEPENDENT_ADJUDICATION",
+        "PARTIALLY_ADJUDICATED_PENDING_FREEZE",
+        "INDEPENDENTLY_ADJUDICATED_PENDING_FREEZE",
+        "PARTIAL_INDEPENDENT_DISPOSITION_PENDING_XU_FREEZE_AND_SOURCE_ALIGNMENT",
+        "ADJUDICATED",
+    ), "adjudication_record.status is missing or invalid")
     queries = build_query_map(fixture)
     seen = set()
     kinds_covered = set()
