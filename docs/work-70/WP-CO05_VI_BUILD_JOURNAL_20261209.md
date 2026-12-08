@@ -165,3 +165,34 @@ Linux CI can only validate syntax and static behavior. It cannot prove Windows J
 4. Keep browser launch disabled unless every mandatory condition in Xu's decision document is met.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## VI follow-up — breakaway probe, CI #52 and manifest refresh (2026-12-09)
+
+### Additional Windows test coverage
+
+- Added a Windows-only probe that attempts `CREATE_BREAKAWAY_FROM_JOB` from inside the contained Worker/root. The expected result is an OS denial because neither breakaway permission is enabled on the Job Object.
+- If the test unexpectedly creates a breakaway child, the harness attempts to terminate that child before failing, avoiding a knowingly orphaned test process.
+- Added a Linux static test that checks the Windows harness contains the breakaway probe, exact PID Job membership assertions and Job active-process accounting.
+
+### CI evidence
+
+- Run #52 / ID `48185991081` — head `43627f13de14a6bc24df8b69c72d33a4d3c8e7b0`; SUCCESS.
+- Runner: Ubuntu 26.04.1 / CPython 3.12.16.
+- 17 WP-CO05 tests passed; existing Work 10 offline regression passed; source compile, health-only HTTP boundary, legacy browser fail-closed, dirty-tree manifest rejection and clean manifest generation/upload passed.
+- The Windows-only process-tree and breakaway runtime tests were **not run** on this Linux runner.
+
+### Manifest and current candidate
+
+- CI Run #58 / ID `48186201336` — head `6d3cf373ff9723efc033d3a01c9eba55a0d67b7f`; SUCCESS.
+- Run #58 generated the clean-checkout manifest for that source commit and uploaded artifact ID `16230020120` (ZIP SHA-256 `be714346483ed677d21127abac7fdf56943fd6300e546cc7c6d83d6efdd2de3c`).
+- The exact generated manifest was committed to W10 as `06_EVIDENCE/WP-CO05_SHA256_MANIFEST.json`, commit `356f448cfe0c67e16947b5c1e0703daf869804ee`. It records clean source commit `6d3cf373ff9723efc033d3a01c9eba55a0d67b7f`, hashes 9 listed artifacts and intentionally excludes itself.
+- Latest W10 candidate HEAD after manifest commit: `356f448cfe0c67e16947b5c1e0703daf869804ee`.
+
+### Current technical boundary
+
+This is still a hardened native Job Object primitive and an expanded Windows test harness—not a complete Worker supervisor. A dedicated production Worker entrypoint, bounded supervisor↔Worker stdio bridge with explicit handle allow-list, actual Playwright Node driver membership test and actual Chromium/helper membership test remain outstanding. Browser launch remains fail-closed. No Windows execution evidence exists yet; no Gate is promoted to PASS.
+
+[KÝ: VI | CODER]
