@@ -189,6 +189,8 @@ class ExecutionAuthority:
         default_grant_seconds: int = 300,
         max_grant_seconds: int = 900,
     ) -> None:
+        if not isinstance(identity_credential_sha256, dict) or not isinstance(work_policies, dict):
+            raise ExecutionAuthorityConfigError("execution_authority_registry_invalid")
         if not identity_credential_sha256 or not work_policies:
             raise ExecutionAuthorityConfigError("execution_authority_registry_empty")
         self._credential_digests: dict[str, str] = {}
@@ -247,6 +249,8 @@ class ExecutionAuthority:
             works = json.loads(works_raw)
         except json.JSONDecodeError as exc:
             raise ExecutionAuthorityConfigError("execution_authority_config_invalid_json") from exc
+        if not isinstance(identities, dict) or not isinstance(works, dict) or not store_path.strip():
+            raise ExecutionAuthorityConfigError("execution_authority_config_invalid_shape")
         return cls(identity_credential_sha256=identities, work_policies=works, store_path=store_path)
 
     def authenticate(self, credential: Any) -> str:
