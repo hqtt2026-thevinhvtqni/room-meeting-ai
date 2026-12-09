@@ -58,6 +58,16 @@ class WindowsJob:
         self.kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
         self.kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
         self.kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        self.kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        self.kernel32.Thread32First.restype = wintypes.BOOL
+        self.kernel32.Thread32First.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+        self.kernel32.Thread32Next.restype = wintypes.BOOL
+        self.kernel32.Thread32Next.argtypes = [wintypes.HANDLE, wintypes.LPVOID]
+        self.kernel32.OpenThread.restype = wintypes.HANDLE
+        self.kernel32.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        self.kernel32.ResumeThread.restype = wintypes.DWORD
+        self.kernel32.ResumeThread.argtypes = [wintypes.HANDLE]
         self.handle = self.kernel32.CreateJobObjectW(None, None)
         if not self.handle:
             raise OSError(ctypes.get_last_error(), "CreateJobObjectW_failed")
@@ -80,6 +90,41 @@ class WindowsJob:
             except (OSError, subprocess.TimeoutExpired):
                 pass
             raise OSError(error, "AssignProcessToJobObject_failed")
+        # The process is created suspended. Resume its initial thread only after
+        # Job Object assignment, so no child can escape before containment.
+        self._resume_initial_thread(process.pid)
+
+    def _resume_initial_thread(self, process_id: int) -> None:
+        class THREADENTRY32(ctypes.Structure):
+            _fields_ = [
+                ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                ("th32ThreadID", wintypes.DWORD), ("th32OwnerProcessID", wintypes.DWORD),
+                ("tpBasePri", ctypes.c_long), ("tpDeltaPri", ctypes.c_long),
+                ("dwFlags", wintypes.DWORD),
+            ]
+        snapshot = self.kernel32.CreateToolhelp32Snapshot(0x00000004, 0)
+        invalid = ctypes.c_void_p(-1).value
+        if snapshot == invalid:
+            raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot_failed")
+        try:
+            entry = THREADENTRY32()
+            entry.dwSize = ctypes.sizeof(entry)
+            found = self.kernel32.Thread32First(snapshot, ctypes.byref(entry))
+            while found:
+                if entry.th32OwnerProcessID == process_id:
+                    thread = self.kernel32.OpenThread(0x0002, False, entry.th32ThreadID)
+                    if not thread:
+                        raise OSError(ctypes.get_last_error(), "OpenThread_failed")
+                    try:
+                        if self.kernel32.ResumeThread(thread) == 0xFFFFFFFF:
+                            raise OSError(ctypes.get_last_error(), "ResumeThread_failed")
+                        return
+                    finally:
+                        self.kernel32.CloseHandle(thread)
+                found = self.kernel32.Thread32Next(snapshot, ctypes.byref(entry))
+        finally:
+            self.kernel32.CloseHandle(snapshot)
+        raise OSError("initial_process_thread_not_found")
 
     def close(self) -> None:
         handle = getattr(self, "handle", None)
