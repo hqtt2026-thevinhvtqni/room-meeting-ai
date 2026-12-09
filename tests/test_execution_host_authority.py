@@ -182,20 +182,29 @@ def test_bridge_requires_stable_identity_and_rejects_caller_command():
 
 
 
-def test_w14_core_http_claim_complete_end_to_end(tmp_path):
+def test_w14_weebridge_w14_http_core_claim_complete_end_to_end(tmp_path):
     import hashlib
+    import threading
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
+    from http.server import ThreadingHTTPServer
     from core.execution_authority import ExecutionAuthority
     from core.execution_source_digest import workspace_source_sha256
     from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
-    from execution_host.authority import CoreAuthorityClient
+    from execution_host.authority import CoreAuthorityClient, ClaimCoordinator
+    from execution_host.host import ExecutionHost
+    from execution_host.models import WorkContext, ExecutionRequest
+    from execution_host.server import Handler
+    from execution_host.wee_bridge import ExecutionHostBridge
 
     root = tmp_path / "W70"
     workspace = root / "workspace"
     evidence = root / "evidence"
     workspace.mkdir(parents=True)
     evidence.mkdir()
+    (workspace / "test_w70_smoke.py").write_text(
+        "def test_w70_smoke():\n    assert 40 + 2 == 42\n", encoding="utf-8"
+    )
     credential = "w14-test-service-credential-long-random-123"
     authority = ExecutionAuthority(
         identity_credential_sha256={"w14-test": hashlib.sha256(credential.encode()).hexdigest()},
@@ -213,52 +222,81 @@ def test_w14_core_http_claim_complete_end_to_end(tmp_path):
         },
         store_path=tmp_path / "core-authority.sqlite3",
     )
-    app = FastAPI()
-    mount_execution_authority_routes(app, authority)
-    http = TestClient(app)
+    core_app = FastAPI()
+    mount_execution_authority_routes(core_app, authority)
+    core_http = TestClient(core_app)
 
-    def transport(method, url, headers, body, timeout):
-        response = http.request(method, url.removeprefix("http://localhost"),
-                                headers=headers, json=body)
+    def core_transport(method, url, headers, body, timeout):
+        response = core_http.request(
+            method, url.removeprefix("http://localhost"), headers=headers, json=body
+        )
         if response.status_code >= 400:
             raise AuthorityError(f"core_http_{response.status_code}:{response.text}")
         return response.json()
 
-    core = CoreAuthorityClient("http://localhost", transport=transport)
-    issued = http.post(
+    core = CoreAuthorityClient("http://localhost", transport=core_transport)
+    issued = core_http.post(
         "/works/W70/execution-grants",
         headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
         json={"purpose": "room_hop_execute", "operation": "w70.contract-tests.v1",
-              "max_timeout_seconds": 10},
+              "max_timeout_seconds": 30},
     )
     assert issued.status_code == 200
     grant = issued.json()
-    calls = []
+
+    execution_host = ExecutionHost()
+    dispatches = []
 
     def execute(bound_grant, command, timeout, execution_id):
-        calls.append(execution_id)
-        return {"status": "PASS", "stdout_ref": "stdout:W70:1",
-                "stderr_ref": "stderr:W70:1", "evidence_ref": "evidence:W70:1"}
+        dispatches.append(execution_id)
+        context = WorkContext(
+            work_id=bound_grant["work_id"],
+            work_name=bound_grant["work_name"],
+            workspace_root=bound_grant["workspace_root"],
+            execution_workspace=bound_grant["execution_workspace"],
+            evidence_root=bound_grant["evidence_root"],
+            authorized=True,
+            execution_id=execution_id,
+        )
+        request = ExecutionRequest(command=command, timeout_seconds=timeout)
+        return execution_host.execute_work(context, request).as_dict()
 
-    coordinator = ClaimCoordinator(core, {"w70.contract-tests.v1": ("python", "-m", "pytest", "-q")}, execute)
-    envelope = {
-        "work_id": "W70", "grant_id": grant["grant_id"], "grant_token": grant["grant_token"],
-        "execution_id": "w70-e2e-1", "nonce": "z" * 40,
-        "operation": "w70.contract-tests.v1", "params": {},
-    }
-    first = coordinator.run(envelope)
-    assert first["status"] == "PASS"
-    assert calls == ["w70-e2e-1"]
-
-    second = coordinator.run(envelope)
-    assert second["status"] == "PASS"
-    assert second["reconciled"] is True
-    assert calls == ["w70-e2e-1"]
-
-    claim = http.get(
-        f"/works/W70/execution-grants/{grant['grant_id']}/claims/w70-e2e-1",
-        headers={"Authorization": "Bearer " + grant["grant_token"]},
+    coordinator = ClaimCoordinator(
+        core, {"w70.contract-tests.v1": ("python", "-m", "pytest", "-q", "test_w70_smoke.py")},
+        execute,
     )
-    assert claim.status_code == 200
-    assert claim.json()["state"] == "COMPLETED"
-    assert claim.json()["exit_status"] == "PASS"
+    Handler.host = execution_host
+    Handler.coordinator = coordinator
+    w14_http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=w14_http.serve_forever, daemon=True)
+    thread.start()
+    try:
+        bridge = ExecutionHostBridge(
+            endpoint=f"http://127.0.0.1:{w14_http.server_port}", timeout=30
+        )
+        envelope = {
+            "operation": "w70.contract-tests.v1",
+            "execution_id": "w70-e2e-1",
+            "nonce": "z" * 40,
+        }
+        first = bridge.invoke(grant, envelope)
+        assert first.status == "PASS", first.as_dict()
+        assert dispatches == ["w70-e2e-1"]
+
+        second = bridge.invoke(grant, envelope)
+        assert second.status == "PASS", second.as_dict()
+        assert dispatches == ["w70-e2e-1"]
+
+        claim = core_http.get(
+            f"/works/W70/execution-grants/{grant['grant_id']}/claims/w70-e2e-1",
+            headers={"Authorization": "Bearer " + grant["grant_token"]},
+        )
+        assert claim.status_code == 200
+        assert claim.json()["state"] == "COMPLETED"
+        assert claim.json()["exit_status"] == "PASS"
+    finally:
+        w14_http.shutdown()
+        w14_http.server_close()
+        thread.join(timeout=5)
+        Handler.host = None
+        Handler.coordinator = None
