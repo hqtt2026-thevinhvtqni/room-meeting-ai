@@ -32,6 +32,7 @@ def test_sealed_workspace_requires_grant_bound_digest_and_attestation(tmp_path):
         enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
         attestation_id="attest-1",
         lease_attestation={"lease_id": "lease-1"},
+        lease_attestation={"lease_id": "lease-1"},
     )
     validate_sealed_workspace(sealed, expected_sha256="a" * 64)
 
@@ -48,6 +49,7 @@ def test_sealed_workspace_rejects_missing_attestation(tmp_path):
         enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
         attestation_id="",
         lease_attestation={},
+        lease_attestation={},
     )
     with pytest.raises(WorkspaceLeaseError, match="workspace_lease_attestation_missing"):
         validate_sealed_workspace(sealed, expected_sha256="a" * 64)
@@ -62,6 +64,7 @@ def test_sealed_workspace_requires_separate_output_root(tmp_path):
         lease_id="lease-1",
         enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
         attestation_id="attest-1",
+        lease_attestation={"lease_id": "lease-1"},
     )
     with pytest.raises(WorkspaceLeaseError, match="workspace_output_must_be_separate"):
         validate_sealed_workspace(sealed, expected_sha256="a" * 64)
@@ -86,6 +89,7 @@ def test_sealed_workspace_rejects_nested_roots(
         lease_id="lease-1",
         enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
         attestation_id="attest-1",
+        lease_attestation={"lease_id": "lease-1"},
     )
     with pytest.raises(WorkspaceLeaseError, match="workspace_output_must_be_separate"):
         validate_sealed_workspace(sealed, expected_sha256="a" * 64)
