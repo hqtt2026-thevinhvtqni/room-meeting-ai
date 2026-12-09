@@ -169,10 +169,14 @@ def _make_native_fixture():
     outer.mkdir()
     leaf.mkdir()
     _apply_broker_namespace_acl(leaf, _WORKER_SID)
-    _verify_handle_profile(
-        _open_plain_directory_handle(leaf),
-        build_broker_namespace_dacl_sddl(_WORKER_SID),
-    )
+    handle = _open_plain_directory_handle(leaf)
+    try:
+        _verify_handle_profile(
+            handle,
+            build_broker_namespace_dacl_sddl(_WORKER_SID),
+        )
+    finally:
+        _kernel().CloseHandle(handle)
     return base, outer, leaf
 
 
