@@ -204,3 +204,22 @@ A source review of `create_broker_directory()` identified a security boundary ga
 The native call signatures, structure layouts, NTSTATUS mapping, object-attribute flags, and handle lifetime rules require code review and real Windows validation before implementation is called secure. A path-normalization check or an additional path-based preflight is not an acceptable substitute.
 
 **Status correction:** B2b.3 atomic child provisioning remains SOURCE-ADDED / HOSTED-SCOPED-TESTS-PASS only. The ancestor-chain and path-binding guarantee is NOT VERIFIED; the current path-based creation helper is NOT ACCEPTED as the final trusted-root provisioning primitive. No local Windows state was changed. R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+## 16. B2b.4 — handle-relative child creation primitive (source stage)
+
+A new isolated module, `execution_host/windows_handle_namespace.py`, introduces a low-level handle-relative directory creation primitive:
+
+- It accepts an already-open parent directory HANDLE; it does not accept or reconstruct a parent path.
+- It validates the child as one inert component and supplies a caller-provided security descriptor in `OBJECT_ATTRIBUTES`.
+- It calls `NtCreateFile` with `OBJECT_ATTRIBUTES.RootDirectory` set to the supplied parent handle, `FILE_CREATE` (no open/reuse), directory-only and open-reparse-point options, and `OBJ_DONT_REPARSE`.
+- It verifies the resulting object is a plain directory, checks that its volume serial matches the parent handle, and invokes the existing handle-based owner/protected-DACL/exact-ACE verifier using a required expected SDDL profile.
+- It returns an owning handle wrapper; the caller must retain and close the handle according to the lease lifecycle.
+
+A new test module covers safe/unsafe relative component names, native structure size/alignment invariants, and non-Windows fail-closed behavior. The R-04 workflow now includes this test module.
+
+**Scope limits:** This is only a low-level source-stage primitive. It does not yet open the fixed volume root, walk/verify all ancestors, authenticate the supplied parent handle's provenance, verify effective access, prove the native flags/ctypes layouts on Win10 build 19045, run an adversarial race test, or connect to the service/broker lifecycle. The caller must still prove that the supplied parent handle is the intended trusted directory and keep it open. No call to this primitive has been executed under LocalSystem on Windows 10 19045. No ACL, account, privilege, service, or running process was changed.
+
+**CI:** The workflow was updated to run `tests/test_w14_r04_windows_handle_namespace.py` on Ubuntu and Windows. The new workflow run is pending/not yet observed at the time of this record; source and tests are NOT marked PASS pending CI and Windows native acceptance.
+
+**Status:** Handle-relative child-create source = ADDED; hosted CI = PENDING; real Windows 10 19045 native execution = NOT RUN; complete ancestor-chain protection = NOT IMPLEMENTED; B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
