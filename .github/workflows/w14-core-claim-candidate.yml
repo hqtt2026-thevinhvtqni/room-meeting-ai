@@ -10,6 +10,7 @@ on:
     branches:
       - work/wp-co05-w14-core-claim-integration-20261209
       - work/wp-co05-w14-core-claim-integration-stack-20261209
+      - work/wp-co05-w14-w10-provider-20261209
 
 jobs:
   w14-contract-tests:
