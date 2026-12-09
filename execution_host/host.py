@@ -240,6 +240,7 @@ class ExecutionHost:
 
         process = None
         process_job = None
+        containment_status = "NOT_STARTED"
 
         status = "FAILED"
         exit_code = None
@@ -256,6 +257,7 @@ class ExecutionHost:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
+            containment_status = "WINDOWS_JOB_OBJECT" if os.name == "nt" else "POSIX_PROCESS_GROUP"
 
             stdout, stderr = process.communicate(timeout=timeout_seconds)
             if process_job is not None:
@@ -322,14 +324,11 @@ class ExecutionHost:
             "stderr_summary": stderr[-4000:],
             "status": status,
             "blocker": blocker,
-            "isolation": "PASS",
-            "authorization": ctx.authorized,
+            "process_tree_containment": containment_status,
             "artifacts": [],
             "cleanup": {
-                "process_reaped": (
-                    process is None
-                    or process.poll() is not None
-                )
+                "process_reaped": (process is None or process.poll() is not None),
+                "process_tree_containment": containment_status,
             },
             "runtime_instance_id": (
                 self.runtime_identity.instance_id
