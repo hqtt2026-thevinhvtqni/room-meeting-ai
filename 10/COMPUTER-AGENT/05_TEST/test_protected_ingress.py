@@ -222,7 +222,7 @@ def test_http_protected_route_dispatches_once_and_replays_cached_result(tmp_path
     dispatched = []
     class FakeSupervisor:
         def __init__(self, **kwargs):
-            assert kwargs["work_root"] == workspace
+            assert kwargs["work_root"] == Path(agent_api.__file__).resolve().parents[1]
         def execute(self, request, timeout_seconds):
             dispatched.append((request["operation"], request["arguments"], timeout_seconds))
             return {"status": "PASS", "result": {"stdout": "pytest passed", "stderr": ""},
