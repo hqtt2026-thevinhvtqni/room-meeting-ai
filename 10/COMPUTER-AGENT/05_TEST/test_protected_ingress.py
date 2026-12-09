@@ -1,8 +1,14 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 
 import pytest
+
+CODE = Path(__file__).resolve().parents[1] / "04_CODE"
+if str(CODE) not in sys.path:
+    sys.path.insert(0, str(CODE))
 
 from protected_ingress import (
     CoreClaimVerifier,
