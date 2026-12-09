@@ -377,5 +377,97 @@ class PatternTests(unittest.TestCase):
             compile_pattern("top_k=5")
 
 
+
+
+class ContractV4Tests(unittest.TestCase):
+    """Ka DOC-063 corrections: F01 absence-source binding, F02 source-local
+    absence admissibility, F03 documented support-scope semantics."""
+
+    def absence_fact(self, patterns):
+        return {"fact_id": "f", "query_scope": "00_CORPUS/network.md",
+                "absence_patterns": patterns}
+
+    def cand(self, source_id, text):
+        return {"source_id": source_id, "chunk_id": source_id + "#1",
+                "start_line": 1, "end_line": 1, "text": text}
+
+    def test_f01_unscoped_absence_pattern_is_rejected(self):
+        # No source_scope declared: the pattern must never produce an absence.
+        fact = self.absence_fact([{"regex": "not specified"}])
+        candidate = self.cand("a.md", "This is not specified anywhere.")
+        decision = assess_support("X?", [candidate], fact)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "NO_ADEQUATE_SUPPORT")
+
+    def test_f01_absence_from_unrelated_source_is_rejected(self):
+        # The span matching the absence regex lives in a different document
+        # than the declared absence source: it must not prove absence.
+        fact = self.absence_fact([{"regex": "not specified",
+                                   "source_scope": "00_CORPUS/network.md"}])
+        candidate = self.cand("00_CORPUS/other.md", "It is not specified here.")
+        decision = assess_support("X?", [candidate], fact)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+
+    def test_f01_wildcard_absence_source_is_bound(self):
+        fact = self.absence_fact([{"regex": "not specified", "source_scope": "*"}])
+        candidate = self.cand("00_CORPUS/other.md", "It is not specified here.")
+        decision = assess_support("X?", [candidate], fact)
+        self.assertEqual(decision.decision, "EXPLICITLY_UNSPECIFIED")
+
+    def test_f01_mismatched_absence_falls_through_to_support(self):
+        # A negation/support pattern in the same fact still applies after the
+        # mismatched absence evidence is rejected (fail closed, no absence).
+        fact = {"fact_id": "f", "query_scope": "00_CORPUS/network.md",
+                "absence_patterns": [{"regex": "not specified",
+                                      "source_scope": "00_CORPUS/network.md"}],
+                "support_patterns": [{"regex": "explicit statement"}]}
+        candidate = self.cand("00_CORPUS/other.md",
+                              "not specified, but the explicit statement exists here")
+        decision = assess_support("X?", [candidate], fact)
+        self.assertEqual(decision.decision, "SUPPORTED")
+
+    def test_f02_source_local_absence_survives_disabled_limited_output(self):
+        # F02: when scope-limited output is disabled, only absences whose
+        # source scope does NOT cover the query scope are suppressed.
+        fact = self.absence_fact([{"regex": "not specified",
+                                   "source_scope": "00_CORPUS/network.md"}])
+        candidate = self.cand("00_CORPUS/network.md", "It is not specified here.")
+        decision = assess_support("X?", [candidate], fact,
+                                  scope_limited_answers_enabled=False)
+        self.assertEqual(decision.decision, "EXPLICITLY_UNSPECIFIED")
+        self.assertFalse(decision.scope_limited)
+
+    def test_f02_cross_scope_absence_still_fails_closed_when_disabled(self):
+        fact = self.absence_fact([{"regex": "not specified",
+                                   "source_scope": "00_CORPUS/network.md"}])
+        candidate = self.cand("00_CORPUS/network.md", "It is not specified here.")
+        fact_cross = {"fact_id": "f", "query_scope": "corpus",
+                      "absence_patterns": fact["absence_patterns"]}
+        decision = assess_support("X?", [candidate], fact_cross,
+                                  scope_limited_answers_enabled=False)
+        self.assertEqual(decision.decision, "INSUFFICIENT_EVIDENCE")
+        self.assertEqual(decision.reason_code, "SCOPE_LIMITED_OUTPUT_UNAVAILABLE")
+
+    def test_f03_support_candidates_are_not_scope_constrained(self):
+        # Contract V4 F03 decision (b): query_scope is an advisory retrieval
+        # descriptor; it does NOT constrain support candidates in v4.
+        # Citation-source alignment is a Gate C metric (DEBT-ES-08).
+        fact = {"fact_id": "f", "query_scope": "00_CORPUS/architecture.md",
+                "support_patterns": [{"regex": "grounded answer"}]}
+        candidate = self.cand("03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md",
+                              "returns a grounded answer with citations")
+        decision = assess_support("X?", [candidate], fact)
+        self.assertEqual(decision.decision, "SUPPORTED")
+
+    def test_f01_validator_rejects_absence_pattern_without_source_scope(self):
+        data = copy.deepcopy(load_decision_set())
+        for row in data["rows"]:
+            if row["row_id"] == "T1":
+                del row["fact"]["absence_patterns"][0]["source_scope"]
+        with self.assertRaises(ValueError) as ctx:
+            validate_decision_set(data)
+        self.assertIn("source_scope", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

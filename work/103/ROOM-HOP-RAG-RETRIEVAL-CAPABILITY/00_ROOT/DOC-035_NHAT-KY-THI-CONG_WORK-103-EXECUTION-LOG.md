@@ -296,3 +296,12 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Changes:** Q009 SUPPORTED confirmed; Q015, Q020, Q023 corrected SUPPORTED → CONTRADICTED with explicit negation_patterns (Q023 uses security.md wording "không được phép phơi bày stack trace"); Q037 query_scope corrected to 03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md per Ka source-alignment resolution (DEBT-ES-08 stays open). 45 rows value-identical to V2.
 - **Status:** Gate A remains OPEN/BLOCKED; DEBT-ES-02 PARTIAL / freeze BLOCKED; Gate C BLOCKED pending DEBT-ES-08; independent retrieval gate FAIL 0.300 vs 0.800; Release NOT PASS.
 - **Next:** Contract V4 + rag_evidence_support.py corrections for F01/F02/F03 (second authorized phase); Xu freeze/blind-process attestation; DEBT-ES-08 resolution before Gate C.
+
+
+## LOG-W103-20261201-002 — Contract V4 + F01/F02/F03 corrections (Gate B prototype)
+- **Time:** 2026-12-01 (UTC+07).
+- **Actor:** Vibe, second phase of the correction build authorized by Vinh (2026-12-01), implementing Ka adjudication DOC-063 §2.
+- **Scope:** New 03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4.md; rag_evidence_support.py Stage-1 absence handling (F01 source binding + F02 source-local admissibility) and decision-set validation (absence patterns must declare non-empty source_scope); new ContractV4Tests in 05_TEST/test_rag_evidence_support.py. V3 contract and V1 decision set preserved unchanged. No retrieval code, fixture, threshold, label, CI workflow or independent-gate change.
+- **F03 decision:** option (b) — query_scope is advisory for support candidates; citation-source alignment deferred to Gate C metric (DEBT-ES-08). Committed Decision Set V1 rows unaffected by design.
+- **Status:** Gate A remains OPEN/BLOCKED; DEBT-ES-02 PARTIAL / freeze BLOCKED; Gate C BLOCKED pending DEBT-ES-08; independent retrieval gate FAIL 0.300 vs 0.800; Release NOT PASS.
+- **Next:** CI verification at this head (unit suites 3.11/3.12 + Gate B); Ka re-review of V4; Xu freeze/blind-process attestation; DEBT-ES-08 resolution before Gate C.

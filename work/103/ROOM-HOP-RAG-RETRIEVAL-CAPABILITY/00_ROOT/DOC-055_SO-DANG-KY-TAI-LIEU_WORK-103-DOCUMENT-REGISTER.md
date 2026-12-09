@@ -69,3 +69,5 @@ Update this register whenever a controlled document, canonical path, source mapp
 | DOC-063 | Ka independent adjudication report — DEBT-ES-01/02/07 | 04_PLAN/DOC-063_KA-ADJUDICATION_DEBT-ES-01-02-07.md | ACTIVE — FINDINGS RECORDED; Gate A remains OPEN/BLOCKED | Producer: Ka (2026-11-27); Contract V3 defects, Decision Set V1 partial, Fact Specs V2 corrections; no gate promotion |
 
 | FACT-SPECS-V3 | Corrected fact specs per Ka DOC-063 §4 | 05_TEST/EVIDENCE_SUPPORT_FACT_SPECS_V3.json | ACTIVE — ADJUDICATION MATERIAL (not wired into CI C5) | Vibe (LOG-W103-20261201-001); Q009/Q015/Q020/Q023/Q037 corrected; 45 rows carried unchanged; V1/V2 preserved |
+
+| CONTRACT-V4 | Evidence-support interface contract V4 (F01/F02/F03) | 03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4.md | ACTIVE — IMPLEMENTED; Gate A/C unchanged (BLOCKED) | Vibe (LOG-W103-20261201-002); supersedes V3 (preserved); Ka re-review required |

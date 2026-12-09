@@ -1,8 +1,11 @@
 """Work 103 — Evidence-support decision stage (v1, Gate B prototype).
 
 Deterministic five-state support assessment consumed AFTER lexical
-retrieval. Implements the Evidence-Support Stage Contract V3
-(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V3.md).
+retrieval. Implements the Evidence-Support Stage Contract V4
+(03_ARCHITECTURE/EVIDENCE_SUPPORT_STAGE_CONTRACT_V4.md); V4 closes the Ka
+adjudication defects F01/F02 (DOC-063 section 2) and locks the F03 support-
+scope semantics decision (query_scope is advisory for support candidates;
+citation-source alignment is a Gate C metric under DEBT-ES-08).
 
 Decisions (locked enum):
     SUPPORTED, EXPLICITLY_UNSPECIFIED, CONTRADICTED,
@@ -176,14 +179,26 @@ def assess_support(query: str, candidates: list, fact: dict,
         return SupportDecision("INSUFFICIENT_EVIDENCE", "PROVENANCE_INVALID", (), False, dropped)
 
     # Stage 1 — explicit absence statements (EXPLICITLY_UNSPECIFIED vs fail-closed).
+    # Contract V4 F01: an absence pattern must declare a non-empty source_scope,
+    # and a candidate only counts as absence evidence when its provenance is
+    # bound to that source (exact source identity, or explicit wildcard "*").
+    # Unscoped or provenance-mismatched absence evidence is rejected (skipped),
+    # so assessment falls through to the later, fail-closed stages.
+    # Contract V4 F02: the scope_limited_answers_enabled flag only suppresses
+    # absences whose source scope does NOT cover the query scope; a fully
+    # source-local absence (source_scope covers query_scope) remains admissible
+    # with scope_limited=false even when limited output is disabled.
     for pattern in fact.get("absence_patterns") or []:
+        source_scope = pattern.get("source_scope")
+        if not (isinstance(source_scope, str) and source_scope.strip()):
+            continue  # V4 F01: unscoped absence evidence is rejected
         compiled = compile_pattern(pattern)
         for candidate in usable:
+            if not (source_scope == "*" or candidate["source_id"] == source_scope):
+                continue  # V4 F01: candidate provenance not bound to the absence source
             if compiled.search(candidate["text"]):
-                if scope_limited_answers_enabled:
-                    limited = ("source_scope" in pattern
-                               and not scope_covers(pattern["source_scope"],
-                                                    fact["query_scope"]))
+                limited = not scope_covers(source_scope, fact["query_scope"])
+                if scope_limited_answers_enabled or not limited:
                     reason = ("ABSENCE_SCOPE_EXCEEDS_QUERY" if limited
                               else "ABSENCE_SCOPE_COVERED")
                     return SupportDecision("EXPLICITLY_UNSPECIFIED", reason,
@@ -276,6 +291,10 @@ def validate_decision_set(data: Any) -> None:
             _require(isinstance(patterns, list), f"row {row['row_id']}: fact.{group} must be a list")
             for pattern in patterns:
                 compile_pattern(pattern)  # raises ValueError on malformed pattern
+                if group == "absence_patterns":
+                    _require(isinstance(pattern.get("source_scope"), str) and pattern["source_scope"].strip(),
+                             f"row {row['row_id']}: absence pattern must declare a non-empty "
+                             f"source_scope (Contract V4 F01)")
 
         _require(isinstance(row["candidates"], list),
                  f"row {row['row_id']}: candidates must be a list")
