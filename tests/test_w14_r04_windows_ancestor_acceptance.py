@@ -211,9 +211,7 @@ def _close_pair(tokens):
 
 def test_local_system_guard_does_not_hide_identity_api_failure(monkeypatch):
     import execution_host.windows_workspace_acl as acl
-    import tests.test_w14_r04_windows_ancestor_acceptance as acceptance
-
-    monkeypatch.setattr(acceptance.os, "name", "nt")
+    monkeypatch.setattr(os, "name", "nt")
 
     def broken_identity_probe():
         raise OSError("identity_api_failure")
