@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import sys
 import threading
 import types
@@ -35,7 +36,11 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
     from protected_ingress import W10ProtectedIngress
     from core.execution_authority import ExecutionAuthority
     from core.execution_source_digest import workspace_source_sha256
-    from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
+    route_module_path = W14_ROOT / "room_hop_mcp" / "adapter" / "execution_authority_http.py"
+    route_spec = importlib.util.spec_from_file_location("w14_execution_authority_http", route_module_path)
+    route_module = importlib.util.module_from_spec(route_spec)
+    route_spec.loader.exec_module(route_module)
+    mount_execution_authority_routes = route_module.mount_execution_authority_routes
     from execution_host.authority import AuthorityError, ClaimCoordinator, CoreAuthorityClient
     from execution_host.host import ExecutionHost
     from execution_host.server import Handler as W14Handler
