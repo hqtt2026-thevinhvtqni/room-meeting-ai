@@ -5,6 +5,7 @@ import importlib.util
 import json
 import sys
 import threading
+import traceback
 import types
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -171,8 +172,17 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         {"w70.contract-tests.v1": ("python", "-m", "pytest", "-q")},
         dispatch,
     )
+    coordinator_errors = []
+    class RecordingCoordinator:
+        def run(self, body):
+            try:
+                return coordinator.run(body)
+            except Exception:
+                coordinator_errors.append(traceback.format_exc())
+                raise
+
     W14Handler.host = ExecutionHost()
-    W14Handler.coordinator = coordinator
+    W14Handler.coordinator = RecordingCoordinator()
     w14_http = ThreadingHTTPServer(("127.0.0.1", 0), W14Handler)
     w14_thread = threading.Thread(target=w14_http.serve_forever, daemon=True)
     w14_thread.start()
@@ -187,7 +197,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
             "nonce": "n" * 40,
         }
         first = bridge.invoke(grant, envelope)
-        assert first.status == "PASS", json.dumps({"bridge": first.as_dict(), "ingress_errors": ingress_errors, "dispatch_results": dispatch_results}, indent=2, default=str)
+        assert first.status == "PASS", json.dumps({"bridge": first.as_dict(), "ingress_errors": ingress_errors, "dispatch_results": dispatch_results, "coordinator_errors": coordinator_errors}, indent=2, default=str)
         assert dispatches == ["run_pytest"]
         # W10 process journals must not mutate the Core-bound source tree.
         assert workspace_source_sha256(workspace) == source_sha
