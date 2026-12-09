@@ -156,3 +156,20 @@ The ACL module now defines two SDDL profile builders for the next broker namespa
 Exact profile assertions and Windows-native SDDL parser tests pass in hosted CI run `48358685162` (Windows `29 passed, 1 skipped`; Ubuntu `25 passed, 5 skipped`) at commit `ae0a14f7462ce715bb254fce128c26c59cbaeb4b`.
 
 **Important:** These functions only construct SDDL strings. They do not create directories, establish the protected parent namespace, verify the ancestor path, apply ACLs, hold handles, or prove effective access. Provisioning must still use an atomic security descriptor at directory creation under a trusted pre-provisioned SYSTEM-owned root, followed by handle-based verification. No Win10 19045 LocalSystem acceptance has occurred.
+
+## 13. B2b.3 — atomic child namespace provisioning (source stage)
+
+The ACL module now includes `create_broker_directory(parent_path, child_name, worker_sid, profile=...)`:
+
+1. Requires Windows and a LocalSystem caller; requires an existing absolute NTFS parent and validates the requested child as one inert path component.
+2. Opens the configured parent with `FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT`, requests read-control/attributes/traverse, and uses `FILE_SHARE_READ` only so the held handle does not permit concurrent write/delete sharing.
+3. Checks the opened handle is a plain directory (not a reparse point), then reads owner and DACL through `GetSecurityInfo` on the handle. The parent must be SYSTEM-owned, protected, and match the exact broker-namespace DACL (SYSTEM full control; worker traverse/execute only).
+4. Converts the selected child SDDL into a security descriptor and passes it in `SECURITY_ATTRIBUTES` to `CreateDirectoryW`, so the child DACL is attached at creation rather than applied afterwards.
+5. Opens the child with the same no-write/delete sharing profile, rejects reparse/non-directory handles, and verifies owner, protected-DACL control bit, and exact ACE mask/flags/SID set through `GetSecurityInfo` on the handle.
+6. Supports namespace, output, and snapshot-directory profiles. Existing children are rejected; the function does not silently reuse or repair them.
+
+Tests now cover safe single-component names, traversal/ADS/invalid-name rejection, and fail-closed behavior for non-Windows or non-LocalSystem callers.
+
+**Boundaries and unresolved items:** this creates a child only beneath an already provisioned trusted parent; it does not create the initial service root or validate every ancestor component. The configured root and its ancestors remain an installer/service-bootstrap trust prerequisite. The child creation call is path-based `CreateDirectoryW`, not a handle-relative `NtCreateFile`; the parent handle is held and protected while creation occurs, but full ancestor-chain race resistance is not claimed. The hosted Windows runner is not LocalSystem, so it must reject before directory creation; no actual ACL creation/application has been run. Win10 build 19045 acceptance, effective-access probes, SYSTEM owner assignment behavior, reparse/rename race tests, and service bootstrap remain outstanding.
+
+Current stage status: atomic child DACL source added; CI rerun and real LocalSystem Win10 acceptance pending. B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
