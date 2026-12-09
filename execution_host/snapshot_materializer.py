@@ -55,13 +55,17 @@ def materialize_unsealed_snapshot(
     lease provider remains the dispatch gate until a separately reviewed
     Windows broker supplies OS enforcement and attestation.
     """
-    source = Path(source_root)
+    source_input = Path(source_root)
     destination = Path(destination_root)
     if not expected_sha256 or len(expected_sha256) != 64:
         raise SnapshotMaterializationError("snapshot_expected_digest_invalid")
 
+    # Inspect the caller-supplied root before resolving it; resolve() alone
+    # would follow a symlink/reparse point and hide that boundary violation.
+    _assert_plain_directory(source_input)
+    _assert_plain_directory(destination.parent)
     try:
-        source = source.resolve(strict=True)
+        source = source_input.resolve(strict=True)
         parent = destination.parent.resolve(strict=True)
     except (OSError, RuntimeError) as exc:
         raise SnapshotMaterializationError("snapshot_path_unavailable") from exc
@@ -139,6 +143,7 @@ def materialize_unsealed_snapshot(
                         os.fsync(dst.fileno())
                         after_handle = os.fstat(src.fileno())
                     after_path = source_file.lstat()
+                    _assert_plain_file(source_file, after_path)
                     if (
                         copied != after_handle.st_size
                         or before.st_size != after_handle.st_size
