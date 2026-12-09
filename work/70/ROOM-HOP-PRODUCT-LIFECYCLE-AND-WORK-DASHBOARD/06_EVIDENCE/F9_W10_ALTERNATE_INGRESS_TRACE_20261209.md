@@ -208,3 +208,34 @@ Required next technical gate before F9 can be cleared:
 - No token or secret was requested, read or recorded.
 
 Final: READ = DONE; TRACE = DONE; ANALYZE = DONE; source-level evidence review = DONE; F9 source finding = CONFIRMED; F9 runtime = NOT VERIFIED; F9 clearance = BLOCKED / OPEN.
+
+
+## 8. Remediation addendum — 2026-12-09
+
+### Implemented candidate
+A focused W10 change was built on a dedicated branch and opened as PR #93:
+- Branch: work/wp-co05-w10-f9-host-api-guard-20261209
+- PR: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/93
+- Head: 1e201c1ed6941303c01048faa2983d9f3e29f533
+- Base: work/10-computer-agent-mirror at 6722468e7b51f85498fbe43009c03aa0a1dea604
+- Changed files: .github/workflows/w10-f9-host-api-guard.yml; 10/COMPUTER-AGENT/04_CODE/agent_api.py; 10/COMPUTER-AGENT/05_TEST/test_http.py.
+
+The legacy local host-operation endpoint POST /agent/host/execute is now disabled by default through COMPUTER_AGENT_LOCAL_HOST_API_ENABLED=0. POST and CORS preflight return 403 while disabled. It is enabled only by explicit local-operator opt-in. /health reports enabled=false/true and labels this trust domain LOCAL_OPERATOR_ONLY_NOT_CORE_AUTHORIZED. The test suite explicitly opts in for its positive host-operation cases, then starts a separate disabled server and verifies POST/preflight denial and zero worker dispatch. The browser route /agent/execute remains a separate local operator browser workflow; it is not represented as Core-authorized.
+
+### Verification
+GitHub Actions workflow W10 F9 Local Host API Guard, run #1 / ID 48318047985, exact head 1e201c1ed6941303c01048faa2983d9f3e29f533.
+- Ubuntu latest / Python 3.12: SUCCESS; test_http.py reports HTTP API tests: ALL PASSED.
+- Windows latest / Python 3.12: SUCCESS; test_http.py reports HTTP API tests: ALL PASSED.
+- Both logs show the new default-disabled, POST denial, preflight denial and no-worker-dispatch checks PASS.
+- Both jobs emitted a non-blocking actions/checkout post-job warning because .gitmodules contains no URL for submodule path room-meeting-ai; job conclusions remained SUCCESS.
+- This is focused HTTP API verification, not the full Work 10 suite or physical Windows 10 acceptance.
+
+### Revised disposition
+- Local host-operation alternate ingress: MITIGATED IN CANDIDATE (default-off; explicit local operator opt-in remains possible).
+- Local browser operator route: remains a separate local operator capability, not Core-authorized.
+- W14→W10 protected dispatch: NOT IMPLEMENTED / NOT VERIFIED.
+- Core Claim/nonce validation at W10 provider boundary: NOT IMPLEMENTED / NOT VERIFIED.
+- Live PC listener/configuration and physical Windows 10: NOT VERIFIED.
+- PR #93 is OPEN / DRAFT / UNMERGED. The mitigation is not active on main or Owner PC until separately accepted and deployed.
+
+Therefore the source defect has a tested mitigation candidate, but F9 is not cleared for protected W70 execution and G1 remains CLOSED. No merge, deployment, PC change or live execution was performed.
