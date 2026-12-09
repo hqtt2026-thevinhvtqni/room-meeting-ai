@@ -1635,3 +1635,11 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - **Ubuntu runner:** `21 passed, 3 skipped` (Python 3.12).
 - **Subsequent test-only wording commit:** `123d92181836932971a21dac11e70b04ad286036`; workflow `48356871649` also completed SUCCESS: Windows `23 passed, 1 skipped`; Ubuntu `21 passed, 3 skipped`.
 - **Interpretation:** hosted CI validates the ACL profile and native SDDL parsing, not effective worker access or actual ACL application on Win10 19045. Those remain NOT RUN. R-04 remains BLOCKED / NOT PASS.
+
+## W70-LOG-20261209-R04-B2B3 — ACL readback defect correction and CI
+
+- **Review finding:** A fresh source read found two defects in the ACL readback path: `_INHERIT_ONLY_FLAGS` was referenced but undefined, and the `GetAclInformation` information-class enum had been shadowed by a ctypes structure with the same name, causing the structure class rather than the numeric enum to be passed.
+- **BUILD correction:** Renamed the ctypes result structure and the `AclSizeInformation` enum constant independently; added `_expected_ace_inheritance_flags()` so expected flags match the generated SDDL (`OICI` = OBJECT_INHERIT + CONTAINER_INHERIT for directory ACEs; zero for file ACEs). The generated directory ACE applies to the directory itself and propagates to descendants; it is not INHERIT_ONLY.
+- **Tests:** Added parametrized tests for directory/file inheritance flags. Windows hosted CI run `48357952854` on commit `34d00ec5c091633f6a25fe3b033f970e9302f476`: Windows Python 3.12 = `25 passed, 1 skipped`; Ubuntu Python 3.12 = `23 passed, 3 skipped`. Windows log confirms the Windows-native SDDL parser tests ran; the LocalSystem ACL application path remains unexecuted.
+- **Interpretation:** This fixes and tests the ACL descriptor/readback contract, not actual NTFS ACL enforcement, parent namespace security, race-free traversal, restricted tokens, broker IPC, attestation, Job Object lease ownership, or recovery. The CI is hosted Windows, not the user's Win10 build 19045.
+- **Status:** ACL profile/readback contract tests = PASS on hosted CI; actual Win10 19045 LocalSystem enforcement = NOT RUN; B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
