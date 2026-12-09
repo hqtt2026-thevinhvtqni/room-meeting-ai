@@ -1783,3 +1783,14 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Intermediate failed runs are retained: 48426215013, 48426324738, 48426470359, and 48426597946. They exposed flaws in the cross-platform test harness itself (platform branch not forced, then patching the module instead of the imported probe). Corrected run above validates the revised test harness. No source security gate was relaxed.
 - Evidence boundary: hosted Windows is not LocalSystem. All native privileged acceptance cases remain skipped there. No native Win10 Pro 19045 execution, actual broker identity creation, or adversarial race result is claimed.
 - Status: harness guard and contract suite PASS; native LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, ACL/account/privilege change, deployment or merge.
+
+
+### B2b.5 guarded Win10 LocalSystem acceptance runner — 2026-12-10
+
+- Added scripts/work70/run_r04_ancestor_acceptance.ps1.
+- Runner requires explicit repository root, Python executable, evidence directory, and expected commit. It checks Windows build 19045, current user SID S-1-5-18, clean Git worktree, exact HEAD commit, Python executable, and required source files before running the native acceptance module.
+- Outputs transcript, JUnit XML, and JSON metadata to the caller-specified evidence directory.
+- Runner never elevates, installs a service, creates a scheduled task, changes ACLs/accounts/privileges, or touches existing Core/W14/W10 processes.
+- Invocation is permitted only from an already-authorized isolated LocalSystem context. No mechanism to obtain LocalSystem was added.
+- Windows CI now parses the PowerShell script with the native PowerShell AST parser. This is syntax validation only, not execution under LocalSystem.
+- Status: runbook runner ADDED; native Win10 19045 LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
