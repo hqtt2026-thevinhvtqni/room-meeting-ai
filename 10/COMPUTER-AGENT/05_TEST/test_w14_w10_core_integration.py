@@ -53,11 +53,13 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         "def test_w10_smoke():\n    assert 6 * 7 == 42\n", encoding="utf-8"
     )
     source_sha = workspace_source_sha256(workspace)
-    service_credential = "w14-to-w10-test-service-credential-0123456789"
+    core_identity_credential = "w14-core-identity-test-credential-0123456789"
+    w14_to_w10_credential = "w14-to-w10-test-service-credential-0123456789"
+    assert core_identity_credential != w14_to_w10_credential
 
     authority = ExecutionAuthority(
         identity_credential_sha256={
-            "w14-test": hashlib.sha256(service_credential.encode()).hexdigest()
+            "w14-test": hashlib.sha256(core_identity_credential.encode()).hexdigest()
         },
         work_policies={
             "W70": {
@@ -107,13 +109,13 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         raise AssertionError(f"unexpected Core transport call: {method} {url}")
 
     core = CoreAuthorityClient(core_url, transport=core_transport)
-    identity = authority.authenticate(service_credential)
+    identity = authority.authenticate(core_identity_credential)
     grant = authority.issue_grant(
         identity, "W70", "room_hop_execute", max_timeout_seconds=60,
         operation="w70.contract-tests.v1",
     )
 
-    monkeypatch.setenv("COMPUTER_AGENT_W14_CREDENTIAL", service_credential)
+    monkeypatch.setenv("COMPUTER_AGENT_W14_CREDENTIAL", w14_to_w10_credential)
     monkeypatch.setenv("COMPUTER_AGENT_W14_LEDGER_PATH", str(tmp_path / "w10-ledger.sqlite3"))
     monkeypatch.setenv("COMPUTER_AGENT_HOST_ALLOWED_ROOTS", str(workspace))
     monkeypatch.setenv("COMPUTER_AGENT_ALLOW_LIMITED_PROCESS_GROUP", "1")
@@ -139,7 +141,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
 
     ingress = RecordingIngress(
         core_url=core_url,
-        credential=service_credential,
+        credential=w14_to_w10_credential,
         ledger_path=str(tmp_path / "w10-ledger.sqlite3"),
         registry={
             "w70.contract-tests.v1": {
@@ -168,7 +170,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
 
     provider = W10ProviderClient(
         f"http://127.0.0.1:{w10_http.server_port}",
-        service_credential,
+        w14_to_w10_credential,
         timeout=90,
     )
 
