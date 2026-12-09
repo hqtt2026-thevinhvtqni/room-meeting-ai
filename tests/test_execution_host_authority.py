@@ -358,3 +358,33 @@ def test_w10_provider_rejects_remote_http_and_invalid_response_identity():
         assert str(exc) == "w10_provider_execution_id_mismatch"
     else:
         raise AssertionError("mismatched W10 execution identity was accepted")
+
+
+
+def test_w10_in_doubt_is_not_completed_as_blocked_or_retried(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    grant = {
+        "grant_id": "GRANT-1", "work_id": "W70", "work_name": "Work 70",
+        "purpose": "room_hop_execute", "operation": "w70.test.v1",
+        "status": "active", "execution_workspace": str(workspace),
+        "workspace_root": str(tmp_path), "evidence_root": str(tmp_path / "evidence"),
+        "source_sha256": workspace_source_sha256(workspace),
+        "policy_revision": "a" * 64, "expires_at": "2099-01-01T00:00:00+00:00",
+        "max_timeout_seconds": 30,
+    }
+    core = FakeCore(grant)
+    calls = []
+    def execute(bound_grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
+        calls.append(execution_id)
+        return {"status": "IN_DOUBT", "execution_id": execution_id,
+                "claim_ref": claim_ref, "redispatched": False}
+    coordinator = ClaimCoordinator(core, {"w70.test.v1": ("pytest", "-q")}, execute)
+    request = {"work_id": "W70", "grant_id": "GRANT-1", "grant_token": "grant-secret",
+               "execution_id": "exec-uncertain", "nonce": "n" * 32,
+               "operation": "w70.test.v1", "params": {}}
+    result = coordinator.run(request)
+    assert result["status"] == "IN_DOUBT"
+    assert result["redispatched"] is False
+    assert calls == ["exec-uncertain"]
+    assert core.complete_calls == 0
