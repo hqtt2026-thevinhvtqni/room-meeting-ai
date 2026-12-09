@@ -118,3 +118,11 @@ or existing Core process is fabricated by this document.
 - Run Records remain a separate append-only record and do not complete Claims.
 - No fixed reconciliation deadline is imposed by this contract. A deadline
   requires an explicit policy decision and must not be silently hard-coded.
+
+
+The `result_sha256` is SHA-256 over canonical UTF-8 JSON for the versioned
+result manifest containing Work/Grant/Claim identity, request/source/policy
+digests, exit status, and the ordered output/evidence/handoff reference lists.
+The Core recomputes this digest before accepting completion. References should
+identify immutable, independently verifiable artifacts; Core does not fetch
+external artifact bytes during Complete.

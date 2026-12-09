@@ -536,13 +536,30 @@ def _complete_args(grant, payload, fingerprint, claim, **overrides):
         "request_sha256": fingerprint,
         "source_sha256": grant["source_sha256"],
         "policy_revision": grant["policy_revision"],
-        "result_sha256": hashlib.sha256(b"result artifact").hexdigest(),
         "exit_status": "PASS",
         "output_refs": ["artifact:sha256:result"],
         "evidence_refs": ["evidence:run-001"],
         "handoff_ids": ["handoff-001"],
     }
     values.update(overrides)
+    result_manifest = {
+        "schema_version": 1,
+        "work_id": values["work_id"],
+        "grant_id": grant["grant_id"],
+        "execution_id": values["execution_id"],
+        "claim_ref": values["claim_ref"],
+        "request_sha256": values["request_sha256"],
+        "source_sha256": values["source_sha256"],
+        "policy_revision": values["policy_revision"],
+        "exit_status": values["exit_status"],
+        "output_refs": values["output_refs"],
+        "evidence_refs": values["evidence_refs"],
+        "handoff_ids": values["handoff_ids"],
+    }
+    if "result_sha256" not in overrides:
+        values["result_sha256"] = hashlib.sha256(
+            json.dumps(result_manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
     return values
 
 
@@ -664,12 +681,28 @@ def test_http_complete_claim_route_supports_post_revoke_reconciliation(tmp_path)
         "request_sha256": fingerprint,
         "source_sha256": grant["source_sha256"],
         "policy_revision": grant["policy_revision"],
-        "result_sha256": hashlib.sha256(b"http result").hexdigest(),
         "exit_status": "PASS",
         "output_refs": ["output:http-1"],
         "evidence_refs": ["evidence:http-1"],
         "handoff_ids": ["handoff:http-1"],
     }
+    result_manifest = {
+        "schema_version": 1,
+        "work_id": "W28",
+        "grant_id": grant["grant_id"],
+        "execution_id": payload["execution_id"],
+        "claim_ref": claim["claim_ref"],
+        "request_sha256": fingerprint,
+        "source_sha256": grant["source_sha256"],
+        "policy_revision": grant["policy_revision"],
+        "exit_status": body["exit_status"],
+        "output_refs": body["output_refs"],
+        "evidence_refs": body["evidence_refs"],
+        "handoff_ids": body["handoff_ids"],
+    }
+    body["result_sha256"] = hashlib.sha256(
+        json.dumps(result_manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
     first = client.post(complete_url, headers=headers, json=body)
     assert first.status_code == 200
     assert first.json()["decision"] == "COMPLETED"
@@ -703,3 +736,18 @@ def test_complete_claim_allowed_after_expiry_for_existing_claim(tmp_path):
         grant["grant_id"], **_complete_args(grant, payload, fingerprint, claim)
     )
     assert result["decision"] == "COMPLETED"
+
+
+
+def test_complete_claim_rejects_noncanonical_result_digest(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant, payload, fingerprint, claim = _claim_for_completion(
+        authority, credential, "complete-bad-result-digest"
+    )
+    with pytest.raises(ValueError, match="result_sha256_mismatch"):
+        authority.complete_execution_claim(
+            grant["grant_id"],
+            **_complete_args(
+                grant, payload, fingerprint, claim, result_sha256="f" * 64
+            ),
+        )

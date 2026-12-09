@@ -256,13 +256,25 @@ class SQLiteExecutionAuthorityStore:
         ):
             if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
                 raise ValueError("invalid_" + name)
-        manifest_json = _canonical({
-            "result_sha256": result_sha256,
+        result_manifest = {
+            "schema_version": 1,
+            "work_id": work_id,
+            "grant_id": grant_id,
+            "execution_id": execution_id,
+            "claim_ref": claim_ref,
+            "request_sha256": request_sha256,
+            "source_sha256": source_sha256,
+            "policy_revision": policy_revision,
             "exit_status": exit_status,
             "output_refs": list(output_refs),
             "evidence_refs": list(evidence_refs),
             "handoff_ids": list(handoff_ids),
-        }).decode("utf-8")
+        }
+        manifest_bytes = _canonical(result_manifest)
+        manifest_json = manifest_bytes.decode("utf-8")
+        calculated_result_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
+        if not hmac.compare_digest(calculated_result_sha256, result_sha256):
+            raise ValueError("result_sha256_mismatch")
 
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
