@@ -7,9 +7,7 @@ from .core_grant import (
     CoreGrantDenied, CoreGrantUnavailable, claim_core_execution,
 )
 from .dispatch_ledger import DurableDispatchLedger, LedgerConflict
-from .w10_pipe_client import (
-    W10NamedPipeClient, W10PipeError, W10PipeOutcomeUnknown,
-)
+from .w10_pipe_client import W10NamedPipeClient, W10PipeError
 
 
 def dispatch_to_w10(
@@ -85,8 +83,12 @@ def dispatch_to_w10(
         )
         if local_claim.get("decision") != "CLAIMED":
             return {"status": "IN_DOUBT", "reason": "w14_dispatch_ledger_not_new"}
-    except (LedgerConflict, Exception):
+    except Exception:
         # Core claim is already committed. Do not attempt a second dispatch.
+        try:
+            ledger.mark_unknown(grant_id=grant_id, execution_id=execution_id)
+        except Exception:
+            pass
         return {"status": "IN_DOUBT", "reason": "w14_dispatch_ledger_outcome_unknown"}
 
     try:
