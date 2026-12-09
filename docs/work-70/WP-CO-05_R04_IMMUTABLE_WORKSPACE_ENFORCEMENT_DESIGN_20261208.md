@@ -121,3 +121,19 @@ A fail-closed gate now runs in W14 `/execute` after Core grant and source-digest
 This intentionally makes the candidate W14 execution endpoint unavailable until R-04 is implemented. It closes the unsafe path rather than leaving digest-only execution enabled. It does **not** implement the broker or prove Windows enforcement. The source-level gate must still be tested through the HTTP handler and CI.
 
 Current status: R-04 remains BLOCKED / NOT PASS; Windows broker, W10 Job Object lifetime coupling, and Windows 10 build 19045 race tests remain outstanding.
+
+
+## 11. Snapshot materializer implementation progress — 2026-12-09
+
+A conservative, digest-bound unsealed staging materializer was added in `execution_host/snapshot_materializer.py`:
+
+- Requires a separate existing staging parent and a new destination directory.
+- Checks the source against the Core-grant expected SHA-256 using the existing canonical `workspace_source_sha256` manifest.
+- Rejects symlink/reparse-point roots and entries, non-regular files, and hard-linked source files.
+- Checks opened file identity and metadata during copy; re-hashes both source and staged copy after materialization.
+- Removes a partial snapshot on failure.
+- Tests cover digest binding, destination separation, hard-link rejection, symlink-root rejection, and successful copy.
+
+Validation: GitHub Actions run `48349352392` completed SUCCESS on Ubuntu and Windows; each job ran 12 tests successfully.
+
+**Security boundary:** this component is explicitly unsealed staging only. It does not establish protected parent ACLs, a restricted execution token, race-free handle-relative traversal, namespace immutability, a verifiable broker attestation, a retained execution lease, or W10 Job Object lifetime coupling. It MUST NOT be used to authorize process launch. The W14 `UnavailableWorkspaceLeaseProvider` and HTTP 503 hard gate remain in force. This is not Windows 10 build 19045 acceptance and does not change R-04 status: BLOCKED / NOT PASS.

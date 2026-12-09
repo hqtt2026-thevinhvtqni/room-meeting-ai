@@ -1589,3 +1589,14 @@ Ket qua: sandbox_list Work 70 tra status ok; danh muc Sandbox co DOC-057 Work En
 
 
 - **Điều phối automation:** Sau khi hoàn tất thành công lượt kiểm tra định kỳ này, automation `Kiểm tra Registry AI` (ID `6aee93d51b608191b92e6e28411557d7`) được chuyển `is_enabled=false` theo chính sách kết thúc lượt chạy recurring của runtime. Đây là thay đổi trạng thái automation, không thay đổi Registry. Không còn lượt tự chạy tiếp theo khi đang disabled; chỉ bật lại khi có chỉ thị phù hợp. Bằng chứng: `mcp__Automations__update` trả `success=true`, `is_enabled=false` lúc 2026-11-21 14:19 +07:00.
+
+
+## W70-LOG-20261209-R04-B2 — R-04 HTTP hard gate and unsealed snapshot materializer
+
+- **Scope:** Continue Work 70 Task 4 / R-04 on isolated candidate branch `work/wp-co05-r04-snapshot-materializer-20261209`; no main checkout, deployment, merge, or running service changed.
+- **B1 evidence:** PR #98 (`https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/98`) adds an HTTP-level regression. Workflow run `48348432924` completed SUCCESS on Ubuntu and Windows. Windows log: `7 passed in 0.87s`; the HTTP handler returned 503 / `immutable_workspace_lease_not_integrated`, with zero dispatch-ledger claims and zero worker calls asserted by the test.
+- **B2 candidate:** PR #99 (`https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/99`) adds `execution_host/snapshot_materializer.py`, a digest-bound **unsealed staging copy** only. It rejects link/reparse roots and entries, non-regular files, hard-linked source files, checks file identity/metadata during copy, re-hashes source and destination, and removes partial snapshots on failure.
+- **B2 tests:** workflow run `48349352392` completed SUCCESS on Ubuntu and Windows. Both jobs ran 12 tests successfully. Tests cover successful materialization, digest mismatch, source/destination separation, hard-link rejection and symlink-root rejection.
+- **Hard limitation:** the materializer does not establish protected parent ACLs, restricted token, race-free handle-relative traversal, immutable namespace, cryptographically verifiable broker attestation, retained execution lease, or W10 Job Object lifetime coupling. It MUST NOT authorize process launch. W14 `UnavailableWorkspaceLeaseProvider` and HTTP 503 hard gate remain in force.
+- **Status:** B1 HTTP fail-closed regression = PASS on hosted Ubuntu/Windows. B2 unsealed materializer = PARTIAL / candidate code tests PASS. R-04 enforcement = BLOCKED / NOT PASS. Windows 10 Pro build 19045 acceptance NOT RUN. B3/B4 NOT STARTED.
+- **Next:** design and implement the privileged Windows broker boundary (ACL + restricted execution token + protected parent namespace + handle/lease ownership), then integrate with W14/W10 Job Object and run mutation/race/fault acceptance on exact Windows 10 build 19045.
