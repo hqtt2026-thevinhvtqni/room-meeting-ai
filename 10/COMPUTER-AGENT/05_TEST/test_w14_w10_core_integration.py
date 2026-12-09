@@ -128,8 +128,17 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
                 ingress_errors.append(f"{type(exc).__name__}:{exc}")
                 raise
 
+    def w10_core_transport(url, token, timeout):
+        parts = [part for part in urlparse(url).path.split("/") if part]
+        grant_id = parts[3]
+        if parts[-1] == "validate":
+            return authority.validate_grant_token(grant_id, token)
+        return authority.get_execution_claim(
+            grant_id, parts[-1], grant_token=token, work_id=parts[1]
+        ) or {}
+
     ingress = RecordingIngress(
-        core_url="http://localhost",
+        core_url=core_url,
         credential=service_credential,
         ledger_path=str(tmp_path / "w10-ledger.sqlite3"),
         registry={
@@ -138,19 +147,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
                 "arguments": {"paths": ["test_w10_smoke.py"], "cwd": str(workspace)},
             }
         },
-        verifier=CoreClaimVerifier(
-            core_url,
-            transport=lambda url, token, timeout: (
-                authority.validate_grant_token(urlparse(url).path.split("/")[3], token)
-                if urlparse(url).path.endswith("/validate")
-                else authority.get_execution_claim(
-                    urlparse(url).path.split("/")[3],
-                    urlparse(url).path.split("/")[-1],
-                    grant_token=token,
-                    work_id=urlparse(url).path.split("/")[1],
-                ) or {}
-            ),
-        ),
+        verifier=CoreClaimVerifier(core_url, transport=w10_core_transport),
     )
     monkeypatch.setattr(agent_api, "_W10_PROTECTED_INGRESS", ingress)
 
