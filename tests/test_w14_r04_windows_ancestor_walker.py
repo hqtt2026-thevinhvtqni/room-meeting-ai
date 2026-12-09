@@ -156,3 +156,102 @@ def test_effective_access_uses_handle_configured_security_api_and_checks_both_to
     assert len(access_calls) == len(walker._FORBIDDEN_DIRECTORY_RIGHTS) * 2
     assert {token for token, _ in access_calls} == {111, 222}
     assert {right for _, right in access_calls} == set(walker._FORBIDDEN_DIRECTORY_RIGHTS)
+
+
+def test_ancestor_chain_retains_handles_until_reverse_order_close(monkeypatch):
+    from execution_host import windows_ancestor_walker as walker
+
+    closed = []
+    class FakeKernel:
+        def CloseHandle(self, handle):
+            closed.append(handle)
+            return 1
+
+    monkeypatch.setattr(walker, "_native", lambda: (None, FakeKernel()))
+    chain = walker.TrustedAncestorChain([11, 22, 33], [])
+    assert chain.leaf_handle == 33
+    assert closed == []
+    chain.close()
+    assert closed == [33, 22, 11]
+    with pytest.raises(AncestorWalkError, match="ancestor_chain_closed"):
+        _ = chain.leaf_handle
+    chain.close()
+    assert closed == [33, 22, 11]
+
+
+def test_relative_open_uses_supplied_parent_handle_and_no_reparse_flags(monkeypatch):
+    from execution_host import windows_ancestor_walker as walker
+
+    captured = {}
+    class FakeFunction:
+        def __init__(self, callback):
+            self.callback = callback
+        def __call__(self, *args):
+            return self.callback(*args)
+
+    class FakeNtdll:
+        pass
+
+    ntdll = FakeNtdll()
+    def nt_create_file(out_handle, desired_access, object_attributes, io_status,
+                       allocation_size, file_attributes, share_access,
+                       disposition, options, ea_buffer, ea_length):
+        attrs = ctypes.cast(
+            object_attributes, ctypes.POINTER(walker._OBJECT_ATTRIBUTES)
+        ).contents
+        captured["root"] = attrs.RootDirectory
+        captured["name"] = attrs.ObjectName.contents.Buffer
+        captured["attributes"] = attrs.Attributes
+        captured["options"] = options
+        ctypes.cast(out_handle, ctypes.POINTER(wintypes.HANDLE))[0] = wintypes.HANDLE(555)
+        return 0
+
+    ntdll.NtCreateFile = FakeFunction(nt_create_file)
+    ntdll.RtlNtStatusToDosError = FakeFunction(lambda status: 0)
+    monkeypatch.setattr(walker, "_native", lambda: (ntdll, None))
+    child = walker._open_child_relative(0x1234, "child")
+    assert child.value == 555
+    assert captured["root"] == 0x1234
+    assert captured["name"] == "child"
+    assert captured["attributes"] & walker._OBJ_DONT_REPARSE
+    assert captured["options"] & walker._FILE_OPEN_REPARSE_POINT
+
+
+def test_directory_identity_rejects_reparse_point(monkeypatch):
+    from execution_host import windows_ancestor_walker as walker
+
+    class FakeKernel:
+        def GetFileInformationByHandleEx(self, handle, info_class, output, size):
+            if info_class == walker._FILE_ATTRIBUTE_TAG_INFO_CLASS:
+                info = ctypes.cast(
+                    output, ctypes.POINTER(walker._FILE_ATTRIBUTE_TAG_INFO)
+                ).contents
+                info.FileAttributes = walker._FILE_ATTRIBUTE_DIRECTORY | walker._FILE_ATTRIBUTE_REPARSE_POINT
+                return 1
+            raise AssertionError("file identity must not be queried for reparse points")
+
+    monkeypatch.setattr(walker, "_native", lambda: (None, FakeKernel()))
+    with pytest.raises(AncestorWalkError, match="ancestor_is_reparse_point"):
+        walker._verify_directory_identity(123)
+
+
+def test_directory_identity_rejects_volume_change(monkeypatch):
+    from execution_host import windows_ancestor_walker as walker
+
+    class FakeKernel:
+        def GetFileInformationByHandleEx(self, handle, info_class, output, size):
+            if info_class == walker._FILE_ATTRIBUTE_TAG_INFO_CLASS:
+                info = ctypes.cast(
+                    output, ctypes.POINTER(walker._FILE_ATTRIBUTE_TAG_INFO)
+                ).contents
+                info.FileAttributes = walker._FILE_ATTRIBUTE_DIRECTORY
+                return 1
+            identity = ctypes.cast(output, ctypes.POINTER(walker._FILE_ID_INFO)).contents
+            identity.VolumeSerialNumber = 999
+            for i in range(16):
+                identity.FileId[i] = i + 1
+            return 1
+
+    monkeypatch.setattr(walker, "_native", lambda: (None, FakeKernel()))
+    with pytest.raises(AncestorWalkError, match="ancestor_volume_changed"):
+        walker._verify_directory_identity(123, expected_volume=100)
