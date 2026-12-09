@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import sys
 import threading
+import types
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
