@@ -112,6 +112,15 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ok",
                 "service": "computer-agent",
                 "version": SERVICE_VERSION,
+                "w14_protected_ingress": {
+                    "configured": bool(os.getenv("COMPUTER_AGENT_W14_CREDENTIAL")
+                                       and len(os.getenv("COMPUTER_AGENT_W14_CREDENTIAL", "")) >= 32
+                                       and os.getenv("ROOM_HOP_CORE_AUTHORITY_URL")
+                                       and os.getenv("COMPUTER_AGENT_W14_LEDGER_PATH")
+                                       and os.getenv("COMPUTER_AGENT_W14_OPERATION_REGISTRY")),
+                    "authorization_domain": "W14_SERVICE_AND_CORE_CLAIM_VERIFIED",
+                    "endpoint": "/room-hop/execute",
+                },
                 "port": PORT,
                 "work_id": WORK_ID,
                 "execution_busy": _EXECUTION_LOCK.locked(),
