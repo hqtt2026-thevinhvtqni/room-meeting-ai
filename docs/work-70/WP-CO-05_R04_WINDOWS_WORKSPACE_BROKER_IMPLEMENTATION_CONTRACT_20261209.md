@@ -241,3 +241,14 @@ The handle-relative primitive was hardened after source review:
 Latest source/test commit under validation: `f858d783e44e217952e40b86d399b4863e44f298`. Workflow run `48420649891`: Ubuntu Python 3.12 job completed SUCCESS; Windows Python 3.12 job was still IN_PROGRESS at the time of this append. No result for the Windows job is inferred.
 
 Even after hosted CI passes, this is not the full ancestor-chain opener. It only creates a child relative to a caller-supplied handle whose broker DACL is checked; the mechanism that safely opens and proves the complete ancestor chain remains NOT IMPLEMENTED. No Win10 19045 LocalSystem native call, race test, or service lifecycle acceptance has run.
+
+
+### Final hosted CI result — B2b.4 source/test commit
+
+Workflow run `48420649891` completed SUCCESS on both jobs for source/test commit `f858d783e44e217952e40b86d399b4863e44f298`:
+- Windows Python 3.12: `62 passed, 1 skipped`.
+- Ubuntu Python 3.12: `58 passed, 5 skipped`.
+
+This validates the scoped suite, including Windows import/native descriptor tests and the non-LocalSystem fail-closed path. It does **not** execute `NtCreateFile` in the privileged LocalSystem path: the hosted Windows runner is not the dedicated LocalSystem Win10 19045 acceptance environment. No ancestor-chain walk or adversarial namespace race test is included. The later documentation-only commits do not change the tested source/test files.
+
+**Status:** hosted CI for B2b.4 source/test = PASS at the stated scope; privileged native execution and Win10 19045 acceptance = NOT RUN; complete ancestor-chain protection = NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
