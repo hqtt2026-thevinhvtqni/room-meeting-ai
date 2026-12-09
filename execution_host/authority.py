@@ -184,6 +184,14 @@ class ClaimCoordinator:
             return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
                     "blocker": "dispatch_outcome_unknown:" + type(exc).__name__, "redispatched": False}
         status = result.get("status")
+        if status == "IN_DOUBT":
+            # W10 has durably reserved the execution but cannot confirm a
+            # terminal outcome. Do not Complete it as BLOCKED and never retry.
+            return {
+                "status": "IN_DOUBT", "execution_id": execution_id,
+                "claim_ref": claim_ref, "blocker": "w10_provider_outcome_unknown",
+                "redispatched": False, "w10_result": result,
+            }
         if status not in {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}:
             status = "BLOCKED"
             result = {**result, "blocker": "invalid_execution_result_status"}
