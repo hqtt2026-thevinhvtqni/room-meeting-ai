@@ -83,7 +83,10 @@ def test_claim_verified_before_durable_reservation(tmp_path):
     assert state == "NEW"
     assert cached is None
     assert prepared["operation"] == "run_pytest"
-    assert prepared["arguments"] == {"paths": ["tests/contract"]}
+    assert prepared["arguments"] == {
+        "cwd": str((tmp_path / "workspace").resolve()),
+        "paths": [str((tmp_path / "workspace" / "tests" / "contract").resolve())],
+    }
     assert verifier.calls == 1
 
 
