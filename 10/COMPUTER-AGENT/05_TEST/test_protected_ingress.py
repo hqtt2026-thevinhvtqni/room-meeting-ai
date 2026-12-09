@@ -310,3 +310,16 @@ def test_w10_source_digest_uses_canonical_manifest_bytes(tmp_path):
         + b"\0" + content + b"\0"
     ).hexdigest()
     assert workspace_source_sha256(workspace) == expected
+
+
+
+def test_same_execution_id_with_different_operation_is_conflict(tmp_path):
+    ingress, _ = _ingress(tmp_path)
+    credential = "w14-service-credential-" + "x" * 32
+    ingress.prepare(_body(), credential)
+    replay = _body()
+    replay["operation"] = "w70.other-operation.v1"
+    state, cached, prepared = ingress.prepare(replay, credential)
+    assert state == "CONFLICT"
+    assert cached is None
+    assert prepared is None
