@@ -1687,3 +1687,11 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - **Evidence boundary:** No CI result has yet been observed for the workflow update. No LocalSystem execution, Win10 build 19045 native API test, ancestor-walk implementation, effective-access probe, or adversarial race test has run. This is a source-stage primitive, not a complete broker or proof of race-free ancestor-chain provisioning.
 - **Safety:** No local ACL/account/privilege/service/process changes; no deployment or merge. W14 HTTP 503 hard gate remains closed.
 - **Status:** B2b.4 low-level source = ADDED; hosted CI = PENDING; Win10 19045 native acceptance = NOT RUN; full ancestor-chain protection = NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
+
+
+### CI update — B2b.4 handle-relative namespace source stage
+
+- Workflow run `48420408573`, Ubuntu Python 3.12: SUCCESS, `58 passed, 5 skipped`.
+- Windows Python 3.12 job: IN_PROGRESS at the time of this append; result NOT YET VERIFIED.
+- Ubuntu result verifies cross-platform tests and fail-closed import behavior only. It does not execute Windows native `NtCreateFile`, ACL enforcement, LocalSystem provisioning, or Win10 19045 acceptance.
+- B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
