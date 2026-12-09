@@ -83,7 +83,7 @@ class ExecutionHostBridge:
             if not isinstance(data, dict):
                 return BridgeResult(execution_id, work_id, "BLOCKED", blocker="invalid_execution_host_response")
             status = data.get("status", "BLOCKED")
-            if code < 200 or code >= 300 and status != "IN_DOUBT":
+            if (code < 200 or code >= 300) and status != "IN_DOUBT":
                 status = "BLOCKED"
             result = data.get("execution_result") if isinstance(data.get("execution_result"), dict) else {}
             return BridgeResult(
