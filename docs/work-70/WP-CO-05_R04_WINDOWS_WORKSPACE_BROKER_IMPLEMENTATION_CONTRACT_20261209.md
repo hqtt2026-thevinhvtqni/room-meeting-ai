@@ -1,0 +1,141 @@
+# WP-CO-05 R-04 — Windows Workspace Broker Implementation Contract
+
+Status: IMPLEMENTATION CONTRACT — BROKER NOT IMPLEMENTED
+Date: 2026-12-09
+Parent candidate: PR #99 head 735babf60e4588db8321e7a0590ae9d68131ab84
+Branch: work/wp-co05-r04-windows-broker-20261209
+
+## 1. Scope and non-goals
+
+This contract defines the privileged Windows boundary required to turn the existing digest-bound, unsealed staging copy into an execution lease. It does not claim that ACL enforcement, restricted-token execution, attestation, or lease integration exists.
+
+No Windows service is installed or started by this work. No local account, privilege, ACL, service configuration, or running process is changed. The existing W14 HTTP 503 hard gate remains mandatory.
+
+## 2. Trust boundaries
+
+- Core remains the authority for Work Grant, policy revision, execution ID, and expected source SHA-256.
+- W14 is an unprivileged orchestrator. It may request a lease and verify a broker receipt, but must not be able to assert that Windows enforcement occurred.
+- The broker is a separately provisioned Windows service boundary. It alone creates and seals snapshots, creates restricted execution tokens, owns Job Objects, and decides when a lease can be released.
+- W10 is an execution client. It receives only a broker-authorized execution envelope and must not receive Core credentials or broker signing authority.
+- The worker and every descendant are untrusted. They must not be able to modify snapshot content, snapshot namespace, broker evidence, lease state, or authoritative W14 receipts.
+
+The broker service identity, worker identity provisioning, service privileges, signing-key storage, and upgrade/recovery policy must be explicitly provisioned and verified. If any of these prerequisites cannot be established, acquisition returns BLOCKED before process creation.
+
+## 3. Required IPC contract
+
+Use a local named pipe with an explicit security descriptor. Do not use an unauthenticated localhost TCP listener.
+
+The broker must:
+1. Create the pipe with a DACL granting connect rights only to the configured W14 service identity and administrators/SYSTEM required for operations.
+2. Authenticate the connecting client using the OS token and verify the client SID and process identity against configured W14 policy. Do not trust a SID, PID, or executable path supplied in the message.
+3. Obtain the client PID from the pipe using GetNamedPipeClientProcessId and inspect the process token. Reject unexpected identity, session, integrity, or executable identity.
+4. Apply message framing, strict size limits, schema validation, nonce/replay protection, and bounded request timeouts.
+5. Bind every request to Core Grant ID, Work ID, execution ID, policy revision, source digest, and a unique request nonce.
+6. Return only opaque lease/snapshot identifiers and a signed attestation. Never transfer a privileged broker handle or signing key to W14 or W10.
+7. Treat disconnect after lease creation as an uncertain state. Recover by lease ID; never silently create a second lease or launch a second worker.
+
+## 4. Snapshot and namespace enforcement
+
+The broker must create snapshots under a broker-owned root whose parent namespace is not writable by W14, W10, or the worker.
+
+The protected DACL must be explicit and protected from inheritance. At minimum:
+- SYSTEM and the broker service SID receive only the administrative rights required by the implementation.
+- The execution identity receives read/list/traverse/execute rights only.
+- W14 receives no write/delete/WRITE_DAC/WRITE_OWNER rights over the sealed snapshot.
+- Worker receives no write/delete/WRITE_DAC/WRITE_OWNER rights over the snapshot or its parent.
+- No untrusted principal may create entries, rename, delete, replace, create hard links, or introduce reparse points in the snapshot namespace.
+
+The broker must verify owner, DACL, inheritance protection, effective access, and file/directory identity after applying the ACL. It must reject unexpected ACEs, inherited grants, deny/allow ordering ambiguities, and unsupported filesystem/security configurations. Do not infer security from icacls text output alone.
+
+Materialization must use handle-relative/no-follow operations where available, reject reparse points and hard links, verify file identity before and after copy, and re-hash the staged tree. The current Python os.walk/path-based materializer is only staging code and is not promoted to a security boundary.
+
+## 5. Worker token and launch
+
+A dedicated non-interactive execution identity must be provisioned separately from the broker identity. The worker token must be created or obtained by the broker and verified before launch.
+
+The broker must verify:
+- User SID and enabled/deny-only groups.
+- Restricted SIDs and disabled privileges.
+- Integrity level and session.
+- No enabled privilege permitting ACL/owner changes, debugging, token duplication/escalation, or service control.
+- No writable access to broker roots, snapshot parent, evidence authority, or W14 state.
+- Writable TEMP/TMP/HOME/cache/output paths are all inside the separate output root.
+
+The broker creates the worker suspended, assigns it to a Job Object configured with KILL_ON_JOB_CLOSE and the required descendant/process limits, verifies assignment and job configuration, then resumes the primary thread. Any failure before resume terminates the suspended process and returns BLOCKED.
+
+Do not accept a W10 text response as proof that a process exited. The broker must observe Job Object active-process-zero using kernel job accounting/completion notifications, and retain the lease until that condition is observed.
+
+## 6. Attestation
+
+A receipt ID or opaque random string is not an attestation.
+
+The broker must sign a canonical, versioned payload containing:
+- issuer/key ID and protocol version;
+- Core Grant ID, Work ID, execution ID, policy revision, request nonce;
+- snapshot ID and SHA-256;
+- output root ID (not a caller-selected arbitrary path);
+- execution user SID and token profile digest;
+- ACL/enforcement profile version and DACL digest;
+- Job Object ID/configuration and lease ID;
+- creation time, expiry/lease state, and broker sequence number.
+
+Use an asymmetric signature with the private key held by the broker in a protected Windows key store (CNG/TPM-backed where available). W14 receives only the public verification key and must verify signature, issuer/key ID, canonical encoding, grant binding, nonce, expiry, and policy profile. Key rotation and revocation must be explicit. If secure key storage or independent public-key pinning is unavailable, fail closed. HMAC with a shared W14 secret is not accepted because it lets W14 mint broker-looking attestations.
+
+## 7. Lease and crash recovery
+
+State machine:
+
+REQUEST_VALIDATED
+-> SOURCE_MATERIALIZED
+-> SNAPSHOT_VERIFIED
+-> ACL_SEALED
+-> TOKEN_VERIFIED
+-> JOB_CREATED
+-> WORKER_CREATED_SUSPENDED
+-> WORKER_ASSIGNED
+-> ATTESTED
+-> WORKER_RESUMED
+-> JOB_ACTIVE
+-> JOB_EMPTY
+-> FINAL_SNAPSHOT_VERIFIED
+-> LEASE_RELEASED
+
+Before WORKER_RESUMED, any failure is BLOCKED and the suspended process is terminated. After WORKER_RESUMED, uncertainty is IN_DOUBT; do not auto-dispatch or release the lease until broker recovery proves Job Object empty. A broker crash must not orphan a live worker: the service/job handle ownership and service shutdown behavior must be tested. Recovery must reconcile persisted lease records with live kernel job state; missing or ambiguous state remains IN_DOUBT.
+
+## 8. Required acceptance evidence
+
+On Windows 10 Pro build 19045 and supported Windows CI:
+- Effective-access probes for W14, broker, worker, SYSTEM, and Administrators.
+- Worker write/create/delete/rename/replace/ACL/owner/hard-link/reparse attempts all denied on snapshot and parent.
+- Worker can write only to output/cache/temp roots.
+- Broker and W14 cannot forge each other's authority; invalid signatures, wrong grant/digest/nonce/key, expired receipt, and replay are rejected.
+- Suspended launch ordering is observed: no worker instruction executes before Job assignment and attestation.
+- Parent, child, grandchild, and escaped-process attempts remain contained; Job active process count reaches zero before lease release.
+- Broker stop/crash/restart at every state transition; no premature lease release or duplicate dispatch.
+- Mutation races against source, snapshot, and parent namespace.
+- Record Windows build, filesystem, service SID, worker SID/token groups/privileges/integrity, effective ACLs, API return values and GetLastError codes, job limits/accounting, signature/key ID, and exact source commit.
+- Tests must execute real Windows security APIs. Mocks and hosted Windows CI alone do not satisfy Win10 19045 acceptance.
+
+## 9. Implementation sequence
+
+B2b.1 — protocol, trust model, threat model, and state machine review.
+B2b.2 — broker service identity and protected namespace provisioning design.
+B2b.3 — native ACL and no-follow snapshot implementation.
+B2b.4 — restricted worker token and suspended Job Object launch.
+B2b.5 — asymmetric attestation and verifier.
+B2b.6 — durable lease/job recovery and Windows 10 acceptance.
+
+B3 (W14↔W10 integration) must not start until B2b.2–B2b.6 have real implementation and independent Windows acceptance. The W14 hard gate must not be removed by configuration or caller assertion.
+
+## 10. Current evidence and status
+
+- Win10 Pro 10.0.19045 confirmed.
+- Current shell is Medium Integrity; Administrators group is deny-only; shell is not elevated.
+- Kernel API exports for CreateFileW, GetFileInformationByHandle, Job Object operations, token APIs, and process APIs are present.
+- Local nested Job assignment succeeded.
+- KILL_ON_JOB_CLOSE terminated a suspended-then-resumed worker after the final Job handle closed.
+- A parent and child process were observed in a Job with ActiveProcesses=5; both tested process handles signaled after Job close.
+
+These are isolated API probes only. They do not prove ACL enforcement, restricted-token behavior, broker service identity, cryptographic attestation, full descendant containment, crash recovery, or W14/W10 integration.
+
+Current status: B2b DESIGN CONTRACT RECORDED; BROKER IMPLEMENTATION NOT STARTED; R-04 BLOCKED / NOT PASS; G1 CLOSED.
