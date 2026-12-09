@@ -68,6 +68,8 @@ def _validate_sid(worker_sid: str) -> str:
         r"S-1-(?:[0-9]+-){1,15}[0-9]+", worker_sid
     ):
         raise WorkspaceAclError("worker_sid_invalid")
+    if worker_sid == _SYSTEM_SID or worker_sid == "S-1-5-32-544":
+        raise WorkspaceAclError("worker_sid_must_be_dedicated_non_admin_identity")
     return worker_sid
 
 
@@ -81,6 +83,51 @@ def build_protected_dacl_sddl(worker_sid: str, *, is_directory: bool) -> str:
     flags = "OICI" if is_directory else ""
     return f"O:SYD:P(A;{flags};FA;;;SY)(A;{flags};GRGX;;;{sid})"
 
+
+
+def _advapi():
+    dll = _advapi()
+    dll.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    dll.OpenProcessToken.restype = wintypes.BOOL
+    dll.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    dll.GetTokenInformation.restype = wintypes.BOOL
+    dll.ConvertStringSidToSidW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p)]
+    dll.ConvertStringSidToSidW.restype = wintypes.BOOL
+    dll.EqualSid.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    dll.EqualSid.restype = wintypes.BOOL
+    dll.GetLengthSid.argtypes = [ctypes.c_void_p]
+    dll.GetLengthSid.restype = wintypes.DWORD
+    dll.GetSecurityDescriptorOwner.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL)]
+    dll.GetSecurityDescriptorOwner.restype = wintypes.BOOL
+    dll.GetSecurityDescriptorDacl.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.BOOL)]
+    dll.GetSecurityDescriptorDacl.restype = wintypes.BOOL
+    dll.GetSecurityDescriptorControl.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.WORD), ctypes.POINTER(wintypes.DWORD)]
+    dll.GetSecurityDescriptorControl.restype = wintypes.BOOL
+    dll.GetAclInformation.argtypes = [ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.c_int]
+    dll.GetAclInformation.restype = wintypes.BOOL
+    dll.GetAce.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p)]
+    dll.GetAce.restype = wintypes.BOOL
+    dll.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.DWORD)]
+    dll.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    dll.GetNamedSecurityInfoW.argtypes = [wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p)]
+    dll.GetNamedSecurityInfoW.restype = wintypes.DWORD
+    dll.SetNamedSecurityInfoW.argtypes = [wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    dll.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    return dll
+
+
+def _kernel():
+    dll = _kernel()
+    dll.GetCurrentProcess.restype = wintypes.HANDLE
+    dll.CloseHandle.argtypes = [wintypes.HANDLE]
+    dll.CloseHandle.restype = wintypes.BOOL
+    dll.LocalFree.argtypes = [ctypes.c_void_p]
+    dll.LocalFree.restype = ctypes.c_void_p
+    dll.GetVolumePathNameW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    dll.GetVolumePathNameW.restype = wintypes.BOOL
+    dll.GetVolumeInformationW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, wintypes.LPWSTR, wintypes.DWORD]
+    dll.GetVolumeInformationW.restype = wintypes.BOOL
+    return dll
 
 def _require_windows() -> None:
     if os.name != "nt":
@@ -257,6 +304,8 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
         raise WorkspaceAclError("broker_must_run_as_local_system")
 
     root = Path(snapshot_root)
+    if not root.is_absolute():
+        raise WorkspaceAclError("snapshot_root_must_be_absolute")
     try:
         root_info = root.lstat()
     except OSError as exc:
@@ -270,7 +319,10 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
     _check_ntfs(root)
 
     entries: list[Path] = []
-    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+    def _walk_error(_error):
+        raise WorkspaceAclError("snapshot_tree_enumeration_failed")
+
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False, onerror=_walk_error):
         current_path = Path(current)
         entries.append(current_path)
         for name in list(dirs):
@@ -329,7 +381,7 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
             if result:
                 raise WorkspaceAclError(f"security_apply_failed:winerror={result}")
         finally:
-            ctypes.WinDLL("kernel32", use_last_error=True).LocalFree(descriptor)
+            _kernel().LocalFree(descriptor)
         _verify_acl(entry, worker_sid, is_directory=is_directory)
 
     return {
