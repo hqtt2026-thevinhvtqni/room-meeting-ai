@@ -482,6 +482,11 @@ class ExecutionHost:
                 **self.identity(),
             }
 
+        if existing is not None:
+            stale_job = self.process_jobs.pop(name, None)
+            if stale_job is not None:
+                stale_job.close()
+
         env = safe_env()
 
         env.update(
@@ -521,6 +526,10 @@ class ExecutionHost:
     ) -> dict[str, Any]:
 
         process = self.processes.get(name)
+        if process is not None and process.poll() is not None:
+            stale_job = self.process_jobs.pop(name, None)
+            if stale_job is not None:
+                stale_job.close()
 
         return {
             "status": (
