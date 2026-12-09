@@ -33,8 +33,10 @@ Required environment variables:
 The `source_sha256` value is generated from the exact immutable execution
 workspace using `core.execution_source_digest.workspace_source_sha256`.
 Core verifies it when issuing a Grant; W14 recomputes it immediately before
-Claim and dispatch. Do not use a Git commit SHA in this field: it is the
-SHA-256 of the canonical workspace file manifest and contents.
+Claim and dispatch. This is a preflight content binding, not a handle-based
+time-of-check/time-of-use (TOCTOU) guard; handle-based enforcement remains a
+separate acceptance requirement. Do not use a Git commit SHA in this field:
+it is the SHA-256 of the canonical workspace file manifest and contents.
 
 Core HTTP runtime options:
 
