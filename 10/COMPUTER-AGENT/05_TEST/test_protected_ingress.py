@@ -157,3 +157,80 @@ def test_core_claim_verifier_blocks_claim_mismatch():
 def test_remote_core_plain_http_is_rejected():
     with pytest.raises(ValueError, match="remote_core_authority_requires_https"):
         CoreClaimVerifier("http://core.internal")
+
+
+
+def test_http_protected_route_dispatches_once_and_replays_cached_result(tmp_path, monkeypatch):
+    import http.client
+    import threading
+    import agent_api
+    from http.server import ThreadingHTTPServer
+
+    workspace = tmp_path / "workspace"
+    evidence = tmp_path / "evidence"
+    workspace.mkdir()
+    evidence.mkdir()
+    body = _body()
+    prepared = {
+        "body": body,
+        "grant": {
+            "execution_workspace": str(workspace),
+            "evidence_root": str(evidence),
+        },
+        "operation": "run_pytest",
+        "arguments": {"paths": ["tests/contract"]},
+    }
+
+    class FakeIngress:
+        def __init__(self):
+            self.done = None
+            self.calls = 0
+        def prepare(self, request_body, credential):
+            assert credential == "w14-service-secret"
+            if self.done:
+                return "COMPLETED", self.done, None
+            self.calls += 1
+            return "NEW", None, prepared
+        def finish(self, prepared_arg, response):
+            self.done = response
+
+    dispatched = []
+    class FakeSupervisor:
+        def __init__(self, **kwargs):
+            assert kwargs["work_root"] == workspace
+        def execute(self, request, timeout_seconds):
+            dispatched.append((request["operation"], request["arguments"], timeout_seconds))
+            return {"status": "PASS", "result": {"stdout": "pytest passed", "stderr": ""},
+                    "cleanup": {"process_reaped": True}}
+
+    ingress = FakeIngress()
+    monkeypatch.setattr(agent_api, "_W10_PROTECTED_INGRESS", ingress)
+    monkeypatch.setattr(agent_api, "ProcessSupervisor", FakeSupervisor)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), agent_api.Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        def post():
+            connection = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+            raw = json.dumps(body).encode()
+            connection.request(
+                "POST", "/room-hop/execute", body=raw,
+                headers={"Content-Type": "application/json",
+                         "X-ROOM-HOP-W14-CREDENTIAL": "w14-service-secret"},
+            )
+            response = connection.getresponse()
+            result = json.loads(response.read())
+            connection.close()
+            return response.status, result
+
+        status1, result1 = post()
+        status2, result2 = post()
+        assert status1 == 200 and result1["status"] == "PASS"
+        assert status2 == 200 and result2 == result1
+        assert len(dispatched) == 1
+        assert dispatched[0][0] == "run_pytest"
+        assert dispatched[0][1] == {"paths": ["tests/contract"]}
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
