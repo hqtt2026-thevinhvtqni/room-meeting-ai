@@ -28,3 +28,5 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Verify local host API opt-in guard
         run: python 05_TEST/test_http.py
+      - name: Verify W14 protected ingress and durable replay ledger
+        run: python -m pytest -q 05_TEST/test_protected_ingress.py
