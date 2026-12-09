@@ -390,6 +390,51 @@ class W10ProtectedIngress:
             raise ProtectedIngressError("invalid_timeout_seconds")
         return body
 
+    @staticmethod
+    def _workspace_bound_arguments(grant: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
+        raw_workspace = grant.get("execution_workspace")
+        if not isinstance(raw_workspace, str) or not raw_workspace:
+            raise ProtectedIngressError("w10_core_execution_workspace_missing")
+        try:
+            workspace = Path(raw_workspace).expanduser().resolve(strict=True)
+        except (OSError, RuntimeError, ValueError):
+            raise ProtectedIngressError("w10_core_execution_workspace_unavailable") from None
+        if not workspace.is_dir():
+            raise ProtectedIngressError("w10_core_execution_workspace_not_directory")
+
+        raw_arguments = config.get("arguments")
+        if not isinstance(raw_arguments, dict):
+            raise ProtectedIngressError("w10_operation_arguments_invalid")
+        raw_cwd = raw_arguments.get("cwd")
+        try:
+            cwd_candidate = Path(raw_cwd).expanduser() if raw_cwd is not None else workspace
+            if not cwd_candidate.is_absolute():
+                cwd_candidate = workspace / cwd_candidate
+            cwd = cwd_candidate.resolve(strict=True)
+        except (OSError, RuntimeError, TypeError, ValueError):
+            raise ProtectedIngressError("w10_operation_cwd_unavailable") from None
+        if not cwd.is_dir() or not cwd.is_relative_to(workspace):
+            raise ProtectedIngressError("w10_operation_cwd_outside_core_workspace")
+
+        raw_paths = raw_arguments.get("paths")
+        if not isinstance(raw_paths, list) or not raw_paths:
+            raise ProtectedIngressError("w10_operation_paths_invalid")
+        paths = []
+        for raw_path in raw_paths:
+            if not isinstance(raw_path, str) or not raw_path or raw_path.startswith("-"):
+                raise ProtectedIngressError("w10_operation_path_invalid")
+            try:
+                candidate = Path(raw_path).expanduser()
+                if not candidate.is_absolute():
+                    candidate = cwd / candidate
+                resolved = candidate.resolve(strict=True)
+            except (OSError, RuntimeError, TypeError, ValueError):
+                raise ProtectedIngressError("w10_operation_path_unavailable") from None
+            if not resolved.is_relative_to(cwd) or not (resolved.is_file() or resolved.is_dir()):
+                raise ProtectedIngressError("w10_operation_path_outside_core_workspace")
+            paths.append(str(resolved))
+        return {"cwd": str(cwd), "paths": paths}
+
     def prepare(self, body: Any, supplied_credential: str) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None]:
         if not isinstance(supplied_credential, str) or not hmac.compare_digest(
             supplied_credential, self.credential
@@ -403,9 +448,10 @@ class W10ProtectedIngress:
         if prior is not None:
             return prior[0], prior[1], None
         grant = self.verifier.verify(body)
+        arguments = self._workspace_bound_arguments(grant, config)
         state, cached = self.ledger.reserve(body)
         return state, cached, {"body": body, "grant": grant, "operation": config["operation"],
-                               "arguments": config["arguments"]} if state == "NEW" else None
+                               "arguments": arguments} if state == "NEW" else None
 
     def finish(self, prepared: dict[str, Any], response: dict[str, Any]) -> None:
         self.ledger.finish(prepared["body"], response)
