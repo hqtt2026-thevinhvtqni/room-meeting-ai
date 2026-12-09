@@ -66,7 +66,8 @@ def test_verify_core_grant_rejects_scope_or_purpose_mismatch(monkeypatch):
     monkeypatch.setattr(core_grant, "urlopen", lambda req, timeout: FakeResponse(payload))
     with pytest.raises(core_grant.CoreGrantDenied, match="execution_grant_scope_mismatch"):
         core_grant.verify_core_grant(
-            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
+            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123",
+            "browser.observe.blank.v1",
         )
 
 
