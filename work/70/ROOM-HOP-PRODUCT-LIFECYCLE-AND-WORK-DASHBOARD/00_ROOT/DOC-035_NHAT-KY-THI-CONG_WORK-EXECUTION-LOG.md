@@ -1713,3 +1713,16 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - No full ancestor-chain walker or adversarial ancestor replacement/reparse race acceptance is present.
 - Subsequent commits `f5a3c9e424caf0355a2c6e0da387889f8bd4186c` and `f86e601433f1b609b9b6253b2438276551e2162b` update documentation/journal only.
 - Status: scoped hosted CI PASS; privileged native execution NOT RUN; ancestor-chain protection NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+## W70-LOG-20261210-R04-B2B9 — Trusted ancestor handle walker (source stage)
+
+- BUILD: Added execution_host/windows_ancestor_walker.py and tests/test_w14_r04_windows_ancestor_walker.py on isolated PR #100.
+- Path model: Accepts a fixed local-drive path only; rejects UNC/device namespaces, traversal, ADS, ambiguous separators, trailing dot/space and reserved DOS device names. Opens the NTFS volume root and walks each component with handle-relative NtCreateFile calls; no parent path is reconstructed for intermediate opens.
+- Handle pinning: Retains volume-root and ancestor directory handles in TrustedAncestorChain; opens with read/write sharing but without delete sharing so a new rename/delete handle is blocked while the chain is held, without globally denying ordinary ancestor writes.
+- Object checks: Each handle is checked for directory type, non-reparse status, same-volume identity and non-empty file ID. The final broker namespace directory must match the fixed SYSTEM-owned protected DACL profile.
+- Effective access: The walker calls native AccessCheck separately for each relevant directory mutation right against two distinct tokens: W14 and worker. Source hardening requires impersonation tokens at SecurityImpersonation or higher because AccessCheck does not accept a primary token for this operation. Token handles must come from authenticated broker-side process identities; caller-supplied handles/SIDs are not trusted.
+- CI: First parser/fail-closed test run 48422938738 completed SUCCESS: Windows 76 passed, 2 skipped; Ubuntu 73 passed, 5 skipped. That run predates the final change requiring explicit impersonation-token handles; latest source/test CI is pending and must be checked separately.
+- Known blockers: No privileged LocalSystem execution, no Win10 19045 acceptance, no real AccessCheck execution with broker-created impersonation tokens, no adversarial ancestor rename/reparse/race tests, and no proof of no-side-effect failure under concurrent mutation. Walker assumes the final broker namespace root already exists; it does not provision the initial service root.
+- Decision: Do not claim race resistance or R-04 PASS. Keep W14 HTTP 503 hard gate closed. No local PC ACL/account/privilege/service/process changes, no deployment, no merge.
+- Status: B2b.5 source ADDED; earlier scoped CI PASS; latest token hardening pending CI; native Win10 19045 acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
