@@ -129,7 +129,7 @@ def test_core_claim_verifier_requires_exact_grant_and_claim_bindings(tmp_path):
     from protected_ingress import workspace_source_sha256
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    (workspace / "source.py").write_text("value = 42\\n", encoding="utf-8")
+    (workspace / "source.py").write_text("value = 42\n", encoding="utf-8")
     body = _body()
     body["source_sha256"] = workspace_source_sha256(workspace)
     calls = []
@@ -159,7 +159,7 @@ def test_core_claim_verifier_blocks_claim_mismatch(tmp_path):
     from protected_ingress import workspace_source_sha256
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    (workspace / "source.py").write_text("value = 42\\n", encoding="utf-8")
+    (workspace / "source.py").write_text("value = 42\n", encoding="utf-8")
     body = _body()
     body["source_sha256"] = workspace_source_sha256(workspace)
     def transport(url, token, timeout):
@@ -303,10 +303,10 @@ def test_w10_source_digest_uses_canonical_manifest_bytes(tmp_path):
     from protected_ingress import workspace_source_sha256
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    content = b"value = 42\\n"
+    content = b"value = 42\n"
     (workspace / "source.py").write_bytes(content)
     expected = hashlib.sha256(
-        b"source.py" + b"\\0" + str(len(content)).encode("ascii")
-        + b"\\0" + content + b"\\0"
+        b"source.py" + b"\0" + str(len(content)).encode("ascii")
+        + b"\0" + content + b"\0"
     ).hexdigest()
     assert workspace_source_sha256(workspace) == expected
