@@ -316,3 +316,25 @@ The first run for the newly added tests (48424810199) failed because the test mo
 These tests use mocked native calls for the handle-relative and AccessCheck contract. They do not constitute privileged LocalSystem execution, a real NTFS ancestor walk, or adversarial concurrent rename/reparse acceptance on Windows 10 build 19045.
 
 Status: B2b.5 source and scoped hosted regression suite PASS; native Win10 19045 LocalSystem acceptance and adversarial race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+## 20. B2b.5 LocalSystem-only native acceptance harness
+
+Added tests/test_w14_r04_windows_ancestor_acceptance.py and included it in the R-04 workflow.
+
+The harness is deliberately gated on Windows + LocalSystem:
+- On non-Windows and non-LocalSystem hosts it skips with an explicit reason. It does not request elevation, change local privileges, create accounts, install a service, or alter machine ACLs.
+- In a LocalSystem test process it creates a temporary NTFS directory tree and applies the fixed SYSTEM-owned broker namespace DACL to the leaf.
+- It creates two distinct impersonation tokens from the LocalSystem test token using CreateRestrictedToken with DISABLE_MAX_PRIVILEGE and WRITE_RESTRICTED, adding a synthetic worker SID as the restricting SID. This is only a native API acceptance fixture; it is NOT the production W14/worker identity provisioning design.
+- Native walk/rename test opens the full ancestor chain and attempts to rename an ancestor from another thread while the handles remain open. It requires ERROR_SHARING_VIOLATION while pinned and successful rename after the chain closes.
+- Reparse test creates a directory symlink where permitted and requires the walker to fail closed when that component is encountered.
+- Temporary handles and tokens are closed; the temporary tree is removed in cleanup.
+
+Hosted CI run 48425503907 completed SUCCESS:
+- Windows Server hosted runner: 85 passed, 4 skipped.
+- Ubuntu hosted runner: 82 passed, 7 skipped.
+- The LocalSystem-only native tests were skipped on hosted Windows because that runner is not LocalSystem; both native acceptance cases were also skipped on Ubuntu. Therefore this run validates collection and skip gating, NOT the native walker, AccessCheck, rename pinning, or reparse rejection behavior.
+
+Acceptance requirement remains: run this harness on Windows 10 Pro build 19045 as LocalSystem in an isolated acceptance environment, inspect the actual OS errors and evidence, and then add additional adversarial race cases. Do not claim race resistance until that execution succeeds.
+
+Status: native acceptance harness ADDED; hosted CI PASS at collection/skip-gate scope; native Win10 19045 LocalSystem execution NOT RUN; adversarial race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
