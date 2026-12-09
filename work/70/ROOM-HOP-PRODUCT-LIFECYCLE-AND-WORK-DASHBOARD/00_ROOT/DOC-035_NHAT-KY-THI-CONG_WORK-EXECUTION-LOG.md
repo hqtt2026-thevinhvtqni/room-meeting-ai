@@ -1589,3 +1589,17 @@ Ket qua: sandbox_list Work 70 tra status ok; danh muc Sandbox co DOC-057 Work En
 
 
 - **Điều phối automation:** Sau khi hoàn tất thành công lượt kiểm tra định kỳ này, automation `Kiểm tra Registry AI` (ID `6aee93d51b608191b92e6e28411557d7`) được chuyển `is_enabled=false` theo chính sách kết thúc lượt chạy recurring của runtime. Đây là thay đổi trạng thái automation, không thay đổi Registry. Không còn lượt tự chạy tiếp theo khi đang disabled; chỉ bật lại khi có chỉ thị phù hợp. Bằng chứng: `mcp__Automations__update` trả `success=true`, `is_enabled=false` lúc 2026-11-21 14:19 +07:00.
+
+
+## 2026-12-09 — Việc 3 / F9 W10 Alternate Ingress Trace
+
+- **Phạm vi:** READ-ONLY source trace W10 F9; không sửa code, không gọi runtime/host, không truy cập PC, không triển khai.
+- **Nguồn W10:** nhánh work/10-computer-agent-mirror; branch HEAD tại thời điểm trace 6722468e7b51f85498fbe43009c03aa0a1dea604; code baseline 950da09e08dd7de5bcc165d9aa115333022976c2; tree 9bf7dbe5b0f4b966977da2c48362a2ade4122fac. W10 branch diverged so với main: 279 ahead / 1,860 behind; merge-base 4baf1a7afe6144bd03cd5a3059072b46999a92ac. Không promote/merge branch.
+- **Exact source blobs:** agent_api.py 73118d2583c54a61a1eef31584b57127c9959f45; process_supervisor.py f48ab7f161185c86ff5c5fe873cff36ba01406dc; host_operations.py da45f779ee618dc9e703ce1dceea564e76bdcbdb; execution_worker.py 16b947e9137c3794535bfe8fca98ac734e08ef7d; test_http.py a8abc61d158c4b52f417ed6e35892af999adefb9.
+- **TRACE:** W10 exposes POST /agent/execute and POST /agent/host/execute. Both use local bearer + exact Origin checks and dispatch directly to ProcessSupervisor; inspected handler does not validate W37/Core Grant/Claim or bind the request to W14. Host endpoint exposes list/read/write/pytest/PowerShell/validator operations subject to local root configuration. ProcessSupervisor supplies Windows Job Object/process-tree containment, not Core authorization.
+- **Replay:** ProcessSupervisor generates a new run_id/request_id per call; HTTP request has no caller-bound nonce/idempotency key or durable dedupe in inspected path. Execution lock serializes but does not deduplicate repeated requests.
+- **TEST/CI:** W10 Run #275 / 45196195961 on exact code baseline 950da09 SUCCESS; Windows 235 PASS, Ubuntu 229 PASS + 2 expected SKIP per W10 journal. HTTP tests exercise bearer/Origin and host endpoint operations, but no F9-specific Core Grant denial, replay, W14-only ingress or lost-response recovery tests were found.
+- **Cross-Work boundary:** W10 handoff says local operator API is not ROOM-HOP remote authorization API; W14 consuming W10 remains NOT IMPLEMENTED / NOT VERIFIED.
+- **Kết luận:** F9 alternate ingress = CONFIRMED at source level; Core Grant/Claim enforcement in W10 route = NOT PRESENT in inspected source; replay dedupe = NOT PRESENT in inspected path; live PC reachability/configuration = NOT VERIFIED. F9 remains OPEN / BLOCKED for protected execution; no unauthenticated remote vulnerability or live exploitation is claimed.
+- **Evidence:** work/70/ROOM-HOP-PRODUCT-LIFECYCLE-AND-WORK-DASHBOARD/06_EVIDENCE/F9_W10_ALTERNATE_INGRESS_TRACE_20261209.md. Source trace report contains exact paths/blob SHAs, call graph, controls, test coverage and next gate.
+- **Non-actions:** no source changes, no PC/runtime calls, no deployment, no merge/release.
