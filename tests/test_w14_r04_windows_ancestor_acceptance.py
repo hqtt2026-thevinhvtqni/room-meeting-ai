@@ -273,6 +273,45 @@ def test_local_system_native_walk_and_ancestor_rename_pin():
         shutil.rmtree(base, ignore_errors=True)
 
 
+
+
+def test_local_system_native_walk_pins_each_named_ancestor_component():
+    _require_local_system()
+    base, outer, leaf = _make_native_fixture()
+    tokens = _create_restricted_impersonation_pair(_WORKER_SID)
+    kernel = _kernel()
+    kernel.MoveFileExW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+    kernel.MoveFileExW.restype = wintypes.BOOL
+    renamed_outer = outer.with_name(outer.name + "-renamed")
+    renamed_leaf = leaf.with_name(leaf.name + "-renamed")
+    try:
+        with open_trusted_ancestor_chain(
+            str(leaf),
+            w14_impersonation_token_handle=tokens[0],
+            worker_impersonation_token_handle=tokens[1],
+            worker_sid=_WORKER_SID,
+        ):
+            for original, replacement in (
+                (outer, renamed_outer),
+                (leaf, renamed_leaf),
+            ):
+                assert not kernel.MoveFileExW(str(original), str(replacement), 0), (
+                    f"rename unexpectedly succeeded for {original}; winerror={ctypes.get_last_error()}"
+                )
+                assert ctypes.get_last_error() == _ERROR_SHARING_VIOLATION
+
+        assert kernel.MoveFileExW(str(leaf), str(renamed_leaf), 0), (
+            f"leaf rename after close failed; winerror={ctypes.get_last_error()}"
+        )
+        assert kernel.MoveFileExW(str(outer), str(renamed_outer), 0), (
+            f"ancestor rename after close failed; winerror={ctypes.get_last_error()}"
+        )
+    finally:
+        _close_pair(tokens)
+        import shutil
+        shutil.rmtree(base, ignore_errors=True)
+
+
 def test_local_system_native_walk_rejects_reparse_ancestor():
     _require_local_system()
     base, outer, _leaf = _make_native_fixture()
