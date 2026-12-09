@@ -2,11 +2,13 @@ from __future__ import annotations
 
 """Windows ACL primitive for the R-04 broker.
 
-This module is deliberately not a complete workspace broker. It applies and
-reads back a protected DACL for a broker-owned snapshot tree. It requires a
-LocalSystem caller and an already-protected parent namespace. It does not
-create a restricted token, authenticate IPC, sign attestations, retain a
-lease, or launch a worker. W14's fail-closed dispatch gate must remain closed.
+This module is deliberately not a complete workspace broker. It provides
+atomic child-directory creation under a pre-provisioned SYSTEM-owned namespace
+and applies/reads back a protected DACL for a broker-owned snapshot tree.
+It requires a LocalSystem caller and an already-protected parent namespace.
+It does not create the initial service root, validate every ancestor component,
+create a restricted token, authenticate IPC, sign attestations, retain a lease,
+or launch a worker. W14's fail-closed dispatch gate must remain closed.
 """
 
 import ctypes
@@ -389,17 +391,6 @@ def _handle_is_plain_directory(handle) -> None:
         raise WorkspaceAclError("directory_handle_is_reparse_or_not_directory")
 
 
-def _sid_bytes(advapi, sid_text: str) -> bytes:
-    kernel = _kernel()
-    sid = ctypes.c_void_p()
-    if not advapi.ConvertStringSidToSidW(sid_text, ctypes.byref(sid)):
-        raise _last_error("sid_parse_failed")
-    try:
-        return ctypes.string_at(sid, advapi.GetLengthSid(sid))
-    finally:
-        kernel.LocalFree(sid)
-
-
 def _read_handle_security(handle):
     _, advapi = _configure_namespace_apis()
     owner = ctypes.c_void_p()
@@ -469,6 +460,8 @@ def _verify_handle_profile(handle, expected_sddl: str) -> None:
             raise _last_error("directory_security_control_query_failed")
         if not (control.value & _SE_DACL_PROTECTED):
             raise WorkspaceAclError("directory_dacl_not_protected")
+        if not dacl.value or not expected_dacl.value:
+            raise WorkspaceAclError("directory_dacl_missing")
         if _acl_entries(advapi, dacl) != _acl_entries(advapi, expected_dacl):
             raise WorkspaceAclError("directory_dacl_profile_mismatch")
     finally:
