@@ -116,11 +116,11 @@ def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 102
                 or len(data) != after_handle.st_size):
             raise ProtectedIngressError("w10_workspace_changed_during_digest")
         digest.update(relative)
-        digest.update(b"\\0")
+        digest.update(b"\0")
         digest.update(str(len(data)).encode("ascii"))
-        digest.update(b"\\0")
+        digest.update(b"\0")
         digest.update(data)
-        digest.update(b"\\0")
+        digest.update(b"\0")
     for directory, expected in directory_snapshot.items():
         try:
             current = directory.stat()
