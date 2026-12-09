@@ -178,7 +178,7 @@ class ClaimCoordinator:
 
         # Once CLAIMED_NEW is durable, this is the only dispatch attempt for this execution ID.
         try:
-            result = self.execute(grant, tuple(command), float(timeout), execution_id,
+            result = self.execute({**grant, "grant_token": token}, tuple(command), float(timeout), execution_id,
                                   claim_ref, nonce, request_sha)
         except Exception as exc:
             return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
