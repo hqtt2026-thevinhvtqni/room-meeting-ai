@@ -587,8 +587,8 @@ class ExecutionHost:
     def git_status(self, ctx):
         return GitAdapter(ctx).status()
 
-    def git_push(self, ctx, authorized=False):
-        return GitAdapter(ctx).push(authorized)
+    def git_push(self, ctx):
+        return GitAdapter(ctx).push()
 
     def browser_execute(
         self,
