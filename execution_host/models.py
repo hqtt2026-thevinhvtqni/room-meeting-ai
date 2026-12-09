@@ -40,6 +40,8 @@ class ExecutionResult:
     stderr: str = ''
     artifacts: list[str] = field(default_factory=list)
     evidence_ref: str | None = None
+    stdout_ref: str | None = None
+    stderr_ref: str | None = None
     blocker: str | None = None
     cleanup: dict[str, Any] = field(default_factory=dict)
     runtime_instance_id: str | None = None

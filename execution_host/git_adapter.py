@@ -22,9 +22,8 @@ class GitAdapter:
         if head['stdout'].strip()!=self.ctx.expected_head: return {'status':'BLOCKED','reason':'unexpected_head','actual':head['stdout'].strip()}
         return {'status':'PASS','branch':self.ctx.branch,'repository':self.ctx.repository,'head':self.ctx.expected_head}
     def status(self): return self._run('status','--short','--branch') if not self._bound() else self._bound()
-    def commit(self,message,authorized=False):
-        if not authorized: return {'status':'BLOCKED','reason':'commit_not_authorized'}
-        v=self.validate(); return v if v.get('status')!='PASS' else dict(self._run('commit','-am',message),status='PASS')
-    def push(self,authorized=False):
-        if not authorized: return {'status':'BLOCKED','reason':'push_not_authorized'}
-        v=self.validate(); return v if v.get('status')!='PASS' else dict(self._run('push'),status='PASS')
+    def commit(self, message=None):
+        return {'status': 'BLOCKED', 'reason': 'git_mutation_not_in_core_execution_contract'}
+
+    def push(self):
+        return {'status': 'BLOCKED', 'reason': 'git_mutation_not_in_core_execution_contract'}
