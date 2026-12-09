@@ -682,3 +682,24 @@ def test_http_complete_claim_route_supports_post_revoke_reconciliation(tmp_path)
         json={**body, "evidence_refs": ["evidence:tampered"]},
     )
     assert conflict.status_code == 409
+
+
+def test_execution_grant_requires_one_operation_for_execution_purpose(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    identity = authority.authenticate(credential)
+    with pytest.raises(PermissionError, match="execution_operation_required"):
+        authority.issue_grant(identity, "W28", "room_hop_execute")
+
+
+def test_complete_claim_allowed_after_expiry_for_existing_claim(tmp_path):
+    import time
+
+    authority, credential, _ = make_authority(tmp_path, grant_seconds=1)
+    grant, payload, fingerprint, claim = _claim_for_completion(
+        authority, credential, "complete-after-expiry"
+    )
+    time.sleep(1.1)
+    result = authority.complete_execution_claim(
+        grant["grant_id"], **_complete_args(grant, payload, fingerprint, claim)
+    )
+    assert result["decision"] == "COMPLETED"

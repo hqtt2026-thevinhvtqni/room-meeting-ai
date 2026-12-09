@@ -297,6 +297,8 @@ class ExecutionAuthority:
             raise PermissionError("execution_workspace_source_digest_mismatch")
         if not isinstance(purpose, str) or purpose not in policy["allowed_purposes"]:
             raise PermissionError("execution_purpose_not_allowed")
+        if purpose == "room_hop_execute" and operation is None:
+            raise PermissionError("execution_operation_required")
         if operation is not None and (
             not isinstance(operation, str) or operation not in policy["allowed_operations"]
         ):
