@@ -234,11 +234,11 @@ def test_local_system_guard_does_not_hide_identity_api_failure(monkeypatch):
 
 
 def test_local_system_guard_skips_only_confirmed_non_system(monkeypatch):
-    import execution_host.windows_workspace_acl as acl
-    import tests.test_w14_r04_windows_ancestor_acceptance as acceptance
-
-    monkeypatch.setattr(acceptance.os, "name", "nt")
-    monkeypatch.setattr(acl, "_current_user_is_system", lambda: False)
+    import sys
+    monkeypatch.setattr(os, "name", "nt")
+    monkeypatch.setattr(
+        sys.modules[__name__], "_current_user_is_system", lambda: False
+    )
     with pytest.raises(pytest.skip.Exception, match=_SYSTEM_REQUIRED):
         _require_local_system()
 
