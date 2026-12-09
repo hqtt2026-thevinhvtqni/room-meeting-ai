@@ -10,7 +10,13 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 W10_CODE = REPO_ROOT / "10" / "COMPUTER-AGENT" / "04_CODE"
-W14_ROOT = REPO_ROOT / "w14-source"
+W14_ROOT = next(
+    (parent / "w14-source" for parent in (Path.cwd(), *Path.cwd().parents)
+     if (parent / "w14-source" / "core" / "execution_authority.py").is_file()),
+    REPO_ROOT / "w14-source",
+)
+if not (W14_ROOT / "core" / "execution_authority.py").is_file():
+    raise RuntimeError(f"W14 provider checkout missing at {W14_ROOT}")
 sys.path.insert(0, str(W14_ROOT))
 sys.path.insert(0, str(W10_CODE))
 
