@@ -218,13 +218,13 @@ def test_w14_core_http_claim_complete_end_to_end(tmp_path):
     http = TestClient(app)
 
     def transport(method, url, headers, body, timeout):
-        response = http.request(method, url.removeprefix("http://core.test"),
+        response = http.request(method, url.removeprefix("http://localhost"),
                                 headers=headers, json=body)
         if response.status_code >= 400:
             raise AuthorityError(f"core_http_{response.status_code}:{response.text}")
         return response.json()
 
-    core = CoreAuthorityClient("http://core.test", transport=transport)
+    core = CoreAuthorityClient("http://localhost", transport=transport)
     issued = http.post(
         "/works/W70/execution-grants",
         headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
