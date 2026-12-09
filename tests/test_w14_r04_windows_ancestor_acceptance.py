@@ -352,3 +352,119 @@ def test_local_system_native_walk_rejects_reparse_ancestor():
     finally:
         import shutil
         shutil.rmtree(base, ignore_errors=True)
+
+
+def _create_directory_symlink(link: Path, target: Path):
+    kernel = _kernel()
+    kernel.CreateSymbolicLinkW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD
+    ]
+    kernel.CreateSymbolicLinkW.restype = wintypes.BOOL
+    # DIRECTORY + ALLOW_UNPRIVILEGED_CREATE (supported on Win10 1703+).
+    ok = kernel.CreateSymbolicLinkW(str(link), str(target), 0x1 | 0x2)
+    if not ok:
+        raise OSError(ctypes.get_last_error(), "CreateSymbolicLinkW failed")
+
+
+def test_local_system_native_walk_rejects_reparse_at_each_broker_depth():
+    _require_local_system()
+    kernel = _kernel()
+    tokens = _create_restricted_impersonation_pair(_WORKER_SID)
+    try:
+        for depth in range(3):
+            base = Path(tempfile.mkdtemp(prefix=f"r04-reparse-depth-{depth}-"))
+            root = base / "root"
+            level0 = root / "level0"
+            level1 = level0 / "level1"
+            broker = level1 / "broker"
+            broker.mkdir(parents=True)
+            _apply_broker_namespace_acl(broker, _WORKER_SID)
+
+            components = (level0, level1, broker)
+            target = base / f"reparse-target-{depth}"
+            target.mkdir()
+            suffix = ("level1", "broker") if depth == 0 else (("broker",) if depth == 1 else ())
+            target_leaf = target
+            for component in suffix:
+                target_leaf = target_leaf / component
+                target_leaf.mkdir()
+            replacement = components[depth].with_name(
+                components[depth].name + "-real"
+            )
+            try:
+                os.rename(components[depth], replacement)
+                try:
+                    _create_directory_symlink(components[depth], target)
+                except OSError as exc:
+                    pytest.skip(
+                        f"LocalSystem reparse fixture unavailable at depth {depth}: {exc}"
+                    )
+                with pytest.raises(
+                    AncestorWalkError, match="ancestor_is_reparse_point"
+                ):
+                    open_trusted_ancestor_chain(
+                        str(broker),
+                        w14_impersonation_token_handle=tokens[0],
+                        worker_impersonation_token_handle=tokens[1],
+                        worker_sid=_WORKER_SID,
+                    )
+            finally:
+                import shutil
+                shutil.rmtree(base, ignore_errors=True)
+    finally:
+        _close_pair(tokens)
+
+
+def test_local_system_native_walk_resists_concurrent_ancestor_substitution():
+    _require_local_system()
+    base, outer, leaf = _make_native_fixture()
+    tokens = _create_restricted_impersonation_pair(_WORKER_SID)
+    kernel = _kernel()
+    kernel.MoveFileExW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD
+    ]
+    kernel.MoveFileExW.restype = wintypes.BOOL
+    renamed = outer.with_name(outer.name + "-attacker")
+    outcomes = []
+    barrier = threading.Barrier(9)
+
+    def attacker():
+        barrier.wait(timeout=5)
+        for _ in range(32):
+            ok = bool(kernel.MoveFileExW(str(outer), str(renamed), 0))
+            error = 0 if ok else ctypes.get_last_error()
+            outcomes.append((ok, error))
+
+    threads = [threading.Thread(target=attacker) for _ in range(8)]
+    try:
+        with open_trusted_ancestor_chain(
+            str(leaf),
+            w14_impersonation_token_handle=tokens[0],
+            worker_impersonation_token_handle=tokens[1],
+            worker_sid=_WORKER_SID,
+        ) as chain:
+            assert chain.leaf_handle
+            for thread in threads:
+                thread.start()
+            barrier.wait(timeout=5)
+            for thread in threads:
+                thread.join(timeout=10)
+                assert not thread.is_alive(), "concurrent substitution thread did not finish"
+            assert len(outcomes) == 8 * 32
+            assert not any(ok for ok, _ in outcomes), (
+                "an ancestor rename/substitution succeeded while the chain was pinned"
+            )
+            assert all(
+                error == _ERROR_SHARING_VIOLATION for _, error in outcomes
+            ), f"unexpected rename errors: {sorted(set(error for _, error in outcomes))}"
+            assert chain.identities[-1].file_id
+        assert kernel.MoveFileExW(str(outer), str(renamed), 0), (
+            f"control rename after close failed: winerror={ctypes.get_last_error()}"
+        )
+    finally:
+        for thread in threads:
+            if thread.is_alive():
+                thread.join(timeout=1)
+        _close_pair(tokens)
+        import shutil
+        shutil.rmtree(base, ignore_errors=True)
