@@ -365,3 +365,30 @@ Intermediate failures were test harness issues and are retained in CI history:
 - The guard tests now patch the probe binding used by the test module and force only the platform branch under test. The corrected run above passes both platforms.
 
 Status: LocalSystem guard and native test harness contract PASS in hosted CI; actual Win10 19045 LocalSystem execution NOT RUN; real concurrent ancestor rename/reparse race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+## 22. Win10 19045 LocalSystem acceptance runner
+
+Added scripts/work70/run_r04_ancestor_acceptance.ps1 as a guarded runner for the native acceptance suite.
+
+The runner:
+- Requires explicit RepoRoot, PythonExe, EvidenceDir, and ExpectedCommit.
+- Requires Windows build 19045 and an already-running process whose user SID is S-1-5-18 (LocalSystem).
+- Requires the Git checkout to be clean and HEAD to equal ExpectedCommit.
+- Verifies the Python executable and required source files exist.
+- Runs only tests/test_w14_r04_windows_ancestor_acceptance.py.
+- Writes a PowerShell transcript, JUnit XML, and JSON metadata under the caller-specified EvidenceDir.
+- Does not elevate, create a scheduled task/service, change accounts, alter ACLs, change privileges, or touch the existing ROOM-HOP services.
+
+Example invocation from an already-authorized LocalSystem process (the command does not create that process or grant SYSTEM access):
+
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/work70/run_r04_ancestor_acceptance.ps1 -RepoRoot D:\ROOM-HOP-ACCEPTANCE\r04-b2-win10-20261209 -PythonExe D:\ROOM-HOP-ACCEPTANCE\.venv\Scripts\python.exe -EvidenceDir D:\ROOM-HOP-ACCEPTANCE\evidence\r04-native -ExpectedCommit <exact-clean-checkout-commit>
+
+Exit behavior:
+- 0: pytest PASS.
+- pytest's nonzero exit code: test FAIL.
+- 90: runner BLOCKED by OS, identity, provenance, or setup guard.
+
+The script has a Windows CI PowerShell parser check. A successful parse validates syntax only; it does not execute the runner under LocalSystem. Use only an already-authorized isolated LocalSystem test context. Do not install a service or create a SYSTEM scheduled task merely to make this acceptance pass.
+
+Acceptance is still outstanding on Windows 10 Pro build 19045 under LocalSystem. Until that run produces inspectable transcript, JUnit, JSON metadata, OS error codes and test outcomes, B2b.5 native acceptance remains NOT RUN.
