@@ -23,13 +23,18 @@ def grant(**overrides):
         "grant_id": "GRANT-" + "a" * 32,
         "grant_token": "opaque-core-grant-token-long-enough-123",
         "execution_id": "e-1",
+        "operation": "browser.observe.blank.v1",
+        "allowed_operations": ["browser.observe.blank.v1"],
+        "expires_at": "2026-12-08T15:00:00+00:00",
+        "policy_revision": "b" * 64,
+        "source_sha256": "c" * 64,
     }
     value.update(overrides)
     return value
 
 
 def request_body():
-    return {"command": ["python3", "-c", "print(1)"], "timeout_seconds": 10}
+    return {"operation": "browser.observe.blank.v1", "params": {}, "timeout_seconds": 10}
 
 
 def success_payload(execution_id="e-1", work_id="W28"):
@@ -118,6 +123,8 @@ def test_invoke_for_work_issues_core_grant_then_calls_w14(monkeypatch):
         "evidence_root": "C:/work/W28/evidence",
         "source_sha256": "c" * 64,
         "purpose": "room_hop_execute",
+        "operation": "browser.observe.blank.v1",
+        "allowed_operations": ["browser.observe.blank.v1"],
         "max_timeout_seconds": 60,
         "expires_at": "2026-12-08T15:00:00+00:00",
     }
