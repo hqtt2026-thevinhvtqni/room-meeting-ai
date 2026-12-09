@@ -292,9 +292,14 @@ class ExecutionHost:
                 exit_code = process.returncode
 
         except OSError as exc:
-            if process_job is not None:
+            if process is not None:
+                try:
+                    self._cleanup_process(process, job=process_job)
+                except Exception:
+                    pass
+            elif process_job is not None:
                 process_job.close()
-                process_job = None
+            process_job = None
             blocker = redact(str(exc))
             status = "BLOCKED"
 
