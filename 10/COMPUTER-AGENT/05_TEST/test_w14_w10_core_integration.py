@@ -111,7 +111,16 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
     monkeypatch.setenv("COMPUTER_AGENT_ALLOW_LIMITED_PROCESS_GROUP", "1")
     monkeypatch.setenv("COMPUTER_AGENT_WORK_ROOT", str(workspace))
 
-    ingress = W10ProtectedIngress(
+    ingress_errors = []
+    class RecordingIngress(W10ProtectedIngress):
+        def prepare(self, body, supplied_credential):
+            try:
+                return super().prepare(body, supplied_credential)
+            except Exception as exc:
+                ingress_errors.append(f"{type(exc).__name__}:{exc}")
+                raise
+
+    ingress = RecordingIngress(
         core_url="http://localhost",
         credential=service_credential,
         ledger_path=str(tmp_path / "w10-ledger.sqlite3"),
@@ -133,10 +142,13 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
 
     real_supervisor = agent_api.ProcessSupervisor
     dispatches = []
+    dispatch_results = []
     class CountingSupervisor(real_supervisor):
         def execute(self, request, timeout_seconds):
             dispatches.append(request["operation"])
-            return super().execute(request, timeout_seconds)
+            result = super().execute(request, timeout_seconds)
+            dispatch_results.append(result)
+            return result
     monkeypatch.setattr(agent_api, "ProcessSupervisor", CountingSupervisor)
 
     w10_http = ThreadingHTTPServer(("127.0.0.1", 0), agent_api.Handler)
@@ -175,7 +187,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
             "nonce": "n" * 40,
         }
         first = bridge.invoke(grant, envelope)
-        assert first.status == "PASS", json.dumps(first.as_dict(), indent=2, default=str)
+        assert first.status == "PASS", json.dumps({"bridge": first.as_dict(), "ingress_errors": ingress_errors, "dispatch_results": dispatch_results}, indent=2, default=str)
         assert dispatches == ["run_pytest"]
         # W10 process journals must not mutate the Core-bound source tree.
         assert workspace_source_sha256(workspace) == source_sha
