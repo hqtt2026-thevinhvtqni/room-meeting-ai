@@ -29,7 +29,7 @@ _PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 _TOKEN_QUERY = 0x0008
 _TOKEN_USER = 1
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x400
-_ACL_SIZE_INFORMATION = 2
+_ACL_SIZE_INFORMATION_CLASS = 2
 _SE_DACL_PROTECTED = 0x1000
 _GENERIC_READ = 0x80000000
 _GENERIC_EXECUTE = 0x20000000
@@ -37,7 +37,7 @@ _GENERIC_ALL = 0x10000000
 _OBJECT_AND_CONTAINER_INHERIT_FLAGS = 0x03  # OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
 
 
-class _ACL_SIZE_INFORMATION(ctypes.Structure):
+class _ACL_SIZE_INFORMATION_STRUCT(ctypes.Structure):
     _fields_ = [
         ("AceCount", wintypes.DWORD),
         ("AclBytesInUse", wintypes.DWORD),
@@ -59,6 +59,11 @@ class _ACCESS_ALLOWED_ACE(ctypes.Structure):
         ("Mask", wintypes.DWORD),
         ("SidStart", wintypes.DWORD),
     ]
+
+
+def _expected_ace_inheritance_flags(*, is_directory: bool) -> int:
+    """Return ACE inheritance flags matching the generated OICI SDDL."""
+    return _OBJECT_AND_CONTAINER_INHERIT_FLAGS if is_directory else 0
 
 
 def _validate_sid(worker_sid: str) -> str:
@@ -243,12 +248,12 @@ def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
                 ctypes.byref(defaulted),
             ) or not present.value or not dacl_pointer.value:
                 raise WorkspaceAclError("snapshot_dacl_missing")
-            acl_info = _ACL_SIZE_INFORMATION()
+            acl_info = _ACL_SIZE_INFORMATION_STRUCT()
             if not advapi.GetAclInformation(
                 dacl_pointer,
                 ctypes.byref(acl_info),
                 ctypes.sizeof(acl_info),
-                _ACL_SIZE_INFORMATION,
+                _ACL_SIZE_INFORMATION_CLASS,
             ):
                 raise _last_error("acl_information_query_failed")
             if acl_info.AceCount != 2:
@@ -273,10 +278,10 @@ def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
             system_len = advapi.GetLengthSid(system_sid)
             worker_len = advapi.GetLengthSid(worker_sid_ptr)
             expected = {
-                (_GENERIC_ALL, _OBJECT_AND_CONTAINER_INHERIT_FLAGS if is_directory else 0,
+                (_GENERIC_ALL, _expected_ace_inheritance_flags(is_directory=is_directory),
                  ctypes.string_at(system_sid, system_len)),
                 (_GENERIC_READ | _GENERIC_EXECUTE,
-                 _INHERIT_ONLY_FLAGS if is_directory else 0,
+                 _expected_ace_inheritance_flags(is_directory=is_directory),
                  ctypes.string_at(worker_sid_ptr, worker_len)),
             }
             if set(observed) != expected:
