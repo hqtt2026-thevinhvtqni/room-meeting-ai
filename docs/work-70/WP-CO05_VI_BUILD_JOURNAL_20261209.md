@@ -754,3 +754,14 @@ Disposition: W14 hardening source/CI is candidate evidence only, not a proven ca
 W10 handoff provenance addendum committed as `e34aa72d0cc084033174dafdbc2e1266533ea976`.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #148 and provenance addendum regression (2026-12-09)
+
+- W10 workflow `48199733014`, exact handoff SHA `41265a88f1c153df10a9d1d98dbfd5871851e245`; overall SUCCESS.
+- Linux candidate-static: PASS, 22 tests plus Work 10 offline regression.
+- Hosted Windows containment: PASS 5/5.
+- Run #148 covers the W14/Core CI correction and the updated handoff before the subsequent W14 canonical-source-provenance addendum. That latest addendum has its own CI run in progress.
+- No execution authorization or production path was enabled.
+
+[KÝ: VI | CODER]
