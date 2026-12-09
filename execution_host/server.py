@@ -115,22 +115,20 @@ def serve(host: str | None = None, port: int | None = None, *,
     else:
         registry = _operation_registry(os.getenv("ROOM_HOP_W14_OPERATION_REGISTRY"))
     coordinator = None
-    if authority_url and registry:
-        client = CoreAuthorityClient(authority_url)
+    w10_url = os.getenv("ROOM_HOP_W10_PROVIDER_URL", "").strip()
+    w10_credential = os.getenv("ROOM_HOP_W10_PROVIDER_CREDENTIAL", "")
+    if authority_url and registry and w10_url and len(w10_credential) >= 32:
+        from .w10_provider import W10ProviderClient
 
-        def execute(grant, command, timeout, execution_id):
-            # These fields are sourced only from the Core-validated Grant, never from request JSON.
-            context = WorkContext(
-                work_id=grant["work_id"],
-                work_name=grant["work_name"],
-                workspace_root=grant["workspace_root"],
-                execution_workspace=grant["execution_workspace"],
-                evidence_root=grant["evidence_root"],
-                authorized=True,
-                execution_id=execution_id,
+        client = CoreAuthorityClient(authority_url)
+        provider = W10ProviderClient(w10_url, w10_credential)
+
+        def execute(grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
+            # W14 never launches a local substitute: the committed Core Claim is
+            # delegated to the separately authenticated W10 provider boundary.
+            return provider.execute(
+                grant, execution_id, nonce, claim_ref, request_sha256, timeout
             )
-            request = ExecutionRequest(command=command, timeout_seconds=timeout)
-            return execution_host.execute_work(context, request).as_dict()
 
         coordinator = ClaimCoordinator(client, registry, execute)
 
