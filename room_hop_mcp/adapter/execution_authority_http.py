@@ -37,6 +37,21 @@ class ClaimRequest(BaseModel):
         extra = "forbid"
 
 
+class CompleteClaimRequest(BaseModel):
+    claim_ref: str = Field(min_length=1, max_length=128)
+    request_sha256: str = Field(min_length=64, max_length=64)
+    source_sha256: str = Field(min_length=64, max_length=64)
+    policy_revision: str = Field(min_length=64, max_length=64)
+    result_sha256: str = Field(min_length=64, max_length=64)
+    exit_status: str = Field(min_length=1, max_length=32)
+    output_refs: list[str] = Field(default_factory=list)
+    evidence_refs: list[str] = Field(default_factory=list)
+    handoff_ids: list[str] = Field(default_factory=list)
+
+    class Config:
+        extra = "forbid"
+
+
 class RunRecordRequest(BaseModel):
     source_sha256: str
     exit_status: str
@@ -175,6 +190,45 @@ def mount_execution_authority_routes(app: FastAPI, authority: ExecutionAuthority
             raise HTTPException(status_code=404, detail="unknown_grant") from None
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from None
+
+    @app.post("/works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}/complete")
+    def complete_execution_claim(
+        work_id: str,
+        grant_id: str,
+        execution_id: str,
+        body: CompleteClaimRequest,
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> dict[str, Any]:
+        core = configured()
+        token = bearer(authorization)
+        for field in ("request_sha256", "source_sha256", "policy_revision", "result_sha256"):
+            if not _SHA256.fullmatch(getattr(body, field)):
+                raise HTTPException(status_code=400, detail="invalid_" + field)
+        try:
+            return core.complete_execution_claim(
+                grant_id,
+                grant_token=token,
+                work_id=work_id,
+                execution_id=execution_id,
+                claim_ref=body.claim_ref,
+                request_sha256=body.request_sha256,
+                source_sha256=body.source_sha256,
+                policy_revision=body.policy_revision,
+                result_sha256=body.result_sha256,
+                exit_status=body.exit_status,
+                output_refs=body.output_refs,
+                evidence_refs=body.evidence_refs,
+                handoff_ids=body.handoff_ids,
+            )
+        except ExecutionClaimConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except KeyError as exc:
+            code = str(exc).strip("'")
+            raise HTTPException(status_code=404, detail=code) from None
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
 
     @app.post("/works/{work_id}/execution-grants/{grant_id}/runs")
     def record_execution_run(

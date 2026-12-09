@@ -53,6 +53,7 @@ def test_core_http_entrypoint_mounts_configured_core_grant_authority(tmp_path, m
                 "evidence_root": str(evidence),
                 "source_sha256": EMPTY_WORKSPACE_SHA256,
                 "allowed_purposes": ["room_hop_execute"],
+                "allowed_operations": ["browser.observe.blank.v1"],
             }
         }),
     )
@@ -65,7 +66,11 @@ def test_core_http_entrypoint_mounts_configured_core_grant_authority(tmp_path, m
     issued = client.post(
         "/works/W28/execution-grants",
         headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
-        json={"purpose": "room_hop_execute", "max_timeout_seconds": 45},
+        json={
+            "purpose": "room_hop_execute",
+            "operation": "browser.observe.blank.v1",
+            "max_timeout_seconds": 45,
+        },
     )
     assert issued.status_code == 200
     grant = issued.json()
