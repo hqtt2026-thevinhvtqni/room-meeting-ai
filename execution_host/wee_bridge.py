@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import json
 import os
-import secrets
-import uuid
 from dataclasses import asdict, dataclass
 from typing import Any, Callable
 from urllib import error, request
@@ -67,9 +65,10 @@ class ExecutionHostBridge:
                                 "BLOCKED", blocker="core_grant_envelope_required")
         if "command" in execution_request or execution_request.get("params", {}) != {}:
             return BridgeResult(None, work_id, "BLOCKED", blocker="caller_command_or_params_not_allowed")
-        execution_id = execution_request.get("execution_id") or uuid.uuid4().hex
-        nonce = execution_request.get("nonce") or secrets.token_urlsafe(32)
-        if not isinstance(execution_id, str) or not execution_id or not isinstance(nonce, str) or not nonce:
+        execution_id = execution_request.get("execution_id")
+        nonce = execution_request.get("nonce")
+        if (not isinstance(execution_id, str) or not execution_id
+                or not isinstance(nonce, str) or len(nonce) < 32):
             return BridgeResult(None, work_id, "BLOCKED", blocker="invalid_execution_identity")
         body = json.dumps({
             "work_id": work_id, "grant_id": grant_id, "grant_token": grant_token,
