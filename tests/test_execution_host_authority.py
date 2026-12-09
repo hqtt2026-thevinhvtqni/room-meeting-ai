@@ -388,3 +388,72 @@ def test_w10_in_doubt_is_not_completed_as_blocked_or_retried(tmp_path):
     assert result["redispatched"] is False
     assert calls == ["exec-uncertain"]
     assert core.complete_calls == 0
+
+
+def test_w10_provider_http_rejects_redirect_without_following(monkeypatch):
+    import urllib.error
+    import urllib.request
+    from execution_host.w10_provider import W10ProviderClient
+
+    seen = {"opened": 0, "redirect_handler": False}
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            seen["opened"] += 1
+            raise urllib.error.HTTPError(
+                request.full_url, 302, "Found",
+                {"Location": "https://attacker.example/collect"}, None
+            )
+
+    original = urllib.request.build_opener
+    def build_opener(*handlers):
+        from execution_host.w10_provider import _NoRedirectHandler
+        seen["redirect_handler"] = any(isinstance(h, _NoRedirectHandler) for h in handlers)
+        return FakeOpener()
+
+    monkeypatch.setattr(urllib.request, "build_opener", build_opener)
+    code, payload = W10ProviderClient._http(
+        "https://w10.example/room-hop/execute", b"{}", "s" * 40, 5
+    )
+    assert code == 302
+    assert seen == {"opened": 1, "redirect_handler": True}
+
+
+def test_w10_provider_http_rejects_oversized_success_response(monkeypatch):
+    from execution_host.w10_provider import W10ProviderClient, W10ProviderError
+    import urllib.request
+
+    class FakeResponse:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def geturl(self): return "https://w10.example/room-hop/execute"
+        def read(self, size): return b"x" * size
+
+    class FakeOpener:
+        def open(self, request, timeout): return FakeResponse()
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: FakeOpener())
+    try:
+        W10ProviderClient._http(
+            "https://w10.example/room-hop/execute", b"{}", "s" * 40, 5
+        )
+    except W10ProviderError as exc:
+        assert str(exc) == "w10_provider_response_too_large"
+    else:
+        raise AssertionError("oversized provider response was accepted")
+
+
+def test_w10_provider_rejects_url_userinfo_query_and_fragment():
+    from execution_host.w10_provider import W10ProviderClient
+    for endpoint in (
+        "https://user:pass@w10.example",
+        "https://w10.example?redirect=https://attacker.example",
+        "https://w10.example#fragment",
+    ):
+        try:
+            W10ProviderClient(endpoint, "s" * 40)
+        except ValueError as exc:
+            assert str(exc) == "w10_provider_url_not_configured"
+        else:
+            raise AssertionError("unsafe provider URL was accepted: " + endpoint)
