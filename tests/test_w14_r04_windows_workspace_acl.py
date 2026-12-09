@@ -49,7 +49,7 @@ def test_rejects_invalid_or_privileged_worker_sid(worker_sid):
 
 def test_acl_primitive_fails_closed_off_windows(tmp_path):
     if os.name == "nt":
-        pytest.skip("Windows native API path is exercised by Windows acceptance")
+        pytest.skip("Windows native API path is Windows-only")
     root = tmp_path / "snapshot"
     root.mkdir()
     with pytest.raises(WorkspaceAclError, match="windows_only"):
