@@ -198,6 +198,33 @@ def _verify_directory_identity(handle, expected_volume: int | None = None) -> tu
     return volume, file_id
 
 
+_TOKEN_TYPE_INFORMATION = 8
+_TOKEN_IMPERSONATION_LEVEL = 9
+_TOKEN_TYPE_IMPERSONATION = 2
+_SECURITY_IMPERSONATION = 2
+
+
+def _require_impersonation_token(advapi, token) -> None:
+    """AccessCheck requires an impersonation token at SecurityImpersonation or higher."""
+    token_type = wintypes.DWORD()
+    needed = wintypes.DWORD()
+    if not advapi.GetTokenInformation(
+        token, _TOKEN_TYPE_INFORMATION, ctypes.byref(token_type),
+        ctypes.sizeof(token_type), ctypes.byref(needed),
+    ):
+        raise _last_error("token_type_query_failed")
+    if token_type.value != _TOKEN_TYPE_IMPERSONATION:
+        raise AncestorWalkError("access_check_token_must_be_impersonation_token")
+    level = wintypes.DWORD()
+    if not advapi.GetTokenInformation(
+        token, _TOKEN_IMPERSONATION_LEVEL, ctypes.byref(level),
+        ctypes.sizeof(level), ctypes.byref(needed),
+    ):
+        raise _last_error("token_impersonation_level_query_failed")
+    if level.value < _SECURITY_IMPERSONATION:
+        raise AncestorWalkError("access_check_token_impersonation_level_insufficient")
+
+
 def _verify_no_write_access(handle, token_handles: tuple[int, ...], component: str) -> None:
     from execution_host.windows_workspace_acl import _advapi
 
@@ -228,6 +255,7 @@ def _verify_no_write_access(handle, token_handles: tuple[int, ...], component: s
         for token in token_handles:
             if not _valid_handle(token):
                 raise AncestorWalkError("untrusted_token_handle_invalid")
+            _require_impersonation_token(advapi, token)
             for right in _FORBIDDEN_DIRECTORY_RIGHTS:
                 privilege_buffer = ctypes.create_string_buffer(1024)
                 privilege_length = wintypes.DWORD(ctypes.sizeof(privilege_buffer))
@@ -316,20 +344,22 @@ class TrustedAncestorChain:
 def open_trusted_ancestor_chain(
     broker_root_path: str,
     *,
-    w14_token_handle,
-    worker_token_handle,
+    w14_impersonation_token_handle,
+    worker_impersonation_token_handle,
     worker_sid: str,
 ) -> TrustedAncestorChain:
     """Walk from volume root using only handle-relative opens.
 
-    Both real process-token handles are mandatory: W14 first, worker second.
+    Both real impersonation-token handles are mandatory: W14 first, worker second.
+    They must be SecurityImpersonation or SecurityDelegation tokens; primary
+    tokens are rejected because AccessCheck requires an impersonation token.
     The leaf must also match the fixed broker namespace DACL profile. The caller
     retains this chain for the complete namespace transaction.
     """
     if os.name != "nt":
         raise AncestorWalkError("windows_only")
-    tokens = (w14_token_handle, worker_token_handle)
-    if any(not _valid_handle(token) for token in tokens) or w14_token_handle == worker_token_handle:
+    tokens = (w14_impersonation_token_handle, worker_impersonation_token_handle)
+    if any(not _valid_handle(token) for token in tokens) or w14_impersonation_token_handle == worker_impersonation_token_handle:
         raise AncestorWalkError("distinct_w14_and_worker_token_handles_required")
     from execution_host.windows_workspace_acl import (
         _validate_sid,
