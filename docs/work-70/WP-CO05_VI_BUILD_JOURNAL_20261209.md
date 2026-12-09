@@ -671,3 +671,17 @@ Inspected third Core candidate:
 - Run #142 predates this third-branch addendum; a new W10 CI run was triggered for the updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #144 and current R2 disposition (2026-12-09)
+
+- Run `48198116306`, exact tested candidate SHA `45da8f7bc1f07b4e55140fc54803eb0928af9b65`; overall SUCCESS.
+- Linux candidate-static PASS; hosted Windows Job Object/Playwright suite PASS 5/5.
+- Current R2a Worker protocol shell is implemented and tested but always refuses execution (exit 78); production Worker is NOT IMPLEMENTED.
+- Core Grant contract found in three divergent candidate branches; no canonical branch, PR, recorded Core CI or deployed runtime proof.
+- WEE→Core→W14 bridge source found, but deployment guide/config/operation contract mismatch remains.
+- W14 workspace lease and lease-to-Worker/Job binding NOT FOUND in bounded inspection.
+- W14 Host still generic command/subprocess path. Gate 2 BLOCKED; Gate 3 hosted Windows containment proven but target host/production wiring blocked; Gate 4/VS1 NOT AUTHORIZED; Execution Gate CLOSED.
+- W10 handoff current-status section committed as `555bb57dd9808f2682ab91e5ced81e305656adc7`; a new CI run triggered.
+
+[KÝ: VI | CODER]
