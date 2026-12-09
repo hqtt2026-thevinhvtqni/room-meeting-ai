@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import sys
+import tempfile
 import threading
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -66,6 +67,30 @@ def build_adapter():
         return getattr(module, class_name)()
     from browser_adapter import PlaywrightBrowserAdapter
     return PlaywrightBrowserAdapter(HEADLESS)
+
+
+def _write_durable_text(path: Path, value: str) -> None:
+    """Atomically persist a result artifact before its ledger is marked complete."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        if os.name != "nt":
+            directory_fd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -237,12 +262,12 @@ class Handler(BaseHTTPRequestHandler):
             runtime_root.mkdir(parents=True, exist_ok=True)
             stdout_path = runtime_root / "stdout.log"
             stderr_path = runtime_root / "stderr.log"
-            stdout_path.write_text(str(nested.get("stdout", "")), encoding="utf-8")
-            stderr_path.write_text(str(nested.get("stderr", "")), encoding="utf-8")
+            _write_durable_text(stdout_path, str(nested.get("stdout", "")))
+            _write_durable_text(stderr_path, str(nested.get("stderr", "")))
             evidence_path = execution_root / "W10_FINAL_RESULT.json"
-            evidence_path.write_text(
+            _write_durable_text(
+                evidence_path,
                 json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2, default=str) + "\n",
-                encoding="utf-8",
             )
             response = {
                 "status": status,
