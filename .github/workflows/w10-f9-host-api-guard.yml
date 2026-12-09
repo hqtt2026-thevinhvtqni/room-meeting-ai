@@ -32,7 +32,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: hqtt2026-thevinhvtqni/room-meeting-ai
-          ref: work/wp-co05-w14-w10-provider-20261209
+          ref: ebfa94b3ad50ef0b4d8208d1673eb1851a09fa81
           path: w14-source
       - name: Install Work 10 and W14 integration test dependencies
         run: python -m pip install -r requirements.txt fastapi httpx uvicorn pyyaml
