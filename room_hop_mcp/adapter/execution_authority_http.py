@@ -165,10 +165,9 @@ def mount_execution_authority_routes(app: FastAPI, authority: ExecutionAuthority
     ) -> dict[str, Any]:
         core = configured()
         try:
-            grant = core.validate_grant_token(grant_id, bearer(authorization))
-            if grant["work_id"] != work_id:
-                raise HTTPException(status_code=403, detail="execution_grant_work_mismatch")
-            claim = core.get_execution_claim(grant_id, execution_id)
+            claim = core.get_execution_claim(
+                grant_id, execution_id, grant_token=bearer(authorization), work_id=work_id,
+            )
             if claim is None:
                 raise HTTPException(status_code=404, detail="execution_claim_not_found")
             return claim
