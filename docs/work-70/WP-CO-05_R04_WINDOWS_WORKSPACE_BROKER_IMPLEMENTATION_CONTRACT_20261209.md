@@ -182,3 +182,25 @@ Workflow run `48419232569` on source/test commit `9293b282aabd73ef980db6252000ef
 The Windows runner is not LocalSystem. The provisioning test confirms fail-closed behavior for a non-LocalSystem caller and exits before `CreateDirectoryW`. Therefore CI does **not** prove privileged directory creation, owner assignment, ACL application, or handle verification. Those remain dedicated LocalSystem/Win10 19045 acceptance items.
 
 Current stage: B2b.3 source and scoped hosted tests PASS; privileged provisioning NOT RUN; ancestor-chain security and full race resistance NOT VERIFIED. B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS.
+
+## 15. Independent source review — path binding and ancestor-chain blocker
+
+A source review of `create_broker_directory()` identified a security boundary gap that must be resolved before this function can be accepted as trusted namespace provisioning:
+
+- The function opens and verifies `parent_path` using a handle with `FILE_FLAG_OPEN_REPARSE_POINT`, then holds that handle while creating the child.
+- The actual creation still calls `CreateDirectoryW(str(parent / child_name), ...)`. This is a second path-based name resolution; the held parent handle is not supplied as the creation root and therefore does not bind the child creation to the exact directory object whose owner/DACL were verified.
+- `Path.exists()`, `GetVolumePathNameW()`, and the path-based `CreateFileW()` also do not prove that every ancestor component was opened without following a reparse point. `FILE_FLAG_OPEN_REPARSE_POINT` applies to the final component of that open, not the entire ancestor chain.
+- Consequently, a concurrent rename/reparse substitution in an ancestor may cause a path-based operation to resolve through a different namespace than the one intended. The existing parent handle/share mode reduces some races on the final parent object but does not close this ancestor-chain/name-resolution gap.
+
+**Required correction (not yet implemented):**
+
+1. Define one canonical broker root on a fixed NTFS volume and reject device paths, alternate streams, relative paths, and unsupported namespace prefixes.
+2. Open the volume root, then walk every component using handle-relative native opens (`NtCreateFile` with `OBJECT_ATTRIBUTES.RootDirectory`, directory-only/open-reparse-point semantics, and an explicit no-reparse policy where supported). Hold each verified ancestor handle for the provisioning transaction.
+3. For every component, verify by handle: directory type, no reparse tag, volume identity, file ID, owner, protected DACL, and effective access required by the broker-root policy. Fail closed on unsupported or ambiguous states.
+4. Create the child relative to the verified parent handle using `NtCreateFile` with `FILE_CREATE` and a security descriptor supplied at creation. Do not reconstruct the parent path for the create operation.
+5. Reopen/read back the created child by handle, verify file ID/volume/owner/protected DACL/ACE profile, and retain the handle until provisioning completes.
+6. Add adversarial tests that swap or rename ancestor components, introduce junction/symlink/reparse points at every depth, race path replacement, and verify that creation either lands under the held parent object or fails without creating anything elsewhere.
+
+The native call signatures, structure layouts, NTSTATUS mapping, object-attribute flags, and handle lifetime rules require code review and real Windows validation before implementation is called secure. A path-normalization check or an additional path-based preflight is not an acceptable substitute.
+
+**Status correction:** B2b.3 atomic child provisioning remains SOURCE-ADDED / HOSTED-SCOPED-TESTS-PASS only. The ancestor-chain and path-binding guarantee is NOT VERIFIED; the current path-based creation helper is NOT ACCEPTED as the final trusted-root provisioning primitive. No local Windows state was changed. R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
