@@ -632,3 +632,14 @@ Decision: no W10 copy of generic bridge/Host; Core Grant not equivalent to W14 l
 - Run #138 predates the latest WEE/Core/W14 trace documentation, so a fresh workflow was triggered by the updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #140 latest source-trace regression PASS (2026-12-09)
+
+- Workflow `48197466940`, tested exact W10 candidate SHA `88f9e85a78df62c7e64d0e4dfb022520ed37f54b`; overall SUCCESS.
+- Linux candidate-static PASS.
+- Hosted Windows Job Object/Playwright runtime PASS 5/5.
+- This run covers the fail-closed R2a Worker, race-safe handle-based containment test and WEE/Core/W14 source-trace documentation. It does not certify the Core/W14 candidate branches, deployed services, W14 lease, target PC or production Worker execution.
+- W10 handoff Run #140 entry committed as `bf4d22c2320424a55f3cf95c8130b43a0d3808fe`; a fresh CI run triggered for this updated handoff.
+
+[KÝ: VI | CODER]
