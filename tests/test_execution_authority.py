@@ -758,3 +758,37 @@ def test_complete_claim_rejects_noncanonical_result_digest(tmp_path):
                 grant, payload, fingerprint, claim, result_sha256="f" * 64
             ),
         )
+
+
+def test_concurrent_complete_claim_is_serialized_and_idempotent(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    authority, credential, _ = make_authority(tmp_path)
+    grant, payload, fingerprint, claim = _claim_for_completion(
+        authority, credential, "complete-concurrent-001"
+    )
+    args = _complete_args(grant, payload, fingerprint, claim)
+    workers = 8
+    start = Barrier(workers)
+
+    def complete():
+        start.wait(timeout=10)
+        return authority.complete_execution_claim(grant["grant_id"], **args)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(lambda _: complete(), range(workers)))
+
+    decisions = [result["decision"] for result in results]
+    assert decisions.count("COMPLETED") == 1
+    assert decisions.count("ALREADY_COMPLETED") == workers - 1
+    assert all(result["state"] == "COMPLETED" for result in results)
+
+    persisted = authority.get_execution_claim(
+        grant["grant_id"], payload["execution_id"],
+        grant_token=grant["grant_token"], work_id="W28",
+    )
+    assert persisted["state"] == "COMPLETED"
+    assert persisted["completion_manifest"]["output_refs"] == args["output_refs"]
+    event_types = [event["event_type"] for event in authority.store.read_events()]
+    assert event_types.count("EXECUTION_COMPLETED") == 1
