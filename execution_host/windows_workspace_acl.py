@@ -292,8 +292,9 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
     """Apply and verify SYSTEM-owned protected DACLs to a materialized tree.
 
     Preconditions: caller is LocalSystem; the snapshot's parent namespace is
-    already protected from untrusted writers; the tree is quiescent and owned
-    by the broker. This function is not safe against a hostile writer that can
+    already protected from untrusted writers; the tree is quiescent and its
+    entries are already owned by SYSTEM. This function does not take ownership.
+    It is not safe against a hostile writer that can
     rename/replace entries in the parent while the broker walks by path.
     """
     _require_windows()
@@ -355,12 +356,7 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
         ):
             raise _last_error("security_descriptor_build_failed")
         try:
-            owner = ctypes.c_void_p()
             dacl = ctypes.c_void_p()
-            if not advapi.GetSecurityDescriptorOwner(
-                descriptor, ctypes.byref(owner), None
-            ):
-                raise _last_error("security_owner_extract_failed")
             if not advapi.GetSecurityDescriptorDacl(
                 descriptor, None, ctypes.byref(dacl), None
             ):
@@ -368,10 +364,9 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
             result = advapi.SetNamedSecurityInfoW(
                 str(entry),
                 _SE_FILE_OBJECT,
-                _OWNER_SECURITY_INFORMATION
-                | _DACL_SECURITY_INFORMATION
+                _DACL_SECURITY_INFORMATION
                 | _PROTECTED_DACL_SECURITY_INFORMATION,
-                owner,
+                None,
                 None,
                 dacl,
                 None,
