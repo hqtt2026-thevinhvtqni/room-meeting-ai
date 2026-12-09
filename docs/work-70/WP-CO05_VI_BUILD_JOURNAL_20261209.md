@@ -588,3 +588,21 @@ However:
 Run #137 / workflow `48196975461` tests the correction. Linux candidate-static PASS; hosted Windows result was still IN_PROGRESS at this journal update.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #137 corrected Windows containment retest PASS (2026-12-09)
+
+- Run #137 / workflow `48196975461` tested exact candidate SHA `9a41d5bf3dccd2e99080e33d0e9fb3fd02372baf`; overall SUCCESS.
+- Linux candidate-static PASS.
+- Hosted Windows runtime PASS 5/5. Log confirms:
+  - breakaway child probe PASS;
+  - Job kill-on-close parent/child/grandchild PASS;
+  - Playwright Node/Chromium descendants membership and termination PASS;
+  - abrupt Supervisor exit closes Job and kills Playwright tree PASS;
+  - Worker-rooted Job child containment PASS.
+- Run #135 is retained as a failed historical result. The revised test uses opened process handles and direct `IsProcessInJob` membership checks with stable repeated snapshots; it does not waive a live escaped descendant.
+- This is hosted Windows CI evidence only; target Windows host and production Worker wiring remain unverified.
+
+W10 handoff Run #137 entry committed as `3540eab0d4cfc4326444c173ff551daec1a27fff`; a fresh CI run was triggered for the updated handoff.
+
+[KÝ: VI | CODER]
