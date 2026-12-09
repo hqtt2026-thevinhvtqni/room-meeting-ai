@@ -53,11 +53,10 @@ class _SECURITY_ATTRIBUTES(ctypes.Structure):
 def _require_local_system():
     if os.name != "nt":
         pytest.skip("Windows native acceptance only")
-    try:
-        if not _current_user_is_system():
-            pytest.skip(_SYSTEM_REQUIRED)
-    except Exception as exc:
-        pytest.skip(f"{_SYSTEM_REQUIRED}:{exc}")
+    # A failed identity query is a test failure, not evidence that the runner
+    # is merely non-SYSTEM. Only a positively identified non-SYSTEM token skips.
+    if not _current_user_is_system():
+        pytest.skip(_SYSTEM_REQUIRED)
 
 
 def _create_restricted_impersonation_pair(worker_sid: str):
