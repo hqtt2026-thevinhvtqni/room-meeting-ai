@@ -33,7 +33,7 @@ jobs:
           ref: work/wp-co05-w14-w10-provider-20261209
           path: w14-source
       - name: Install Work 10 and W14 integration test dependencies
-        run: python -m pip install -r requirements.txt fastapi httpx uvicorn
+        run: python -m pip install -r requirements.txt
       - name: Verify local host API opt-in guard
         run: python 05_TEST/test_http.py
       - name: Verify W14 protected ingress and durable replay ledger
