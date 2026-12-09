@@ -297,3 +297,22 @@ Test evidence:
 - The mocked test validates Python-level API wiring and that both principals/rights are passed to AccessCheck. It does NOT execute the Windows native AccessCheck implementation with real tokens or handles.
 
 Status: AccessCheck API binding source correction and scoped tests PASS. Real LocalSystem Win10 19045 native acceptance, actual broker-created impersonation tokens, and adversarial ancestor race tests remain NOT RUN. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+## 19. B2b.5 handle lifetime and relative-open regression coverage
+
+Additional tests now exercise the Python/native-call contract without requiring a privileged machine:
+- Ancestor-chain handles remain open until explicit close, close in reverse order, and close idempotently.
+- The child-open call passes the exact supplied parent HANDLE as OBJECT_ATTRIBUTES.RootDirectory, keeps the child name as one relative component, and includes OBJ_DONT_REPARSE and FILE_OPEN_REPARSE_POINT.
+- Directory identity verification rejects reparse-point handles and volume-serial changes before continuing.
+- Combined with the prior tests, coverage includes canonical path parsing, token-type/impersonation-level requirements, both-principal AccessCheck invocation, and fail-closed non-Windows behavior.
+
+Latest hosted CI run 48424828206 completed successfully:
+- Windows Python 3.12: 85 passed, 2 skipped.
+- Ubuntu Python 3.12: 82 passed, 5 skipped.
+
+The first run for the newly added tests (48424810199) failed because the test module had not yet imported ctypes.wintypes; the import was added and the corrected run above passed.
+
+These tests use mocked native calls for the handle-relative and AccessCheck contract. They do not constitute privileged LocalSystem execution, a real NTFS ancestor walk, or adversarial concurrent rename/reparse acceptance on Windows 10 build 19045.
+
+Status: B2b.5 source and scoped hosted regression suite PASS; native Win10 19045 LocalSystem acceptance and adversarial race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
