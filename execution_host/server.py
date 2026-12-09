@@ -89,9 +89,11 @@ def _operation_registry(value: str | None) -> dict[str, tuple[str, ...]]:
     return result
 
 
-def serve(host: str = "127.0.0.1", port: int = 8031, *,
+def serve(host: str | None = None, port: int | None = None, *,
           core_url: str | None = None,
           operation_registry: dict[str, tuple[str, ...]] | None = None):
+    host = host or os.getenv("ROOM_HOP_EXECUTION_HOST_BIND", "127.0.0.1")
+    port = port or int(os.getenv("ROOM_HOP_EXECUTION_HOST_PORT", "8031"))
     identity = RuntimeIdentity(bind_address=f"{host}:{port}")
     execution_host = ExecutionHost(runtime_identity=identity)
     authority_url = core_url or os.getenv("ROOM_HOP_CORE_AUTHORITY_URL")
