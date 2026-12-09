@@ -738,3 +738,19 @@ W10 integration-boundary addendum commit `90ad4243df530a5a4bfbf778d35f18b24ac76a
 - W10 handoff Run #147 entry committed as `41265a88f1c153df10a9d1d98dbfd5871851e245`; another workflow run was triggered for this latest handoff revision.
 
 [KÝ: VI | CODER]
+
+
+## VI — W14 canonical source provenance gap confirmed from governance evidence (2026-12-09)
+
+Read the W14 compliance mapping and continuation records on isolated release branch:
+- `W14_W70_COMPLIANCE_MAPPING_20261103.md` blob `b7ecfb0fcd10ef3b95c2a3cf359fc81be5f4ba16`.
+- `W14_RESTORATION_CONTINUATION_20261103_ADDENDUM2.md` blob `2a7bfc96e44ae3cf14bc0808e23e423a3efc47fb`.
+- `W14_CONTINUATION_JOURNAL_20261103_02.md` blob `49e96dee11a2eeea2d9ae957de5b31fa96538232`.
+
+W14 governance evidence states repository-root technical source has no verified one-to-one mapping to the Sandbox product tree; Manifest does not pin canonical GitHub source path + immutable revision. Release branch remains isolated; no merge/rebase/promotion/live-source change. AUD-005 BLOCKED / NOT PASS, candidate v5 NOT APPROVED, Product E2E NOT VERIFIED, release NOT AUTHORIZED.
+
+Disposition: W14 hardening source/CI is candidate evidence only, not a proven canonical W14 production dependency. W10 requires W14 owner to pin canonical repo/path/branch/commit and publish the approved Grant + Workspace Lease contract before integration.
+
+W10 handoff provenance addendum committed as `e34aa72d0cc084033174dafdbc2e1266533ea976`.
+
+[KÝ: VI | CODER]
