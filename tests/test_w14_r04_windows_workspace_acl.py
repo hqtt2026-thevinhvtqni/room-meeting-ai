@@ -11,6 +11,8 @@ from execution_host.windows_workspace_acl import (
     build_output_root_dacl_sddl,
     protect_snapshot_tree,
     _expected_ace_inheritance_flags,
+    validate_broker_child_name,
+    create_broker_directory,
 )
 
 
@@ -74,6 +76,37 @@ def test_output_root_dacl_is_separate_and_excludes_delete_acl_owner():
     ("is_directory", "expected_flags"),
     [(True, 0x03), (False, 0)],
 )
+
+@pytest.mark.parametrize(
+    "child_name",
+    [
+        "", ".", "..", "../escape", "nested/child", r"..\\escape",
+        "C:escape", "name:", "trailing.", "trailing ", "name\\x00",
+        "a" * 65,
+    ],
+)
+def test_rejects_non_component_or_ambiguous_broker_child_names(child_name):
+    with pytest.raises(WorkspaceAclError, match="broker_child_name_invalid"):
+        validate_broker_child_name(child_name)
+
+
+@pytest.mark.parametrize("child_name", ["snapshot-001", "output_cache", "lease.v1"])
+def test_accepts_single_safe_broker_child_component(child_name):
+    assert validate_broker_child_name(child_name) == child_name
+
+
+def test_directory_provisioning_fails_closed_off_windows(tmp_path):
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    with pytest.raises(WorkspaceAclError, match="windows_only"):
+        create_broker_directory(
+            parent,
+            "snapshot-001",
+            worker_sid="S-1-5-21-111-222-333-1001",
+        )
+    assert list(parent.iterdir()) == []
+
+
 def test_acl_readback_flags_match_generated_sddl(is_directory, expected_flags):
     # OICI applies to the directory itself and propagates to descendants.
     # File ACEs do not inherit. Neither profile uses INHERIT_ONLY.
