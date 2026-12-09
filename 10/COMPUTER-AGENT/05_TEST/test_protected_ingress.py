@@ -124,8 +124,14 @@ def test_same_execution_id_with_different_nonce_is_conflict(tmp_path):
     assert prepared is None
 
 
-def test_core_claim_verifier_requires_exact_grant_and_claim_bindings():
+def test_core_claim_verifier_requires_exact_grant_and_claim_bindings(tmp_path):
+    import hashlib
+    from protected_ingress import workspace_source_sha256
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "source.py").write_text("value = 42\\n", encoding="utf-8")
     body = _body()
+    body["source_sha256"] = workspace_source_sha256(workspace)
     calls = []
     def transport(url, token, timeout):
         calls.append((url, token))
@@ -135,6 +141,7 @@ def test_core_claim_verifier_requires_exact_grant_and_claim_bindings():
                 "operation": body["operation"], "status": "active",
                 "source_sha256": body["source_sha256"],
                 "policy_revision": body["policy_revision"], "max_timeout_seconds": 60,
+                "execution_workspace": str(workspace),
             }
         return {
             "grant_id": "GRANT-1", "execution_id": "exec-1", "nonce": body["nonce"],
@@ -148,8 +155,13 @@ def test_core_claim_verifier_requires_exact_grant_and_claim_bindings():
     assert all(token == body["grant_token"] for _, token in calls)
 
 
-def test_core_claim_verifier_blocks_claim_mismatch():
+def test_core_claim_verifier_blocks_claim_mismatch(tmp_path):
+    from protected_ingress import workspace_source_sha256
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    (workspace / "source.py").write_text("value = 42\\n", encoding="utf-8")
     body = _body()
+    body["source_sha256"] = workspace_source_sha256(workspace)
     def transport(url, token, timeout):
         if url.endswith("/validate"):
             return {
@@ -157,6 +169,7 @@ def test_core_claim_verifier_blocks_claim_mismatch():
                 "operation": body["operation"], "status": "active",
                 "source_sha256": body["source_sha256"],
                 "policy_revision": body["policy_revision"], "max_timeout_seconds": 60,
+                "execution_workspace": str(workspace),
             }
         return {"grant_id": "GRANT-1", "execution_id": "exec-1", "nonce": "wrong",
                 "claim_ref": "CLAIM-1", "request_sha256": body["request_sha256"],
@@ -282,3 +295,18 @@ def test_completed_replay_survives_ingress_restart(tmp_path):
     assert cached == result
     assert replay_prepared is None
     assert expired_verifier.calls == 0
+
+
+
+def test_w10_source_digest_uses_canonical_manifest_bytes(tmp_path):
+    import hashlib
+    from protected_ingress import workspace_source_sha256
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    content = b"value = 42\\n"
+    (workspace / "source.py").write_bytes(content)
+    expected = hashlib.sha256(
+        b"source.py" + b"\\0" + str(len(content)).encode("ascii")
+        + b"\\0" + content + b"\\0"
+    ).hexdigest()
+    assert workspace_source_sha256(workspace) == expected
