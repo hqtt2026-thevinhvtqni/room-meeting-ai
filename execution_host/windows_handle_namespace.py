@@ -67,6 +67,16 @@ class _FILE_ATTRIBUTE_TAG_INFO(ctypes.Structure):
     ]
 
 
+class _FILE_ID_INFO(ctypes.Structure):
+    _fields_ = [
+        ("VolumeSerialNumber", ctypes.c_ulonglong),
+        ("FileId", ctypes.c_ubyte * 16),
+    ]
+
+
+_FILE_ID_INFO_CLASS = 18
+
+
 def validate_relative_directory_name(name: str) -> str:
     """Validate exactly one inert UTF-16 component (no path parsing)."""
     if (
@@ -119,6 +129,18 @@ def _verify_plain_directory(handle) -> None:
         raise HandleRelativeNamespaceError("created_object_is_reparse_point")
 
 
+def _volume_serial(handle) -> int:
+    _, kernel = _native_apis()
+    info = _FILE_ID_INFO()
+    if not kernel.GetFileInformationByHandleEx(
+        handle, _FILE_ID_INFO_CLASS, ctypes.byref(info), ctypes.sizeof(info)
+    ):
+        raise HandleRelativeNamespaceError(
+            f"file_id_info_query_failed:winerror={ctypes.get_last_error()}"
+        )
+    return int(info.VolumeSerialNumber)
+
+
 class CreatedDirectoryHandle:
     """Owns the verified child handle; caller must close it after its lease."""
 
@@ -148,6 +170,7 @@ def create_directory_relative(
     child_name: str,
     *,
     security_descriptor,
+    expected_sddl: str,
 ) -> CreatedDirectoryHandle:
     """Create one child relative to the exact supplied parent directory handle.
 
@@ -159,7 +182,11 @@ def create_directory_relative(
     name = validate_relative_directory_name(child_name)
     if not security_descriptor:
         raise HandleRelativeNamespaceError("child_security_descriptor_required")
+    if not isinstance(expected_sddl, str) or not expected_sddl:
+        raise HandleRelativeNamespaceError("expected_child_security_profile_required")
     ntdll, _ = _native_apis()
+    _verify_plain_directory(verified_parent_handle)
+    parent_volume = _volume_serial(verified_parent_handle)
 
     name_buffer = ctypes.create_unicode_buffer(name)
     name_bytes = len(name.encode("utf-16-le"))
@@ -204,6 +231,12 @@ def create_directory_relative(
         )
     try:
         _verify_plain_directory(child_handle)
+        if _volume_serial(child_handle) != parent_volume:
+            raise HandleRelativeNamespaceError("created_child_volume_mismatch")
+        # Reuse the broker ACL verifier: owner, protected DACL and exact ACE
+        # set are checked from the newly created handle, never from a path.
+        from execution_host.windows_workspace_acl import _verify_handle_profile
+        _verify_handle_profile(child_handle, expected_sddl)
         return CreatedDirectoryHandle(child_handle, child_name=name)
     except Exception:
         _, kernel = _native_apis()
