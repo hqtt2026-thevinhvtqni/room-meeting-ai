@@ -210,13 +210,13 @@ def _close_pair(tokens):
 
 
 def test_local_system_guard_does_not_hide_identity_api_failure(monkeypatch):
-    import execution_host.windows_workspace_acl as acl
+    import sys
     monkeypatch.setattr(os, "name", "nt")
 
     def broken_identity_probe():
         raise OSError("identity_api_failure")
 
-    monkeypatch.setattr(acl, "_current_user_is_system", broken_identity_probe)
+    monkeypatch.setattr(sys.modules[__name__], "_current_user_is_system", broken_identity_probe)
     with pytest.raises(OSError, match="identity_api_failure"):
         _require_local_system()
 
