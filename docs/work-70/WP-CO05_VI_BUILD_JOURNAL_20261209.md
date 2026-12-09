@@ -506,3 +506,20 @@ W10 architecture boundary updated in commit `148f1cbb5e141d44faff877d30065bf9a18
 W10 handoff Run #127 entry committed as `01d35467d75840238a3f3a423ccdf8da042460c9`; new CI triggered for this updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — W14 hardening branch Core Grant discovery and Run #128 (2026-12-09)
+
+### Source discovery
+- Located W14 candidate branch `work/wp-co05-w14-hardening-20261208`, head `238436f836a70e8502102c2ca3c96ae68fd1464d`.
+- Read `execution_host/core_grant.py`: online Core Grant validation client; `server.py`: service bearer auth, server-side WorkContext reconstruction from Core response, source digest preflight and durable dispatch claim; `dispatch_ledger.py`: SQLite claim/replay/in-doubt; `source_digest.py`: deterministic source manifest.
+- Critical remaining gaps: actual Core endpoint/issuer implementation not located in inspected branch paths; no explicit W14 workspace-lease verifier or lease-to-Worker binding identified; Host still runs generic commands through `subprocess.Popen`, not the W10 fixed Worker/Job Object; no deployed runtime proof.
+- Decision: preserve this as a source candidate only. Do not wire W10 to generic command execution; Core Grant is not automatically proof of W14 lease. R2a remains fail-closed.
+
+### Run #128 verification
+- W10 Run #128 / workflow ID `48194709302` tested exact candidate SHA `01d35467d75840238a3f3a423ccdf8da042460c9`; overall SUCCESS.
+- Linux candidate-static PASS; Windows hosted Job Object/Playwright suite PASS (5/5; all steps completed successfully).
+- Run #128 includes the updated W10 handoff recording Run #127. It does not include the new W14 branch source-trace addenda committed afterward.
+- Next W10 candidate update triggered a new CI run for the latest source trace/handoff.
+
+[KÝ: VI | CODER]
