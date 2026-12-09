@@ -141,3 +141,41 @@ def test_uncertain_claim_commit_is_read_and_never_dispatched(tmp_path):
     assert result["redispatched"] is False
     assert calls == []
     assert core.claim_calls == 1
+
+
+def test_operation_registry_is_pytest_only():
+    from execution_host.server import _operation_registry
+    registry = _operation_registry(
+        '{"safe":["python","-m","pytest","-q"],'
+        '"shell":["bash","-c","id"],'
+        '"node":["node","-e","process.exit(0)"]}'
+    )
+    assert registry == {"safe": ("python", "-m", "pytest", "-q")}
+
+
+def test_core_authority_remote_http_is_rejected():
+    from execution_host.authority import CoreAuthorityClient
+    try:
+        CoreAuthorityClient("http://core.example.test")
+    except ValueError as exc:
+        assert str(exc) == "remote_core_authority_requires_https"
+    else:
+        raise AssertionError("remote HTTP authority endpoint was accepted")
+
+
+def test_bridge_requires_stable_identity_and_rejects_caller_command():
+    from execution_host.wee_bridge import ExecutionHostBridge
+    bridge = ExecutionHostBridge(
+        transport=lambda url, body, timeout: (200, b'{"status":"PASS"}')
+    )
+    grant = {"work_id": "W70", "grant_id": "GRANT-1", "grant_token": "secret"}
+    missing_id = bridge.invoke(grant, {"operation": "w70.test.v1"})
+    assert missing_id.status == "BLOCKED"
+    assert missing_id.blocker == "invalid_execution_identity"
+    caller_command = bridge.invoke(
+        grant,
+        {"operation": "w70.test.v1", "execution_id": "exec-1",
+         "nonce": "n" * 32, "command": ["bash", "-c", "id"]},
+    )
+    assert caller_command.status == "BLOCKED"
+    assert caller_command.blocker == "caller_command_or_params_not_allowed"
