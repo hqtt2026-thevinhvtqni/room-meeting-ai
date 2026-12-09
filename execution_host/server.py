@@ -230,8 +230,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, result)
             else:
                 self._send(503, result)
-        except (ValueError, TypeError, KeyError, json.JSONDecodeError):
-            self._send(400, {"status": "BLOCKED", "reason": "invalid_request"})
+        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+            self._send(400, {"status": "BLOCKED", "reason": "invalid_request", "detail": type(exc).__name__})
         except Exception:
             self._send(500, {"status": "BLOCKED", "reason": "w14_control_plane_error"})
 
