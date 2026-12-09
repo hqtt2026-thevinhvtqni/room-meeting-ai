@@ -287,3 +287,12 @@ Các commit d7f1963 và 4f83c5b được tạo trong một môi trường shell 
 - **Time:** 2026-11-27 (UTC+07; minute not captured).
 - **Correction:** The `12:xx` text in LOG-W103-20261127-004 is a placeholder, not an asserted clock time. The verified event ordering and Git commit references remain unchanged.
 - **Reason:** Preserve the append-only journal while explicitly correcting an imprecise timestamp.
+
+
+## LOG-W103-20261201-001 — Fact Specs V3 (Ka-corrected dataset)
+- **Time:** 2026-12-01 (UTC+07).
+- **Actor:** Vibe, correction build authorized by Vinh (2026-12-01: "Cả hai, theo thứ tự spec trước" — Fact Specs V3 first, Contract V4 second).
+- **Scope:** New versioned artifact 05_TEST/EVIDENCE_SUPPORT_FACT_SPECS_V3.json implementing Ka adjudication DOC-063 §4. V1/V2 remain on the branch unchanged; no source, test, label, fixture, threshold, CI or gate change. V3 is not referenced by CI step C5.
+- **Changes:** Q009 SUPPORTED confirmed; Q015, Q020, Q023 corrected SUPPORTED → CONTRADICTED with explicit negation_patterns (Q023 uses security.md wording "không được phép phơi bày stack trace"); Q037 query_scope corrected to 03_ARCHITECTURE/RAG_RETRIEVAL_ARCHITECTURE.md per Ka source-alignment resolution (DEBT-ES-08 stays open). 45 rows value-identical to V2.
+- **Status:** Gate A remains OPEN/BLOCKED; DEBT-ES-02 PARTIAL / freeze BLOCKED; Gate C BLOCKED pending DEBT-ES-08; independent retrieval gate FAIL 0.300 vs 0.800; Release NOT PASS.
+- **Next:** Contract V4 + rag_evidence_support.py corrections for F01/F02/F03 (second authorized phase); Xu freeze/blind-process attestation; DEBT-ES-08 resolution before Gate C.

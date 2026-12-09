@@ -39,3 +39,5 @@ Do not infer PASS from a file existing or from a different commit's CI. Never ov
 - Report commit: `fce400abd8687bb992638673c264ae65019a9709`.
 - The four SHA-256 values in DOC-063 are hashes of the exact UTF-8 text returned by GitHub's content API; they are not claimed as raw on-disk byte hashes. Git blob SHA anchors independently match DOC-062.
 - Disposition remains report-only: DEBT-ES-01 FAIL; DEBT-ES-02 PARTIAL / FREEZE BLOCKED; DEBT-ES-07 FAIL. No gate or release status is promoted.
+
+| EVD-015 | Fact Specs V3 — Ka-corrected dataset | 05_TEST/EVIDENCE_SUPPORT_FACT_SPECS_V3.json; head at commit of LOG-W103-20261201-001 | Implements DOC-063 §4: Q009 confirmed; Q015/Q020/Q023 → CONTRADICTED with explicit negation patterns; Q037 scope corrected to actual source. V1/V2 unchanged; CI workflow untouched; no gate promotion. Producer: Vibe. |
