@@ -465,3 +465,13 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 **W10 candidate commits:** `f2f6a4149f878b109eb240534b1462764a9ee105` (module), `e89bac614d95438ae0f16460ab503cb69852d6fe` (tests), `3c7eac48751ff396357046c1604277e1c8d94645` (manifest inventory), `e57cee348611aae2598fa36891a8852d6a601690` (architecture), `3084c4237c0eb06ab10794c3e0cb65eb0731860d` (handoff).
 
 [KÝ: VI | CODER]
+
+
+## VI — R2a CI partial verification (2026-12-09)
+
+- W10 Run #125 / workflow ID `48194090505` is testing candidate handoff commit `3084c4237c0eb06ab10794c3e0cb65eb0731860d`.
+- Linux `candidate-static`: SUCCESS. Compile, WP-CO05 contract/boundary tests (including the new R2a protocol negative tests), Work 10 offline regression, fail-closed API/browser assertions, clean-checkout manifest generation and artifact upload all completed successfully.
+- Windows `windows-job-object-probe`: still IN_PROGRESS at this journal update; no Windows result is claimed yet.
+- Therefore R2a's new parser and blocked-execution tests are CI-verified on Linux; hosted Windows containment regression remains pending for Run #125.
+
+[KÝ: VI | CODER]
