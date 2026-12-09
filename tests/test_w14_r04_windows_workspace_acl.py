@@ -73,11 +73,6 @@ def test_output_root_dacl_is_separate_and_excludes_delete_acl_owner():
     )
 
 @pytest.mark.parametrize(
-    ("is_directory", "expected_flags"),
-    [(True, 0x03), (False, 0)],
-)
-
-@pytest.mark.parametrize(
     "child_name",
     [
         "", ".", "..", "../escape", "nested/child", r"..\\escape",
@@ -107,6 +102,10 @@ def test_directory_provisioning_fails_closed_off_windows(tmp_path):
     assert list(parent.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    ("is_directory", "expected_flags"),
+    [(True, 0x03), (False, 0)],
+)
 def test_acl_readback_flags_match_generated_sddl(is_directory, expected_flags):
     # OICI applies to the directory itself and propagates to descendants.
     # File ACEs do not inherit. Neither profile uses INHERIT_ONLY.
