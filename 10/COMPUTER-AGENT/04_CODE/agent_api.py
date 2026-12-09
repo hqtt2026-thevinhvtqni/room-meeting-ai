@@ -6,7 +6,7 @@ import json
 import os
 import sys
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -24,6 +24,7 @@ SERVICE_VERSION = "1.5.0"
 # from the first request may still touch the shared browser/adapter lifecycle.
 _EXECUTION_LOCK = threading.Lock()
 _HOST_OWNER_LEASE: HostOwnerLease | None = None
+_W10_PROTECTED_INGRESS = None
 
 
 def allowed_origins() -> set[str]:
@@ -150,7 +151,114 @@ class Handler(BaseHTTPRequestHandler):
             }, origin=origin if origin else None)
         self._send(404, {"status": "FAIL", "error": "not_found"}, origin=origin if origin else None)
 
+    def _do_protected_execute(self):
+        global _W10_PROTECTED_INGRESS
+        if self.headers.get("Transfer-Encoding"):
+            return self._send(400, {"status": "BLOCKED", "reason": "transfer_encoding_not_supported"})
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+            return self._send(415, {"status": "BLOCKED", "reason": "content_type_must_be_application_json"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 65536:
+                return self._send(400, {"status": "BLOCKED", "reason": "invalid_request_size"})
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeError, json.JSONDecodeError):
+            return self._send(400, {"status": "BLOCKED", "reason": "invalid_request"})
+        try:
+            if _W10_PROTECTED_INGRESS is None:
+                from protected_ingress import W10ProtectedIngress
+                _W10_PROTECTED_INGRESS = W10ProtectedIngress()
+            state, cached, prepared = _W10_PROTECTED_INGRESS.prepare(
+                body, self.headers.get("X-ROOM-HOP-W14-CREDENTIAL", "")
+            )
+        except PermissionError as exc:
+            return self._send(403, {"status": "BLOCKED", "reason": str(exc)})
+        except (ValueError, RuntimeError) as exc:
+            return self._send(503, {"status": "BLOCKED", "reason": str(exc)})
+        if state == "COMPLETED" and cached:
+            return self._send(200, cached)
+        if state == "IN_DOUBT":
+            return self._send(409, {"status": "IN_DOUBT", "execution_id": body.get("execution_id"),
+                                    "redispatched": False, "reason": "prior_w10_dispatch_not_replayable"})
+        if state == "CONFLICT" or prepared is None:
+            return self._send(409, {"status": "BLOCKED", "reason": "execution_identity_conflict"})
+
+        request_body = prepared["body"]
+        grant = prepared["grant"]
+        if not _EXECUTION_LOCK.acquire(blocking=False):
+            response = {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                        "claim_ref": request_body["claim_ref"], "redispatched": False,
+                        "reason": "w10_execution_busy_after_durable_reservation"}
+            try:
+                _W10_PROTECTED_INGRESS.finish(prepared, response)
+            except Exception:
+                pass
+            return self._send(409, response)
+
+        try:
+            workspace = Path(grant["execution_workspace"]).expanduser().resolve(strict=True)
+            if not workspace.is_dir():
+                raise RuntimeError("core_execution_workspace_not_available_on_w10")
+            policy = replace(build_policy(), work_root=str(workspace))
+            owner_generation = _HOST_OWNER_LEASE.generation if _HOST_OWNER_LEASE else 0
+            supervisor = ProcessSupervisor(work_root=workspace, owner_generation=owner_generation)
+            worker_request = {
+                "mode": "host",
+                "operation": prepared["operation"],
+                "arguments": prepared["arguments"],
+                "policy": asdict(policy),
+                "work_id": request_body["work_id"],
+            }
+            result = supervisor.execute(
+                worker_request, timeout_seconds=float(request_body["timeout_seconds"]) + 5.0
+            )
+            worker_status = result.get("status") if isinstance(result, dict) else None
+            status_map = {"PASS": "PASS", "FAIL": "FAILED", "BLOCKED": "BLOCKED",
+                          "TIMEOUT": "TIMEOUT", "DENIED": "DENIED", "CANCELLED": "CANCELLED"}
+            status = status_map.get(worker_status, "BLOCKED")
+            nested = result.get("result", {}) if isinstance(result, dict) else {}
+            if not isinstance(nested, dict):
+                nested = {}
+            evidence_root = Path(grant["evidence_root"]).expanduser().resolve()
+            execution_root = evidence_root / request_body["execution_id"]
+            runtime_root = execution_root / "runtime"
+            runtime_root.mkdir(parents=True, exist_ok=True)
+            stdout_path = runtime_root / "stdout.log"
+            stderr_path = runtime_root / "stderr.log"
+            stdout_path.write_text(str(nested.get("stdout", "")), encoding="utf-8")
+            stderr_path.write_text(str(nested.get("stderr", "")), encoding="utf-8")
+            evidence_path = execution_root / "W10_FINAL_RESULT.json"
+            evidence_path.write_text(
+                json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2, default=str) + "\n",
+                encoding="utf-8",
+            )
+            response = {
+                "status": status,
+                "execution_id": request_body["execution_id"],
+                "claim_ref": request_body["claim_ref"],
+                "stdout_ref": str(stdout_path),
+                "stderr_ref": str(stderr_path),
+                "evidence_ref": str(evidence_path),
+                "cleanup": result.get("cleanup", {}) if isinstance(result, dict) else {},
+                "redispatched": False,
+            }
+        except Exception as exc:
+            response = {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                        "claim_ref": request_body["claim_ref"], "redispatched": False,
+                        "reason": "w10_execution_outcome_unknown:" + type(exc).__name__}
+        finally:
+            _EXECUTION_LOCK.release()
+        try:
+            _W10_PROTECTED_INGRESS.finish(prepared, response)
+        except Exception:
+            return self._send(500, {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                                    "claim_ref": request_body["claim_ref"], "redispatched": False,
+                                    "reason": "w10_result_ledger_commit_failed"})
+        return self._send(200 if response["status"] != "IN_DOUBT" else 409, response)
+
     def do_POST(self):
+        if self.path == "/room-hop/execute":
+            return self._do_protected_execute()
         origin = self.headers.get("Origin", "")
         if origin not in allowed_origins():
             return self._send(403, {"status": "BLOCKED", "error": "origin_not_allowed"})
