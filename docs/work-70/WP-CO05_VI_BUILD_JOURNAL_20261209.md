@@ -727,3 +727,14 @@ No separate Workspace Lease acquire/renew/release or lease-to-Job binding found 
 W10 integration-boundary addendum commit `90ad4243df530a5a4bfbf778d35f18b24ac76aed`; handoff addendum commit `60fda2173b37d77672e1661b688f097be3da6901`.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #147 after W14/Core CI evidence correction (2026-12-09)
+
+- W10 workflow `48199537040`, exact tested handoff SHA `60fda2173b37d77672e1661b688f097be3da6901`; overall SUCCESS.
+- Linux candidate-static: PASS, 22 tests plus Work 10 offline regression.
+- Hosted Windows Job Object/Playwright suite: PASS 5/5, including abrupt Supervisor termination.
+- W10 handoff now records the W14 CI discovery (Run `48092041667`), exact Core branch SHA tested by the embedded Core job, and the distinction between Core Grant/dispatch ledger and a Workspace Lease.
+- W10 handoff Run #147 entry committed as `41265a88f1c153df10a9d1d98dbfd5871851e245`; another workflow run was triggered for this latest handoff revision.
+
+[KÝ: VI | CODER]
