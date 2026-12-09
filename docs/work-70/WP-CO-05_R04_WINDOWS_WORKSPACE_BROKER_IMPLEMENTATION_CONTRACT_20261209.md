@@ -392,3 +392,11 @@ Exit behavior:
 The script has a Windows CI PowerShell parser check. A successful parse validates syntax only; it does not execute the runner under LocalSystem. Use only an already-authorized isolated LocalSystem test context. Do not install a service or create a SYSTEM scheduled task merely to make this acceptance pass.
 
 Acceptance is still outstanding on Windows 10 Pro build 19045 under LocalSystem. Until that run produces inspectable transcript, JUnit, JSON metadata, OS error codes and test outcomes, B2b.5 native acceptance remains NOT RUN.
+
+
+## 23. Acceptance-runner parser CI evidence
+
+Workflow run 48427266804 on commit 7451260011e11bdde69822af5a7e37a816e0367a completed SUCCESS:
+- Windows Python 3.12 job: PowerShell AST parser step SUCCESS; R-04 scoped suite 87 passed, 5 skipped.
+- Ubuntu Python 3.12 job: PowerShell parser step correctly SKIPPED by platform condition; R-04 scoped suite 84 passed, 8 skipped.
+- The parser step proves the .ps1 file parses on the hosted Windows PowerShell runtime. It does not run the script, does not validate the LocalSystem identity guard on Win10 19045, and does not execute the native acceptance cases.
