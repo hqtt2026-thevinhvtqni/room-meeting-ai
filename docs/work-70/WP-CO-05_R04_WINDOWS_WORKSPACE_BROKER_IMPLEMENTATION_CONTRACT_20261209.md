@@ -144,3 +144,15 @@ Current status: B2b DESIGN CONTRACT RECORDED; BROKER IMPLEMENTATION NOT STARTED;
 ## 11. Evidence correction — Job accounting structure
 
 The interactive process-tree probe printed `JOB_ACTIVE_PROCESSES=5`, but its local ctypes declaration used 32-bit DWORD fields for the final process counters in JOBOBJECT_BASIC_ACCOUNTING_INFORMATION. On 64-bit Windows those counters are SIZE_T, so the reported ActiveProcesses offset/value is not reliable. Do not cite the value 5 as verified Job accounting. The direct parent and child process-handle waits did return signaled after the Job handle was closed, which remains a valid observation for those two handles. A corrected probe must declare TotalProcesses, ActiveProcesses, and TotalTerminatedProcesses as ctypes.c_size_t and independently enumerate/track a grandchild before claiming full tree coverage.
+
+
+## 12. Namespace and output DACL profiles — source-only stage
+
+The ACL module now defines two SDDL profile builders for the next broker namespace stage:
+
+- Broker namespace root: owner SYSTEM, protected DACL, SYSTEM full control, worker `GX` (traverse/execute) only. The worker is not granted directory list, create, delete, or ACL control on this parent.
+- Separate output root: owner SYSTEM, protected DACL, SYSTEM full control, worker `GRGWGX` with object/container inheritance. This profile intentionally does not grant DELETE, WRITE_DAC, or WRITE_OWNER; broker cleanup remains broker-owned.
+
+Exact profile assertions and Windows-native SDDL parser tests pass in hosted CI run `48358685162` (Windows `29 passed, 1 skipped`; Ubuntu `25 passed, 5 skipped`) at commit `ae0a14f7462ce715bb254fce128c26c59cbaeb4b`.
+
+**Important:** These functions only construct SDDL strings. They do not create directories, establish the protected parent namespace, verify the ancestor path, apply ACLs, hold handles, or prove effective access. Provisioning must still use an atomic security descriptor at directory creation under a trusted pre-provisioned SYSTEM-owned root, followed by handle-based verification. No Win10 19045 LocalSystem acceptance has occurred.
