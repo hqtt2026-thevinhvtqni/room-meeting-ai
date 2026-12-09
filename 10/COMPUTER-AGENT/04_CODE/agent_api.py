@@ -35,6 +35,11 @@ def request_token() -> str:
     return os.getenv("COMPUTER_AGENT_API_TOKEN", "")
 
 
+def local_host_api_enabled() -> bool:
+    """Legacy local host operations are opt-in and are not Core-authorized."""
+    return os.getenv("COMPUTER_AGENT_LOCAL_HOST_API_ENABLED", "0") == "1"
+
+
 def build_policy() -> SafetyPolicy:
     """Server-side policy. A client can never grant itself destructive rights:
     only this process environment can, per SAFETY_POLICY §4."""
@@ -86,6 +91,8 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if self.path not in {"/agent/execute", "/agent/host/execute"}:
             return self._send(404, {"status": "FAIL", "error": "not_found"})
+        if self.path == "/agent/host/execute" and not local_host_api_enabled():
+            return self._send(403, {"status": "BLOCKED", "error": "local_host_api_disabled"})
         requested_method = self.headers.get("Access-Control-Request-Method", "").upper()
         requested_headers = {h.strip().lower() for h in self.headers.get("Access-Control-Request-Headers", "").split(",") if h.strip()}
         if origin not in allowed_origins():
@@ -122,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
                 "owner_generation": _HOST_OWNER_LEASE.generation if _HOST_OWNER_LEASE else None,
                 "host_capability_endpoint": "/agent/host/execute",
                 "host_capabilities": {
+                    "enabled": local_host_api_enabled(),
+                    "authorization_domain": "LOCAL_OPERATOR_ONLY_NOT_CORE_AUTHORIZED",
                     "supported_operations": [
                         "list_directory", "read_file", "write_file", "run_pytest",
                         "run_powershell_script", "validate_acceptance_manifest", "validate_acceptance_manifest",
@@ -155,6 +164,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in {"/agent/execute", "/agent/host/execute"}:
             return self._send(404, {"status": "FAIL", "error": "not_found"}, origin=origin)
         is_host_endpoint = self.path == "/agent/host/execute"
+        if is_host_endpoint and not local_host_api_enabled():
+            return self._send(403, {
+                "status": "BLOCKED",
+                "error": "local_host_api_disabled",
+                "detail": "legacy host operations require explicit local-operator opt-in and are not a protected W14/Core ingress",
+            }, origin=origin)
         if self.headers.get("Transfer-Encoding"):
             return self._send(400, {"status": "FAIL", "error": "transfer_encoding_not_supported"}, origin=origin)
 
