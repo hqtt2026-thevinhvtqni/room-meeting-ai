@@ -29,6 +29,8 @@ jobs:
           cache: pip
       - name: Install focused test dependencies
         run: python -m pip install --upgrade pytest fastapi==0.115.12 starlette==0.46.2 httpx==0.28.1 pydantic
+      - name: Compile W14 IPC and dispatch candidate
+        run: python -m py_compile execution_host/w10_pipe_client.py execution_host/w10_dispatch.py tests/test_w14_w10_dispatch.py tests/test_w14_w10_pipe_client.py
       - name: Run W14 authority, bridge, ledger and source-digest tests
         run: >-
           python -m pytest -q
@@ -38,8 +40,10 @@ jobs:
           tests/test_w14_dispatch_ledger.py
           tests/test_w14_source_digest.py
           tests/test_w14_server_ledger.py
+          tests/test_w14_w10_pipe_client.py
           tests/test_w14_r04_execution_gate.py
           tests/test_w14_workspace_lease_contract.py
+          tests/test_w14_w10_dispatch.py
 
   core-authority:
     runs-on: ubuntu-latest
