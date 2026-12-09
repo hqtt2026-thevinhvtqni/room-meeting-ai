@@ -35,7 +35,11 @@ sys.modules["execution_host"] = execution_host_package
 
 def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_path, monkeypatch):
     from fastapi import FastAPI
-    from fastapi.testclient import TestClient
+    import socket
+    import time
+    import urllib.error
+    import urllib.request
+    import uvicorn
 
     import agent_api
     from protected_ingress import W10ProtectedIngress
@@ -83,28 +87,55 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
     )
     core_app = FastAPI()
     mount_execution_authority_routes(core_app, authority)
-    core_http = TestClient(core_app)
+    core_socket = socket.socket()
+    core_socket.bind(("127.0.0.1", 0))
+    core_socket.listen(128)
+    core_port = core_socket.getsockname()[1]
+    core_url = f"http://127.0.0.1:{core_port}"
+    core_server = uvicorn.Server(uvicorn.Config(
+        core_app, log_level="critical", lifespan="off", access_log=False
+    ))
+    core_thread = threading.Thread(
+        target=core_server.run, kwargs={"sockets": [core_socket]}, daemon=True
+    )
+    core_thread.start()
 
-    def core_transport(method, url, headers, body, timeout):
-        response = core_http.request(
-            method, url.removeprefix("http://localhost"), headers=headers, json=body
+    def core_request(method, path, body=None, headers=None):
+        raw = None if body is None else json.dumps(body).encode("utf-8")
+        request_headers = {"Accept": "application/json"}
+        if headers:
+            request_headers.update(headers)
+        if raw is not None:
+            request_headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(
+            core_url + path, data=raw, headers=request_headers, method=method
         )
-        if response.status_code >= 400:
-            raise AuthorityError(f"core_http_{response.status_code}:{response.text}")
-        return response.json()
+        try:
+            with urllib.request.urlopen(req, timeout=10) as response:
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            return exc.code, json.loads(exc.read().decode("utf-8"))
 
-    core = CoreAuthorityClient("http://localhost", transport=core_transport)
-    issued = core_http.post(
-        "/works/W70/execution-grants",
-        headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": service_credential},
-        json={
+    for _ in range(100):
+        try:
+            with urllib.request.urlopen(core_url + "/openapi.json", timeout=0.2):
+                break
+        except Exception:
+            time.sleep(0.05)
+    else:
+        raise RuntimeError("Core test HTTP service did not become ready")
+
+    core = CoreAuthorityClient(core_url)
+    grant_status, grant = core_request(
+        "POST", "/works/W70/execution-grants",
+        {
             "purpose": "room_hop_execute",
             "operation": "w70.contract-tests.v1",
             "max_timeout_seconds": 60,
         },
+        {"X-ROOM-HOP-SERVICE-CREDENTIAL": service_credential},
     )
-    assert issued.status_code == 200
-    grant = issued.json()
+    assert grant_status == 200, grant
 
     monkeypatch.setenv("COMPUTER_AGENT_W14_CREDENTIAL", service_credential)
     monkeypatch.setenv("COMPUTER_AGENT_W14_LEDGER_PATH", str(tmp_path / "w10-ledger.sqlite3"))
@@ -131,13 +162,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
                 "arguments": {"paths": ["test_w10_smoke.py"], "cwd": str(workspace)},
             }
         },
-        verifier=__import__("protected_ingress").CoreClaimVerifier(
-            "http://localhost", transport=lambda url, token, timeout:
-                core_http.get(
-                    url.removeprefix("http://localhost"),
-                    headers={"Authorization": "Bearer " + token},
-                ).json()
-        ),
+        verifier=__import__("protected_ingress").CoreClaimVerifier(core_url),
     )
     monkeypatch.setattr(agent_api, "_W10_PROTECTED_INGRESS", ingress)
 
@@ -206,13 +231,14 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         assert replay.status == "PASS", replay.as_dict()
         assert dispatches == ["run_pytest"]
 
-        claim = core_http.get(
+        claim_status, claim = core_request(
+            "GET",
             f"/works/W70/execution-grants/{grant['grant_id']}/claims/w70-cross-runtime-e2e-1",
             headers={"Authorization": "Bearer " + grant["grant_token"]},
         )
-        assert claim.status_code == 200
-        assert claim.json()["state"] == "COMPLETED"
-        assert claim.json()["exit_status"] == "PASS"
+        assert claim_status == 200, claim
+        assert claim["state"] == "COMPLETED"
+        assert claim["exit_status"] == "PASS"
     finally:
         w14_http.shutdown()
         w14_http.server_close()
@@ -222,3 +248,6 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         w10_thread.join(timeout=5)
         W14Handler.host = None
         W14Handler.coordinator = None
+        core_server.should_exit = True
+        core_thread.join(timeout=10)
+        core_socket.close()
