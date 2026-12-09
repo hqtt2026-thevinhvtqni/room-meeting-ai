@@ -4,6 +4,7 @@ import os
 import struct
 import sys
 import threading
+import time
 import unittest
 import secrets
 from ctypes import wintypes
@@ -58,8 +59,18 @@ class W14W10PipeClientTests(unittest.TestCase):
                 raise RuntimeError("ConnectNamedPipe failed")
             buffer = ctypes.create_string_buffer(65540)
             read = wintypes.DWORD()
-            if not kernel32.ReadFile(pipe, buffer, len(buffer), ctypes.byref(read), None):
-                raise RuntimeError("fake W10 server read failed")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                available = wintypes.DWORD()
+                if not kernel32.PeekNamedPipe(pipe, None, 0, None, ctypes.byref(available), None):
+                    raise RuntimeError("W14 test client disconnected before request")
+                if available.value:
+                    if not kernel32.ReadFile(pipe, buffer, len(buffer), ctypes.byref(read), None):
+                        raise RuntimeError("fake W10 server read failed")
+                    break
+                time.sleep(0.01)
+            else:
+                raise RuntimeError("fake W10 server request timed out")
             frame = buffer.raw[:read.value]
             length = struct.unpack("<I", frame[:4])[0]
             request = json.loads(frame[4:4 + length].decode("utf-8"))
@@ -69,6 +80,8 @@ class W14W10PipeClientTests(unittest.TestCase):
             written = wintypes.DWORD()
             if not kernel32.WriteFile(pipe, out, len(framed), ctypes.byref(written), None):
                 raise RuntimeError("fake W10 server write failed")
+            if not kernel32.FlushFileBuffers(pipe):
+                raise RuntimeError("fake W10 server flush failed")
         except Exception as exc:
             errors.append(exc)
         finally:
