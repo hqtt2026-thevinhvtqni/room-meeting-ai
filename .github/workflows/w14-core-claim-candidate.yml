@@ -30,3 +30,33 @@ jobs:
         run: python -m pip install --upgrade pip pytest fastapi httpx
       - name: Run W14 unit and Core Claim integration-contract tests
         run: python -m pytest -q tests/test_execution_host.py tests/test_execution_host_authority.py
+
+  w14-w10-core-integration:
+    name: W14 hardened provider to W10 protected ingress (${{ matrix.os }}, Python 3.12)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout W10 protected-ingress candidate
+        uses: actions/checkout@v4
+        with:
+          repository: hqtt2026-thevinhvtqni/room-meeting-ai
+          ref: work/wp-co05-w10-protected-ingress-20261209
+          path: w10-source
+      - name: Checkout exact W14 candidate under W10 test workspace
+        uses: actions/checkout@v4
+        with:
+          repository: hqtt2026-thevinhvtqni/room-meeting-ai
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: w10-source/w14-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install W10 integration dependencies
+        working-directory: w10-source/10/COMPUTER-AGENT
+        run: python -m pip install -r requirements.txt
+      - name: Run real W14 provider to W10 protected ingress to Core Claim integration
+        working-directory: w10-source/10/COMPUTER-AGENT
+        run: python -m pytest -q 05_TEST/test_w14_w10_core_integration.py
