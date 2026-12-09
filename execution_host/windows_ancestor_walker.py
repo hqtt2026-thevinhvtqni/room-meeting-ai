@@ -316,19 +316,21 @@ class TrustedAncestorChain:
 def open_trusted_ancestor_chain(
     broker_root_path: str,
     *,
-    untrusted_token_handles,
+    w14_token_handle,
+    worker_token_handle,
     worker_sid: str,
 ) -> TrustedAncestorChain:
     """Walk from volume root using only handle-relative opens.
 
-    untrusted_token_handles must contain real W14 and worker process-token
-    handles. The leaf must also match the fixed broker namespace DACL profile.
-    The caller retains this chain for the complete namespace transaction.
+    Both real process-token handles are mandatory: W14 first, worker second.
+    The leaf must also match the fixed broker namespace DACL profile. The caller
+    retains this chain for the complete namespace transaction.
     """
     if os.name != "nt":
         raise AncestorWalkError("windows_only")
-    if not isinstance(untrusted_token_handles, (tuple, list)) or not untrusted_token_handles:
-        raise AncestorWalkError("untrusted_token_handles_required")
+    tokens = (w14_token_handle, worker_token_handle)
+    if any(not _valid_handle(token) for token in tokens) or w14_token_handle == worker_token_handle:
+        raise AncestorWalkError("distinct_w14_and_worker_token_handles_required")
     from execution_host.windows_workspace_acl import (
         _validate_sid,
         _verify_handle_profile,
@@ -339,7 +341,6 @@ def open_trusted_ancestor_chain(
     except Exception as exc:
         raise AncestorWalkError("worker_sid_invalid") from exc
     root_path, components = parse_broker_root_path(broker_root_path)
-    tokens = tuple(untrusted_token_handles)
     _, kernel = _native()
     root = kernel.CreateFileW(
         root_path,
