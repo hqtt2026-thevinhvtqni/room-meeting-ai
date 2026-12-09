@@ -72,10 +72,14 @@ Required:
   `{"w70.contract-tests.v1":["python","-m","pytest","-q","tests/test_execution_host.py"]}`.
   Only `pytest` or `python -m pytest` command vectors are accepted.
   Arbitrary shell, Node, Git and caller-provided commands are rejected.
+- `ROOM_HOP_W10_PROVIDER_URL`: private W10 protected-ingress URL. Remote URLs must use HTTPS; plain HTTP is accepted only for loopback development.
+- `ROOM_HOP_W10_PROVIDER_CREDENTIAL`: high-entropy W14-to-W10 service credential (minimum 32 characters), provisioned out-of-band and never committed or logged.
 
 The Host accepts only a Core Grant with purpose `room_hop_execute` and an
 operation explicitly allowed by that Work policy and configured in the
-trusted operation registry. The caller cannot submit a WorkContext, workspace
+trusted operation registry. W14 must also be configured with the protected
+W10 provider URL and service credential; otherwise `/health` remains BLOCKED
+and no local W14 subprocess fallback is enabled. The caller cannot submit a WorkContext, workspace
 paths, command, arbitrary operation parameters, or set `authorized=true`.
 W14 obtains canonical Work paths and policy/source bindings from Core after
 online Grant validation. The operation timeout is the Grant's
@@ -138,7 +142,10 @@ returns BLOCKED and execution fails closed.
 2. Deploy the Core entrypoint through the existing approved Core service
    manager; do not start a second Core process on an occupied port.
 3. Deploy the W14 Host build and configure private Core reachability.
-4. Verify runtime build hash, source hash, network boundary, process identity
+4. Configure W10 with a distinct W14 service credential, Core authority URL,
+   and trusted operation registry; verify W10 checks Core Grant and Claim
+   bindings before dispatch and durably rejects duplicate execution IDs.
+5. Verify runtime build hash, source hash, network boundary, process identity
    and PID.
 5. Run live positive and negative probes: missing/invalid Grant, wrong Work,
    wrong operation, expired/revoked Grant, source hash mismatch, invalid or
