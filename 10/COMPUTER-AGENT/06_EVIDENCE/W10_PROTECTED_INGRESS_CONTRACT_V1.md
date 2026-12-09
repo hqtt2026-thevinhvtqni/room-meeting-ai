@@ -15,14 +15,14 @@ Status: implementation candidate; not deployed or owner-PC verified.
 ## Required W10 configuration
 
 - `ROOM_HOP_CORE_AUTHORITY_URL`: Core URL; HTTPS required except loopback development.
-- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy W14 service credential, minimum 32 characters. Provision out-of-band; do not commit or log it.
+- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy W14-to-W10 service credential, minimum 32 characters. It must match W14's `ROOM_HOP_W10_PROVIDER_CREDENTIAL` and be distinct from the Core-enrolled W14 identity credential used to request Grants. Provision out-of-band; do not commit or log it.
 - `COMPUTER_AGENT_W14_LEDGER_PATH`: absolute durable SQLite path. Use persistent local storage, not a temporary directory.
 - `COMPUTER_AGENT_W14_OPERATION_REGISTRY`: JSON object mapping operation IDs to fixed pytest operations, for example:
   `{"w70.contract-tests.v1":{"operation":"run_pytest","arguments":{"paths":["tests/contract"],"cwd":"."}}}`.
 - `COMPUTER_AGENT_HOST_ALLOWED_ROOTS`: configured filesystem roots that contain the Core-bound execution workspace.
 - `COMPUTER_AGENT_ALLOW_LIMITED_PROCESS_GROUP`: POSIX limited fallback toggle; this does not claim cgroup-v2 assurance.
 
-The Core-returned `execution_workspace` and `evidence_root` must be reachable on the W10 host at the same canonical paths. If not, the protected endpoint fails closed. No path is accepted from the caller.
+The Core-returned `execution_workspace` and `evidence_root` must be reachable on the W10 host at the same canonical paths. If not, the protected endpoint fails closed. No path is accepted from the caller. Before durable reservation or ProcessSupervisor dispatch, W10 resolves the registry `cwd` and every pytest path and requires the `cwd` to remain inside the Core-bound `execution_workspace` and every test path to remain inside that selected `cwd`. An omitted `cwd` defaults to the Core-bound workspace. The legacy `COMPUTER_AGENT_HOST_ALLOWED_ROOTS` setting is a secondary filesystem guard; it cannot widen the protected operation's Core-bound workspace. Configure it narrowly to include only the required workspace.
 
 ## Durable replay behavior
 
@@ -32,6 +32,6 @@ This is at-most-once dispatch protection. It is not a proof of exactly-once exte
 
 ## Remaining acceptance limits
 
-- This source candidate does not prove a deployed W10 service, a physical Windows 10 runtime, TLS termination, secret provisioning, durable storage survivability, or a live Core/W14/W10 run.
+- Hosted CI exercises a real local Core HTTP server → W14 HTTP bridge/provider → W10 protected ingress → ProcessSupervisor/pytest path on Ubuntu and Windows. This is not a deployed Core/W14/W10 service, a physical Windows 10 owner-PC runtime, TLS termination, production secret provisioning, or durable storage survivability across host restart/power loss.
 - W10 independently recomputes the Core canonical workspace source digest before dispatch, in addition to W14's pre-Claim preflight. This remains a path-based preflight check, not handle-based TOCTOU protection.
 - No deployment, PC changes, merge, or main-branch update is authorized by this candidate.

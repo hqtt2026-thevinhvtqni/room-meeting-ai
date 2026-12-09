@@ -36,21 +36,25 @@ def _body():
 
 
 class FakeVerifier:
-    def __init__(self):
+    def __init__(self, workspace):
         self.calls = 0
         self.fail = False
+        self.workspace = Path(workspace)
     def verify(self, body):
         self.calls += 1
         if self.fail:
             raise ProtectedIngressError("grant_expired_after_completion")
         return {
-            "work_id": body["work_id"], "execution_workspace": "/tmp/w70/workspace",
+            "work_id": body["work_id"], "execution_workspace": str(self.workspace),
             "evidence_root": "/tmp/w70/evidence", "max_timeout_seconds": 60,
         }
 
 
 def _ingress(tmp_path):
-    verifier = FakeVerifier()
+    workspace = tmp_path / "workspace"
+    (workspace / "tests" / "contract").mkdir(parents=True)
+    (workspace / "tests" / "other").mkdir(parents=True)
+    verifier = FakeVerifier(workspace)
     ledger = DurableW10ExecutionLedger(str(tmp_path / "w10-ledger.sqlite3"))
     ingress = W10ProtectedIngress(
         credential="w14-service-credential-" + "x" * 32,
@@ -79,7 +83,10 @@ def test_claim_verified_before_durable_reservation(tmp_path):
     assert state == "NEW"
     assert cached is None
     assert prepared["operation"] == "run_pytest"
-    assert prepared["arguments"] == {"paths": ["tests/contract"]}
+    assert prepared["arguments"] == {
+        "cwd": str((tmp_path / "workspace").resolve()),
+        "paths": [str((tmp_path / "workspace" / "tests" / "contract").resolve())],
+    }
     assert verifier.calls == 1
 
 
@@ -264,13 +271,15 @@ def test_http_protected_route_dispatches_once_and_replays_cached_result(tmp_path
 
 def test_completed_replay_survives_ingress_restart(tmp_path):
     credential = "w14-service-credential-" + "x" * 32
+    workspace = tmp_path / "workspace"
+    (workspace / "tests" / "contract").mkdir(parents=True)
     ledger_path = str(tmp_path / "persistent" / "w10-ledger.sqlite3")
     first = W10ProtectedIngress(
         credential=credential,
         registry={"w70.contract-tests.v1": {
             "operation": "run_pytest", "arguments": {"paths": ["tests/contract"]},
         }},
-        verifier=FakeVerifier(),
+        verifier=FakeVerifier(workspace),
         ledger=DurableW10ExecutionLedger(ledger_path),
     )
     body = _body()
@@ -280,7 +289,7 @@ def test_completed_replay_survives_ingress_restart(tmp_path):
               "stdout_ref": "stdout:1", "stderr_ref": "stderr:1", "evidence_ref": "evidence:1"}
     first.finish(prepared, result)
 
-    expired_verifier = FakeVerifier()
+    expired_verifier = FakeVerifier(workspace)
     expired_verifier.fail = True
     restarted = W10ProtectedIngress(
         credential=credential,
@@ -315,13 +324,16 @@ def test_w10_source_digest_uses_canonical_manifest_bytes(tmp_path):
 
 def test_same_execution_id_with_different_operation_is_conflict(tmp_path):
     credential = "w14-service-credential-" + "x" * 32
+    workspace = tmp_path / "workspace"
+    (workspace / "tests" / "contract").mkdir(parents=True)
+    (workspace / "tests" / "other").mkdir(parents=True)
     ingress = W10ProtectedIngress(
         credential=credential,
         registry={
             "w70.contract-tests.v1": {"operation": "run_pytest", "arguments": {"paths": ["tests/contract"]}},
             "w70.other-operation.v1": {"operation": "run_pytest", "arguments": {"paths": ["tests/other"]}},
         },
-        verifier=FakeVerifier(),
+        verifier=FakeVerifier(workspace),
         ledger=DurableW10ExecutionLedger(str(tmp_path / "w10-ledger.sqlite3")),
     )
     ingress.prepare(_body(), credential)
@@ -331,3 +343,71 @@ def test_same_execution_id_with_different_operation_is_conflict(tmp_path):
     assert state == "CONFLICT"
     assert cached is None
     assert prepared is None
+
+
+def test_registry_cwd_cannot_escape_core_execution_workspace(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    verifier = FakeVerifier(workspace)
+    credential = "w14-service-credential-" + "x" * 32
+    ingress = W10ProtectedIngress(
+        credential=credential,
+        registry={"w70.contract-tests.v1": {
+            "operation": "run_pytest",
+            "arguments": {"paths": ["."], "cwd": str(outside)},
+        }},
+        verifier=verifier,
+        ledger=DurableW10ExecutionLedger(str(tmp_path / "ledger.sqlite3")),
+    )
+    with pytest.raises(ProtectedIngressError, match="w10_operation_cwd_outside_core_workspace"):
+        ingress.prepare(_body(), credential)
+    assert verifier.calls == 1
+
+
+def test_registry_pytest_path_cannot_escape_selected_workspace_cwd(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside.py"
+    outside.write_text("def test_escape():\n    assert True\n", encoding="utf-8")
+    verifier = FakeVerifier(workspace)
+    credential = "w14-service-credential-" + "x" * 32
+    ingress = W10ProtectedIngress(
+        credential=credential,
+        registry={"w70.contract-tests.v1": {
+            "operation": "run_pytest",
+            "arguments": {"paths": [str(outside)], "cwd": str(workspace)},
+        }},
+        verifier=verifier,
+        ledger=DurableW10ExecutionLedger(str(tmp_path / "ledger.sqlite3")),
+    )
+    with pytest.raises(ProtectedIngressError, match="w10_operation_path_outside_core_workspace"):
+        ingress.prepare(_body(), credential)
+    assert verifier.calls == 1
+
+
+def test_registry_relative_paths_are_bound_to_core_workspace(tmp_path):
+    workspace = tmp_path / "workspace"
+    tests_dir = workspace / "tests"
+    tests_dir.mkdir(parents=True)
+    test_file = tests_dir / "test_ok.py"
+    test_file.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    verifier = FakeVerifier(workspace)
+    credential = "w14-service-credential-" + "x" * 32
+    ingress = W10ProtectedIngress(
+        credential=credential,
+        registry={"w70.contract-tests.v1": {
+            "operation": "run_pytest",
+            "arguments": {"paths": ["tests/test_ok.py"]},
+        }},
+        verifier=verifier,
+        ledger=DurableW10ExecutionLedger(str(tmp_path / "ledger.sqlite3")),
+    )
+    state, _, prepared = ingress.prepare(_body(), credential)
+    assert state == "NEW"
+    assert prepared["arguments"] == {
+        "cwd": str(workspace.resolve()),
+        "paths": [str(test_file.resolve())],
+    }
+
