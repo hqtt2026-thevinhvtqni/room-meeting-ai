@@ -150,7 +150,7 @@ class ExecutionHost:
     def _launch_process(args, **kwargs):
         kwargs["start_new_session"] = os.name == "posix"
         if os.name == "nt":
-            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | 0x00000004
         process = subprocess.Popen(args, **kwargs)
         try:
             job = attach_process_tree(process)
