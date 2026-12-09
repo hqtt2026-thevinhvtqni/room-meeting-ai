@@ -27,7 +27,7 @@ _FILE_OPEN = 1
 _FILE_DIRECTORY_FILE = 0x00000001
 _FILE_OPEN_REPARSE_POINT = 0x00200000
 _FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
-_FILE_SHARE_READ = 0x00000001
+_FILE_SHARE_READ_WRITE = 0x00000003
 _FILE_READ_ATTRIBUTES = 0x00000080
 _FILE_LIST_DIRECTORY = 0x00000001
 _FILE_TRAVERSE = 0x00000020
@@ -204,7 +204,7 @@ def _verify_no_write_access(handle, token_handles: tuple[int, ...], component: s
     advapi = _advapi()
     advapi.AccessCheck.argtypes = [
         ctypes.c_void_p, wintypes.HANDLE, wintypes.DWORD,
-        ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.POINTER(_GENERIC_MAPPING), ctypes.c_void_p,
         ctypes.POINTER(wintypes.DWORD), ctypes.POINTER(wintypes.DWORD),
         ctypes.POINTER(wintypes.BOOL),
     ]
@@ -267,7 +267,7 @@ def _open_child_relative(parent_handle, component: str):
         _READ_CONTROL | _FILE_READ_ATTRIBUTES | _FILE_LIST_DIRECTORY
         | _FILE_TRAVERSE | _SYNCHRONIZE,
         ctypes.byref(attributes), ctypes.byref(io_status), None, 0,
-        _FILE_SHARE_READ, _FILE_OPEN,
+        _FILE_SHARE_READ_WRITE, _FILE_OPEN,
         _FILE_DIRECTORY_FILE | _FILE_OPEN_REPARSE_POINT
         | _FILE_SYNCHRONOUS_IO_NONALERT,
         None, 0,
@@ -344,7 +344,7 @@ def open_trusted_ancestor_chain(
     root = kernel.CreateFileW(
         root_path,
         _READ_CONTROL | _FILE_READ_ATTRIBUTES | _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _SYNCHRONIZE,
-        _FILE_SHARE_READ, None, 3,
+        _FILE_SHARE_READ_WRITE, None, 3,
         0x02000000 | 0x00200000, None,
     )
     if not _valid_handle(root):
