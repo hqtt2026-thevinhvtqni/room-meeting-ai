@@ -73,7 +73,7 @@ class W10ProviderClient:
             "source_sha256": grant["source_sha256"],
             "policy_revision": grant["policy_revision"],
             "operation": grant["operation"],
-            "timeout_seconds": min(float(timeout), float(grant["max_timeout_seconds"])),
+            "timeout_seconds": int(min(float(timeout), float(grant["max_timeout_seconds"]))),
         }
         raw = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
         try:
