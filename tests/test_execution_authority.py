@@ -339,7 +339,7 @@ def test_concurrent_revoke_and_run_are_serialized(tmp_path):
         revoke_result = revoke_future.result(timeout=5)
 
     assert revoke_result == "revoked"
-    events = AppendOnlyExecutionStore(path).read_events()
+    events = authority.store.read_events()
     kinds = [event["event_type"] for event in events]
     assert kinds[-1] == "GRANT_REVOKED"
     if run_result == "recorded":
@@ -388,7 +388,13 @@ def test_atomic_claim_is_single_use_and_replay_safe(tmp_path):
     assert second["decision"] == "ALREADY_CLAIMED"
     assert second["claim_ref"] == first["claim_ref"]
 
-    conflict_args = {**args, "nonce": secrets.token_urlsafe(32), "request_sha256": "a" * 64}
+    conflict_payload, conflict_fingerprint = _claim_payload(
+        grant, "exec-001", secrets.token_urlsafe(32)
+    )
+    conflict_args = {
+        **args, "nonce": conflict_payload["nonce"],
+        "request_sha256": conflict_fingerprint,
+    }
     with pytest.raises(ExecutionClaimConflict, match="execution_claim_payload_conflict"):
         authority.claim_execution(grant["grant_id"], **conflict_args)
 
