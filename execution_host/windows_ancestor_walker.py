@@ -226,9 +226,9 @@ def _require_impersonation_token(advapi, token) -> None:
 
 
 def _verify_no_write_access(handle, token_handles: tuple[int, ...], component: str) -> None:
-    from execution_host.windows_workspace_acl import _advapi
+    from execution_host.windows_workspace_acl import _configure_namespace_apis
 
-    advapi = _advapi()
+    kernel, advapi = _configure_namespace_apis()
     advapi.AccessCheck.argtypes = [
         ctypes.c_void_p, wintypes.HANDLE, wintypes.DWORD,
         ctypes.POINTER(_GENERIC_MAPPING), ctypes.c_void_p,
@@ -273,7 +273,7 @@ def _verify_no_write_access(handle, token_handles: tuple[int, ...], component: s
                         f"untrusted_token_has_namespace_write_access:{component}:0x{right:08x}"
                     )
     finally:
-        _native()[1].LocalFree(descriptor)
+        kernel.LocalFree(descriptor)
 
 
 def _open_child_relative(parent_handle, component: str):
