@@ -523,3 +523,33 @@ W10 handoff Run #127 entry committed as `01d35467d75840238a3f3a423ccdf8da042460c
 - Next W10 candidate update triggered a new CI run for the latest source trace/handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — Core Execution Authority source located; W14 lease remains P0 (2026-12-09)
+
+### Core candidate source
+Located branch `work/wp-co05-core-authority-main-integration-20261208`, head `21265deb35d07ef8991ab0557fb5e412568b767b`.
+
+- `core/execution_authority.py` blob `969385c802099c51d84631e9b84f88f58e8ad3ed`: Core-owned identity auth, Work/purpose-scoped short-lived grants, token hash storage, policy revision, source digest at grant issuance, expiry/revocation, append-only hash-chain journal and guarded run-record/revoke ordering.
+- `room_hop_mcp/adapter/execution_authority_http.py` blob `8cb21fadf6bf2318f4884d368b77f2abf796b807`: HTTP issue/status/validate/run/revoke endpoints.
+- `room_hop_mcp/adapter/http_server.py` blob `4b789fc4eb405ce95a911488a00a0b4ca430118c`: mounts authority endpoints into existing Core HTTP app; missing config fails closed.
+- `room_hop_mcp/core_http_main.py` blob `8dd6bb5ea500026d932ca52eb6079c980d722ab0`: Core app entrypoint.
+- Tests present: `tests/test_execution_authority.py` blob `e70e6c2502c9496006d36a99171cca63479bfb2f`; `tests/test_core_http_main.py` blob `79b5f2c2daa4d4bf5869a1ac50dd333ded3b8443`. No matching GitHub Actions workflow run was found for the inspected branch head, so these tests are source artifacts, NOT recorded as executed.
+
+### W14 candidate alignment and remaining gap
+W14 branch `work/wp-co05-w14-hardening-20261208` contains `execution_host/core_grant.py`, whose online validate route and expected response fields align with the Core candidate. Its server reconstructs WorkContext from Core response and verifies workspace digest before durable dispatch claim.
+
+However:
+- No distinct W14 workspace lease API/manager was found in bounded inspection of the hardening and release branches.
+- No lease acquisition/renewal/release, lease owner binding or lease-to-Supervisor/Worker enforcement has been evidenced.
+- W14 Host still uses generic `subprocess.Popen`, not W10 Job Object fixed Worker.
+- Both branches are non-default and no deployment/live runtime proof is present.
+
+**Decision:** Core Grant can inform future Supervisor adapter design but cannot substitute for W14 lease. Keep W10 R2a Worker fail-closed. Do not wire generic Host execution or enable browser.
+
+### W10 Run #130
+- Workflow `48195077104`, tested SHA `c5d28f44e00aa39cec4e98c98eff810326bc1542`, overall SUCCESS.
+- Linux candidate-static PASS; Windows hosted Job Object/Playwright suite PASS 5/5.
+- This run predates the latest Core implementation details appended to W10 architecture/handoff; a new workflow was triggered for the latest documentation head.
+
+[KÝ: VI | CODER]
