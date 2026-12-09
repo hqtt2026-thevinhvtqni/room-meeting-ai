@@ -173,3 +173,12 @@ Tests now cover safe single-component names, traversal/ADS/invalid-name rejectio
 **Boundaries and unresolved items:** this creates a child only beneath an already provisioned trusted parent; it does not create the initial service root or validate every ancestor component. The configured root and its ancestors remain an installer/service-bootstrap trust prerequisite. The child creation call is path-based `CreateDirectoryW`, not a handle-relative `NtCreateFile`; the parent handle is held and protected while creation occurs, but full ancestor-chain race resistance is not claimed. The hosted Windows runner is not LocalSystem, so it must reject before directory creation; no actual ACL creation/application has been run. Win10 build 19045 acceptance, effective-access probes, SYSTEM owner assignment behavior, reparse/rename race tests, and service bootstrap remain outstanding.
 
 Current stage status: atomic child DACL source added; CI rerun and real LocalSystem Win10 acceptance pending. B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+## 14. B2b.3 hosted CI result and scope
+
+Workflow run `48419232569` on source/test commit `9293b282aabd73ef980db6252000ef2c3ea99f19` completed successfully: Windows Python 3.12 `45 passed, 1 skipped`; Ubuntu Python 3.12 `41 passed, 5 skipped`.
+
+The Windows runner is not LocalSystem. The provisioning test confirms fail-closed behavior for a non-LocalSystem caller and exits before `CreateDirectoryW`. Therefore CI does **not** prove privileged directory creation, owner assignment, ACL application, or handle verification. Those remain dedicated LocalSystem/Win10 19045 acceptance items.
+
+Current stage: B2b.3 source and scoped hosted tests PASS; privileged provisioning NOT RUN; ancestor-chain security and full race resistance NOT VERIFIED. B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS.
