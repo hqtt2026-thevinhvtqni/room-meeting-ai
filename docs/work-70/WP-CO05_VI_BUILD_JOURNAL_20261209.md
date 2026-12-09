@@ -685,3 +685,17 @@ Inspected third Core candidate:
 - W10 handoff current-status section committed as `555bb57dd9808f2682ab91e5ced81e305656adc7`; a new CI run triggered.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #145 and clean SHA-256 manifest committed (2026-12-09)
+
+- Run #145 / workflow `48198264684` tested exact W10 candidate/handoff SHA `555bb57dd9808f2682ab91e5ced81e305656adc7`; overall SUCCESS.
+- Linux candidate-static PASS; hosted Windows runtime PASS 5/5.
+- Clean manifest artifact ID `16235255115`; ZIP SHA-256 `5abe19a83875bbc4bfba970341bb7361e4bd2473f4f438afb7037d4c84a41e8b`.
+- Manifest records clean source snapshot `555bb57dd9808f2682ab91e5ced81e305656adc7`, 13 tracked artifacts, SHA-256 algorithm, and includes the R2a Worker scaffold, updated Windows containment test, handoff and architecture boundary.
+- Manifest committed to W10 candidate branch at `fbc6a32b2243528999364c3fcec1f56d66d7274f`; read-back blob `bfb0ad4900d5d49b1759482c0895621a2333730c` matches the generated manifest content. The manifest describes the clean pre-manifest snapshot; the manifest file itself is the subsequent evidence commit.
+- No new W10 CI run was triggered by the manifest-only commit.
+
+**Current W10 candidate branch head:** `fbc6a32b2243528999364c3fcec1f56d66d7274f`.
+
+[KÝ: VI | CODER]
