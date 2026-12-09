@@ -86,7 +86,7 @@ def build_protected_dacl_sddl(worker_sid: str, *, is_directory: bool) -> str:
 
 
 def _advapi():
-    dll = _advapi()
+    dll = ctypes.WinDLL("advapi32", use_last_error=True)
     dll.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
     dll.OpenProcessToken.restype = wintypes.BOOL
     dll.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
@@ -117,7 +117,7 @@ def _advapi():
 
 
 def _kernel():
-    dll = _kernel()
+    dll = ctypes.WinDLL("kernel32", use_last_error=True)
     dll.GetCurrentProcess.restype = wintypes.HANDLE
     dll.CloseHandle.argtypes = [wintypes.HANDLE]
     dll.CloseHandle.restype = wintypes.BOOL
@@ -139,8 +139,8 @@ def _last_error(reason: str) -> WorkspaceAclError:
 
 
 def _current_user_is_system() -> bool:
-    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi = _advapi()
+    kernel = _kernel()
     token = wintypes.HANDLE()
     if not advapi.OpenProcessToken(
         kernel.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)
@@ -171,7 +171,7 @@ def _current_user_is_system() -> bool:
 
 
 def _check_ntfs(path: Path) -> None:
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel = _kernel()
     volume_path = ctypes.create_unicode_buffer(32768)
     if not kernel.GetVolumePathNameW(
         str(path), volume_path, len(volume_path)
@@ -194,7 +194,7 @@ def _check_ntfs(path: Path) -> None:
 
 
 def _get_security_descriptor(path: Path):
-    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    advapi = _advapi()
     owner = ctypes.c_void_p()
     dacl = ctypes.c_void_p()
     descriptor = ctypes.c_void_p()
@@ -215,7 +215,7 @@ def _get_security_descriptor(path: Path):
 
 def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
     advapi, owner, dacl, descriptor = _get_security_descriptor(path)
-    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel = _kernel()
     try:
         system_sid = ctypes.c_void_p()
         worker_sid_ptr = ctypes.c_void_p()
@@ -347,7 +347,7 @@ def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict
                 raise WorkspaceAclError("snapshot_hard_link_rejected")
             entries.append(child)
 
-    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    advapi = _advapi()
     for entry in sorted(entries, key=lambda p: len(p.parts), reverse=True):
         is_directory = entry.is_dir()
         sddl = build_protected_dacl_sddl(worker_sid, is_directory=is_directory)
