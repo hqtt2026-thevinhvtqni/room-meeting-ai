@@ -5,8 +5,9 @@ import hmac
 import json
 import os
 import sys
+import tempfile
 import threading
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -24,6 +25,7 @@ SERVICE_VERSION = "1.5.0"
 # from the first request may still touch the shared browser/adapter lifecycle.
 _EXECUTION_LOCK = threading.Lock()
 _HOST_OWNER_LEASE: HostOwnerLease | None = None
+_W10_PROTECTED_INGRESS = None
 
 
 def allowed_origins() -> set[str]:
@@ -33,6 +35,11 @@ def allowed_origins() -> set[str]:
 
 def request_token() -> str:
     return os.getenv("COMPUTER_AGENT_API_TOKEN", "")
+
+
+def local_host_api_enabled() -> bool:
+    """Legacy local host operations are opt-in and are not Core-authorized."""
+    return os.getenv("COMPUTER_AGENT_LOCAL_HOST_API_ENABLED", "0") == "1"
 
 
 def build_policy() -> SafetyPolicy:
@@ -62,6 +69,30 @@ def build_adapter():
     return PlaywrightBrowserAdapter(HEADLESS)
 
 
+def _write_durable_text(path: Path, value: str) -> None:
+    """Atomically persist a result artifact before its ledger is marked complete."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temporary = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(value)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        if os.name != "nt":
+            directory_fd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = f"computer-agent/{SERVICE_VERSION}"
 
@@ -86,6 +117,8 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin", "")
         if self.path not in {"/agent/execute", "/agent/host/execute"}:
             return self._send(404, {"status": "FAIL", "error": "not_found"})
+        if self.path == "/agent/host/execute" and not local_host_api_enabled():
+            return self._send(403, {"status": "BLOCKED", "error": "local_host_api_disabled"})
         requested_method = self.headers.get("Access-Control-Request-Method", "").upper()
         requested_headers = {h.strip().lower() for h in self.headers.get("Access-Control-Request-Headers", "").split(",") if h.strip()}
         if origin not in allowed_origins():
@@ -104,6 +137,15 @@ class Handler(BaseHTTPRequestHandler):
                 "status": "ok",
                 "service": "computer-agent",
                 "version": SERVICE_VERSION,
+                "w14_protected_ingress": {
+                    "configured": bool(os.getenv("COMPUTER_AGENT_W14_CREDENTIAL")
+                                       and len(os.getenv("COMPUTER_AGENT_W14_CREDENTIAL", "")) >= 32
+                                       and os.getenv("ROOM_HOP_CORE_AUTHORITY_URL")
+                                       and os.getenv("COMPUTER_AGENT_W14_LEDGER_PATH")
+                                       and os.getenv("COMPUTER_AGENT_W14_OPERATION_REGISTRY")),
+                    "authorization_domain": "W14_SERVICE_AND_CORE_CLAIM_VERIFIED",
+                    "endpoint": "/room-hop/execute",
+                },
                 "port": PORT,
                 "work_id": WORK_ID,
                 "execution_busy": _EXECUTION_LOCK.locked(),
@@ -122,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                 "owner_generation": _HOST_OWNER_LEASE.generation if _HOST_OWNER_LEASE else None,
                 "host_capability_endpoint": "/agent/host/execute",
                 "host_capabilities": {
+                    "enabled": local_host_api_enabled(),
+                    "authorization_domain": "LOCAL_OPERATOR_ONLY_NOT_CORE_AUTHORIZED",
                     "supported_operations": [
                         "list_directory", "read_file", "write_file", "run_pytest",
                         "run_powershell_script", "validate_acceptance_manifest", "validate_acceptance_manifest",
@@ -141,7 +185,117 @@ class Handler(BaseHTTPRequestHandler):
             }, origin=origin if origin else None)
         self._send(404, {"status": "FAIL", "error": "not_found"}, origin=origin if origin else None)
 
+    def _do_protected_execute(self):
+        global _W10_PROTECTED_INGRESS
+        if self.headers.get("Transfer-Encoding"):
+            return self._send(400, {"status": "BLOCKED", "reason": "transfer_encoding_not_supported"})
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+            return self._send(415, {"status": "BLOCKED", "reason": "content_type_must_be_application_json"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 65536:
+                return self._send(400, {"status": "BLOCKED", "reason": "invalid_request_size"})
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (ValueError, UnicodeError, json.JSONDecodeError):
+            return self._send(400, {"status": "BLOCKED", "reason": "invalid_request"})
+        try:
+            if _W10_PROTECTED_INGRESS is None:
+                from protected_ingress import W10ProtectedIngress
+                _W10_PROTECTED_INGRESS = W10ProtectedIngress()
+            state, cached, prepared = _W10_PROTECTED_INGRESS.prepare(
+                body, self.headers.get("X-ROOM-HOP-W14-CREDENTIAL", "")
+            )
+        except PermissionError as exc:
+            return self._send(403, {"status": "BLOCKED", "reason": str(exc)})
+        except (ValueError, RuntimeError) as exc:
+            return self._send(503, {"status": "BLOCKED", "reason": str(exc)})
+        if state == "COMPLETED" and cached:
+            return self._send(200, cached)
+        if state == "IN_DOUBT":
+            return self._send(409, {"status": "IN_DOUBT", "execution_id": body.get("execution_id"),
+                                    "redispatched": False, "reason": "prior_w10_dispatch_not_replayable"})
+        if state == "CONFLICT" or prepared is None:
+            return self._send(409, {"status": "BLOCKED", "reason": "execution_identity_conflict"})
+
+        request_body = prepared["body"]
+        grant = prepared["grant"]
+        if not _EXECUTION_LOCK.acquire(blocking=False):
+            response = {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                        "claim_ref": request_body["claim_ref"], "redispatched": False,
+                        "reason": "w10_execution_busy_after_durable_reservation"}
+            try:
+                _W10_PROTECTED_INGRESS.finish(prepared, response)
+            except Exception:
+                pass
+            return self._send(409, response)
+
+        try:
+            workspace = Path(grant["execution_workspace"]).expanduser().resolve(strict=True)
+            if not workspace.is_dir():
+                raise RuntimeError("core_execution_workspace_not_available_on_w10")
+            policy = replace(build_policy(), work_root=str(workspace))
+            owner_generation = _HOST_OWNER_LEASE.generation if _HOST_OWNER_LEASE else 0
+            # Keep ProcessSupervisor journals outside the Core-bound source
+            # workspace so execution bookkeeping cannot mutate its source digest.
+            process_root = Path(__file__).resolve().parents[1]
+            supervisor = ProcessSupervisor(work_root=process_root, owner_generation=owner_generation)
+            worker_request = {
+                "mode": "host",
+                "operation": prepared["operation"],
+                "arguments": prepared["arguments"],
+                "policy": asdict(policy),
+                "work_id": request_body["work_id"],
+            }
+            result = supervisor.execute(
+                worker_request, timeout_seconds=float(request_body["timeout_seconds"]) + 5.0
+            )
+            worker_status = result.get("status") if isinstance(result, dict) else None
+            status_map = {"PASS": "PASS", "FAIL": "FAILED", "BLOCKED": "BLOCKED",
+                          "TIMEOUT": "TIMEOUT", "DENIED": "DENIED", "CANCELLED": "CANCELLED"}
+            status = status_map.get(worker_status, "BLOCKED")
+            nested = result.get("result", {}) if isinstance(result, dict) else {}
+            if not isinstance(nested, dict):
+                nested = {}
+            evidence_root = Path(grant["evidence_root"]).expanduser().resolve()
+            execution_root = evidence_root / request_body["execution_id"]
+            runtime_root = execution_root / "runtime"
+            runtime_root.mkdir(parents=True, exist_ok=True)
+            stdout_path = runtime_root / "stdout.log"
+            stderr_path = runtime_root / "stderr.log"
+            _write_durable_text(stdout_path, str(nested.get("stdout", "")))
+            _write_durable_text(stderr_path, str(nested.get("stderr", "")))
+            evidence_path = execution_root / "W10_FINAL_RESULT.json"
+            _write_durable_text(
+                evidence_path,
+                json.dumps(result, sort_keys=True, ensure_ascii=False, indent=2, default=str) + "\n",
+            )
+            response = {
+                "status": status,
+                "execution_id": request_body["execution_id"],
+                "claim_ref": request_body["claim_ref"],
+                "stdout_ref": str(stdout_path),
+                "stderr_ref": str(stderr_path),
+                "evidence_ref": str(evidence_path),
+                "cleanup": result.get("cleanup", {}) if isinstance(result, dict) else {},
+                "redispatched": False,
+            }
+        except Exception as exc:
+            response = {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                        "claim_ref": request_body["claim_ref"], "redispatched": False,
+                        "reason": "w10_execution_outcome_unknown:" + type(exc).__name__}
+        finally:
+            _EXECUTION_LOCK.release()
+        try:
+            _W10_PROTECTED_INGRESS.finish(prepared, response)
+        except Exception:
+            return self._send(500, {"status": "IN_DOUBT", "execution_id": request_body["execution_id"],
+                                    "claim_ref": request_body["claim_ref"], "redispatched": False,
+                                    "reason": "w10_result_ledger_commit_failed"})
+        return self._send(200 if response["status"] != "IN_DOUBT" else 409, response)
+
     def do_POST(self):
+        if self.path == "/room-hop/execute":
+            return self._do_protected_execute()
         origin = self.headers.get("Origin", "")
         if origin not in allowed_origins():
             return self._send(403, {"status": "BLOCKED", "error": "origin_not_allowed"})
@@ -155,6 +309,12 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in {"/agent/execute", "/agent/host/execute"}:
             return self._send(404, {"status": "FAIL", "error": "not_found"}, origin=origin)
         is_host_endpoint = self.path == "/agent/host/execute"
+        if is_host_endpoint and not local_host_api_enabled():
+            return self._send(403, {
+                "status": "BLOCKED",
+                "error": "local_host_api_disabled",
+                "detail": "legacy host operations require explicit local-operator opt-in and are not a protected W14/Core ingress",
+            }, origin=origin)
         if self.headers.get("Transfer-Encoding"):
             return self._send(400, {"status": "FAIL", "error": "transfer_encoding_not_supported"}, origin=origin)
 

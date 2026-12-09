@@ -60,7 +60,7 @@ def check(name, fn):
 
 
 class Server:
-    def __init__(self):
+    def __init__(self, *, enable_local_host_api=True):
         self.log_path = Path(tempfile.mkstemp(prefix="work10-fake-", suffix=".log")[1])
         self.host_root = Path(tempfile.mkdtemp(prefix="work10-host-root-"))
         (self.host_root / "sample.txt").write_text("W10_HOST_READ_OK", encoding="utf-8")
@@ -88,6 +88,7 @@ class Server:
             "COMPUTER_AGENT_FAKE_LOG": str(self.log_path),
             "COMPUTER_AGENT_ALLOWED_DOMAINS": "127.0.0.1",
             "COMPUTER_AGENT_API_TOKEN": "test-token-work10",
+            "COMPUTER_AGENT_LOCAL_HOST_API_ENABLED": "1" if enable_local_host_api else "0",
             "COMPUTER_AGENT_ALLOWED_ORIGINS": "http://127.0.0.1:3010",
             "COMPUTER_AGENT_ACTION_TIMEOUT_SECONDS": "0.2",
             "COMPUTER_AGENT_FAKE_SLOW_CLICK_SECONDS": "1.5",
@@ -205,8 +206,10 @@ def main():
         check("/health exposes effective policy",
               lambda: health["policy"]["allow_destructive"] is False
               and health["policy"]["max_action_retries"] == 2)
-        check("/health reports host capability enablement separately",
-              lambda: "run_pytest" in health["host_capabilities"]["supported_operations"]
+        check("/health reports local host API enabled and local-operator-only boundary",
+              lambda: health["host_capabilities"]["enabled"] is True
+              and health["host_capabilities"]["authorization_domain"] == "LOCAL_OPERATOR_ONLY_NOT_CORE_AUTHORIZED"
+              and "run_pytest" in health["host_capabilities"]["supported_operations"]
               and health["host_capabilities"]["write_enabled"] is True
               and health["host_capabilities"]["powershell_enabled"] is (os.name == "nt")
               and "validate_acceptance_manifest" in health["host_capabilities"]["supported_operations"]
@@ -511,6 +514,30 @@ def main():
               lambda: status == 200 and body.get("status") == "PASS")
     finally:
         server.stop()
+
+    # The host-operation endpoint is not a protected Core/W14 ingress.
+    # It must remain disabled unless the local operator explicitly opts in.
+    guarded = Server(enable_local_host_api=False)
+    try:
+        status, health = guarded.request("GET", "/health")
+        check("default local host API is disabled in health",
+              lambda: status == 200 and health["host_capabilities"]["enabled"] is False)
+        status, body = guarded.request(
+            "POST", "/agent/host/execute",
+            {"operation": "list_directory", "arguments": {"path": "."}},
+        )
+        check("legacy local host API fails closed without explicit opt-in",
+              lambda: status == 403 and body.get("error") == "local_host_api_disabled")
+        status, body = guarded.request(
+            "OPTIONS", "/agent/host/execute",
+            headers={"Access-Control-Request-Method": "POST",
+                     "Access-Control-Request-Headers": "authorization, content-type"},
+        )
+        check("legacy local host API preflight is disabled by default",
+              lambda: status == 403 and body.get("error") == "local_host_api_disabled")
+        check("disabled host API never dispatches a worker", lambda: not any(guarded.log()))
+    finally:
+        guarded.stop()
 
     print("\n" + "=" * 58)
     if FAILED:
