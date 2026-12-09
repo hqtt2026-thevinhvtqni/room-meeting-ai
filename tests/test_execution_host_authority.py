@@ -14,6 +14,7 @@ class FakeCore:
         self.claim_calls = 0
         self.complete_calls = 0
         self.fail_complete_response = False
+        self.fail_claim_response = False
 
     def validate(self, work_id, grant_id, token):
         assert work_id == self.grant["work_id"]
@@ -27,6 +28,8 @@ class FakeCore:
             return {"decision": "ALREADY_CLAIMED", "claim_ref": "CLAIM-1", "state": "DISPATCH_COMMITTED"}
         self.claimed = True
         self.claim_body = body
+        if self.fail_claim_response:
+            raise AuthorityError("core_unreachable:TimeoutError")
         return {"decision": "CLAIMED_NEW", "claim_ref": "CLAIM-1", "state": "DISPATCH_COMMITTED"}
 
     def get_claim(self, work_id, grant_id, execution_id, token):
@@ -128,3 +131,13 @@ def test_nonempty_operation_params_fail_closed(tmp_path):
         raise AssertionError("nonempty params were not rejected")
     assert core.claim_calls == 0
     assert calls == []
+
+
+def test_uncertain_claim_commit_is_read_and_never_dispatched(tmp_path):
+    core, calls, coordinator, request = _setup(tmp_path)
+    core.fail_claim_response = True
+    result = coordinator.run(request)
+    assert result["status"] == "IN_DOUBT"
+    assert result["redispatched"] is False
+    assert calls == []
+    assert core.claim_calls == 1
