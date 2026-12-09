@@ -342,6 +342,8 @@ class ExecutionAuthority:
             "evidence_root": policy["evidence_root"],
             "source_sha256": policy["source_sha256"],
             "purpose": purpose,
+            "operation": operation,
+            "allowed_operations": list(policy["allowed_operations"]),
             "max_timeout_seconds": max_timeout_seconds,
             "expires_at": _iso(expires),
         }
@@ -411,6 +413,22 @@ class ExecutionAuthority:
             raise KeyError("unknown_work")
         if operation not in policy["allowed_operations"]:
             raise PermissionError("execution_operation_not_allowed")
+        if not hmac.compare_digest(policy["policy_revision"], policy_revision):
+            raise PermissionError("execution_grant_policy_changed")
+        if not hmac.compare_digest(policy["source_sha256"].lower(), source_sha256.lower()):
+            raise PermissionError("execution_source_digest_mismatch")
+        issued, _ = self._grant_events(grant_id)
+        if issued.get("purpose") != "room_hop_execute" or issued.get("operation") != operation:
+            raise PermissionError("execution_claim_binding_mismatch")
+        claim_body = {
+            "schema_version": 1, "work_id": work_id, "grant_id": grant_id,
+            "operation": operation, "params": {}, "execution_id": execution_id,
+            "nonce": nonce, "expires_at": issued["expires_at"],
+            "source_sha256": source_sha256.lower(), "policy_revision": policy_revision,
+        }
+        expected_request_sha256 = hashlib.sha256(_canonical(claim_body)).hexdigest()
+        if not hmac.compare_digest(expected_request_sha256, request_sha256.lower()):
+            raise ValueError("request_sha256_mismatch")
         return self.store.claim_execution(
             grant_id=grant_id,
             grant_token_sha256=hashlib.sha256(grant_token.encode("utf-8")).hexdigest(),
@@ -440,6 +458,7 @@ class ExecutionAuthority:
             "work_id": issued["work_id"],
             "identity": issued["identity"],
             "purpose": issued["purpose"],
+            "operation": issued.get("operation"),
             "issued_at": issued["issued_at"],
             "expires_at": issued["expires_at"],
             "status": status,
