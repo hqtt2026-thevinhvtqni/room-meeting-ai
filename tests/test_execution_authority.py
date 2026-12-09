@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from core.execution_authority import (
-    AppendOnlyExecutionStore,
     ExecutionAuthority,
     ExecutionAuthorityStoreError,
+    ExecutionClaimConflict,
+    ExecutionClaimReplay,
 )
 
 EMPTY_WORKSPACE_SHA256 = hashlib.sha256(b"").hexdigest()
@@ -33,13 +35,14 @@ def make_authority(tmp_path, *, grant_seconds=120):
                 "execution_workspace": str(workspace),
                 "evidence_root": str(evidence),
                 "source_sha256": EMPTY_WORKSPACE_SHA256,
-                "allowed_purposes": ["pytest_run", "build"],
+                "allowed_purposes": ["pytest_run", "build", "room_hop_execute"],
+                "allowed_operations": ["browser.observe.blank.v1"],
             }
         },
-        store_path=tmp_path / "authority.jsonl",
+        store_path=tmp_path / "authority.sqlite3",
         default_grant_seconds=grant_seconds,
     )
-    return authority, credential, tmp_path / "authority.jsonl"
+    return authority, credential, tmp_path / "authority.sqlite3"
 
 
 def test_authenticate_and_issue_work_scoped_grant(tmp_path):
@@ -83,8 +86,7 @@ def test_revocation_is_append_only_and_effective(tmp_path):
     assert authority.get_grant_status(grant["grant_id"])["status"] == "revoked"
     with pytest.raises(PermissionError, match="execution_grant_revoked"):
         authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
-    lines = path.read_text(encoding="utf-8").splitlines()
-    assert [json.loads(x)["event_type"] for x in lines] == ["GRANT_ISSUED", "GRANT_REVOKED"]
+    assert [e["event_type"] for e in authority.store.read_events()] == ["GRANT_ISSUED", "GRANT_REVOKED"]
 
 
 def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
@@ -102,16 +104,20 @@ def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
     assert record["grant_id"] == grant["grant_id"]
     assert record["policy_revision"] == grant["policy_revision"]
     assert record["source_sha256"] == EMPTY_WORKSPACE_SHA256
-    events = AppendOnlyExecutionStore(path).read_events()
+    events = authority.store.read_events()
     assert [e["event_type"] for e in events] == ["GRANT_ISSUED", "RUN_RECORDED"]
     assert events[-1]["handoff_ids"] == ["handoff-1"]
 
 
 def test_hash_chain_detects_tampering(tmp_path):
     _, _, path = make_authority(tmp_path)
-    store = AppendOnlyExecutionStore(path)
+    store = authority.store
     store.append("TEST_EVENT", {"value": "original"})
-    path.write_text(path.read_text(encoding="utf-8").replace("original", "tampered"), encoding="utf-8")
+    with sqlite3.connect(path) as db:
+        row = db.execute("SELECT sequence,event_json FROM authority_events ORDER BY sequence DESC LIMIT 1").fetchone()
+        record = json.loads(row[1])
+        record["value"] = "tampered"
+        db.execute("UPDATE authority_events SET event_json=? WHERE sequence=?", (json.dumps(record, sort_keys=True, separators=(",", ":")), row[0]))
     with pytest.raises(ExecutionAuthorityStoreError, match="execution_store_chain_invalid"):
         store.read_events()
 
@@ -136,7 +142,7 @@ def test_work_paths_cannot_escape_work_root(tmp_path):
                     "source_sha256": EMPTY_WORKSPACE_SHA256,
                 }
             },
-            store_path=tmp_path / "authority.jsonl",
+            store_path=tmp_path / "authority.sqlite3",
         )
 
 
@@ -341,6 +347,147 @@ def test_concurrent_revoke_and_run_are_serialized(tmp_path):
     else:
         assert run_result == "denied"
         assert "RUN_RECORDED" not in kinds
+
+
+def _claim_payload(grant, execution_id, nonce):
+    payload = {
+        "schema_version": 1,
+        "work_id": grant["work_id"],
+        "grant_id": grant["grant_id"],
+        "operation": "browser.observe.blank.v1",
+        "params": {},
+        "execution_id": execution_id,
+        "nonce": nonce,
+        "expires_at": grant["expires_at"],
+        "source_sha256": grant["source_sha256"],
+        "policy_revision": grant["policy_revision"],
+    }
+    fingerprint = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")).hexdigest()
+    return payload, fingerprint
+
+
+def test_atomic_claim_is_single_use_and_replay_safe(tmp_path):
+    import secrets
+
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(
+        authority.authenticate(credential), "W28", "room_hop_execute",
+        operation="browser.observe.blank.v1",
+    )
+    payload, fingerprint = _claim_payload(grant, "exec-001", secrets.token_urlsafe(32))
+    args = {
+        "grant_token": grant["grant_token"], "work_id": "W28",
+        "operation": payload["operation"], "execution_id": payload["execution_id"],
+        "nonce": payload["nonce"], "request_sha256": fingerprint,
+        "source_sha256": grant["source_sha256"], "policy_revision": grant["policy_revision"],
+    }
+    first = authority.claim_execution(grant["grant_id"], **args)
+    assert first["decision"] == "CLAIMED_NEW"
+    assert first["state"] == "DISPATCH_COMMITTED"
+    second = authority.claim_execution(grant["grant_id"], **args)
+    assert second["decision"] == "ALREADY_CLAIMED"
+    assert second["claim_ref"] == first["claim_ref"]
+
+    conflict_args = {**args, "nonce": secrets.token_urlsafe(32), "request_sha256": "a" * 64}
+    with pytest.raises(ExecutionClaimConflict, match="execution_claim_payload_conflict"):
+        authority.claim_execution(grant["grant_id"], **conflict_args)
+
+    replay_payload, replay_hash = _claim_payload(grant, "exec-002", payload["nonce"])
+    with pytest.raises(ExecutionClaimReplay, match="execution_claim_nonce_replayed"):
+        authority.claim_execution(
+            grant["grant_id"], grant_token=grant["grant_token"], work_id="W28",
+            operation=replay_payload["operation"], execution_id="exec-002",
+            nonce=replay_payload["nonce"], request_sha256=replay_hash,
+            source_sha256=grant["source_sha256"], policy_revision=grant["policy_revision"],
+        )
+
+
+def test_claim_and_revoke_share_one_transaction_boundary(tmp_path):
+    import secrets
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(
+        authority.authenticate(credential), "W28", "room_hop_execute",
+        operation="browser.observe.blank.v1",
+    )
+    payload, fingerprint = _claim_payload(grant, "exec-race", secrets.token_urlsafe(32))
+    start = Barrier(3)
+
+    def claim():
+        start.wait()
+        try:
+            return authority.claim_execution(
+                grant["grant_id"], grant_token=grant["grant_token"], work_id="W28",
+                operation=payload["operation"], execution_id=payload["execution_id"],
+                nonce=payload["nonce"], request_sha256=fingerprint,
+                source_sha256=grant["source_sha256"], policy_revision=grant["policy_revision"],
+            )["decision"]
+        except PermissionError:
+            return "DENIED"
+
+    def revoke():
+        start.wait()
+        authority.revoke_grant(grant["grant_id"])
+        return "REVOKED"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claim_future = pool.submit(claim)
+        revoke_future = pool.submit(revoke)
+        start.wait()
+        claim_result = claim_future.result(timeout=10)
+        assert revoke_future.result(timeout=10) == "REVOKED"
+
+    events = authority.store.read_events()
+    kinds = [e["event_type"] for e in events]
+    assert kinds[-1] == "GRANT_REVOKED"
+    if claim_result == "CLAIMED_NEW":
+        assert kinds[-2] == "EXECUTION_CLAIMED"
+    else:
+        assert claim_result == "DENIED"
+        assert "EXECUTION_CLAIMED" not in kinds
+
+
+def test_http_atomic_claim_route_is_idempotent(tmp_path):
+    import secrets
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
+
+    authority, credential, _ = make_authority(tmp_path)
+    app = FastAPI()
+    mount_execution_authority_routes(app, authority)
+    client = TestClient(app)
+    issued = client.post(
+        "/works/W28/execution-grants",
+        headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
+        json={"purpose": "room_hop_execute", "operation": "browser.observe.blank.v1"},
+    )
+    assert issued.status_code == 200
+    grant = issued.json()
+    payload, fingerprint = _claim_payload(grant, "http-exec-1", secrets.token_urlsafe(32))
+    body = {
+        "operation": payload["operation"], "execution_id": payload["execution_id"],
+        "nonce": payload["nonce"], "request_sha256": fingerprint,
+        "source_sha256": grant["source_sha256"], "policy_revision": grant["policy_revision"],
+        "params": {},
+    }
+    url = f"/works/W28/execution-grants/{grant['grant_id']}/claims"
+    headers = {"Authorization": "Bearer " + grant["grant_token"]}
+    first = client.post(url, headers=headers, json=body)
+    assert first.status_code == 200
+    assert first.json()["decision"] == "CLAIMED_NEW"
+    second = client.post(url, headers=headers, json=body)
+    assert second.status_code == 200
+    assert second.json()["decision"] == "ALREADY_CLAIMED"
+    assert second.json()["claim_ref"] == first.json()["claim_ref"]
+    status = client.get(
+        f"/works/W28/execution-grants/{grant['grant_id']}/claims/{payload['execution_id']}",
+        headers=headers,
+    )
+    assert status.status_code == 200
+    assert status.json()["state"] == "DISPATCH_COMMITTED"
 
 
 def test_grant_issuance_rejects_workspace_source_mismatch(tmp_path):
