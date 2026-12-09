@@ -493,3 +493,16 @@ Bounded indexed searches did not identify a canonical W14 lease verifier in insp
 W10 architecture boundary updated in commit `148f1cbb5e141d44faff877d30065bf9a18dfc84`; handoff updated in `02ffaa9c9f6cd9745c16a0342dcd6166f79c2ea8`.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #127 R2a verification PASS (2026-12-09)
+
+- Workflow ID `48194423042` tested exact candidate SHA `02ffaa9c9f6cd9745c16a0342dcd6166f79c2ea8`; overall SUCCESS.
+- Linux candidate-static: PASS, 22 WP-CO05 tests including R2a protocol/parser negative tests; Work 10 offline regression and fail-closed API/browser guards PASS.
+- Hosted Windows runtime: PASS, 5/5. Actual Playwright 1.56.0 / Chromium 141.0.7390.37 Node/Chromium containment and kill-on-close passed; abrupt Supervisor exit killed captured Job members.
+- Manifest artifact ID `16233585938`; ZIP SHA-256 `2cfed1ffeef27f550ff0776b495e053c3be2fb3e8008d74dc6f72b5ce4d5ae95`; clean snapshot `02ffaa9c9f6cd9745c16a0342dcd6166f79c2ea8`, 13 files.
+- This proves only the R2a fail-closed protocol scaffold plus repeated hosted Windows test-only containment. Production Worker execution remains NOT IMPLEMENTED; Core Grant/W14 lease integration absent; target Windows host NOT VERIFIED; Gate 2 BLOCKED; Gate 3 production integration/target host blocked; Gate 4 / VS1 NOT AUTHORIZED; Execution Gate CLOSED.
+
+W10 handoff Run #127 entry committed as `01d35467d75840238a3f3a423ccdf8da042460c9`; new CI triggered for this updated handoff.
+
+[KÝ: VI | CODER]
