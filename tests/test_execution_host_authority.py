@@ -179,3 +179,86 @@ def test_bridge_requires_stable_identity_and_rejects_caller_command():
     )
     assert caller_command.status == "BLOCKED"
     assert caller_command.blocker == "caller_command_or_params_not_allowed"
+
+
+
+def test_w14_core_http_claim_complete_end_to_end(tmp_path):
+    import hashlib
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from core.execution_authority import ExecutionAuthority
+    from core.execution_source_digest import workspace_source_sha256
+    from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
+    from execution_host.authority import CoreAuthorityClient
+
+    root = tmp_path / "W70"
+    workspace = root / "workspace"
+    evidence = root / "evidence"
+    workspace.mkdir(parents=True)
+    evidence.mkdir()
+    credential = "w14-test-service-credential-long-random-123"
+    authority = ExecutionAuthority(
+        identity_credential_sha256={"w14-test": hashlib.sha256(credential.encode()).hexdigest()},
+        work_policies={
+            "W70": {
+                "work_name": "Work 70",
+                "allowed_identities": ["w14-test"],
+                "workspace_root": str(root),
+                "execution_workspace": str(workspace),
+                "evidence_root": str(evidence),
+                "source_sha256": workspace_source_sha256(workspace),
+                "allowed_purposes": ["room_hop_execute"],
+                "allowed_operations": ["w70.contract-tests.v1"],
+            }
+        },
+        store_path=tmp_path / "core-authority.sqlite3",
+    )
+    app = FastAPI()
+    mount_execution_authority_routes(app, authority)
+    http = TestClient(app)
+
+    def transport(method, url, headers, body, timeout):
+        response = http.request(method, url.removeprefix("http://core.test"),
+                                headers=headers, json=body)
+        if response.status_code >= 400:
+            raise AuthorityError(f"core_http_{response.status_code}:{response.text}")
+        return response.json()
+
+    core = CoreAuthorityClient("http://core.test", transport=transport)
+    issued = http.post(
+        "/works/W70/execution-grants",
+        headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
+        json={"purpose": "room_hop_execute", "operation": "w70.contract-tests.v1",
+              "max_timeout_seconds": 10},
+    )
+    assert issued.status_code == 200
+    grant = issued.json()
+    calls = []
+
+    def execute(bound_grant, command, timeout, execution_id):
+        calls.append(execution_id)
+        return {"status": "PASS", "stdout_ref": "stdout:W70:1",
+                "stderr_ref": "stderr:W70:1", "evidence_ref": "evidence:W70:1"}
+
+    coordinator = ClaimCoordinator(core, {"w70.contract-tests.v1": ("python", "-m", "pytest", "-q")}, execute)
+    envelope = {
+        "work_id": "W70", "grant_id": grant["grant_id"], "grant_token": grant["grant_token"],
+        "execution_id": "w70-e2e-1", "nonce": "z" * 40,
+        "operation": "w70.contract-tests.v1", "params": {},
+    }
+    first = coordinator.run(envelope)
+    assert first["status"] == "PASS"
+    assert calls == ["w70-e2e-1"]
+
+    second = coordinator.run(envelope)
+    assert second["status"] == "PASS"
+    assert second["reconciled"] is True
+    assert calls == ["w70-e2e-1"]
+
+    claim = http.get(
+        f"/works/W70/execution-grants/{grant['grant_id']}/claims/w70-e2e-1",
+        headers={"Authorization": "Bearer " + grant["grant_token"]},
+    )
+    assert claim.status_code == 200
+    assert claim.json()["state"] == "COMPLETED"
+    assert claim.json()["exit_status"] == "PASS"
