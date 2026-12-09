@@ -457,3 +457,32 @@ def test_w10_provider_rejects_url_userinfo_query_and_fragment():
             assert str(exc) == "w10_provider_url_not_configured"
         else:
             raise AssertionError("unsafe provider URL was accepted: " + endpoint)
+
+
+def test_w10_provider_http_rejects_oversized_error_response(monkeypatch):
+    import urllib.error
+    import urllib.request
+    from execution_host.w10_provider import W10ProviderClient, W10ProviderError
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(
+                request.full_url, 503, "Unavailable", {}, None
+            )
+
+    error = urllib.error.HTTPError(
+        "https://w10.example/room-hop/execute", 503, "Unavailable", {}, None
+    )
+    error.read = lambda size: b"x" * size
+    opener = FakeOpener()
+    opener.open = lambda request, timeout: (_ for _ in ()).throw(error)
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *handlers: opener)
+    try:
+        W10ProviderClient._http(
+            "https://w10.example/room-hop/execute", b"{}", "s" * 40, 5
+        )
+    except W10ProviderError as exc:
+        assert str(exc) == "w10_provider_error_response_too_large"
+    else:
+        raise AssertionError("oversized provider error response was accepted")
+
