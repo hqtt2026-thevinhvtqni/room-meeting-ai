@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ContextManager, Protocol
+from typing import Any, Protocol
 
 
 class WorkspaceLeaseError(RuntimeError):
@@ -25,6 +25,7 @@ class SealedWorkspace:
     lease_id: str
     enforcement_profile: str
     attestation_id: str
+    lease_attestation: dict[str, Any]
 
 
 class WorkspaceLeaseProvider(Protocol):
@@ -34,8 +35,12 @@ class WorkspaceLeaseProvider(Protocol):
         source_root: Path,
         expected_sha256: str,
         execution_id: str,
-    ) -> ContextManager[SealedWorkspace]:
-        """Seal the exact source snapshot and retain its lease until exit."""
+    ) -> SealedWorkspace:
+        """Seal the exact source snapshot and retain its lease until explicit release."""
+        ...
+
+    def release(self, lease_id: str) -> None:
+        """Release only after W10 returns a verified terminal receipt."""
         ...
 
 
@@ -53,10 +58,13 @@ class UnavailableWorkspaceLeaseProvider:
         source_root: Path,
         expected_sha256: str,
         execution_id: str,
-    ) -> ContextManager[SealedWorkspace]:
+    ) -> SealedWorkspace:
         raise WorkspaceLeaseError(
             "immutable_workspace_broker_not_configured"
         )
+
+    def release(self, lease_id: str) -> None:
+        raise WorkspaceLeaseError("immutable_workspace_broker_not_configured")
 
 
 def validate_sealed_workspace(
@@ -73,8 +81,10 @@ def validate_sealed_workspace(
         raise WorkspaceLeaseError("invalid_workspace_lease_receipt")
     if not expected_sha256 or sealed.source_sha256 != expected_sha256:
         raise WorkspaceLeaseError("workspace_lease_digest_mismatch")
-    if not sealed.lease_id or not sealed.attestation_id:
+    if not sealed.lease_id or not sealed.attestation_id or not isinstance(sealed.lease_attestation, dict):
         raise WorkspaceLeaseError("workspace_lease_attestation_missing")
+    if sealed.lease_attestation.get("lease_id") != sealed.lease_id:
+        raise WorkspaceLeaseError("workspace_lease_attestation_binding_mismatch")
     if sealed.enforcement_profile != "WINDOWS_RESTRICTED_IMMUTABLE_V1":
         raise WorkspaceLeaseError("workspace_lease_profile_unsupported")
     if not sealed.snapshot_root.is_absolute() or not sealed.output_root.is_absolute():
