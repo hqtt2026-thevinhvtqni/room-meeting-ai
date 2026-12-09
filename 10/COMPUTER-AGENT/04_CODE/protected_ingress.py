@@ -195,8 +195,11 @@ class W10ProtectedIngress:
             if (isinstance(key, str) and key and isinstance(value, dict)
                     and value.get("operation") == "run_pytest"
                     and isinstance(value.get("arguments"), dict)
-                    and isinstance(value["arguments"].get("path"), str)
-                    and value["arguments"]["path"]):
+                    and isinstance(value["arguments"].get("paths"), list)
+                    and value["arguments"]["paths"]
+                    and all(isinstance(p, str) and p and not p.startswith("-") for p in value["arguments"]["paths"])
+                    and set(value["arguments"]).issubset({"paths", "cwd"})
+                    and (value["arguments"].get("cwd") is None or isinstance(value["arguments"]["cwd"], str))):
                 safe_registry[key] = {"operation": "run_pytest", "arguments": dict(value["arguments"])}
         self.registry = safe_registry
         self.ledger = ledger or DurableW10ExecutionLedger(
