@@ -699,3 +699,31 @@ Inspected third Core candidate:
 **Current W10 candidate branch head:** `fbc6a32b2243528999364c3fcec1f56d66d7274f`.
 
 [KÝ: VI | CODER]
+
+
+## VI — W14/Core candidate CI discovery; Workspace Lease remains absent from inspected contract (2026-12-09)
+
+Correction to earlier bounded CI inventory: located W14 workflow `WP-CO-05 Core and W14 focused tests`.
+
+- W14 branch `work/wp-co05-w14-hardening-20261208`, exact source SHA `238436f836a70e8502102c2ca3c96ae68fd1464d`.
+- Workflow Run `48092041667`: SUCCESS.
+- W14 focused Linux: 29 passed across Core Grant, WEE bridge, Host aggregate, dispatch ledger, source digest and server ledger.
+- W14 Windows: 15 passed, 2 skipped. Scope is dispatch ledger/source digest/HTTP dispatch; it is not the W10 Playwright/Job Object process-tree containment suite.
+- Embedded Core job checked out `work/wp-co05-core-authority-main-integration-20261208` at exact SHA `21265deb35d07ef8991ab0557fb5e412568b767b`; Core authority lifecycle and HTTP route tests: 17 passed, 1 warning.
+
+Source trace:
+- `execution_host/core_grant.py` blob `ba701e7ef42911a4a82988cfe21ca5f56fa5c7c7`: online Work-scoped Core Grant verification and scope checks.
+- `execution_host/dispatch_ledger.py` blob `f72c5d0ed46aa0869fe3bd8be315b9a067c95de4`: durable SQLite single-dispatch claim; at-most-one handoff, not exactly-once.
+- `execution_host/server.py` blob `7eb716c35232fcaa2622de0cdebfaa5c897dec5d`: derives WorkContext from Core grant, checks source digest, claims ledger before dispatch.
+- `execution_host/host.py` blob `631e786da2aa6969fe501c81ec1d89736e1cfc92`: generic subprocess.Popen execution remains; not W10 Job Object Worker lifecycle.
+
+No separate Workspace Lease acquire/renew/release or lease-to-Job binding found in inspected W14 source/test tree. W14 candidate CI does not establish live deployment, production transport, target host or W10 Worker integration. Three Core branches remain divergent; main-integration has focused tests passing but is not canonical/deployed by that fact alone.
+
+### W10 current head regression
+- W10 candidate head before the latest documentation addenda: `fbc6a32b2243528999364c3fcec1f56d66d7274f`.
+- W10 Run `48198492934`: SUCCESS. Linux candidate-static ran 22 tests and offline Work 10 regression; hosted Windows suite ran 5/5 containment tests.
+- W10 source remains fail-closed; no browser execution, merge, deployment or target PC changes.
+
+W10 integration-boundary addendum commit `90ad4243df530a5a4bfbf778d35f18b24ac76aed`; handoff addendum commit `60fda2173b37d77672e1661b688f097be3da6901`.
+
+[KÝ: VI | CODER]
