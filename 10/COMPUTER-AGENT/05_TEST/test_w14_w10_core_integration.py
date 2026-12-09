@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+import hashlib
+import sys
+import threading
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+W10_CODE = REPO_ROOT / "10" / "COMPUTER-AGENT" / "04_CODE"
+W14_ROOT = REPO_ROOT / "w14-source"
+sys.path.insert(0, str(W14_ROOT))
+sys.path.insert(0, str(W10_CODE))
+
+
+def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_path, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import agent_api
+    from protected_ingress import W10ProtectedIngress
+    from core.execution_authority import ExecutionAuthority
+    from core.execution_source_digest import workspace_source_sha256
+    from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
+    from execution_host.authority import AuthorityError, ClaimCoordinator, CoreAuthorityClient
+    from execution_host.host import ExecutionHost
+    from execution_host.server import Handler as W14Handler
+    from execution_host.wee_bridge import ExecutionHostBridge
+    from execution_host.w10_provider import W10ProviderClient
+
+    work_root = tmp_path / "W70"
+    workspace = work_root / "workspace"
+    evidence_root = work_root / "evidence"
+    workspace.mkdir(parents=True)
+    evidence_root.mkdir()
+    (workspace / "test_w10_smoke.py").write_text(
+        "def test_w10_smoke():\n    assert 6 * 7 == 42\n", encoding="utf-8"
+    )
+    source_sha = workspace_source_sha256(workspace)
+    service_credential = "w14-to-w10-test-service-credential-0123456789"
+
+    authority = ExecutionAuthority(
+        identity_credential_sha256={
+            "w14-test": hashlib.sha256(service_credential.encode()).hexdigest()
+        },
+        work_policies={
+            "W70": {
+                "work_name": "Work 70",
+                "allowed_identities": ["w14-test"],
+                "workspace_root": str(work_root),
+                "execution_workspace": str(workspace),
+                "evidence_root": str(evidence_root),
+                "source_sha256": source_sha,
+                "allowed_purposes": ["room_hop_execute"],
+                "allowed_operations": ["w70.contract-tests.v1"],
+            }
+        },
+        store_path=tmp_path / "core-authority.sqlite3",
+    )
+    core_app = FastAPI()
+    mount_execution_authority_routes(core_app, authority)
+    core_http = TestClient(core_app)
+
+    def core_transport(method, url, headers, body, timeout):
+        response = core_http.request(
+            method, url.removeprefix("http://localhost"), headers=headers, json=body
+        )
+        if response.status_code >= 400:
+            raise AuthorityError(f"core_http_{response.status_code}:{response.text}")
+        return response.json()
+
+    core = CoreAuthorityClient("http://localhost", transport=core_transport)
+    issued = core_http.post(
+        "/works/W70/execution-grants",
+        headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": service_credential},
+        json={
+            "purpose": "room_hop_execute",
+            "operation": "w70.contract-tests.v1",
+            "max_timeout_seconds": 60,
+        },
+    )
+    assert issued.status_code == 200
+    grant = issued.json()
+
+    monkeypatch.setenv("COMPUTER_AGENT_W14_CREDENTIAL", service_credential)
+    monkeypatch.setenv("COMPUTER_AGENT_W14_LEDGER_PATH", str(tmp_path / "w10-ledger.sqlite3"))
+    monkeypatch.setenv("COMPUTER_AGENT_HOST_ALLOWED_ROOTS", str(workspace))
+    monkeypatch.setenv("COMPUTER_AGENT_ALLOW_LIMITED_PROCESS_GROUP", "1")
+    monkeypatch.setenv("COMPUTER_AGENT_WORK_ROOT", str(workspace))
+
+    ingress = W10ProtectedIngress(
+        core_url="http://localhost",
+        credential=service_credential,
+        ledger_path=str(tmp_path / "w10-ledger.sqlite3"),
+        registry={
+            "w70.contract-tests.v1": {
+                "operation": "run_pytest",
+                "arguments": {"paths": ["test_w10_smoke.py"], "cwd": str(workspace)},
+            }
+        },
+        verifier=__import__("protected_ingress").CoreClaimVerifier(
+            "http://localhost", transport=lambda url, token, timeout:
+                core_http.get(
+                    url.removeprefix("http://localhost"),
+                    headers={"Authorization": "Bearer " + token},
+                ).json()
+        ),
+    )
+    monkeypatch.setattr(agent_api, "_W10_PROTECTED_INGRESS", ingress)
+
+    real_supervisor = agent_api.ProcessSupervisor
+    dispatches = []
+    class CountingSupervisor(real_supervisor):
+        def execute(self, request, timeout_seconds):
+            dispatches.append(request["operation"])
+            return super().execute(request, timeout_seconds)
+    monkeypatch.setattr(agent_api, "ProcessSupervisor", CountingSupervisor)
+
+    w10_http = ThreadingHTTPServer(("127.0.0.1", 0), agent_api.Handler)
+    w10_thread = threading.Thread(target=w10_http.serve_forever, daemon=True)
+    w10_thread.start()
+
+    provider = W10ProviderClient(
+        f"http://127.0.0.1:{w10_http.server_port}",
+        service_credential,
+        timeout=90,
+    )
+
+    def dispatch(bound_grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
+        return provider.execute(
+            bound_grant, execution_id, nonce, claim_ref, request_sha256, timeout
+        )
+
+    coordinator = ClaimCoordinator(
+        core,
+        {"w70.contract-tests.v1": ("python", "-m", "pytest", "-q")},
+        dispatch,
+    )
+    W14Handler.host = ExecutionHost()
+    W14Handler.coordinator = coordinator
+    w14_http = ThreadingHTTPServer(("127.0.0.1", 0), W14Handler)
+    w14_thread = threading.Thread(target=w14_http.serve_forever, daemon=True)
+    w14_thread.start()
+
+    try:
+        bridge = ExecutionHostBridge(
+            endpoint=f"http://127.0.0.1:{w14_http.server_port}", timeout=90
+        )
+        envelope = {
+            "operation": "w70.contract-tests.v1",
+            "execution_id": "w70-cross-runtime-e2e-1",
+            "nonce": "n" * 40,
+        }
+        first = bridge.invoke(grant, envelope)
+        assert first.status == "PASS", first.as_dict()
+        assert dispatches == ["run_pytest"]
+
+        replay = bridge.invoke(grant, envelope)
+        assert replay.status == "PASS", replay.as_dict()
+        assert dispatches == ["run_pytest"]
+
+        claim = core_http.get(
+            f"/works/W70/execution-grants/{grant['grant_id']}/claims/w70-cross-runtime-e2e-1",
+            headers={"Authorization": "Bearer " + grant["grant_token"]},
+        )
+        assert claim.status_code == 200
+        assert claim.json()["state"] == "COMPLETED"
+        assert claim.json()["exit_status"] == "PASS"
+    finally:
+        w14_http.shutdown()
+        w14_http.server_close()
+        w14_thread.join(timeout=5)
+        w10_http.shutdown()
+        w10_http.server_close()
+        w10_thread.join(timeout=5)
+        W14Handler.host = None
+        W14Handler.coordinator = None
