@@ -38,8 +38,11 @@ def _body():
 class FakeVerifier:
     def __init__(self):
         self.calls = 0
+        self.fail = False
     def verify(self, body):
         self.calls += 1
+        if self.fail:
+            raise ProtectedIngressError("grant_expired_after_completion")
         return {
             "work_id": body["work_id"], "execution_workspace": "/tmp/w70/workspace",
             "evidence_root": "/tmp/w70/evidence", "max_timeout_seconds": 60,
@@ -89,10 +92,13 @@ def test_completed_execution_replay_returns_cached_result_without_new_dispatch(t
     result = {"status": "PASS", "execution_id": "exec-1", "claim_ref": "CLAIM-1",
               "stdout_ref": "stdout:1", "stderr_ref": "stderr:1", "evidence_ref": "evidence:1"}
     ingress.finish(prepared, result)
+    verifier = ingress.verifier
+    verifier.fail = True  # Core Grant validation would now reject an expired/revoked Grant.
     replay_state, cached, replay_prepared = ingress.prepare(body, credential)
     assert replay_state == "COMPLETED"
     assert cached == result
     assert replay_prepared is None
+    assert verifier.calls == 1  # Exact durable completion replay does not need a new Grant validation.
 
 
 def test_running_execution_replay_is_in_doubt_not_redispatched(tmp_path):
@@ -240,3 +246,39 @@ def test_http_protected_route_dispatches_once_and_replays_cached_result(tmp_path
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+
+def test_completed_replay_survives_ingress_restart(tmp_path):
+    credential = "w14-service-credential-" + "x" * 32
+    ledger_path = str(tmp_path / "persistent" / "w10-ledger.sqlite3")
+    first = W10ProtectedIngress(
+        credential=credential,
+        registry={"w70.contract-tests.v1": {
+            "operation": "run_pytest", "arguments": {"paths": ["tests/contract"]},
+        }},
+        verifier=FakeVerifier(),
+        ledger=DurableW10ExecutionLedger(ledger_path),
+    )
+    body = _body()
+    state, _, prepared = first.prepare(body, credential)
+    assert state == "NEW"
+    result = {"status": "PASS", "execution_id": "exec-1", "claim_ref": "CLAIM-1",
+              "stdout_ref": "stdout:1", "stderr_ref": "stderr:1", "evidence_ref": "evidence:1"}
+    first.finish(prepared, result)
+
+    expired_verifier = FakeVerifier()
+    expired_verifier.fail = True
+    restarted = W10ProtectedIngress(
+        credential=credential,
+        registry={"w70.contract-tests.v1": {
+            "operation": "run_pytest", "arguments": {"paths": ["tests/contract"]},
+        }},
+        verifier=expired_verifier,
+        ledger=DurableW10ExecutionLedger(ledger_path),
+    )
+    replay_state, cached, replay_prepared = restarted.prepare(body, credential)
+    assert replay_state == "COMPLETED"
+    assert cached == result
+    assert replay_prepared is None
+    assert expired_verifier.calls == 0
