@@ -338,3 +338,30 @@ Hosted CI run 48425503907 completed SUCCESS:
 Acceptance requirement remains: run this harness on Windows 10 Pro build 19045 as LocalSystem in an isolated acceptance environment, inspect the actual OS errors and evidence, and then add additional adversarial race cases. Do not claim race resistance until that execution succeeds.
 
 Status: native acceptance harness ADDED; hosted CI PASS at collection/skip-gate scope; native Win10 19045 LocalSystem execution NOT RUN; adversarial race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+## 21. B2b.5 LocalSystem guard and distinct-principal acceptance hardening
+
+The LocalSystem-only harness guard was hardened:
+- Non-Windows runners skip the native acceptance tests.
+- Windows runners skip only when the process token is positively identified as non-LocalSystem.
+- An error while querying the process identity now fails the test instead of being converted into a skip. This prevents a broken identity probe from silently suppressing the native acceptance suite.
+
+The native token fixture now creates two distinct impersonation tokens with different restricting SIDs:
+- W14 test token: a synthetic restricting SID absent from the broker namespace DACL.
+- Worker test token: the configured worker SID, which has traverse-only access in the broker namespace DACL.
+- Both tokens are derived from the LocalSystem test process using DISABLE_MAX_PRIVILEGE and WRITE_RESTRICTED. This is a controlled AccessCheck fixture only, not production identity provisioning.
+
+The native ancestor pinning coverage now checks rename attempts against both the intermediate ancestor directory and the broker leaf while the complete handle chain is held. Both must fail with ERROR_SHARING_VIOLATION; both renames must succeed after the chain is closed.
+
+CI evidence for PR head d94cef1e12b8ee8a69d2fc103d47d2e8ec3e7855, run 48426675412:
+- Windows Python 3.12: 87 passed, 5 skipped.
+- Ubuntu Python 3.12: 84 passed, 8 skipped.
+- Windows hosted runner is not LocalSystem; LocalSystem-only native acceptance remains skipped. These results validate the guard and test suite, not the native privileged operations.
+
+Intermediate failures were test harness issues and are retained in CI history:
+- Run 48426215013: test initially expected a LocalSystem skip message but did not force the Windows branch.
+- Run 48426324738 and 48426470359: subsequent test revisions patched the underlying module rather than the imported probe binding, and Linux lacks ctypes.WinDLL.
+- The guard tests now patch the probe binding used by the test module and force only the platform branch under test. The corrected run above passes both platforms.
+
+Status: LocalSystem guard and native test harness contract PASS in hosted CI; actual Win10 19045 LocalSystem execution NOT RUN; real concurrent ancestor rename/reparse race acceptance NOT RUN. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
