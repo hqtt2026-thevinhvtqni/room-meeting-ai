@@ -4,6 +4,7 @@ import hmac
 import json
 import os
 import re
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .identity import RuntimeIdentity
@@ -13,7 +14,11 @@ from .core_grant import (
 )
 from .dispatch_ledger import DurableDispatchLedger
 from .source_digest import WorkspaceDigestError, workspace_source_sha256
-from .workspace_lease import WorkspaceLeaseError, require_workspace_lease_integration
+from .workspace_lease import (
+    WorkspaceLeaseError, UnavailableWorkspaceLeaseProvider, validate_sealed_workspace,
+)
+from .w10_pipe_client import W10NamedPipeClient, W10PipeError
+from .w10_dispatch import dispatch_to_w10
 
 
 MAX_BODY_BYTES = 64 * 1024
@@ -35,6 +40,8 @@ class Handler(BaseHTTPRequestHandler):
     identity: RuntimeIdentity | None = None
     expected_host: str = ""
     ledger: DurableDispatchLedger | None = None
+    lease_provider = UnavailableWorkspaceLeaseProvider()
+    pipe_client_factory = None
 
     def _send(self, code: int, payload: dict) -> None:
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -168,10 +175,16 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, {"status": "BLOCKED", "reason": "execution_source_digest_mismatch"})
                 return
 
-            # R-04: digest preflight is not an immutable workspace lease.
-            # Do not claim in Core, consume the W14 dispatch ledger or send W10 IPC.
+            # Acquire a durable broker lease before consuming the Core claim or
+            # W14 dispatch slot. The default provider is deliberately unavailable.
+            provider = self.lease_provider or UnavailableWorkspaceLeaseProvider()
             try:
-                require_workspace_lease_integration()
+                sealed = provider.acquire(
+                    source_root=Path(grant["execution_workspace"]),
+                    expected_sha256=grant["source_sha256"],
+                    execution_id=execution_id,
+                )
+                validate_sealed_workspace(sealed, expected_sha256=grant["source_sha256"])
             except WorkspaceLeaseError:
                 self._send(503, {
                     "status": "BLOCKED",
@@ -179,19 +192,49 @@ class Handler(BaseHTTPRequestHandler):
                 })
                 return
 
-            # Even after the lease gate is implemented, W14 must not execute
-            # locally. It remains blocked until authenticated W10 IPC exists.
             try:
-                require_w10_ipc_integration()
-            except RuntimeError:
+                if self.pipe_client_factory is not None:
+                    pipe_client = self.pipe_client_factory()
+                else:
+                    expected_w10_sid = os.environ.get("ROOM_HOP_W10_SERVICE_SID", "")
+                    pipe_client = W10NamedPipeClient(expected_w10_sid)
+            except W10PipeError:
+                try:
+                    provider.release(sealed.lease_id)
+                except WorkspaceLeaseError:
+                    self._send(503, {
+                        "status": "IN_DOUBT",
+                        "reason": "workspace_lease_release_unverified",
+                    })
+                    return
                 self._send(503, {
                     "status": "BLOCKED",
-                    "reason": "w10_authenticated_ipc_not_integrated",
+                    "reason": "w10_authenticated_pipe_identity_not_configured",
                 })
                 return
 
-            # No local subprocess or browser executor exists in this handler.
-            self._send(503, {"status": "BLOCKED", "reason": "w14_dispatch_not_ready"})
+            result = dispatch_to_w10(
+                work_id=grant["work_id"],
+                grant_id=grant["grant_id"],
+                grant_token=body["grant_token"],
+                operation=operation,
+                execution_id=execution_id,
+                nonce=nonce,
+                request_sha256=request_sha256,
+                source_sha256=grant["source_sha256"],
+                policy_revision=grant["policy_revision"],
+                expires_at=grant["expires_at"],
+                lease_attestation=sealed.lease_attestation,
+                ledger=self.ledger,
+                pipe_client=pipe_client,
+                release_lease=provider.release,
+            )
+            if result.get("status") == "COMPLETED":
+                self._send(200, result)
+            elif result.get("status") == "BLOCKED":
+                self._send(403, result)
+            else:
+                self._send(503, result)
         except (ValueError, TypeError, KeyError, json.JSONDecodeError):
             self._send(400, {"status": "BLOCKED", "reason": "invalid_request"})
         except Exception:
@@ -210,6 +253,8 @@ def serve(host="127.0.0.1", port=8031):
     if not ledger_path:
         raise RuntimeError("ROOM_HOP_W14_LEDGER_PATH_required")
     Handler.ledger = DurableDispatchLedger(ledger_path)
+    Handler.lease_provider = UnavailableWorkspaceLeaseProvider()
+    Handler.pipe_client_factory = None
     Handler.host = None
     Handler.identity = identity
     Handler.expected_host = f"{host}:{port}"
