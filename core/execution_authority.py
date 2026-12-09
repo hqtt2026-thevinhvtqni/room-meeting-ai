@@ -442,7 +442,18 @@ class ExecutionAuthority:
             request_sha256=request_sha256.lower(),
         )
 
-    def get_execution_claim(self, grant_id: str, execution_id: str) -> dict[str, Any] | None:
+    def get_execution_claim(
+        self, grant_id: str, execution_id: str, *, grant_token: str, work_id: str,
+    ) -> dict[str, Any] | None:
+        issued, _ = self._grant_events(grant_id)
+        token_digest = hashlib.sha256(grant_token.encode("utf-8")).hexdigest()
+        if (
+            issued.get("work_id") != work_id
+            or not hmac.compare_digest(token_digest, issued.get("token_sha256", ""))
+        ):
+            raise PermissionError("execution_grant_invalid")
+        # Claim status is read-only and remains queryable after grant revocation
+        # or expiry so callers can resolve an ambiguous commit without retrying.
         return self.store.get_claim(grant_id, execution_id)
 
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
