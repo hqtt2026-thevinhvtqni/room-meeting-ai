@@ -14,6 +14,7 @@ param(
 $ErrorActionPreference = "Stop"
 $exitCode = 90
 $transcriptPath = $null
+$transcriptStarted = $false
 $metadataPath = $null
 $metadata = [ordered]@{
     started_at = (Get-Date).ToString("o")
@@ -37,6 +38,7 @@ $metadata = [ordered]@{
 
 try {
     $RepoRoot = [System.IO.Path]::GetFullPath($RepoRoot)
+    $PythonExe = [System.IO.Path]::GetFullPath($PythonExe)
     $EvidenceDir = [System.IO.Path]::GetFullPath($EvidenceDir)
     New-Item -ItemType Directory -Path $EvidenceDir -Force | Out-Null
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
@@ -46,6 +48,7 @@ try {
     $metadata.transcript = $transcriptPath
     $metadata.junit_xml = $junitPath
     Start-Transcript -Path $transcriptPath -Force | Out-Null
+    $transcriptStarted = $true
 
     Write-Host "===== R-04 NATIVE ANCESTOR ACCEPTANCE ====="
     Write-Host "Timestamp: $($metadata.started_at)"
@@ -153,7 +156,7 @@ finally {
         $metadata | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $metadataPath -Encoding UTF8
         Write-Host "Metadata: $metadataPath"
     }
-    if ($transcriptPath) {
+    if ($transcriptStarted) {
         Stop-Transcript | Out-Null
         Write-Host "Transcript: $transcriptPath"
     }
