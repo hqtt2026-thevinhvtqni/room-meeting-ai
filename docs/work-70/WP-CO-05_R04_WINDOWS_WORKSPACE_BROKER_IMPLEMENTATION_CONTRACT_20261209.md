@@ -279,3 +279,21 @@ Important limitations and acceptance gates:
 Hosted CI run 48423189538 on the source/test version requiring explicit impersonation-token handles completed SUCCESS: Windows Python 3.12 76 passed, 2 skipped; Ubuntu Python 3.12 73 passed, 5 skipped. This validates the latest scoped suite, including parser and fail-closed contracts, but does not execute the privileged ancestor walker or native AccessCheck path.
 
 Status: B2b.5 source ADDED; earlier scoped hosted tests PASS; latest impersonation-token hardening hosted CI PASS at scoped test level; Win10 19045 LocalSystem native acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+## 18. B2b.5 AccessCheck API binding correction
+
+A source review found that the first AccessCheck implementation imported the generic advapi loader, which did not declare GetSecurityInfo's native argument and return types. This was unsafe on 64-bit Windows because ctypes could default to integer-width argument handling for HANDLE/pointer values.
+
+Correction:
+- _verify_no_write_access() now obtains (kernel, advapi) from windows_workspace_acl._configure_namespace_apis(), which declares the handle-based GetSecurityInfo signature and return type.
+- The returned kernel.LocalFree is used for the security descriptor allocated by GetSecurityInfo.
+- The AccessCheck signature is explicitly declared with a pointer to _GENERIC_MAPPING.
+- Added unit coverage for primary-token rejection, insufficient impersonation level, accepted SecurityImpersonation token, and a mocked handle-security path that verifies both W14 and worker token handles are checked against every forbidden directory mutation right.
+
+Test evidence:
+- Run 48424306568 (pre-fix mock test) failed on Ubuntu because the test monkeypatched the helper on the wrong module; the source API correction itself was not the failure. Test was corrected to patch the helper at its defining module.
+- Run 48424419272 completed both jobs successfully: Windows Python 3.12 81 passed, 2 skipped; Ubuntu Python 3.12 78 passed, 5 skipped.
+- The mocked test validates Python-level API wiring and that both principals/rights are passed to AccessCheck. It does NOT execute the Windows native AccessCheck implementation with real tokens or handles.
+
+Status: AccessCheck API binding source correction and scoped tests PASS. Real LocalSystem Win10 19045 native acceptance, actual broker-created impersonation tokens, and adversarial ancestor race tests remain NOT RUN. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
