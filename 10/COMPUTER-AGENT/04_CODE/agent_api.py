@@ -210,7 +210,10 @@ class Handler(BaseHTTPRequestHandler):
                 raise RuntimeError("core_execution_workspace_not_available_on_w10")
             policy = replace(build_policy(), work_root=str(workspace))
             owner_generation = _HOST_OWNER_LEASE.generation if _HOST_OWNER_LEASE else 0
-            supervisor = ProcessSupervisor(work_root=workspace, owner_generation=owner_generation)
+            # Keep ProcessSupervisor journals outside the Core-bound source
+            # workspace so execution bookkeeping cannot mutate its source digest.
+            process_root = Path(__file__).resolve().parents[1]
+            supervisor = ProcessSupervisor(work_root=process_root, owner_generation=owner_generation)
             worker_request = {
                 "mode": "host",
                 "operation": prepared["operation"],
