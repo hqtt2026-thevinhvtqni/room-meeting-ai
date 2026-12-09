@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - work/wp-co05-w14-hardening-20261208
+      - work/wp-co05-r04-handle-enforcement-design-20261208
   pull_request:
     branches:
       - work/wp-co05-w14-hardening-20261208
+      - work/wp-co05-r04-handle-enforcement-design-20261208
 
 permissions:
   contents: read
@@ -36,6 +38,8 @@ jobs:
           tests/test_w14_dispatch_ledger.py
           tests/test_w14_source_digest.py
           tests/test_w14_server_ledger.py
+          tests/test_w14_r04_execution_gate.py
+          tests/test_w14_workspace_lease_contract.py
 
   core-authority:
     runs-on: ubuntu-latest
