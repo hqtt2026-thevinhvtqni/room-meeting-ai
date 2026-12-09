@@ -1695,3 +1695,12 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Windows Python 3.12 job: IN_PROGRESS at the time of this append; result NOT YET VERIFIED.
 - Ubuntu result verifies cross-platform tests and fail-closed import behavior only. It does not execute Windows native `NtCreateFile`, ACL enforcement, LocalSystem provisioning, or Win10 19045 acceptance.
 - B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+### B2b.4 source hardening and latest CI state
+
+- Hardened `create_directory_relative()`: no caller-supplied security descriptor/expected SDDL; requires LocalSystem; validates worker SID; generates only fixed namespace/output/snapshot profiles; verifies the parent handle's exact broker namespace ACL; verifies child directory type, volume identity, owner and exact DACL through handles.
+- Corrected the Windows hosted-runner test to expect `broker_must_run_as_local_system` for a non-SYSTEM Windows runner, while non-Windows remains `windows_only`.
+- Latest source/test commit: `f858d783e44e217952e40b86d399b4863e44f298`; workflow run `48420649891`: Ubuntu Python 3.12 SUCCESS; Windows Python 3.12 IN_PROGRESS at append time.
+- This source still does not open/walk the complete ancestor chain. No native LocalSystem execution on Win10 19045 or adversarial race acceptance has occurred.
+- B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
