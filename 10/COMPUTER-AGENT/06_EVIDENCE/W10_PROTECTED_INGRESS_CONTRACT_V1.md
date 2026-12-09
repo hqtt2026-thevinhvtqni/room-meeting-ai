@@ -15,7 +15,7 @@ Status: implementation candidate; not deployed or owner-PC verified.
 ## Required W10 configuration
 
 - `ROOM_HOP_CORE_AUTHORITY_URL`: Core URL; HTTPS required except loopback development.
-- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy W14 service credential, minimum 32 characters. Provision out-of-band; do not commit or log it.
+- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy W14-to-W10 service credential, minimum 32 characters. It must match W14's `ROOM_HOP_W10_PROVIDER_CREDENTIAL` and be distinct from the Core-enrolled W14 identity credential used to request Grants. Provision out-of-band; do not commit or log it.
 - `COMPUTER_AGENT_W14_LEDGER_PATH`: absolute durable SQLite path. Use persistent local storage, not a temporary directory.
 - `COMPUTER_AGENT_W14_OPERATION_REGISTRY`: JSON object mapping operation IDs to fixed pytest operations, for example:
   `{"w70.contract-tests.v1":{"operation":"run_pytest","arguments":{"paths":["tests/contract"],"cwd":"."}}}`.
