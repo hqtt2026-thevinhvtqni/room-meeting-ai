@@ -5,6 +5,7 @@ on:
     branches:
       - work/wp-co05-r04-http-gate-regression-20261209
       - work/wp-co05-r04-snapshot-materializer-20261209
+      - work/wp-co05-r04-windows-broker-20261209
 
 permissions:
   contents: read
