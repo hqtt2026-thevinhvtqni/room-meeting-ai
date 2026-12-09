@@ -32,6 +32,6 @@ This is at-most-once dispatch protection. It is not a proof of exactly-once exte
 
 ## Remaining acceptance limits
 
-- This source candidate does not prove a deployed W10 service, a physical Windows 10 runtime, TLS termination, secret provisioning, durable storage survivability, or a live Core/W14/W10 run.
+- Hosted CI exercises a real local Core HTTP server → W14 HTTP bridge/provider → W10 protected ingress → ProcessSupervisor/pytest path on Ubuntu and Windows. This is not a deployed Core/W14/W10 service, a physical Windows 10 owner-PC runtime, TLS termination, production secret provisioning, or durable storage survivability across host restart/power loss.
 - W10 independently recomputes the Core canonical workspace source digest before dispatch, in addition to W14's pre-Claim preflight. This remains a path-based preflight check, not handle-based TOCTOU protection.
 - No deployment, PC changes, merge, or main-branch update is authorized by this candidate.
