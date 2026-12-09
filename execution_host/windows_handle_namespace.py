@@ -236,7 +236,7 @@ def create_directory_relative(
         verified_parent_handle,
         ctypes.pointer(unicode_name),
         _OBJ_CASE_INSENSITIVE | _OBJ_DONT_REPARSE,
-        security_descriptor,
+        descriptor,
         None,
     )
     io_status = _IO_STATUS_BLOCK()
