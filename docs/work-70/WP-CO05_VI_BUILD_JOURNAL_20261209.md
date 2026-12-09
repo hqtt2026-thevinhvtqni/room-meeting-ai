@@ -816,3 +816,17 @@ Binding dependency order for W10: W1111 Core atomic claim approved/implemented/t
 W10 handoff cross-Work correction committed as `c059ae87fe4065c04616f7297d0cfb7607ba6266`.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 workflow Run #155 and manifest refresh after authoritative cross-Work correction (2026-12-09)
+
+- GitHub Actions workflow run `48200879049` (run number 155), exact W10 handoff SHA `61c315f294d9543e326e4f8dc4690ddbc37fc1eb`; overall SUCCESS.
+- Linux candidate-static PASS: 22 WP-CO05 tests plus Work 10 offline contract regression.
+- Hosted Windows containment PASS 5/5: breakaway, Job kill-on-close, Playwright Node/Chromium containment, Worker-rooted Job, abrupt Supervisor exit.
+- CI manifest generated from clean source SHA `61c315f294d9543e326e4f8dc4690ddbc37fc1eb`, 14 tracked artifacts.
+- Manifest evidence commit: `bd402f9a0bbaf68e21cbb1ec405d09ec59ec753b`; exact readback blob `5069633d195a11264fdd7d02864f2ddb9e70703a`; working tree clean at generation.
+- Latest W10 candidate branch head: `bd402f9a0bbaf68e21cbb1ec405d09ec59ec753b`. Manifest-only commit does not trigger another candidate run.
+
+This verifies W10's fail-closed scaffold and hosted Windows test-only containment after the W14 Sandbox/W1111 authority reconciliation. It does not implement or authorize production Worker execution.
+
+[KÝ: VI | CODER]
