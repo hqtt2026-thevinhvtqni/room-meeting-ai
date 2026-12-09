@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import replace
@@ -26,6 +27,7 @@ from .security import (
 from .adapters import unavailable
 from .git_adapter import GitAdapter
 from .identity import RuntimeIdentity
+from .process_tree import attach_process_tree, terminate_process_tree
 
 
 class ExecutionHost:
@@ -44,6 +46,7 @@ class ExecutionHost:
         self.ci = ci
         self.runtime_identity = runtime_identity or RuntimeIdentity()
         self.processes: dict[str, subprocess.Popen] = {}
+        self.process_jobs: dict[str, Any] = {}
 
     def identity(self) -> dict[str, Any]:
         return self.runtime_identity.as_dict()
@@ -144,48 +147,49 @@ class ExecutionHost:
         return str(dest)
 
     @staticmethod
+    def _launch_process(args, **kwargs):
+        kwargs["start_new_session"] = os.name == "posix"
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | 0x00000004
+        process = subprocess.Popen(args, **kwargs)
+        try:
+            job = attach_process_tree(process)
+        except Exception:
+            try:
+                process.kill()
+                process.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+            raise
+        return process, job
+
+    @staticmethod
     def _cleanup_process(
         process: subprocess.Popen,
         *,
+        job=None,
         terminate_first: bool = False,
     ) -> tuple[str, str]:
-        """
-        Windows-safe process cleanup.
-
-        Returns:
-            stdout, stderr
-        """
-
+        # Closing a Windows Job Object kills every assigned process; POSIX kills
+        # the entire new process group, not only the direct child.
+        terminate_process_tree(process, job)
         if process.poll() is None:
             try:
-                if terminate_first:
-                    process.terminate()
-                else:
-                    process.kill()
-
                 process.wait(timeout=5)
-
             except (subprocess.TimeoutExpired, OSError):
                 try:
                     process.kill()
                 except OSError:
                     pass
-
                 try:
                     process.wait(timeout=5)
                 except subprocess.TimeoutExpired:
                     pass
-
         try:
             out, err = process.communicate(timeout=1)
         except subprocess.TimeoutExpired:
-            try:
-                process.kill()
-            except OSError:
-                pass
-
+            terminate_process_tree(process, job)
             out, err = process.communicate()
-
         return out or "", err or ""
 
     def execute_command(
@@ -235,6 +239,8 @@ class ExecutionHost:
         )
 
         process = None
+        process_job = None
+        containment_status = "NOT_STARTED"
 
         status = "FAILED"
         exit_code = None
@@ -243,19 +249,19 @@ class ExecutionHost:
         blocker = None
 
         try:
-            process = subprocess.Popen(
+            process, process_job = self._launch_process(
                 args,
                 cwd=workspace,
                 env=env,
                 text=True,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
-                start_new_session=True,
             )
+            containment_status = "WINDOWS_JOB_OBJECT" if os.name == "nt" else "POSIX_PROCESS_GROUP"
 
-            stdout, stderr = process.communicate(
-                timeout=timeout_seconds
-            )
+            stdout, stderr = process.communicate(timeout=timeout_seconds)
+            terminate_process_tree(process, process_job)
+            process_job = None
 
             exit_code = process.returncode
 
@@ -275,15 +281,25 @@ class ExecutionHost:
             if process is not None:
                 stdout, stderr = self._cleanup_process(
                     process,
+                    job=process_job,
                     terminate_first=False,
                 )
 
                 stdout = redact(stdout)
                 stderr = redact(stderr)
 
+                process_job = None
                 exit_code = process.returncode
 
         except OSError as exc:
+            if process is not None:
+                try:
+                    self._cleanup_process(process, job=process_job)
+                except Exception:
+                    pass
+            elif process_job is not None:
+                process_job.close()
+            process_job = None
             blocker = redact(str(exc))
             status = "BLOCKED"
 
@@ -312,14 +328,11 @@ class ExecutionHost:
             "stderr_summary": stderr[-4000:],
             "status": status,
             "blocker": blocker,
-            "isolation": "PASS",
-            "authorization": ctx.authorized,
+            "process_tree_containment": containment_status,
             "artifacts": [],
             "cleanup": {
-                "process_reaped": (
-                    process is None
-                    or process.poll() is not None
-                )
+                "process_reaped": (process is None or process.poll() is not None),
+                "process_tree_containment": containment_status,
             },
             "runtime_instance_id": (
                 self.runtime_identity.instance_id
@@ -426,6 +439,8 @@ class ExecutionHost:
             ),
             artifacts=result["artifacts"],
             evidence_ref=result["evidence_ref"],
+            stdout_ref=result.get("stdout_ref"),
+            stderr_ref=result.get("stderr_ref"),
             blocker=result.get("blocker"),
             cleanup=result["cleanup"],
             runtime_instance_id=(
@@ -467,6 +482,11 @@ class ExecutionHost:
                 **self.identity(),
             }
 
+        if existing is not None:
+            stale_job = self.process_jobs.pop(name, None)
+            if stale_job is not None:
+                stale_job.close()
+
         env = safe_env()
 
         env.update(
@@ -476,22 +496,25 @@ class ExecutionHost:
             }
         )
 
-        process = subprocess.Popen(
+        process, process_job = self._launch_process(
             args,
             cwd=workspace,
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            start_new_session=True,
         )
 
         self.processes[name] = process
+        if process_job is not None:
+            self.process_jobs[name] = process_job
+        containment_status = "WINDOWS_JOB_OBJECT" if os.name == "nt" else "POSIX_PROCESS_GROUP"
 
         return {
             "status": "PASS",
             "name": name,
             "pid": process.pid,
+            "process_tree_containment": containment_status,
             "execution_id": ctx.execution_id,
             **self.identity(),
         }
@@ -503,6 +526,10 @@ class ExecutionHost:
     ) -> dict[str, Any]:
 
         process = self.processes.get(name)
+        if process is not None and process.poll() is not None:
+            stale_job = self.process_jobs.pop(name, None)
+            if stale_job is not None:
+                stale_job.close()
 
         return {
             "status": (
@@ -529,6 +556,7 @@ class ExecutionHost:
     ) -> dict[str, Any]:
 
         process = self.processes.pop(name, None)
+        process_job = self.process_jobs.pop(name, None)
 
         if not process:
             return {
@@ -538,11 +566,11 @@ class ExecutionHost:
                 **self.identity(),
             }
 
-        if process.poll() is None:
-            stdout, stderr = self._cleanup_process(
-                process,
-                terminate_first=True,
-            )
+        stdout, stderr = self._cleanup_process(
+            process,
+            job=process_job,
+            terminate_first=True,
+        )
 
         return {
             "status": "PASS",
@@ -559,8 +587,8 @@ class ExecutionHost:
     def git_status(self, ctx):
         return GitAdapter(ctx).status()
 
-    def git_push(self, ctx, authorized=False):
-        return GitAdapter(ctx).push(authorized)
+    def git_push(self, ctx):
+        return GitAdapter(ctx).push()
 
     def browser_execute(
         self,

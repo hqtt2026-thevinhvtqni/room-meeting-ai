@@ -1,0 +1,62 @@
+name: W14 Core Claim Candidate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches:
+      - work/wp-co05-core-authority-main-integration-20261208
+      - work/wp-co05-core-claim-complete-v1-20261209
+  push:
+    branches:
+      - work/wp-co05-w14-core-claim-integration-20261209
+      - work/wp-co05-w14-core-claim-integration-stack-20261209
+      - work/wp-co05-w14-w10-provider-20261209
+      - work/wp-co05-w14-provider-transport-hardening-20261209
+
+jobs:
+  w14-contract-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test runner
+        run: python -m pip install --upgrade pip pytest fastapi httpx
+      - name: Run W14 unit and Core Claim integration-contract tests
+        run: python -m pytest -q tests/test_execution_host.py tests/test_execution_host_authority.py
+
+  w14-w10-core-integration:
+    name: W14 hardened provider to W10 protected ingress (${{ matrix.os }}, Python 3.12)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout W10 protected-ingress candidate
+        uses: actions/checkout@v4
+        with:
+          repository: hqtt2026-thevinhvtqni/room-meeting-ai
+          ref: fd990c678669de204d36e003ba7b529488e3e0c7
+          path: w10-source
+      - name: Checkout exact W14 candidate under W10 test workspace
+        uses: actions/checkout@v4
+        with:
+          repository: hqtt2026-thevinhvtqni/room-meeting-ai
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: w10-source/w14-source
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install W10 integration dependencies
+        working-directory: w10-source/10/COMPUTER-AGENT
+        run: python -m pip install -r requirements.txt fastapi httpx uvicorn pyyaml
+      - name: Run real W14 provider to W10 protected ingress to Core Claim integration
+        working-directory: w10-source/10/COMPUTER-AGENT
+        run: python -m pytest -q 05_TEST/test_w14_w10_core_integration.py

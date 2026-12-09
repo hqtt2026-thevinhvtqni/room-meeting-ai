@@ -1,3 +1,4 @@
+import os, sys, time
 import tempfile, time
 from pathlib import Path
 import pytest
@@ -10,12 +11,12 @@ def ctx(tmp, authorized=True, **kw):
     data.update(kw); return WorkContext(**data)
 
 def test_valid_execution_and_evidence(tmp_path):
-    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=('python3','-c','print("ok")'))); assert r.status=='PASS'; assert Path(r.evidence_ref).exists()
+    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c','print("ok")'))); assert r.status=='PASS'; assert Path(r.evidence_ref).exists()
 def test_invalid_context_and_unauthorized(tmp_path):
-    with pytest.raises(HostError): ExecutionHost().execute_command(ctx(tmp_path,False),['python3','-c','print(1)'])
+    with pytest.raises(HostError): ExecutionHost().execute_command(ctx(tmp_path,False),[sys.executable,'-c','print(1)'])
 def test_workspace_escape(tmp_path):
     outside=tmp_path/'outside'; outside.mkdir(); c=ctx(tmp_path,execution_workspace=str(outside))
-    with pytest.raises(HostError): ExecutionHost().execute_command(c,['python3','-c','print(1)'])
+    with pytest.raises(HostError): ExecutionHost().execute_command(c,[sys.executable,'-c','print(1)'])
 def test_cwd_escape(tmp_path):
     c=ctx(tmp_path)
     with pytest.raises(HostError):
@@ -26,12 +27,32 @@ def test_forbidden_and_injection(tmp_path):
     for cmd in (['curl','x'],['python3','-c','print(1);','rm']):
         with pytest.raises(HostError): ExecutionHost().execute_command(c,cmd)
 def test_timeout_and_cleanup(tmp_path):
-    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=('python3','-c','import time; time.sleep(2)'),timeout_seconds=.05)); assert r.status=='TIMEOUT'; assert r.cleanup['process_reaped']
+    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c','import time; time.sleep(2)'),timeout_seconds=.05)); assert r.status=='TIMEOUT'; assert r.cleanup['process_reaped']
 def test_secret_redaction(tmp_path):
-    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=('python3','-c','print("token=supersecret")'))); assert 'supersecret' not in r.stdout
+    c=ctx(tmp_path); r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c','print("token=supersecret")'))); assert 'supersecret' not in r.stdout
 def test_missing_git_authority_and_unavailable_adapters(tmp_path):
     c=ctx(tmp_path); h=ExecutionHost(); assert h.git_validate(c)['status']=='BLOCKED'; assert h.browser_execute(c,{})['status']=='NOT_CONFIGURED'; assert h.verify_head(c,'x')['status']=='NOT_CONFIGURED'; assert h.verify_ci(c,'x')['status']=='NOT_CONFIGURED'
 def test_artifact_isolation(tmp_path):
-    c=ctx(tmp_path); (Path(c.execution_workspace)/'a.txt').write_text('a'); r=ExecutionHost().execute_work(c,ExecutionRequest(command=('python3','-c','print(1)'),collect_artifacts=('a.txt',))); assert len(r.artifacts)==1; assert Path(r.artifacts[0]).is_relative_to(Path(c.evidence_root))
+    c=ctx(tmp_path); (Path(c.execution_workspace)/'a.txt').write_text('a'); r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c','print(1)'),collect_artifacts=('a.txt',))); assert len(r.artifacts)==1; assert Path(r.artifacts[0]).is_relative_to(Path(c.evidence_root))
 def test_service_lifecycle(tmp_path):
-    c=ctx(tmp_path); h=ExecutionHost(); s=h.start_service('x',['python3','-c','import time; time.sleep(5)'],c); assert s['status']=='PASS'; assert h.service_status('x',c)['status']=='PASS'; assert h.stop_service('x',c)['status']=='PASS'
+    c=ctx(tmp_path); h=ExecutionHost(); s=h.start_service('x',[sys.executable,'-c','import time; time.sleep(5)'],c); assert s['status']=='PASS'; assert h.service_status('x',c)['status']=='PASS'; assert h.stop_service('x',c)['status']=='PASS'
+
+
+def test_process_tree_containment_is_reported_and_timeout_reaps_group(tmp_path):
+    c=ctx(tmp_path)
+    script = 'import subprocess,sys,time; p=subprocess.Popen([sys.executable,"-c","import time; time.sleep(20)"]); print(p.pid,flush=True); time.sleep(20)'
+    r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c',script),timeout_seconds=.2))
+    assert r.status == 'TIMEOUT'
+    expected = 'WINDOWS_JOB_OBJECT' if os.name == 'nt' else 'POSIX_PROCESS_GROUP'
+    assert r.cleanup['process_tree_containment'] == expected
+    assert r.cleanup['process_reaped']
+    child_pid = int(r.stdout.strip().splitlines()[0])
+    if os.name == 'posix' and Path('/proc').exists():
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            stat_path = Path(f'/proc/{child_pid}/stat')
+            if not stat_path.exists() or stat_path.read_text().split()[2] == 'Z':
+                break
+            time.sleep(.05)
+        else:
+            pytest.fail('child process survived process-group cleanup')
