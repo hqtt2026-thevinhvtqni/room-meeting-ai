@@ -1704,3 +1704,12 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Latest source/test commit: `f858d783e44e217952e40b86d399b4863e44f298`; workflow run `48420649891`: Ubuntu Python 3.12 SUCCESS; Windows Python 3.12 IN_PROGRESS at append time.
 - This source still does not open/walk the complete ancestor chain. No native LocalSystem execution on Win10 19045 or adversarial race acceptance has occurred.
 - B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+### Final hosted CI result — B2b.4
+
+- Workflow run `48420649891`, tested source/test commit `f858d783e44e217952e40b86d399b4863e44f298`: Windows Python 3.12 SUCCESS, `62 passed, 1 skipped`; Ubuntu Python 3.12 SUCCESS, `58 passed, 5 skipped`.
+- The suite's Windows job exercises hosted Windows tests and the non-LocalSystem fail-closed path. It does not execute the privileged `NtCreateFile` creation path under LocalSystem and is not Win10 build 19045 acceptance.
+- No full ancestor-chain walker or adversarial ancestor replacement/reparse race acceptance is present.
+- Subsequent commits `f5a3c9e424caf0355a2c6e0da387889f8bd4186c` and `f86e601433f1b609b9b6253b2438276551e2162b` update documentation/journal only.
+- Status: scoped hosted CI PASS; privileged native execution NOT RUN; ancestor-chain protection NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
