@@ -22,7 +22,7 @@ Status: implementation candidate; not deployed or owner-PC verified.
 - `COMPUTER_AGENT_HOST_ALLOWED_ROOTS`: configured filesystem roots that contain the Core-bound execution workspace.
 - `COMPUTER_AGENT_ALLOW_LIMITED_PROCESS_GROUP`: POSIX limited fallback toggle; this does not claim cgroup-v2 assurance.
 
-The Core-returned `execution_workspace` and `evidence_root` must be reachable on the W10 host at the same canonical paths. If not, the protected endpoint fails closed. No path is accepted from the caller.
+The Core-returned `execution_workspace` and `evidence_root` must be reachable on the W10 host at the same canonical paths. If not, the protected endpoint fails closed. No path is accepted from the caller. Before durable reservation or ProcessSupervisor dispatch, W10 resolves the registry `cwd` and every pytest path and requires the `cwd` to remain inside the Core-bound `execution_workspace` and every test path to remain inside that selected `cwd`. An omitted `cwd` defaults to the Core-bound workspace. The legacy `COMPUTER_AGENT_HOST_ALLOWED_ROOTS` setting is a secondary filesystem guard; it cannot widen the protected operation's Core-bound workspace. Configure it narrowly to include only the required workspace.
 
 ## Durable replay behavior
 
