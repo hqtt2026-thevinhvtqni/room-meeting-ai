@@ -75,9 +75,17 @@ def _operation_registry(value: str | None) -> dict[str, tuple[str, ...]]:
         return {}
     result = {}
     for key, command in raw.items():
-        if (isinstance(key, str) and key and isinstance(command, list)
+        if not (isinstance(key, str) and key and isinstance(command, list)
                 and command and all(isinstance(part, str) and part for part in command)):
-            result[key] = tuple(command)
+            continue
+        executable = command[0].replace("\\\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+        pytest_only = executable == "pytest" or (
+            executable in {"python", "python3"} and len(command) >= 3
+            and command[1] == "-m" and command[2] == "pytest"
+        )
+        if not pytest_only or any(part in {"&&", "||", ";", "|", ">", "<", "`"} for part in command):
+            continue
+        result[key] = tuple(command)
     return result
 
 
