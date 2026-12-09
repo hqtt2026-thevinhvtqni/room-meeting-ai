@@ -106,6 +106,35 @@ commit/push mutation paths are disabled in this execution contract.
 If Core URL or operation registry is missing/invalid, the Host health route
 returns BLOCKED and execution fails closed.
 
+## W10 protected ingress environment
+
+W10 is a separate execution boundary and uses its own configuration names.
+Provision these values on the W10 service; do not substitute the W14 registry
+or credential variable names:
+
+- `ROOM_HOP_CORE_AUTHORITY_URL`: same private Core authority URL used for
+  Grant validation and Claim lookup; remote connections require HTTPS.
+- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy service credential of at
+  least 32 characters. It must match W14's
+  `ROOM_HOP_W10_PROVIDER_CREDENTIAL`, be provisioned out-of-band, and never
+  be committed or logged.
+- `COMPUTER_AGENT_W14_LEDGER_PATH`: absolute path to the persistent SQLite
+  replay ledger on durable W10 storage. Do not use an ephemeral directory.
+- `COMPUTER_AGENT_W14_OPERATION_REGISTRY`: deployment-managed JSON mapping
+  each allowed operation ID to a fixed W10 operation object. The accepted
+  shape is `{"w70.contract-tests.v1":{"operation":"run_pytest","arguments":{"paths":["tests/test_contract.py"],"cwd":null}}}`.
+  Only `run_pytest` is accepted; paths and optional cwd are fixed by the
+  deployment and must resolve within the Core-bound execution workspace.
+- The Core Grant's `execution_workspace` and `evidence_root` must be
+  available at the same canonical paths on W10. W10 fails closed when these
+  paths, its ledger, registry, Core URL or service credential are unavailable.
+
+W10 independently validates the active Core Grant, recomputes the source
+digest, verifies the durable Claim binding, and reserves the execution ID in
+its SQLite ledger before ProcessSupervisor dispatch. Exact completed replays
+return the stored result; changed bindings conflict; RUNNING/uncertain results
+remain `IN_DOUBT` and are never automatically redispatched.
+
 ## Core routes
 
 - `POST /works/{work_id}/execution-grants` — enrolled service credential;
@@ -147,12 +176,12 @@ returns BLOCKED and execution fails closed.
    bindings before dispatch and durably rejects duplicate execution IDs.
 5. Verify runtime build hash, source hash, network boundary, process identity
    and PID.
-5. Run live positive and negative probes: missing/invalid Grant, wrong Work,
+6. Run live positive and negative probes: missing/invalid Grant, wrong Work,
    wrong operation, expired/revoked Grant, source hash mismatch, invalid or
    replayed nonce, concurrent Claim, timeout above Grant, caller-supplied
    command/WorkContext, Core unavailable, Complete response loss and
    `IN_DOUBT` reconciliation.
-6. Verify durable records survive Core restart and remote GitHub source/branch
+7. Verify durable records survive Core restart and remote GitHub source/branch
    readback matches the exact executed source snapshot.
 
 No production identity, Work policy, secret, storage path, deployment host,
