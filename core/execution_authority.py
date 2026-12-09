@@ -19,6 +19,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from core.execution_authority_store import (
+    ExecutionAuthorityStoreError, ExecutionClaimConflict, ExecutionClaimReplay,
+    SQLiteExecutionAuthorityStore,
+)
+
 from .execution_source_digest import WorkspaceDigestError, workspace_source_sha256
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -27,10 +32,6 @@ _ALLOWED_RUN_STATES = {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCEL
 
 
 class ExecutionAuthorityConfigError(RuntimeError):
-    pass
-
-
-class ExecutionAuthorityStoreError(RuntimeError):
     pass
 
 
@@ -222,6 +223,11 @@ class ExecutionAuthority:
             purposes = policy.get("allowed_purposes", ["pytest_run"])
             if not isinstance(purposes, list) or not purposes or any(not isinstance(x, str) or not x.strip() for x in purposes):
                 raise ExecutionAuthorityConfigError("invalid_allowed_purposes")
+            operations = policy.get("allowed_operations", [])
+            if not isinstance(operations, list) or any(not isinstance(x, str) or not x.strip() for x in operations):
+                raise ExecutionAuthorityConfigError("invalid_allowed_operations")
+            if len(set(operations)) != len(operations):
+                raise ExecutionAuthorityConfigError("duplicate_allowed_operation")
             policy_body = {k: v for k, v in policy.items() if k != "policy_revision"}
             policy_revision = hashlib.sha256(_canonical(policy_body)).hexdigest()
             supplied_revision = policy.get("policy_revision")
@@ -231,13 +237,13 @@ class ExecutionAuthority:
             ):
                 raise ExecutionAuthorityConfigError("work_policy_revision_mismatch")
             self._work_policies[work_id] = {
-                **policy, "allowed_purposes": list(purposes), "policy_revision": policy_revision
+                **policy, "allowed_purposes": list(purposes), "allowed_operations": list(operations), "policy_revision": policy_revision
             }
         if not (1 <= default_grant_seconds <= max_grant_seconds <= 900):
             raise ExecutionAuthorityConfigError("invalid_grant_lifetime_policy")
         self.default_grant_seconds = default_grant_seconds
         self.max_grant_seconds = max_grant_seconds
-        self.store = AppendOnlyExecutionStore(store_path)
+        self.store = SQLiteExecutionAuthorityStore(store_path)
 
     @classmethod
     def from_env(cls) -> "ExecutionAuthority":
@@ -273,7 +279,7 @@ class ExecutionAuthority:
 
     def issue_grant(
         self, identity: str, work_id: str, purpose: str, grant_seconds: int | None = None,
-        *, max_timeout_seconds: int = 60,
+        *, max_timeout_seconds: int = 60, operation: str | None = None,
     ) -> dict[str, Any]:
         policy = self._work_policies.get(work_id)
         if policy is None:
@@ -291,6 +297,10 @@ class ExecutionAuthority:
             raise PermissionError("execution_workspace_source_digest_mismatch")
         if not isinstance(purpose, str) or purpose not in policy["allowed_purposes"]:
             raise PermissionError("execution_purpose_not_allowed")
+        if operation is not None and (
+            not isinstance(operation, str) or operation not in policy["allowed_operations"]
+        ):
+            raise PermissionError("execution_operation_not_allowed")
         lifetime = self.default_grant_seconds if grant_seconds is None else grant_seconds
         if not isinstance(lifetime, int) or isinstance(lifetime, bool) or not (1 <= lifetime <= self.max_grant_seconds):
             raise ValueError("invalid_grant_lifetime")
@@ -305,6 +315,8 @@ class ExecutionAuthority:
             "work_id": work_id,
             "identity": identity,
             "purpose": purpose,
+            "operation": operation,
+            "allowed_operations": list(policy["allowed_operations"]),
             "max_timeout_seconds": max_timeout_seconds,
             "policy_revision": policy["policy_revision"],
             "source_sha256": policy["source_sha256"].lower(),
@@ -363,6 +375,8 @@ class ExecutionAuthority:
             "work_id": issued["work_id"],
             "identity": issued["identity"],
             "purpose": issued["purpose"],
+            "operation": issued.get("operation"),
+            "allowed_operations": list(issued.get("allowed_operations", [])),
             "max_timeout_seconds": issued.get("max_timeout_seconds", 60),
             "policy_revision": issued["policy_revision"],
             "source_sha256": issued["source_sha256"],
@@ -374,6 +388,44 @@ class ExecutionAuthority:
             "expires_at": issued["expires_at"],
             "status": "active",
         }
+
+    def claim_execution(
+        self, grant_id: str, *, grant_token: str, work_id: str, operation: str,
+        execution_id: str, nonce: str, request_sha256: str,
+        source_sha256: str, policy_revision: str,
+    ) -> dict[str, Any]:
+        if not isinstance(grant_token, str) or not grant_token:
+            raise PermissionError("execution_grant_invalid")
+        if not isinstance(execution_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", execution_id):
+            raise ValueError("invalid_execution_id")
+        if not isinstance(nonce, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", nonce):
+            raise ValueError("invalid_execution_nonce")
+        if not isinstance(request_sha256, str) or not _SHA256.fullmatch(request_sha256):
+            raise ValueError("invalid_request_sha256")
+        if not isinstance(source_sha256, str) or not _SHA256.fullmatch(source_sha256):
+            raise ValueError("invalid_source_sha256")
+        if not isinstance(policy_revision, str) or not _SHA256.fullmatch(policy_revision):
+            raise ValueError("invalid_policy_revision")
+        policy = self._work_policies.get(work_id)
+        if policy is None:
+            raise KeyError("unknown_work")
+        if operation not in policy["allowed_operations"]:
+            raise PermissionError("execution_operation_not_allowed")
+        return self.store.claim_execution(
+            grant_id=grant_id,
+            grant_token_sha256=hashlib.sha256(grant_token.encode("utf-8")).hexdigest(),
+            work_id=work_id,
+            purpose="room_hop_execute",
+            operation=operation,
+            policy_revision=policy_revision,
+            source_sha256=source_sha256.lower(),
+            execution_id=execution_id,
+            nonce=nonce,
+            request_sha256=request_sha256.lower(),
+        )
+
+    def get_execution_claim(self, grant_id: str, execution_id: str) -> dict[str, Any] | None:
+        return self.store.get_claim(grant_id, execution_id)
 
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
         issued, events = self._grant_events(grant_id)
@@ -454,5 +506,5 @@ class ExecutionAuthority:
 
 __all__ = [
     "ExecutionAuthority", "ExecutionAuthorityConfigError",
-    "ExecutionAuthorityStoreError", "AppendOnlyExecutionStore",
+    "ExecutionAuthorityStoreError", "AppendOnlyExecutionStore", "SQLiteExecutionAuthorityStore", "ExecutionClaimConflict", "ExecutionClaimReplay",
 ]
