@@ -35,6 +35,14 @@ sys.modules["core"] = core_package
 execution_host_package = types.ModuleType("execution_host")
 execution_host_package.__path__ = [str(W14_ROOT / "execution_host")]
 sys.modules["execution_host"] = execution_host_package
+# Pin the Core HTTP adapter package to the same W14 source snapshot too.
+# The W10 test checkout may otherwise resolve an unrelated installed package.
+room_hop_package = types.ModuleType("room_hop_mcp")
+room_hop_package.__path__ = [str(W14_ROOT / "room_hop_mcp")]
+sys.modules["room_hop_mcp"] = room_hop_package
+room_hop_adapter_package = types.ModuleType("room_hop_mcp.adapter")
+room_hop_adapter_package.__path__ = [str(W14_ROOT / "room_hop_mcp" / "adapter")]
+sys.modules["room_hop_mcp.adapter"] = room_hop_adapter_package
 
 
 def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_path, monkeypatch):
