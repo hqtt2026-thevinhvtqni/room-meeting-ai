@@ -132,7 +132,7 @@ class ClaimSpy:
 
 
 def test_http_execute_blocks_before_ledger_or_process_when_lease_unavailable(monkeypatch, tmp_path):
-    httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     ledger = ClaimSpy()
     process_launches = []
 
@@ -162,10 +162,10 @@ def test_http_execute_blocks_before_ledger_or_process_when_lease_unavailable(mon
 
 
 def test_execute_replay_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path):
-    httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     try:
-        first_status, first = post(host_header, request_body())
-        second_status, second = post(host_header, request_body())
+        first_status, first = post(host_header, request_body(grant))
+        second_status, second = post(host_header, request_body(grant))
         expected = {
             "status": "BLOCKED",
             "reason": "immutable_workspace_lease_not_integrated",
@@ -180,9 +180,9 @@ def test_execute_replay_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path
 
 
 def test_execute_changed_payload_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path):
-    httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     try:
-        first_status, first = post(host_header, request_body())
+        first_status, first = post(host_header, request_body(grant))
         changed_status, changed = post(
             host_header,
             request_body(grant, nonce="m" * 43),
@@ -243,7 +243,7 @@ def test_unknown_operation_is_rejected_before_workspace_lease_or_dispatch(monkey
 
 
 def test_execute_requires_stable_execution_id(monkeypatch, tmp_path):
-    httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     try:
         body = request_body(grant)
         body.pop("execution_id")
