@@ -139,3 +139,8 @@ B3 (W14↔W10 integration) must not start until B2b.2–B2b.6 have real implemen
 These are isolated API probes only. They do not prove ACL enforcement, restricted-token behavior, broker service identity, cryptographic attestation, full descendant containment, crash recovery, or W14/W10 integration.
 
 Current status: B2b DESIGN CONTRACT RECORDED; BROKER IMPLEMENTATION NOT STARTED; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+## 11. Evidence correction — Job accounting structure
+
+The interactive process-tree probe printed `JOB_ACTIVE_PROCESSES=5`, but its local ctypes declaration used 32-bit DWORD fields for the final process counters in JOBOBJECT_BASIC_ACCOUNTING_INFORMATION. On 64-bit Windows those counters are SIZE_T, so the reported ActiveProcesses offset/value is not reliable. Do not cite the value 5 as verified Job accounting. The direct parent and child process-handle waits did return signaled after the Job handle was closed, which remains a valid observation for those two handles. A corrected probe must declare TotalProcesses, ActiveProcesses, and TotalTerminatedProcesses as ctypes.c_size_t and independently enumerate/track a grandchild before claiming full tree coverage.
