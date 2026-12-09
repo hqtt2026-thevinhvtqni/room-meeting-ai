@@ -18,7 +18,12 @@ W14_ROOT = next(
 if not (W14_ROOT / "core" / "execution_authority.py").is_file():
     raise RuntimeError(f"W14 provider checkout missing at {W14_ROOT}")
 sys.path.insert(0, str(W10_CODE))
-sys.path.insert(0, str(W14_ROOT))  # Core and W14 packages must outrank similarly named installed modules.
+sys.path.insert(0, str(W14_ROOT))
+# Some hosted Python images ship an unrelated top-level "core" module.
+# Bind the package name explicitly to the checked-out W14 Core source.
+core_package = types.ModuleType("core")
+core_package.__path__ = [str(W14_ROOT / "core")]
+sys.modules["core"] = core_package
 
 
 def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_path, monkeypatch):
