@@ -475,3 +475,21 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 - Therefore R2a's new parser and blocked-execution tests are CI-verified on Linux; hosted Windows containment regression remains pending for Run #125.
 
 [KÝ: VI | CODER]
+
+
+## VI — Core / Execution Host authority source trace (2026-12-09)
+
+Read-only source inspection of `room-meeting-ai/main`:
+
+- `execution_host/server.py` blob `45aec57525b5d55bb63544b7bd7fd23062e06151`: POST `/execute` builds WorkContext directly from caller JSON; no authentication or server-side Grant lookup is visible in the route.
+- `execution_host/models.py` blob `2488b7c95cf3784fc26eaf677044fe5ab0866420`: `authorized` is a caller-populated boolean.
+- `execution_host/security.py` blob `4aa20fbc9c5939c49c85222916dc28fb8dd8075b`: context validation trusts that boolean and validates paths against caller-supplied roots; no signed Grant, principal binding, W14 lease, revocation or replay verifier appears in this source.
+- `execution_host/host.py` blob `977b5bc5072eaf0a3ad054aecd22491483d621b1`: subprocess process-group cleanup is not the W10 Job Object lifecycle.
+
+Bounded indexed searches did not identify a canonical W14 lease verifier in inspected default-branch sources. This is NOT FOUND within bounded scope only; W14's partial sync and non-default branch history remain possible. Canonical W14 repository/branch/commit and verifier owner are unresolved.
+
+**Build decision:** do not wire W10 Worker to this Host or trust `authorized=True`; no synthetic Grant or lease. R2 remains fail-closed until authoritative Core/W14 verifier source and lease contract are pinned.
+
+W10 architecture boundary updated in commit `148f1cbb5e141d44faff877d30065bf9a18dfc84`; handoff updated in `02ffaa9c9f6cd9745c16a0342dcd6166f79c2ea8`.
+
+[KÝ: VI | CODER]
