@@ -12,7 +12,16 @@ class W10ProviderError(RuntimeError):
     pass
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Never forward W14 service credentials to a redirect target."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class W10ProviderClient:
+    MAX_RESPONSE_BYTES = 65536
+
     """W14-only client for the protected W10 ingress; never sends commands."""
 
     def __init__(self, endpoint: str | None = None, credential: str | None = None,
@@ -21,7 +30,9 @@ class W10ProviderClient:
         self.credential = credential or os.getenv("ROOM_HOP_W10_PROVIDER_CREDENTIAL", "")
         self.timeout = float(timeout)
         parsed = urlparse(self.endpoint)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment):
             raise ValueError("w10_provider_url_not_configured")
         if parsed.scheme != "https" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("remote_w10_provider_requires_https")
@@ -42,11 +53,21 @@ class W10ProviderClient:
             },
             method="POST",
         )
+        opener = urllib.request.build_opener(_NoRedirectHandler())
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as response:
-                return response.status, response.read()
+            with opener.open(req, timeout=timeout) as response:
+                if response.geturl() != url:
+                    raise W10ProviderError("w10_provider_response_origin_mismatch")
+                payload = response.read(W10ProviderClient.MAX_RESPONSE_BYTES + 1)
+                if len(payload) > W10ProviderClient.MAX_RESPONSE_BYTES:
+                    raise W10ProviderError("w10_provider_response_too_large")
+                return response.status, payload
         except urllib.error.HTTPError as exc:
-            return exc.code, exc.read(65536)
+            # Redirects arrive here because _NoRedirectHandler refuses them.
+            payload = exc.read(W10ProviderClient.MAX_RESPONSE_BYTES + 1)
+            if len(payload) > W10ProviderClient.MAX_RESPONSE_BYTES:
+                raise W10ProviderError("w10_provider_error_response_too_large") from None
+            return exc.code, payload
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             raise W10ProviderError("w10_provider_unreachable:" + type(exc).__name__) from None
 
