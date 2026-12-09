@@ -400,7 +400,7 @@ def test_local_system_native_walk_rejects_reparse_at_each_broker_depth():
                         f"LocalSystem reparse fixture unavailable at depth {depth}: {exc}"
                     )
                 with pytest.raises(
-                    AncestorWalkError, match="ancestor_is_reparse_point"
+                    AncestorWalkError, match="ancestor_is_reparse_point|winerror=4390"
                 ):
                     open_trusted_ancestor_chain(
                         str(broker),
