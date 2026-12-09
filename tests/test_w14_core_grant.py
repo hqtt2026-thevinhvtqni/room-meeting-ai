@@ -78,7 +78,8 @@ def test_verify_core_grant_fails_closed_when_core_unavailable(monkeypatch):
     monkeypatch.setattr(core_grant, "urlopen", unavailable)
     with pytest.raises(core_grant.CoreGrantUnavailable, match="core_authority_unavailable"):
         core_grant.verify_core_grant(
-            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123"
+            "W28", "GRANT-" + "a" * 32, "core-grant-token-long-enough-123",
+            "browser.observe.blank.v1",
         )
 
 
