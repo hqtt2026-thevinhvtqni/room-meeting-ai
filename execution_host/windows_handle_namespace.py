@@ -169,24 +169,62 @@ def create_directory_relative(
     verified_parent_handle,
     child_name: str,
     *,
-    security_descriptor,
-    expected_sddl: str,
+    worker_sid: str,
+    profile: str = "namespace",
 ) -> CreatedDirectoryHandle:
-    """Create one child relative to the exact supplied parent directory handle.
+    """Create one child relative to a SYSTEM-owned protected namespace handle.
 
-    The parent handle is never converted back to a path. FILE_CREATE prevents
-    opening/reusing an existing name. OBJ_DONT_REPARSE and
-    FILE_OPEN_REPARSE_POINT request fail-closed no-reparse semantics. The
-    caller owns the parent handle and must keep it open until this call returns.
+    The parent handle is never converted back to a path. It must already carry
+    the exact broker namespace DACL and is held by the caller throughout the
+    operation. The child DACL is generated internally from a fixed profile;
+    callers cannot supply a permissive descriptor or expected profile.
+    FILE_CREATE prevents opening/reusing an existing name. OBJ_DONT_REPARSE
+    and FILE_OPEN_REPARSE_POINT request fail-closed no-reparse semantics.
+    This does not prove how the parent handle was originally obtained; the
+    broker root/ancestor walk must establish that separately.
     """
     name = validate_relative_directory_name(child_name)
-    if not security_descriptor:
-        raise HandleRelativeNamespaceError("child_security_descriptor_required")
-    if not isinstance(expected_sddl, str) or not expected_sddl:
-        raise HandleRelativeNamespaceError("expected_child_security_profile_required")
     ntdll, _ = _native_apis()
+    from execution_host.windows_workspace_acl import (
+        WorkspaceAclError,
+        _advapi,
+        _current_user_is_system,
+        _verify_handle_profile,
+        _validate_sid,
+        build_broker_namespace_dacl_sddl,
+        build_output_root_dacl_sddl,
+        build_protected_dacl_sddl,
+    )
+    try:
+        worker_sid = _validate_sid(worker_sid)
+    except WorkspaceAclError as exc:
+        raise HandleRelativeNamespaceError("worker_sid_invalid") from exc
+    if not _current_user_is_system():
+        raise HandleRelativeNamespaceError("broker_must_run_as_local_system")
+    if profile == "namespace":
+        expected_sddl = build_broker_namespace_dacl_sddl(worker_sid)
+    elif profile == "output":
+        expected_sddl = build_output_root_dacl_sddl(worker_sid)
+    elif profile == "snapshot":
+        expected_sddl = build_protected_dacl_sddl(worker_sid, is_directory=True)
+    else:
+        raise HandleRelativeNamespaceError("child_security_profile_invalid")
+
     _verify_plain_directory(verified_parent_handle)
     parent_volume = _volume_serial(verified_parent_handle)
+    # A caller cannot substitute an arbitrary parent handle: it must carry the
+    # exact SYSTEM-owned protected namespace profile for this worker identity.
+    _verify_handle_profile(
+        verified_parent_handle, build_broker_namespace_dacl_sddl(worker_sid)
+    )
+    advapi = _advapi()
+    descriptor = ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        expected_sddl, 1, ctypes.byref(descriptor), None
+    ):
+        raise HandleRelativeNamespaceError(
+            f"child_security_descriptor_build_failed:winerror={ctypes.get_last_error()}"
+        )
 
     name_buffer = ctypes.create_unicode_buffer(name)
     name_bytes = len(name.encode("utf-16-le"))
@@ -211,34 +249,37 @@ def create_directory_relative(
         _FILE_DIRECTORY_FILE | _FILE_OPEN_REPARSE_POINT
         | _FILE_SYNCHRONOUS_IO_NONALERT
     )
-    status = ntdll.NtCreateFile(
-        ctypes.byref(child_handle),
-        desired_access,
-        ctypes.byref(attributes),
-        ctypes.byref(io_status),
-        None,
-        0,
-        _FILE_SHARE_READ,
-        _FILE_CREATE,
-        create_options,
-        None,
-        0,
-    )
-    if status < 0:
-        winerror = int(ntdll.RtlNtStatusToDosError(status))
-        raise HandleRelativeNamespaceError(
-            f"ntcreatefile_relative_create_failed:ntstatus=0x{status & 0xffffffff:08x}:winerror={winerror}"
-        )
     try:
+        status = ntdll.NtCreateFile(
+            ctypes.byref(child_handle),
+            desired_access,
+            ctypes.byref(attributes),
+            ctypes.byref(io_status),
+            None,
+            0,
+            _FILE_SHARE_READ,
+            _FILE_CREATE,
+            create_options,
+            None,
+            0,
+        )
+        if status < 0:
+            winerror = int(ntdll.RtlNtStatusToDosError(status))
+            raise HandleRelativeNamespaceError(
+                f"ntcreatefile_relative_create_failed:ntstatus=0x{status & 0xffffffff:08x}:winerror={winerror}"
+            )
         _verify_plain_directory(child_handle)
         if _volume_serial(child_handle) != parent_volume:
             raise HandleRelativeNamespaceError("created_child_volume_mismatch")
-        # Reuse the broker ACL verifier: owner, protected DACL and exact ACE
-        # set are checked from the newly created handle, never from a path.
-        from execution_host.windows_workspace_acl import _verify_handle_profile
+        # Owner, protected DACL and exact ACE set are checked from the child
+        # handle. The expected descriptor is generated here from the fixed
+        # broker profile, not accepted as caller-provided policy.
         _verify_handle_profile(child_handle, expected_sddl)
         return CreatedDirectoryHandle(child_handle, child_name=name)
     except Exception:
-        _, kernel = _native_apis()
-        kernel.CloseHandle(child_handle)
+        if child_handle:
+            _, kernel = _native_apis()
+            kernel.CloseHandle(child_handle)
         raise
+    finally:
+        _native_apis()[1].LocalFree(descriptor)
