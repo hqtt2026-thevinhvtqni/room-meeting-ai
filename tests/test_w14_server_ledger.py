@@ -5,6 +5,7 @@ from http.server import ThreadingHTTPServer
 
 from execution_host.dispatch_ledger import DurableDispatchLedger
 from execution_host.source_digest import workspace_source_sha256
+from execution_host.core_grant import claim_request_fingerprint
 from execution_host import server as server_module
 from execution_host import host as host_module
 
@@ -54,6 +55,9 @@ def start_server(monkeypatch, tmp_path):
         "policy_revision": "b" * 64,
         "source_sha256": digest,
         "purpose": "room_hop_execute",
+        "operation": "browser.observe.blank.v1",
+        "allowed_operations": ["browser.observe.blank.v1"],
+        "expires_at": "2026-12-09T12:00:00+00:00",
         "max_timeout_seconds": 60,
     }
     monkeypatch.setattr(server_module, "verify_core_grant", lambda *args: grant)
@@ -88,16 +92,24 @@ def post(host_header, body):
     return result
 
 
-def request_body(execution_id="stable-exec-1", command=None):
+def request_body(grant, execution_id="stable-exec-1", *, params=None, nonce="n" * 43):
+    operation = "browser.observe.blank.v1"
+    fingerprint = claim_request_fingerprint(
+        work_id=grant["work_id"], grant_id=grant["grant_id"],
+        operation=operation, execution_id=execution_id, nonce=nonce,
+        expires_at=grant["expires_at"], source_sha256=grant["source_sha256"],
+        policy_revision=grant["policy_revision"],
+    )
     return {
-        "work_id": "W70",
-        "grant_id": "GRANT-" + "a" * 32,
+        "work_id": grant["work_id"],
+        "grant_id": grant["grant_id"],
         "grant_token": "opaque-core-grant-token-long-enough",
         "execution_id": execution_id,
-        "execution_request": {
-            "command": command or ["python", "main.py"],
-            "timeout_seconds": 30,
-        },
+        "operation": operation,
+        "params": {} if params is None else params,
+        "timeout_seconds": 30,
+        "nonce": nonce,
+        "request_sha256": fingerprint,
     }
 
 
@@ -130,7 +142,7 @@ def test_http_execute_blocks_before_ledger_or_process_when_lease_unavailable(mon
     monkeypatch.setattr(server_module.Handler, "ledger", ledger)
     monkeypatch.setattr(host_module.subprocess, "Popen", deny_process_start)
     try:
-        status, payload = post(host_header, request_body())
+        status, payload = post(host_header, request_body(grant))
         assert status == 503
         assert payload == {
             "status": "BLOCKED",
@@ -172,7 +184,7 @@ def test_execute_changed_payload_does_not_bypass_missing_lease_gate(monkeypatch,
         first_status, first = post(host_header, request_body())
         changed_status, changed = post(
             host_header,
-            request_body(command=["python", "other.py"]),
+            request_body(grant, nonce="m" * 43),
         )
         expected = {
             "status": "BLOCKED",
@@ -191,7 +203,7 @@ def test_execute_source_digest_mismatch_blocks_before_ledger_claim(monkeypatch, 
     httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     try:
         grant["source_sha256"] = "f" * 64
-        status, payload = post(host_header, request_body())
+        status, payload = post(host_header, request_body(grant))
         assert status == 403
         assert payload["reason"] == "execution_source_digest_mismatch"
         assert host.calls == 0
@@ -204,11 +216,11 @@ def test_execute_source_digest_mismatch_blocks_before_ledger_claim(monkeypatch, 
 def test_execute_requires_stable_execution_id(monkeypatch, tmp_path):
     httpd, thread, host, host_header, _ = start_server(monkeypatch, tmp_path)
     try:
-        body = request_body()
+        body = request_body(grant)
         body.pop("execution_id")
         status, payload = post(host_header, body)
         assert status == 400
-        assert payload["reason"] == "invalid_execution_id"
+        assert payload["reason"] == "execution_request_schema_invalid"
         assert host.calls == 0
     finally:
         httpd.shutdown()
