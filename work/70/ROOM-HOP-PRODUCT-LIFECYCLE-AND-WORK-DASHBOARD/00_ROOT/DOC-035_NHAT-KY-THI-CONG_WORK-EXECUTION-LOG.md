@@ -1676,3 +1676,14 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - **Required tests:** adversarial ancestor rename/substitution, junction/symlink/reparse at every depth, concurrent replacement races, and proof that creation occurs under the exact held parent object or fails without side effects. Native structure layouts, flags, NTSTATUS handling and handle lifetime require independent review and real Windows execution.
 - **Status:** Source review = finding confirmed. B2b.3 path-based provisioning = NOT ACCEPTED as final security boundary; ancestor-chain/path binding = NOT VERIFIED. No source security claim upgraded. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
 - **Next:** implement and test a dedicated handle-relative namespace primitive on the isolated branch before restricted token, attestation, lease, or B3 integration work.
+
+
+## W70-LOG-20261210-R04-B2B8 — Handle-relative child-create primitive (source stage)
+
+- **BUILD:** Added `execution_host/windows_handle_namespace.py` on isolated PR #100. It accepts a parent directory HANDLE rather than a path, validates a single child component, and calls native `NtCreateFile` with `OBJECT_ATTRIBUTES.RootDirectory` bound to that handle, `FILE_CREATE`, directory-only/open-reparse-point options, `OBJ_DONT_REPARSE`, and a caller-supplied security descriptor.
+- **Readback design:** The returned child handle is checked as a plain directory; volume serial is compared with the parent handle; owner, protected DACL, and exact ACE profile are checked through the existing handle-based ACL verifier using a mandatory expected SDDL. A handle-owning wrapper keeps the child handle available for the caller's lease lifecycle.
+- **Tests/workflow:** Added `tests/test_w14_r04_windows_handle_namespace.py` for safe/unsafe component names, native structure size/alignment, and non-Windows fail-closed behavior. Updated `.github/workflows/w14-r04-http-gate.yml` to include the new test file on Windows and Ubuntu.
+- **Commits:** Source `cd2795ff65e54cac3b115a164b0ff7f04f5af57a`; test `e2be7a2bc75badf83a5fba4e4d754eefee4d8a68`; source hardening `94c6e5c83f253071bcbaf0e07043b36b029d35f9`; workflow `7a9eb27000b4508a2a94d035323fc81f22fd7fda`.
+- **Evidence boundary:** No CI result has yet been observed for the workflow update. No LocalSystem execution, Win10 build 19045 native API test, ancestor-walk implementation, effective-access probe, or adversarial race test has run. This is a source-stage primitive, not a complete broker or proof of race-free ancestor-chain provisioning.
+- **Safety:** No local ACL/account/privilege/service/process changes; no deployment or merge. W14 HTTP 503 hard gate remains closed.
+- **Status:** B2b.4 low-level source = ADDED; hosted CI = PENDING; Win10 19045 native acceptance = NOT RUN; full ancestor-chain protection = NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
