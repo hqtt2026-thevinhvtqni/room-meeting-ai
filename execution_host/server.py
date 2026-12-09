@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -94,6 +95,14 @@ def serve(host: str | None = None, port: int | None = None, *,
           operation_registry: dict[str, tuple[str, ...]] | None = None):
     host = host or os.getenv("ROOM_HOP_EXECUTION_HOST_BIND", "127.0.0.1")
     port = port or int(os.getenv("ROOM_HOP_EXECUTION_HOST_PORT", "8031"))
+    try:
+        bind_ip = ipaddress.ip_address(host)
+    except ValueError:
+        raise ValueError("execution_host_bind_must_be_private_ip") from None
+    if bind_ip.is_unspecified or bind_ip.is_multicast or not (bind_ip.is_private or bind_ip.is_loopback):
+        raise ValueError("execution_host_bind_must_be_private_ip")
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        raise ValueError("invalid_execution_host_port")
     identity = RuntimeIdentity(bind_address=f"{host}:{port}")
     execution_host = ExecutionHost(runtime_identity=identity)
     authority_url = core_url or os.getenv("ROOM_HOP_CORE_AUTHORITY_URL")
