@@ -426,6 +426,8 @@ class ExecutionHost:
             ),
             artifacts=result["artifacts"],
             evidence_ref=result["evidence_ref"],
+            stdout_ref=result.get("stdout_ref"),
+            stderr_ref=result.get("stderr_ref"),
             blocker=result.get("blocker"),
             cleanup=result["cleanup"],
             runtime_instance_id=(
