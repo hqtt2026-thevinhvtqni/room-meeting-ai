@@ -136,7 +136,11 @@ class WindowsJob:
 def attach_process_tree(process: subprocess.Popen):
     if os.name == "nt":
         job = WindowsJob()
-        job.assign(process)
+        try:
+            job.assign(process)
+        except Exception:
+            job.close()
+            raise
         return job
     if os.name == "posix":
         return None
