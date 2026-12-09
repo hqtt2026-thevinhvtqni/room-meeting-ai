@@ -624,7 +624,10 @@ def test_complete_claim_rejects_missing_claim_and_invalid_token(tmp_path):
     with pytest.raises(KeyError, match="execution_claim_not_found"):
         authority.complete_execution_claim(
             grant["grant_id"],
-            **{**args, "execution_id": "not-created", "claim_ref": "CLAIM-not-created"},
+            **_complete_args(
+                grant, payload, fingerprint, claim,
+                execution_id="not-created", claim_ref="CLAIM-not-created",
+            ),
         )
     with pytest.raises(PermissionError, match="execution_grant_invalid"):
         authority.complete_execution_claim(
@@ -710,9 +713,13 @@ def test_http_complete_claim_route_supports_post_revoke_reconciliation(tmp_path)
     assert second.status_code == 200
     assert second.json()["decision"] == "ALREADY_COMPLETED"
 
+    conflict_body = {**body, "evidence_refs": ["evidence:tampered"]}
+    conflict_manifest = {**result_manifest, "evidence_refs": ["evidence:tampered"]}
+    conflict_body["result_sha256"] = hashlib.sha256(
+        json.dumps(conflict_manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
     conflict = client.post(
-        complete_url, headers=headers,
-        json={**body, "evidence_refs": ["evidence:tampered"]},
+        complete_url, headers=headers, json=conflict_body,
     )
     assert conflict.status_code == 409
 
