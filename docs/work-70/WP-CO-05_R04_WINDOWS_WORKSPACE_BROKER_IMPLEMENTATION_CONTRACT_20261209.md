@@ -276,6 +276,6 @@ Important limitations and acceptance gates:
 - The walker does not itself create the broker root. It assumes the leaf namespace already exists and verifies its exact broker DACL before returning.
 - AccessCheck results are meaningful only for the exact token handles supplied. The broker must derive those handles from authenticated W14 and worker process identities, not from caller-provided handles or SIDs.
 
-Hosted CI run 48422938738 on the earlier path-parser/fail-closed test version completed SUCCESS: Windows Python 3.12 76 passed, 2 skipped; Ubuntu Python 3.12 73 passed, 5 skipped. That run predates the final change requiring explicit impersonation-level token handles and therefore does not validate the latest source.
+Hosted CI run 48423189538 on the source/test version requiring explicit impersonation-token handles completed SUCCESS: Windows Python 3.12 76 passed, 2 skipped; Ubuntu Python 3.12 73 passed, 5 skipped. This validates the latest scoped suite, including parser and fail-closed contracts, but does not execute the privileged ancestor walker or native AccessCheck path.
 
-Status: B2b.5 source ADDED; earlier scoped hosted tests PASS; latest impersonation-token hardening pending CI; Win10 19045 LocalSystem native acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+Status: B2b.5 source ADDED; earlier scoped hosted tests PASS; latest impersonation-token hardening hosted CI PASS at scoped test level; Win10 19045 LocalSystem native acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
