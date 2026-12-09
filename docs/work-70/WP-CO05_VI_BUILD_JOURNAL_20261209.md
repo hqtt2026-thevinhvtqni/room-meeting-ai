@@ -446,3 +446,22 @@ Gate 2 remains BLOCKED; Gate 3's prior hosted Windows Playwright containment evi
 - Gate 4 / VS1 NOT AUTHORIZED; Execution Gate CLOSED. No merge, deploy, PC changes or production dispatch.
 
 [KÝ: VI | CODER]
+
+---
+
+## VI — W10 R2a fail-closed Production Worker scaffold (2026-12-09)
+
+**Scope:** continue R2 without opening an execution path or fabricating Core/W14 authority.
+
+- Added W10 candidate module `04_CODE/wp_co05/production_worker.py` with a bounded, strict internal protocol for only `browser.observe.blank.v1` and empty params.
+- Parser rejects duplicate JSON keys, unknown/missing fields, wrong version/operation, non-empty params and oversized frames.
+- The parsed command is not authorization. Execution always raises `ProductionWorkerBlocked` because trusted Core Grant and W14 lease verification are not integrated; direct invocation exits 78.
+- The module imports no Playwright, subprocess or socket and cannot launch browser/process/network activity.
+- Added negative tests and included the module in the candidate SHA-256 manifest inventory.
+- Updated W10 architecture boundary and candidate handoff with exact implementation commits and limitations.
+
+**Disposition:** R2a protocol scaffold IMPLEMENTED IN CANDIDATE; production Worker execution NOT IMPLEMENTED; CI NOT YET VERIFIED at journal time. Browser remains fail-closed; API health-only. Gate 2 BLOCKED; Gate 3 production wiring/target-host validation BLOCKED; Gate 4 / VS1 NOT AUTHORIZED; Execution Gate CLOSED. No merge, deploy, PC/service/configuration change or production dispatch.
+
+**W10 candidate commits:** `f2f6a4149f878b109eb240534b1462764a9ee105` (module), `e89bac614d95438ae0f16460ab503cb69852d6fe` (tests), `3c7eac48751ff396357046c1604277e1c8d94645` (manifest inventory), `e57cee348611aae2598fa36891a8852d6a601690` (architecture), `3084c4237c0eb06ab10794c3e0cb65eb0731860d` (handoff).
+
+[KÝ: VI | CODER]
