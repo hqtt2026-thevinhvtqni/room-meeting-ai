@@ -90,10 +90,18 @@ def test_accepts_single_safe_broker_child_component(child_name):
     assert validate_broker_child_name(child_name) == child_name
 
 
-def test_directory_provisioning_fails_closed_off_windows(tmp_path):
+def test_directory_provisioning_fails_closed_without_local_system(tmp_path):
+    from execution_host.windows_workspace_acl import _current_user_is_system
+
     parent = tmp_path / "parent"
     parent.mkdir()
-    with pytest.raises(WorkspaceAclError, match="windows_only"):
+    if os.name == "nt":
+        if _current_user_is_system():
+            pytest.skip("LocalSystem runner requires dedicated Win10 acceptance")
+        expected_reason = "broker_must_run_as_local_system"
+    else:
+        expected_reason = "windows_only"
+    with pytest.raises(WorkspaceAclError, match=expected_reason):
         create_broker_directory(
             parent,
             "snapshot-001",
