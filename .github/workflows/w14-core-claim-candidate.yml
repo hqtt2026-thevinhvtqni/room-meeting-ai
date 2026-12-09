@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: hqtt2026-thevinhvtqni/room-meeting-ai
-          ref: work/wp-co05-w10-protected-ingress-20261209
+          ref: be95a63a2d9ef190865b5c62a253c838788fec12
           path: w10-source
       - name: Checkout exact W14 candidate under W10 test workspace
         uses: actions/checkout@v4
