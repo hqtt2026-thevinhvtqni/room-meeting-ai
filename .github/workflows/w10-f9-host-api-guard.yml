@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/wp-co05-w10-f9-host-api-guard-20261209
+      - work/wp-co05-w10-protected-ingress-20261209
   pull_request:
     branches:
       - work/10-computer-agent-mirror
