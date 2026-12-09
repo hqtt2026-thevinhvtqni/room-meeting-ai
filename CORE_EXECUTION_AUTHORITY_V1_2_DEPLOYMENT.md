@@ -114,10 +114,11 @@ or credential variable names:
 
 - `ROOM_HOP_CORE_AUTHORITY_URL`: same private Core authority URL used for
   Grant validation and Claim lookup; remote connections require HTTPS.
-- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy service credential of at
-  least 32 characters. It must match W14's
-  `ROOM_HOP_W10_PROVIDER_CREDENTIAL`, be provisioned out-of-band, and never
-  be committed or logged.
+- `COMPUTER_AGENT_W14_CREDENTIAL`: high-entropy W14-to-W10 service
+  credential of at least 32 characters. It must match W14's
+  `ROOM_HOP_W10_PROVIDER_CREDENTIAL` and be distinct from the Core-enrolled
+  W14 identity credential used to request Grants. Provision out-of-band;
+  never commit or log it.
 - `COMPUTER_AGENT_W14_LEDGER_PATH`: absolute path to the persistent SQLite
   replay ledger on durable W10 storage. Do not use an ephemeral directory.
 - `COMPUTER_AGENT_W14_OPERATION_REGISTRY`: deployment-managed JSON mapping
