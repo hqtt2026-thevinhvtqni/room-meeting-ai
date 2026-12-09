@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import uuid
 from dataclasses import asdict, dataclass, is_dataclass
 from typing import Any, Callable
 from urllib import error, request
 from urllib.parse import quote
+
+from .core_grant import claim_request_fingerprint
 
 
 @dataclass(frozen=True)
@@ -90,11 +93,14 @@ class ExecutionHostBridge:
             return BridgeResult(None, work_id, "BLOCKED", blocker="core_service_credential_required")
         try:
             run = self._to_dict(execution_request)
+            operation = run.get("operation")
+            if operation != "browser.observe.blank.v1" or run.get("params", {}) != {}:
+                return BridgeResult(None, work_id, "BLOCKED", blocker="execution_operation_not_allowed")
             timeout = run.get("timeout_seconds", 30)
             if not isinstance(timeout, (int, float)) or isinstance(timeout, bool) or not 1 <= timeout <= 900:
                 return BridgeResult(None, work_id, "BLOCKED", blocker="invalid_execution_timeout")
             body = json.dumps(
-                {"purpose": "room_hop_execute", "max_timeout_seconds": int(timeout)},
+                {"purpose": "room_hop_execute", "operation": operation, "max_timeout_seconds": int(timeout)},
                 separators=(",", ":"),
             ).encode("utf-8")
             req = request.Request(
@@ -147,9 +153,27 @@ class ExecutionHostBridge:
         if self.uses_default_transport and not self.service_token:
             return BridgeResult(None, work_id, "BLOCKED", blocker="w14_service_token_required", grant_id=grant_id)
 
+        operation = run.get("operation")
+        if (
+            operation != "browser.observe.blank.v1"
+            or run.get("params", {}) != {}
+            or binding.get("operation") != operation
+            or operation not in binding.get("allowed_operations", [])
+        ):
+            return BridgeResult(None, work_id, "BLOCKED", blocker="execution_operation_not_allowed", grant_id=grant_id)
+
         execution_id = binding.get("execution_id") or uuid.uuid4().hex
         if not isinstance(execution_id, str) or not execution_id or len(execution_id) > 128:
             return BridgeResult(None, work_id, "BLOCKED", blocker="invalid_execution_id", grant_id=grant_id)
+        nonce = secrets.token_urlsafe(32)
+        try:
+            request_sha256 = claim_request_fingerprint(
+                work_id=work_id, grant_id=grant_id, operation=operation,
+                execution_id=execution_id, nonce=nonce, expires_at=binding["expires_at"],
+                source_sha256=binding["source_sha256"], policy_revision=binding["policy_revision"],
+            )
+        except (KeyError, TypeError, ValueError):
+            return BridgeResult(None, work_id, "BLOCKED", blocker="invalid_core_grant_binding", grant_id=grant_id)
 
         body = json.dumps(
             {
@@ -157,7 +181,11 @@ class ExecutionHostBridge:
                 "grant_id": grant_id,
                 "grant_token": grant_token,
                 "execution_id": execution_id,
-                "execution_request": run,
+                "operation": operation,
+                "params": {},
+                "timeout_seconds": run.get("timeout_seconds", 30),
+                "nonce": nonce,
+                "request_sha256": request_sha256,
             },
             ensure_ascii=False,
             separators=(",", ":"),
