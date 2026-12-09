@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
 import sys
 import threading
 import types
@@ -174,7 +175,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
             "nonce": "n" * 40,
         }
         first = bridge.invoke(grant, envelope)
-        assert first.status == "PASS", first.as_dict()
+        assert first.status == "PASS", json.dumps(first.as_dict(), indent=2, default=str)
         assert dispatches == ["run_pytest"]
         # W10 process journals must not mutate the Core-bound source tree.
         assert workspace_source_sha256(workspace) == source_sha
