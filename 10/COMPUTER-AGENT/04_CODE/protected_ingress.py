@@ -5,6 +5,8 @@ import json
 import os
 import re
 import sqlite3
+import stat
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -19,6 +21,114 @@ class ProtectedIngressError(RuntimeError):
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+_EXCLUDED_DIRS = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+
+
+def workspace_source_sha256(root: str | Path, *, max_file_bytes: int = 256 * 1024 * 1024) -> str:
+    """W10-side reproduction of Core's canonical workspace source digest."""
+    base = Path(root)
+    try:
+        base_stat = base.lstat()
+    except OSError as exc:
+        raise ProtectedIngressError("w10_workspace_unreadable") from exc
+    if stat.S_ISLNK(base_stat.st_mode) or not stat.S_ISDIR(base_stat.st_mode):
+        raise ProtectedIngressError("w10_workspace_root_not_plain_directory")
+    if getattr(base_stat, "st_file_attributes", 0) & 0x400:
+        raise ProtectedIngressError("w10_workspace_root_reparse_point")
+    base = base.resolve(strict=True)
+    digest = __import__("hashlib").sha256()
+    files = []
+    directory_snapshot = {}
+    windows_names = {}
+    def walk_error(_error):
+        raise ProtectedIngressError("w10_workspace_directory_unreadable")
+    for current, dirs, names in os.walk(base, topdown=True, onerror=walk_error, followlinks=False):
+        current_path = Path(current)
+        try:
+            current_info = current_path.stat()
+        except OSError as exc:
+            raise ProtectedIngressError("w10_workspace_directory_unreadable") from exc
+        directory_snapshot[current_path] = (
+            current_info.st_dev, current_info.st_ino, current_info.st_mtime_ns
+        )
+        kept_dirs = []
+        for name in sorted(dirs):
+            child = current_path / name
+            try:
+                info = child.lstat()
+            except OSError as exc:
+                raise ProtectedIngressError("w10_workspace_entry_unreadable") from exc
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise ProtectedIngressError("w10_workspace_link_or_reparse_point")
+            if not stat.S_ISDIR(info.st_mode):
+                raise ProtectedIngressError("w10_workspace_non_directory_entry")
+            if name not in _EXCLUDED_DIRS:
+                kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in sorted(names):
+            child = current_path / name
+            try:
+                info = child.lstat()
+            except OSError as exc:
+                raise ProtectedIngressError("w10_workspace_entry_unreadable") from exc
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+                raise ProtectedIngressError("w10_workspace_link_or_reparse_point")
+            if not stat.S_ISREG(info.st_mode):
+                raise ProtectedIngressError("w10_workspace_non_regular_file")
+            component = unicodedata.normalize("NFC", name).rstrip(" .").casefold()
+            stem = component.split(".", 1)[0].upper()
+            if (not component or name.endswith((" ", ".")) or stem in {"CON", "PRN", "AUX", "NUL"}
+                    or (len(stem) == 4 and stem[:3] in {"COM", "LPT"} and stem[3] in "123456789")):
+                raise ProtectedIngressError("w10_workspace_windows_ambiguous_name")
+            relative_name = child.relative_to(base).as_posix()
+            relative_key = unicodedata.normalize("NFC", relative_name).casefold()
+            previous = windows_names.get(relative_key)
+            if previous is not None and previous != relative_name:
+                raise ProtectedIngressError("w10_workspace_case_or_unicode_collision")
+            windows_names[relative_key] = relative_name
+            if info.st_size > max_file_bytes:
+                raise ProtectedIngressError("w10_workspace_file_too_large")
+            files.append(child)
+    for path in sorted(files, key=lambda p: p.relative_to(base).as_posix().encode("utf-8")):
+        relative = path.relative_to(base).as_posix().encode("utf-8")
+        try:
+            before = path.lstat()
+            if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+                raise ProtectedIngressError("w10_workspace_file_type_changed")
+            if getattr(before, "st_file_attributes", 0) & 0x400:
+                raise ProtectedIngressError("w10_workspace_link_or_reparse_point")
+            with path.open("rb") as stream:
+                opened = os.fstat(stream.fileno())
+                data = stream.read(max_file_bytes + 1)
+                after_handle = os.fstat(stream.fileno())
+            after = path.lstat()
+        except OSError as exc:
+            raise ProtectedIngressError("w10_workspace_file_unreadable") from exc
+        if len(data) > max_file_bytes:
+            raise ProtectedIngressError("w10_workspace_file_too_large")
+        if (before.st_dev != opened.st_dev or before.st_ino != opened.st_ino
+                or opened.st_dev != after_handle.st_dev or opened.st_ino != after_handle.st_ino
+                or before.st_size != after_handle.st_size
+                or before.st_mtime_ns != after_handle.st_mtime_ns
+                or after.st_dev != after_handle.st_dev or after.st_ino != after_handle.st_ino
+                or len(data) != after_handle.st_size):
+            raise ProtectedIngressError("w10_workspace_changed_during_digest")
+        digest.update(relative)
+        digest.update(b"\\0")
+        digest.update(str(len(data)).encode("ascii"))
+        digest.update(b"\\0")
+        digest.update(data)
+        digest.update(b"\\0")
+    for directory, expected in directory_snapshot.items():
+        try:
+            current = directory.stat()
+        except OSError as exc:
+            raise ProtectedIngressError("w10_workspace_directory_changed_during_digest") from exc
+        if (current.st_dev, current.st_ino, current.st_mtime_ns) != expected:
+            raise ProtectedIngressError("w10_workspace_directory_changed_during_digest")
+    return digest.hexdigest()
 
 
 class CoreClaimVerifier:
@@ -72,6 +182,12 @@ class CoreClaimVerifier:
                 raise ProtectedIngressError("core_grant_binding_mismatch:" + key)
         if not isinstance(grant.get("max_timeout_seconds"), int):
             raise ProtectedIngressError("core_grant_timeout_invalid")
+        workspace = grant.get("execution_workspace")
+        if not isinstance(workspace, str) or not workspace:
+            raise ProtectedIngressError("core_execution_workspace_missing")
+        actual_source = workspace_source_sha256(workspace)
+        if not hmac.compare_digest(actual_source, body["source_sha256"]):
+            raise ProtectedIngressError("w10_workspace_source_digest_mismatch")
         if body["timeout_seconds"] > grant["max_timeout_seconds"]:
             raise ProtectedIngressError("grant_timeout_exceeded")
         claim = self.transport(
