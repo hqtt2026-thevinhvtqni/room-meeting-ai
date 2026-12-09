@@ -131,16 +131,37 @@ class ClaimCoordinator:
             "request_sha256": request_sha, "source_sha256": source_sha,
             "policy_revision": grant["policy_revision"], "params": {},
         }
-        claim = self.core.claim(work_id, grant_id, token, claim_body)
+        try:
+            claim = self.core.claim(work_id, grant_id, token, claim_body)
+        except AuthorityError:
+            # Claim may have committed while its response was lost. Read before any retry.
+            try:
+                prior = self.core.get_claim(work_id, grant_id, execution_id, token)
+            except AuthorityError:
+                return {"status": "IN_DOUBT", "execution_id": execution_id,
+                        "blocker": "claim_response_lost_claim_lookup_failed", "redispatched": False}
+            if prior:
+                if prior.get("state") == "COMPLETED":
+                    return {"status": prior.get("exit_status", "COMPLETED"), "execution_id": execution_id,
+                            "claim_ref": prior.get("claim_ref"), "reconciled": True, "redispatched": False}
+                return {"status": "IN_DOUBT", "execution_id": execution_id,
+                        "claim_ref": prior.get("claim_ref"), "blocker": "claim_commit_outcome_unknown",
+                        "redispatched": False}
+            # A same-payload retry is safe: Core's atomic Claim is idempotent for this nonce/hash.
+            try:
+                claim = self.core.claim(work_id, grant_id, token, claim_body)
+            except AuthorityError:
+                return {"status": "IN_DOUBT", "execution_id": execution_id,
+                        "blocker": "claim_retry_outcome_unknown", "redispatched": False}
 
         if claim.get("decision") == "ALREADY_CLAIMED":
             prior = self.core.get_claim(work_id, grant_id, execution_id, token)
-            if prior.get("state") == "COMPLETED":
+            if prior and prior.get("state") == "COMPLETED":
                 return {"status": prior.get("exit_status", "COMPLETED"), "execution_id": execution_id,
                         "claim_ref": prior.get("claim_ref"), "reconciled": True, "redispatched": False}
             return {"status": "IN_DOUBT", "execution_id": execution_id,
-                    "claim_ref": prior.get("claim_ref"), "blocker": "claim_exists_dispatch_outcome_unknown",
-                    "redispatched": False}
+                    "claim_ref": prior.get("claim_ref") if prior else claim.get("claim_ref"),
+                    "blocker": "claim_exists_dispatch_outcome_unknown", "redispatched": False}
         if claim.get("decision") != "CLAIMED_NEW" or claim.get("state") != "DISPATCH_COMMITTED":
             raise AuthorityError("execution_claim_not_committed")
         claim_ref = claim.get("claim_ref")
@@ -148,7 +169,11 @@ class ClaimCoordinator:
             raise AuthorityError("execution_claim_ref_missing")
 
         # Once CLAIMED_NEW is durable, this is the only dispatch attempt for this execution ID.
-        result = self.execute(grant, tuple(command), float(timeout), execution_id)
+        try:
+            result = self.execute(grant, tuple(command), float(timeout), execution_id)
+        except Exception as exc:
+            return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
+                    "blocker": "dispatch_outcome_unknown:" + type(exc).__name__, "redispatched": False}
         status = result.get("status")
         if status not in {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}:
             status = "BLOCKED"
@@ -178,7 +203,7 @@ class ClaimCoordinator:
                 return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
                         "blocker": "complete_response_lost_claim_lookup_failed", "redispatched": False,
                         "execution_result": result}
-            if prior.get("state") != "COMPLETED":
+            if not prior or prior.get("state") != "COMPLETED":
                 return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
                         "blocker": "complete_outcome_unconfirmed", "redispatched": False,
                         "execution_result": result}
