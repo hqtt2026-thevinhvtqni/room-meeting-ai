@@ -95,9 +95,14 @@ def serve(host: str = "127.0.0.1", port: int = 8031, *,
     identity = RuntimeIdentity(bind_address=f"{host}:{port}")
     execution_host = ExecutionHost(runtime_identity=identity)
     authority_url = core_url or os.getenv("ROOM_HOP_CORE_AUTHORITY_URL")
-    registry = operation_registry if operation_registry is not None else _operation_registry(
-        os.getenv("ROOM_HOP_W14_OPERATION_REGISTRY")
-    )
+    if operation_registry is not None:
+        candidate = {
+            key: list(value) for key, value in operation_registry.items()
+            if isinstance(key, str) and isinstance(value, (tuple, list))
+        }
+        registry = _operation_registry(json.dumps(candidate))
+    else:
+        registry = _operation_registry(os.getenv("ROOM_HOP_W14_OPERATION_REGISTRY"))
     coordinator = None
     if authority_url and registry:
         client = CoreAuthorityClient(authority_url)
