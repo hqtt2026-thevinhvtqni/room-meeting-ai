@@ -278,13 +278,13 @@ class DurableW10ExecutionLedger:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT work_id,operation,source_sha256,policy_revision,timeout_seconds,"
+                "SELECT work_id,grant_token_sha256,operation,source_sha256,policy_revision,timeout_seconds,"
                 "nonce,claim_ref,request_sha256,state,response_json "
                 "FROM protected_executions WHERE grant_id=? AND execution_id=?",
                 (body["grant_id"], body["execution_id"]),
             ).fetchone()
             if row:
-                same = row[:8] == (
+                same = row[:9] == (
                     body["work_id"], hashlib.sha256(body["grant_token"].encode("utf-8")).hexdigest(),
                     body["operation"], body["source_sha256"], body["policy_revision"],
                     body["timeout_seconds"], body["nonce"], body["claim_ref"], body["request_sha256"],
