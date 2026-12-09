@@ -51,12 +51,6 @@ def test_rejects_invalid_or_privileged_worker_sid(worker_sid):
 
 
 
-@pytest.mark.parametrize(
-    ("is_directory", "expected_flags"),
-    [(True, 0x03), (False, 0)],
-)
-
-
 def test_broker_namespace_dacl_is_system_only_with_worker_traverse():
     assert build_broker_namespace_dacl_sddl(
         "S-1-5-21-111-222-333-1001"
@@ -76,6 +70,10 @@ def test_output_root_dacl_is_separate_and_excludes_delete_acl_owner():
         "(A;OICI;GRGWGX;;;S-1-5-21-111-222-333-1001)"
     )
 
+@pytest.mark.parametrize(
+    ("is_directory", "expected_flags"),
+    [(True, 0x03), (False, 0)],
+)
 def test_acl_readback_flags_match_generated_sddl(is_directory, expected_flags):
     # OICI applies to the directory itself and propagates to descendants.
     # File ACEs do not inherit. Neither profile uses INHERIT_ONLY.
