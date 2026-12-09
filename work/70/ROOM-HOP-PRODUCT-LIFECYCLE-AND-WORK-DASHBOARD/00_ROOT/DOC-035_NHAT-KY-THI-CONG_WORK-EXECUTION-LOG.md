@@ -1726,3 +1726,13 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Known blockers: No privileged LocalSystem execution, no Win10 19045 acceptance, no real AccessCheck execution with broker-created impersonation tokens, no adversarial ancestor rename/reparse/race tests, and no proof of no-side-effect failure under concurrent mutation. Walker assumes the final broker namespace root already exists; it does not provision the initial service root.
 - Decision: Do not claim race resistance or R-04 PASS. Keep W14 HTTP 503 hard gate closed. No local PC ACL/account/privilege/service/process changes, no deployment, no merge.
 - Status: B2b.5 source ADDED; earlier scoped CI PASS; latest token hardening pending CI; native Win10 19045 acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
+
+
+### B2b.5 hosted CI update — explicit impersonation-token contract
+
+- Workflow run 48423189538 completed SUCCESS on source/test commit 31321aff130220937ffe5d37c4345191ff417ee0.
+- Windows Python 3.12: 76 passed, 2 skipped.
+- Ubuntu Python 3.12: 73 passed, 5 skipped.
+- The test suite validates parsing, input requirements and fail-closed/import paths. It does not create impersonation tokens, execute AccessCheck against real W14/worker tokens, open the NTFS volume root under LocalSystem, or perform the native ancestor walk.
+- The hosted Windows runner is Windows Server 2025 and is not the target Windows 10 Pro build 19045 LocalSystem environment.
+- Status correction: latest B2b.5 source/test hosted CI = PASS at stated scope. Native Win10 19045 acceptance and adversarial ancestor-race tests remain NOT RUN. R-04 remains BLOCKED / NOT PASS; G1 remains CLOSED.
