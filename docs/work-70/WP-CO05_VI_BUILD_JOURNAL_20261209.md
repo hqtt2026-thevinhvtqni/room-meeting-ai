@@ -655,3 +655,19 @@ Decision: no W10 copy of generic bridge/Host; Core Grant not equivalent to W14 l
 W10 handoff Run #141 entry committed as `e154b205aad0ac9520a22b3a4a8f61cf4cd41ecd`; new CI triggered for this updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — Third Core authority branch reconciliation and W10 Run #142 (2026-12-09)
+
+Inspected third Core candidate:
+- Branch `work/wp-co05-core-authority-reconcile-20261208`, head `750ad371d8f44a8cf344eec0a7b79fb960ed3975`.
+- Core authority blob `28cc7cc0bd5416315b8f4a0d045712ffabb97a46`: lacks grant-issuance workspace source-digest guard and `append_guarded`; no `authorized` response field.
+- Shared HTTP route adapter blob `8cb21fadf6bf2318f4884d368b77f2abf796b807`; HTTP mount blob `48e05c0f5d8121e35ba9bea01ebd8f338529073c`; Core HTTP entrypoint blob `d990dd2e152e487c678f67e27add4c0ac94fef53`.
+- Three Core authority branches are divergent; no PR or recorded Core Actions run found. No canonical branch selected. Owner must reconcile issuance digest, authorization response and guarded append ordering. W14 lease remains separately unresolved.
+
+### W10 Run #142
+- Workflow `48197806169`, exact tested W10 handoff SHA `e154b205aad0ac9520a22b3a4a8f61cf4cd41ecd`; overall SUCCESS.
+- Linux candidate-static PASS; Windows hosted runtime PASS 5/5.
+- Run #142 predates this third-branch addendum; a new W10 CI run was triggered for the updated handoff.
+
+[KÝ: VI | CODER]
