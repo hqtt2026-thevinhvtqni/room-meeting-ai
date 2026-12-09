@@ -223,3 +223,8 @@ A new test module covers safe/unsafe relative component names, native structure 
 **CI:** The workflow was updated to run `tests/test_w14_r04_windows_handle_namespace.py` on Ubuntu and Windows. The new workflow run is pending/not yet observed at the time of this record; source and tests are NOT marked PASS pending CI and Windows native acceptance.
 
 **Status:** Handle-relative child-create source = ADDED; hosted CI = PENDING; real Windows 10 19045 native execution = NOT RUN; complete ancestor-chain protection = NOT IMPLEMENTED; B2b remains IN PROGRESS; R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+### CI update — handle-relative namespace source stage
+
+Workflow run `48420408573` was observed after the B2b.4 workflow update. Ubuntu Python 3.12 completed SUCCESS with `58 passed, 5 skipped`. At the time of this update, the Windows job was still IN_PROGRESS; no Windows result is inferred from the Ubuntu job. The hosted Windows runner, even if it passes, is not a LocalSystem Win10 19045 acceptance environment. The native `NtCreateFile` execution path remains NOT VERIFIED until its Windows job and dedicated Win10 acceptance are separately inspected.
