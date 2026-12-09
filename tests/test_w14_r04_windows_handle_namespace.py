@@ -41,6 +41,5 @@ def test_handle_relative_create_fails_closed_off_windows():
         pytest.skip("native Windows handle acceptance is required")
     with pytest.raises(HandleRelativeNamespaceError, match="windows_only"):
         create_directory_relative(
-            1, "snapshot-001", security_descriptor=ctypes.c_void_p(1),
-            expected_sddl="O:SYD:P(A;;FA;;;SY)",
+            1, "snapshot-001", worker_sid="S-1-5-21-111-222-333-1001",
         )
