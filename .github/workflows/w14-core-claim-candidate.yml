@@ -2,6 +2,7 @@ name: W14 Core Claim Candidate
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
     branches:
       - work/wp-co05-core-authority-main-integration-20261208
   push:
