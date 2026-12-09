@@ -225,6 +225,11 @@ class DurableW10ExecutionLedger:
                 CREATE TABLE IF NOT EXISTS protected_executions (
                     grant_id TEXT NOT NULL,
                     execution_id TEXT NOT NULL,
+                    work_id TEXT NOT NULL,
+                    operation TEXT NOT NULL,
+                    source_sha256 TEXT NOT NULL,
+                    policy_revision TEXT NOT NULL,
+                    timeout_seconds INTEGER NOT NULL,
                     nonce TEXT NOT NULL,
                     claim_ref TEXT NOT NULL,
                     request_sha256 TEXT NOT NULL,
@@ -248,16 +253,22 @@ class DurableW10ExecutionLedger:
         """
         with self._connect() as db:
             row = db.execute(
-                "SELECT nonce,claim_ref,request_sha256,state,response_json "
+                "SELECT work_id,operation,source_sha256,policy_revision,timeout_seconds,"
+                "nonce,claim_ref,request_sha256,state,response_json "
                 "FROM protected_executions WHERE grant_id=? AND execution_id=?",
                 (body["grant_id"], body["execution_id"]),
             ).fetchone()
         if row is None:
             return None
-        if row[:3] != (body["nonce"], body["claim_ref"], body["request_sha256"]):
+        expected = (
+            body["work_id"], body["operation"], body["source_sha256"],
+            body["policy_revision"], body["timeout_seconds"], body["nonce"],
+            body["claim_ref"], body["request_sha256"],
+        )
+        if row[:8] != expected:
             return "CONFLICT", None
-        response = json.loads(row[4]) if row[4] else None
-        if row[3] == "COMPLETED" and response:
+        response = json.loads(row[9]) if row[9] else None
+        if row[8] == "COMPLETED" and response:
             return "COMPLETED", response
         return "IN_DOUBT", None
 
@@ -265,27 +276,35 @@ class DurableW10ExecutionLedger:
         with self._connect() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT nonce,claim_ref,request_sha256,state,response_json "
+                "SELECT work_id,operation,source_sha256,policy_revision,timeout_seconds,"
+                "nonce,claim_ref,request_sha256,state,response_json "
                 "FROM protected_executions WHERE grant_id=? AND execution_id=?",
                 (body["grant_id"], body["execution_id"]),
             ).fetchone()
             if row:
-                same = row[:3] == (body["nonce"], body["claim_ref"], body["request_sha256"])
+                same = row[:8] == (
+                    body["work_id"], body["operation"], body["source_sha256"],
+                    body["policy_revision"], body["timeout_seconds"], body["nonce"],
+                    body["claim_ref"], body["request_sha256"],
+                )
                 if not same:
                     db.execute("ROLLBACK")
                     return "CONFLICT", None
-                state = row[3]
-                response = json.loads(row[4]) if row[4] else None
+                state = row[8]
+                response = json.loads(row[9]) if row[9] else None
                 db.execute("COMMIT")
                 if state == "COMPLETED" and response:
                     return "COMPLETED", response
                 return "IN_DOUBT", None
             db.execute(
                 "INSERT INTO protected_executions "
-                "(grant_id,execution_id,nonce,claim_ref,request_sha256,state) "
-                "VALUES (?,?,?,?,?,'RUNNING')",
-                (body["grant_id"], body["execution_id"], body["nonce"],
-                 body["claim_ref"], body["request_sha256"]),
+                "(grant_id,execution_id,work_id,operation,source_sha256,policy_revision,"
+                "timeout_seconds,nonce,claim_ref,request_sha256,state) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,'RUNNING')",
+                (body["grant_id"], body["execution_id"], body["work_id"],
+                 body["operation"], body["source_sha256"], body["policy_revision"],
+                 body["timeout_seconds"], body["nonce"], body["claim_ref"],
+                 body["request_sha256"]),
             )
             db.execute("COMMIT")
             return "NEW", None
