@@ -145,8 +145,10 @@ def test_effective_access_uses_handle_configured_security_api_and_checks_both_to
         def LocalFree(self, pointer):
             return None
 
+    from execution_host import windows_workspace_acl as acl
+
     monkeypatch.setattr(
-        walker,
+        acl,
         "_configure_namespace_apis",
         lambda: (FakeKernel(), advapi),
     )
