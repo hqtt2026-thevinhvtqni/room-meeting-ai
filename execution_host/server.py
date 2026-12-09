@@ -28,11 +28,6 @@ _NONCE = re.compile(r"^[A-Za-z0-9_-]{32,128}$")
 _OPERATION = "browser.observe.blank.v1"
 
 
-def require_w10_ipc_integration() -> None:
-    """Fail closed until the authenticated W10 Named Pipe client is installed."""
-    raise RuntimeError("w10_authenticated_ipc_not_integrated")
-
-
 class Handler(BaseHTTPRequestHandler):
     # Compatibility-only observation hook for tests. The integrated W14 service
     # MUST NOT instantiate or call ExecutionHost / subprocess execution.
