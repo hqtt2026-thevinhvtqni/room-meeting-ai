@@ -2,13 +2,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import socket
 import sys
 import threading
+import time
 import traceback
 import types
+import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+
+import uvicorn
 
 import pytest
 
@@ -38,7 +42,10 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
     from protected_ingress import W10ProtectedIngress, CoreClaimVerifier
     from core.execution_authority import ExecutionAuthority
     from core.execution_source_digest import workspace_source_sha256
-    from execution_host.authority import AuthorityError, ClaimCoordinator, CoreAuthorityClient
+    from core.meeting_manager import MeetingManager
+    from core.meeting_service import MeetingService
+    from room_hop_mcp.adapter.http_server import create_http_app
+    from execution_host.authority import ClaimCoordinator, CoreAuthorityClient
     from execution_host.host import ExecutionHost
     from execution_host.server import Handler as W14Handler
     from execution_host.wee_bridge import ExecutionHostBridge
@@ -75,45 +82,47 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         },
         store_path=tmp_path / "core-authority.sqlite3",
     )
-    core_url = "http://localhost"
-
-    def core_transport(method, url, headers, body, timeout):
-        parts = [part for part in urlparse(url).path.split("/") if part]
-        token = headers.get("Authorization", "").removeprefix("Bearer ")
-        grant_id = parts[3]
-        if method == "GET" and parts[-1] == "validate":
-            return authority.validate_grant_token(grant_id, token)
-        if method == "POST" and parts[-1] == "claims":
-            return authority.claim_execution(
-                grant_id, grant_token=token, work_id=parts[1],
-                operation=body["operation"], execution_id=body["execution_id"],
-                nonce=body["nonce"], request_sha256=body["request_sha256"],
-                source_sha256=body["source_sha256"],
-                policy_revision=body["policy_revision"],
-            )
-        if method == "GET" and len(parts) >= 6 and parts[-2] == "claims":
-            return authority.get_execution_claim(
-                grant_id, parts[-1], grant_token=token, work_id=parts[1]
-            ) or {}
-        if method == "POST" and parts[-1] == "complete":
-            return authority.complete_execution_claim(
-                grant_id, grant_token=token, work_id=parts[1],
-                execution_id=parts[-2], claim_ref=body["claim_ref"],
-                request_sha256=body["request_sha256"],
-                source_sha256=body["source_sha256"],
-                policy_revision=body["policy_revision"],
-                result_sha256=body["result_sha256"],
-                exit_status=body["exit_status"], output_refs=body["output_refs"],
-                evidence_refs=body["evidence_refs"], handoff_ids=body["handoff_ids"],
-            )
-        raise AssertionError(f"unexpected Core transport call: {method} {url}")
-
-    core = CoreAuthorityClient(core_url, transport=core_transport)
-    identity = authority.authenticate(core_identity_credential)
-    grant = authority.issue_grant(
-        identity, "W70", "room_hop_execute", max_timeout_seconds=60,
-        operation="w70.contract-tests.v1",
+    core_app = create_http_app(
+        MeetingService(MeetingManager()),
+        execution_authority=authority,
     )
+    core_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    core_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    core_socket.bind(("127.0.0.1", 0))
+    core_socket.listen(128)
+    core_port = core_socket.getsockname()[1]
+    core_url = f"http://127.0.0.1:{core_port}"
+    core_server = uvicorn.Server(uvicorn.Config(
+        core_app, host="127.0.0.1", port=core_port,
+        log_level="critical", access_log=False,
+    ))
+    core_thread = threading.Thread(
+        target=lambda: core_server.run(sockets=[core_socket]), daemon=True
+    )
+    core_thread.start()
+    startup_deadline = time.monotonic() + 15
+    while not core_server.started and time.monotonic() < startup_deadline:
+        if not core_thread.is_alive():
+            raise AssertionError("Core HTTP server exited before startup")
+        time.sleep(0.05)
+    assert core_server.started, "Core HTTP server did not become ready"
+
+    grant_request = urllib.request.Request(
+        core_url + "/works/W70/execution-grants",
+        data=json.dumps({
+            "purpose": "room_hop_execute",
+            "operation": "w70.contract-tests.v1",
+            "max_timeout_seconds": 60,
+        }).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "X-ROOM-HOP-SERVICE-CREDENTIAL": core_identity_credential,
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(grant_request, timeout=10) as response:
+        grant = json.loads(response.read().decode("utf-8"))
+    core = CoreAuthorityClient(core_url)
 
     monkeypatch.setenv("COMPUTER_AGENT_W14_CREDENTIAL", w14_to_w10_credential)
     monkeypatch.setenv("COMPUTER_AGENT_W14_LEDGER_PATH", str(tmp_path / "w10-ledger.sqlite3"))
@@ -130,15 +139,6 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
                 ingress_errors.append(f"{type(exc).__name__}:{exc}")
                 raise
 
-    def w10_core_transport(url, token, timeout):
-        parts = [part for part in urlparse(url).path.split("/") if part]
-        grant_id = parts[3]
-        if parts[-1] == "validate":
-            return authority.validate_grant_token(grant_id, token)
-        return authority.get_execution_claim(
-            grant_id, parts[-1], grant_token=token, work_id=parts[1]
-        ) or {}
-
     ingress = RecordingIngress(
         core_url=core_url,
         credential=w14_to_w10_credential,
@@ -149,7 +149,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
                 "arguments": {"paths": ["test_w10_smoke.py"], "cwd": str(workspace)},
             }
         },
-        verifier=CoreClaimVerifier(core_url, transport=w10_core_transport),
+        verifier=CoreClaimVerifier(core_url),
     )
     monkeypatch.setattr(agent_api, "_W10_PROTECTED_INGRESS", ingress)
 
@@ -221,9 +221,9 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         assert replay.status == "PASS", replay.as_dict()
         assert dispatches == ["run_pytest"]
 
-        claim = authority.get_execution_claim(
-            grant["grant_id"], "w70-cross-runtime-e2e-1",
-            grant_token=grant["grant_token"], work_id="W70",
+        claim = core.get_claim(
+            "W70", grant["grant_id"], "w70-cross-runtime-e2e-1",
+            grant["grant_token"],
         )
         assert claim["state"] == "COMPLETED"
         assert claim["exit_status"] == "PASS"
@@ -234,5 +234,7 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         w10_http.shutdown()
         w10_http.server_close()
         w10_thread.join(timeout=5)
+        core_server.should_exit = True
+        core_thread.join(timeout=10)
         W14Handler.host = None
         W14Handler.coordinator = None
