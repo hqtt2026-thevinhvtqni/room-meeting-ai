@@ -204,7 +204,7 @@ def test_http_server_wires_verified_lease_to_core_claim_and_w10_pipe_dispatch(mo
     monkeypatch.setattr(server_module, "dispatch_to_w10", dispatch)
     try:
         status, payload = post(host_header, request_body(grant))
-        assert status == 200
+        assert status == 200, payload
         assert payload["status"] == "COMPLETED"
         assert len(calls) == 1
         assert calls[0]["lease_attestation"] == sealed.lease_attestation
