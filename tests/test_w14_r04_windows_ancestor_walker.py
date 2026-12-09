@@ -42,8 +42,8 @@ def test_open_requires_distinct_token_handles_before_native_calls(monkeypatch):
     with pytest.raises(AncestorWalkError, match="distinct_w14_and_worker_token_handles_required"):
         open_trusted_ancestor_chain(
             r"D:\ROOM-HOP-BROKER",
-            w14_token_handle=0,
-            worker_token_handle=0,
+            w14_impersonation_token_handle=0,
+            worker_impersonation_token_handle=0,
             worker_sid="S-1-5-21-111-222-333-1001",
         )
 
@@ -54,7 +54,7 @@ def test_open_fails_closed_off_windows():
     with pytest.raises(AncestorWalkError, match="windows_only"):
         open_trusted_ancestor_chain(
             r"D:\ROOM-HOP-BROKER",
-            w14_token_handle=1,
-            worker_token_handle=2,
+            w14_impersonation_token_handle=1,
+            worker_impersonation_token_handle=2,
             worker_sid="S-1-5-21-111-222-333-1001",
         )
