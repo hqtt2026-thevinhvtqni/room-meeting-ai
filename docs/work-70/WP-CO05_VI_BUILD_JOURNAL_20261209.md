@@ -606,3 +606,29 @@ Run #137 / workflow `48196975461` tests the correction. Linux candidate-static P
 W10 handoff Run #137 entry committed as `3540eab0d4cfc4326444c173ff551daec1a27fff`; a fresh CI run was triggered for the updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — WEE → Core → W14 bridge and deployment-contract mismatch trace (2026-12-09)
+
+Inspected W14 candidate source:
+- `execution_host/wee_bridge.py` blob `ccb5fbbdec54b940979a93778644fb0bc5cb0d32`: WEE obtains Core Grant using `ROOM_HOP_CORE_SERVICE_CREDENTIAL`, then forwards Grant ID/token to W14 using `ROOM_HOP_W14_TOKEN`.
+- `tests/test_w14_core_grant.py` blob `0c62440301858e1e9998a27c0d6e689bc9738dd3`: three mocked-client tests, not live integration proof.
+- `CORE_EXECUTION_AUTHORITY_V1_2_DEPLOYMENT.md` blob `ce130f1f9a95daeaafff75ef37eacd4dffc797e2`.
+
+Source/doc mismatches:
+- Code uses `ROOM_HOP_CORE_URL`; guide says `ROOM_HOP_CORE_AUTHORITY_URL`.
+- Code imports `execution_host.source_digest`; guide says `execution_host.source_snapshot`.
+- WEE requests `room_hop_execute`; guide says `pytest_run`.
+- W14 server accepts generic ExecutionRequest.command and Host allows Python/pytest/Node/npm/npx/Git; guide says pytest-only.
+- W14 server requires `ROOM_HOP_W14_TOKEN` and `ROOM_HOP_W14_LEDGER_PATH`; guide describes different bind/port variables.
+- Code defaults loopback HTTP; no live TLS/private transport proof.
+- No separate W14 workspace lease or lease-to-Job binding located.
+
+Decision: no W10 copy of generic bridge/Host; Core Grant not equivalent to W14 lease; W10 R2a stays blocked pending canonical contract reconciliation and lease source/owner.
+
+### W10 Run #138
+- Workflow `48197196435`, exact tested candidate SHA `3540eab0d4cfc4326444c173ff551daec1a27fff`; overall SUCCESS.
+- Linux candidate-static PASS; hosted Windows containment PASS 5/5.
+- Run #138 predates the latest WEE/Core/W14 trace documentation, so a fresh workflow was triggered by the updated handoff.
+
+[KÝ: VI | CODER]
