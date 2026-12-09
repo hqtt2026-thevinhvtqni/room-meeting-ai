@@ -209,6 +209,9 @@ def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_p
         first = bridge.invoke(grant, envelope)
         assert first.status == "PASS", json.dumps({"bridge": first.as_dict(), "ingress_errors": ingress_errors, "dispatch_results": dispatch_results, "coordinator_errors": coordinator_errors}, indent=2, default=str)
         assert dispatches == ["run_pytest"]
+        assert Path(first.stdout_ref).is_file()
+        assert Path(first.stderr_ref).is_file()
+        assert Path(first.evidence_ref).is_file()
         # W10 process journals must not mutate the Core-bound source tree.
         assert workspace_source_sha256(workspace) == source_sha
 
