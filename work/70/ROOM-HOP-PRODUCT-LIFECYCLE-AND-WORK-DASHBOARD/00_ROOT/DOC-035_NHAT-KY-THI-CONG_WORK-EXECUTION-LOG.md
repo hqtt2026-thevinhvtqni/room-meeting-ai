@@ -1736,3 +1736,14 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - The test suite validates parsing, input requirements and fail-closed/import paths. It does not create impersonation tokens, execute AccessCheck against real W14/worker tokens, open the NTFS volume root under LocalSystem, or perform the native ancestor walk.
 - The hosted Windows runner is Windows Server 2025 and is not the target Windows 10 Pro build 19045 LocalSystem environment.
 - Status correction: latest B2b.5 source/test hosted CI = PASS at stated scope. Native Win10 19045 acceptance and adversarial ancestor-race tests remain NOT RUN. R-04 remains BLOCKED / NOT PASS; G1 remains CLOSED.
+
+
+### B2b.5 AccessCheck API binding correction — 2026-12-10
+
+- Finding: The ancestor walk's effective-access checker initially imported the generic advapi loader. That loader did not declare the native GetSecurityInfo signature. On 64-bit Windows, ctypes default integer argument handling could truncate HANDLE/pointer values.
+- Fix: _verify_no_write_access() now uses the typed (kernel, advapi) API bundle from windows_workspace_acl._configure_namespace_apis(). It uses the configured kernel.LocalFree for the security descriptor and explicitly declares AccessCheck argument types, including POINTER(_GENERIC_MAPPING).
+- Tests added: primary token rejected; impersonation levels below SecurityImpersonation rejected; SecurityImpersonation accepted; mocked handle-security path verifies both W14 and worker tokens are checked against every forbidden namespace mutation right.
+- Intermediate test failure: run 48424306568 failed because the mock patched _configure_namespace_apis on the walker module rather than its defining ACL module. The test was corrected; this was a test harness wiring error.
+- CI: run 48424419272 completed SUCCESS: Windows Python 3.12 81 passed, 2 skipped; Ubuntu Python 3.12 78 passed, 5 skipped.
+- Evidence boundary: The mock verifies Python-level call wiring and both principals/rights, not native AccessCheck against real process tokens. No LocalSystem Win10 19045 native execution or ancestor substitution/reparse race acceptance has been performed.
+- Decision: Keep R-04 hard gate closed. No Task 4 closure, no B3, no local PC/service/ACL/privilege changes, no deployment or merge. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
