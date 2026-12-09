@@ -228,3 +228,16 @@ A new test module covers safe/unsafe relative component names, native structure 
 ### CI update — handle-relative namespace source stage
 
 Workflow run `48420408573` was observed after the B2b.4 workflow update. Ubuntu Python 3.12 completed SUCCESS with `58 passed, 5 skipped`. At the time of this update, the Windows job was still IN_PROGRESS; no Windows result is inferred from the Ubuntu job. The hosted Windows runner, even if it passes, is not a LocalSystem Win10 19045 acceptance environment. The native `NtCreateFile` execution path remains NOT VERIFIED until its Windows job and dedicated Win10 acceptance are separately inspected.
+
+
+### B2b.4 source hardening and latest CI state
+
+The handle-relative primitive was hardened after source review:
+
+- It no longer accepts a caller-provided security descriptor or expected SDDL. It requires LocalSystem, validates the worker SID, derives the child descriptor from one of the fixed broker namespace/output/snapshot profiles, and verifies that the supplied parent handle has the exact SYSTEM-owned broker-namespace profile before creating a child.
+- It verifies the parent is a plain directory, compares the child and parent volume serials, and checks the created child's owner/protected DACL/exact ACE set through the child handle.
+- The non-LocalSystem Windows test now explicitly asserts fail-closed rejection; it does not assume that a hosted Windows runner is non-Windows.
+
+Latest source/test commit under validation: `f858d783e44e217952e40b86d399b4863e44f298`. Workflow run `48420649891`: Ubuntu Python 3.12 job completed SUCCESS; Windows Python 3.12 job was still IN_PROGRESS at the time of this append. No result for the Windows job is inferred.
+
+Even after hosted CI passes, this is not the full ancestor-chain opener. It only creates a child relative to a caller-supplied handle whose broker DACL is checked; the mechanism that safely opens and proves the complete ancestor chain remains NOT IMPLEMENTED. No Win10 19045 LocalSystem native call, race test, or service lifecycle acceptance has run.
