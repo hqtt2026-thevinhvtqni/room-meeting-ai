@@ -121,9 +121,11 @@ On Windows 10 Pro build 19045 and supported Windows CI:
 B2b.1 — protocol, trust model, threat model, and state machine review.
 B2b.2 — broker service identity and protected namespace provisioning design.
 B2b.3 — native ACL and no-follow snapshot implementation.
-B2b.4 — restricted worker token and suspended Job Object launch.
-B2b.5 — asymmetric attestation and verifier.
-B2b.6 — durable lease/job recovery and Windows 10 acceptance.
+B2b.4 — handle-relative child creation primitive (source stage).
+B2b.5 — trusted ancestor handle walker and effective-access checks.
+B2b.6 — restricted worker token and suspended Job Object launch.
+B2b.7 — asymmetric attestation and verifier.
+B2b.8 — durable lease/job recovery and Windows 10 acceptance.
 
 B3 (W14↔W10 integration) must not start until B2b.2–B2b.6 have real implementation and independent Windows acceptance. The W14 hard gate must not be removed by configuration or caller assertion.
 
@@ -252,3 +254,28 @@ Workflow run `48420649891` completed SUCCESS on both jobs for source/test commit
 This validates the scoped suite, including Windows import/native descriptor tests and the non-LocalSystem fail-closed path. It does **not** execute `NtCreateFile` in the privileged LocalSystem path: the hosted Windows runner is not the dedicated LocalSystem Win10 19045 acceptance environment. No ancestor-chain walk or adversarial namespace race test is included. The later documentation-only commits do not change the tested source/test files.
 
 **Status:** hosted CI for B2b.4 source/test = PASS at the stated scope; privileged native execution and Win10 19045 acceptance = NOT RUN; complete ancestor-chain protection = NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
+
+
+## 17. B2b.5 — trusted ancestor handle walker (source stage)
+
+Added execution_host/windows_ancestor_walker.py and tests/test_w14_r04_windows_ancestor_walker.py on PR #100.
+
+The walker:
+- Accepts only a fixed local-drive absolute broker-root path and rejects UNC/device namespaces, traversal, alternate data streams, ambiguous separators, trailing dot/space, and reserved DOS device components.
+- Opens the local NTFS volume root, then opens each path component relative to the preceding directory HANDLE using NtCreateFile, FILE_OPEN, directory-only/open-reparse-point options, and OBJ_DONT_REPARSE; it does not rebuild a parent path for intermediate opens.
+- Holds all opened handles in a TrustedAncestorChain until the caller closes the chain.
+- Verifies each opened object is a directory, not a reparse point, remains on the same volume, and has a non-empty file ID.
+- Uses native AccessCheck separately for each namespace mutation right against both W14 and worker impersonation tokens. It rejects primary tokens and impersonation levels below SecurityImpersonation. The final broker namespace directory must also match the fixed SYSTEM-owned protected broker namespace DACL profile.
+- Opens handles with read/write sharing but without delete sharing: this avoids globally blocking ordinary writes to ancestors while preventing new delete/rename opens during the pinned transaction. W14/worker write access is separately rejected by effective-access checks.
+
+Important limitations and acceptance gates:
+- This is source-stage implementation, not verified native enforcement. The current CI only tests path parsing, required distinct token inputs, import/structure behavior, and fail-closed platform paths. It does not run the privileged walker.
+- The caller must provision real, valid W14 and worker impersonation tokens with the correct impersonation level and keep them alive for the checks. Token provenance, restricted-token construction, and broker service lifecycle are not yet implemented.
+- The Windows hosted runner is Windows Server 2025, not Windows 10 Pro build 19045, and is not LocalSystem. No privileged NtCreateFile ancestor walk or AccessCheck acceptance has run on the target PC.
+- Adversarial ancestor rename/substitution, junction/symlink/reparse insertion at every depth, concurrent mutation races, and proof of no side effects on failure remain NOT RUN.
+- The walker does not itself create the broker root. It assumes the leaf namespace already exists and verifies its exact broker DACL before returning.
+- AccessCheck results are meaningful only for the exact token handles supplied. The broker must derive those handles from authenticated W14 and worker process identities, not from caller-provided handles or SIDs.
+
+Hosted CI run 48422938738 on the earlier path-parser/fail-closed test version completed SUCCESS: Windows Python 3.12 76 passed, 2 skipped; Ubuntu Python 3.12 73 passed, 5 skipped. That run predates the final change requiring explicit impersonation-level token handles and therefore does not validate the latest source.
+
+Status: B2b.5 source ADDED; earlier scoped hosted tests PASS; latest impersonation-token hardening pending CI; Win10 19045 LocalSystem native acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
