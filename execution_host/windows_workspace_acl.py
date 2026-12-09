@@ -88,6 +88,19 @@ def build_protected_dacl_sddl(worker_sid: str, *, is_directory: bool) -> str:
 
 
 
+def build_broker_namespace_dacl_sddl(worker_sid: str) -> str:
+    """SYSTEM-only broker namespace; worker may traverse but not enumerate/write."""
+    sid = _validate_sid(worker_sid)
+    return f"O:SYD:P(A;;FA;;;SY)(A;;GX;;;{sid})"
+
+
+def build_output_root_dacl_sddl(worker_sid: str) -> str:
+    """Separate output root: worker read/write/execute, but no delete or ACL control."""
+    sid = _validate_sid(worker_sid)
+    return f"O:SYD:P(A;OICI;FA;;;SY)(A;OICI;GRGWGX;;;{sid})"
+
+
+
 def _advapi():
     dll = ctypes.WinDLL("advapi32", use_last_error=True)
     dll.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
