@@ -92,10 +92,11 @@ the grant's \`max_timeout_seconds\`.
    manager; do not start a second Core process on an occupied port.
 3. Deploy the Host build and configure private Core reachability.
 4. Verify runtime build hash, source hash, network boundary and PID.
-5. Run live positive and negative probes: missing credential, invalid
-   credential, wrong identity, wrong Work, wrong purpose, expired/revoked
-   grant, source hash mismatch, timeout above grant, command outside pytest,
-   Core unavailable, run-record failure.
+5. Run live positive and negative probes: missing/invalid Grant, wrong Work,
+   wrong operation, expired/revoked Grant, source hash mismatch, invalid or
+   replayed nonce, concurrent Claim, timeout above Grant, caller-supplied
+   command/WorkContext, Core unavailable, Complete response loss and
+   IN_DOUBT reconciliation.
 6. Verify durable records survive Core restart and remote GitHub source/branch
    readback matches the exact executed source snapshot.
 
