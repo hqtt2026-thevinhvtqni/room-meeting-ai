@@ -24,6 +24,7 @@ from execution_host.windows_workspace_acl import (
 
 _SYSTEM_REQUIRED = "native_ancestor_acceptance_requires_local_system"
 _WORKER_SID = "S-1-5-21-700000000-700000000-700000000-17001"
+_W14_RESTRICTING_SID = "S-1-5-21-700000000-700000000-700000000-17002"
 _TOKEN_QUERY = 0x0008
 _TOKEN_DUPLICATE = 0x0002
 _TOKEN_IMPERSONATE = 0x0004
@@ -60,10 +61,12 @@ def _require_local_system():
 
 
 def _create_restricted_impersonation_pair(worker_sid: str):
-    """Create two distinct SYSTEM-user tokens restricted by the worker SID.
+    """Create distinct W14 and worker write-restricted impersonation tokens.
 
-    This pair is only a native API acceptance fixture. It is not the eventual
-    production W14/worker identity provisioning mechanism.
+    Both test tokens originate from LocalSystem, but each has a different
+    restricting SID. The W14 SID is intentionally absent from the broker
+    namespace DACL; the worker SID has traverse-only access. This is a native
+    AccessCheck fixture, not the production identity provisioning design.
     """
     advapi = _advapi()
     kernel = _kernel()
@@ -88,46 +91,55 @@ def _create_restricted_impersonation_pair(worker_sid: str):
     ):
         raise OSError(ctypes.get_last_error(), "OpenProcessToken failed")
 
-    sid = ctypes.c_void_p()
-    restricted_primary = wintypes.HANDLE()
     tokens = []
     try:
-        if not advapi.ConvertStringSidToSidW(worker_sid, ctypes.byref(sid)):
-            raise OSError(ctypes.get_last_error(), "ConvertStringSidToSidW failed")
-        restricted_entry = _SID_AND_ATTRIBUTES(sid, 0)
-        if not advapi.CreateRestrictedToken(
-            process_token,
-            _DISABLE_MAX_PRIVILEGE | _WRITE_RESTRICTED,
-            0, None, 0, None, 1,
-            ctypes.byref(restricted_entry),
-            ctypes.byref(restricted_primary),
-        ):
-            raise OSError(ctypes.get_last_error(), "CreateRestrictedToken failed")
+        for restricting_sid in (_W14_RESTRICTING_SID, worker_sid):
+            sid = ctypes.c_void_p()
+            restricted_primary = wintypes.HANDLE()
+            try:
+                if not advapi.ConvertStringSidToSidW(
+                    restricting_sid, ctypes.byref(sid)
+                ):
+                    raise OSError(
+                        ctypes.get_last_error(), "ConvertStringSidToSidW failed"
+                    )
+                restricted_entry = _SID_AND_ATTRIBUTES(sid, 0)
+                if not advapi.CreateRestrictedToken(
+                    process_token,
+                    _DISABLE_MAX_PRIVILEGE | _WRITE_RESTRICTED,
+                    0, None, 0, None, 1,
+                    ctypes.byref(restricted_entry),
+                    ctypes.byref(restricted_primary),
+                ):
+                    raise OSError(
+                        ctypes.get_last_error(), "CreateRestrictedToken failed"
+                    )
 
-        for _ in range(2):
-            token = wintypes.HANDLE()
-            if not advapi.DuplicateTokenEx(
-                restricted_primary,
-                _TOKEN_QUERY | _TOKEN_DUPLICATE | _TOKEN_IMPERSONATE,
-                None,
-                _SECURITY_IMPERSONATION,
-                _TOKEN_IMPERSONATION,
-                ctypes.byref(token),
-            ):
-                raise OSError(ctypes.get_last_error(), "DuplicateTokenEx failed")
-            tokens.append(token)
+                token = wintypes.HANDLE()
+                if not advapi.DuplicateTokenEx(
+                    restricted_primary,
+                    _TOKEN_QUERY | _TOKEN_DUPLICATE | _TOKEN_IMPERSONATE,
+                    None,
+                    _SECURITY_IMPERSONATION,
+                    _TOKEN_IMPERSONATION,
+                    ctypes.byref(token),
+                ):
+                    raise OSError(
+                        ctypes.get_last_error(), "DuplicateTokenEx failed"
+                    )
+                tokens.append(token)
+            finally:
+                if restricted_primary:
+                    kernel.CloseHandle(restricted_primary)
+                if sid:
+                    kernel.LocalFree(sid)
         return tuple(tokens)
     except Exception:
         for token in tokens:
             kernel.CloseHandle(token)
         raise
     finally:
-        if restricted_primary:
-            kernel.CloseHandle(restricted_primary)
-        if sid:
-            kernel.LocalFree(sid)
         kernel.CloseHandle(process_token)
-
 
 def _apply_broker_namespace_acl(path: Path, worker_sid: str):
     advapi = _advapi()
