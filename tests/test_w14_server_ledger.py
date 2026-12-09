@@ -161,6 +161,61 @@ def test_http_execute_blocks_before_ledger_or_process_when_lease_unavailable(mon
         httpd.server_close()
 
 
+def test_http_server_wires_verified_lease_to_core_claim_and_w10_pipe_dispatch(monkeypatch, tmp_path):
+    from execution_host.workspace_lease import SealedWorkspace
+
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
+    lease_id = "LEASE-" + "e" * 16
+    sealed = SealedWorkspace(
+        snapshot_root=tmp_path / "sealed-snapshot",
+        output_root=tmp_path / "sealed-output",
+        source_sha256=grant["source_sha256"],
+        lease_id=lease_id,
+        enforcement_profile="WINDOWS_RESTRICTED_IMMUTABLE_V1",
+        attestation_id="attest-1",
+        lease_attestation={"lease_id": lease_id, "signature": "a" * 64},
+    )
+
+    class FakeLeaseProvider:
+        def __init__(self):
+            self.released = []
+
+        def acquire(self, **kwargs):
+            assert kwargs["expected_sha256"] == grant["source_sha256"]
+            assert kwargs["execution_id"] == "stable-exec-1"
+            return sealed
+
+        def release(self, lease_id_value):
+            self.released.append(lease_id_value)
+
+    provider = FakeLeaseProvider()
+    calls = []
+
+    def dispatch(**kwargs):
+        calls.append(kwargs)
+        kwargs["release_lease"](lease_id)
+        return {
+            "status": "COMPLETED",
+            "receipt": {"execution_id": "stable-exec-1", "state": "COMPLETED"},
+        }
+
+    monkeypatch.setattr(server_module.Handler, "lease_provider", provider)
+    monkeypatch.setattr(server_module.Handler, "pipe_client_factory", lambda: object())
+    monkeypatch.setattr(server_module, "dispatch_to_w10", dispatch)
+    try:
+        status, payload = post(host_header, request_body(grant))
+        assert status == 200
+        assert payload["status"] == "COMPLETED"
+        assert len(calls) == 1
+        assert calls[0]["lease_attestation"] == sealed.lease_attestation
+        assert provider.released == [lease_id]
+        assert host.calls == 0
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=2)
+        httpd.server_close()
+
+
 def test_execute_replay_does_not_bypass_missing_lease_gate(monkeypatch, tmp_path):
     httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
     try:
