@@ -400,3 +400,24 @@ Workflow run 48427266804 on commit 7451260011e11bdde69822af5a7e37a816e0367a comp
 - Windows Python 3.12 job: PowerShell AST parser step SUCCESS; R-04 scoped suite 87 passed, 5 skipped.
 - Ubuntu Python 3.12 job: PowerShell parser step correctly SKIPPED by platform condition; R-04 scoped suite 84 passed, 8 skipped.
 - The parser step proves the .ps1 file parses on the hosted Windows PowerShell runtime. It does not run the script, does not validate the LocalSystem identity guard on Win10 19045, and does not execute the native acceptance cases.
+
+
+## 24. B2b.5 native acceptance coverage expansion — source/CI only
+
+Added two LocalSystem-only native acceptance cases to tests/test_w14_r04_windows_ancestor_acceptance.py:
+
+1. Reparse-point rejection at each of the three broker path components (level0, level1, broker leaf). Each case substitutes that component with a directory symlink pointing to a structurally valid target subtree and requires the handle-relative walker to fail closed.
+2. Concurrent ancestor substitution pressure: eight attacker threads each attempt 32 renames while the trusted ancestor chain is pinned. Every attempt must fail with ERROR_SHARING_VIOLATION; a control rename must succeed after the chain is closed.
+
+Hosted CI run 48428213303 on source commit b0efdfa03a5874d428c9c68bd50a2fcb1bfe17da completed SUCCESS:
+- Windows Server hosted runner: 87 passed, 7 skipped.
+- Ubuntu hosted runner: 84 passed, 10 skipped.
+- The LocalSystem-only native cases remain skipped on hosted Windows because its process identity is not LocalSystem; Ubuntu skips Windows-native tests. Thus the added cases are collected and gated correctly, but their native operations have NOT been executed.
+
+Limitations remain:
+- No Win10 Pro build 19045 LocalSystem execution.
+- No observed native per-depth reparse rejection, concurrent rename behavior, or AccessCheck result on target OS.
+- The race test covers concurrent rename pressure while handles are pinned; it is not a proof against all possible reparse, hardlink, mount-point, ancestor substitution, kernel/filesystem, or privileged attacker scenarios.
+- The tests are an acceptance harness, not production broker identity provisioning.
+
+Status: expanded native acceptance source and hosted suite PASS; native Win10 19045 LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. Do not proceed to B2b.6 or B3 before native acceptance is executed and reviewed.
