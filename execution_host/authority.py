@@ -84,7 +84,7 @@ class ClaimCoordinator:
     """Claim-before-dispatch. Existing claims are reconciled, never redispatched."""
 
     def __init__(self, core: CoreAuthorityClient, operation_registry: dict[str, tuple[str, ...]],
-                 execute: Callable[[dict[str, Any], tuple[str, ...], float, str], dict[str, Any]]):
+                 execute: Callable[[dict[str, Any], tuple[str, ...], float, str, str, str, str], dict[str, Any]]):
         self.core = core
         self.operation_registry = dict(operation_registry)
         self.execute = execute
@@ -178,7 +178,8 @@ class ClaimCoordinator:
 
         # Once CLAIMED_NEW is durable, this is the only dispatch attempt for this execution ID.
         try:
-            result = self.execute(grant, tuple(command), float(timeout), execution_id)
+            result = self.execute(grant, tuple(command), float(timeout), execution_id,
+                                  claim_ref, nonce, request_sha)
         except Exception as exc:
             return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
                     "blocker": "dispatch_outcome_unknown:" + type(exc).__name__, "redispatched": False}
