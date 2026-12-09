@@ -765,3 +765,13 @@ W10 handoff provenance addendum committed as `e34aa72d0cc084033174dafdbc2e126653
 - No execution authorization or production path was enabled.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #149 after W14 provenance blocker addendum (2026-12-09)
+
+- W10 workflow `48199880274`, exact tested handoff SHA `e34aa72d0cc084033174dafdbc2e1266533ea976`; overall SUCCESS.
+- Linux candidate-static: PASS — 22 tests and Work 10 offline contract regression.
+- Hosted Windows containment: PASS 5/5 — breakaway, kill-on-close, Playwright Node/Chromium, Worker-rooted Job and Supervisor-crash probes.
+- This run verifies the W10 candidate and W14 canonical-source-provenance documentation. It does not change the W14 owner decision or prove W14 source canonicality, Workspace Lease, live deployment, target PC or production Worker execution.
+
+[KÝ: VI | CODER]
