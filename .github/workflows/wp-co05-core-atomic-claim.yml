@@ -1,0 +1,51 @@
+name: WP-CO05 Core Atomic Claim Candidate
+
+on:
+  push:
+    branches:
+      - work/wp-co05-core-authority-main-integration-20261208
+    paths:
+      - "core/execution_authority.py"
+      - "core/execution_authority_store.py"
+      - "room_hop_mcp/adapter/execution_authority_http.py"
+      - "room_hop_mcp/adapter/http_server.py"
+      - "room_hop_mcp/core_http_main.py"
+      - "tests/test_execution_authority.py"
+      - "tests/test_core_http_main.py"
+      - ".github/workflows/wp-co05-core-atomic-claim.yml"
+  pull_request:
+    branches:
+      - work/wp-co05-core-authority-main-integration-20261208
+    paths:
+      - "core/execution_authority.py"
+      - "core/execution_authority_store.py"
+      - "room_hop_mcp/adapter/execution_authority_http.py"
+      - "room_hop_mcp/adapter/http_server.py"
+      - "room_hop_mcp/core_http_main.py"
+      - "tests/test_execution_authority.py"
+      - "tests/test_core_http_main.py"
+      - ".github/workflows/wp-co05-core-atomic-claim.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  core-atomic-claim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@v5
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install focused test dependencies
+        run: python -m pip install --disable-pip-version-check pytest fastapi httpx
+      - name: Compile authority and HTTP modules
+        run: |
+          python -m py_compile core/execution_authority.py core/execution_authority_store.py
+          python -m py_compile room_hop_mcp/adapter/execution_authority_http.py room_hop_mcp/adapter/http_server.py room_hop_mcp/core_http_main.py
+          python -m py_compile tests/test_execution_authority.py tests/test_core_http_main.py
+      - name: Run Core authority, claim, replay and HTTP integration tests
+        run: python -m pytest -q -ra tests/test_execution_authority.py tests/test_core_http_main.py
