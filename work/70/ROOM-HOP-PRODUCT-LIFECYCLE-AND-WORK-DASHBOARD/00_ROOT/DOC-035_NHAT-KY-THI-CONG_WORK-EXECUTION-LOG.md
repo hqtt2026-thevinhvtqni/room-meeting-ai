@@ -1625,3 +1625,13 @@ Ket qua: sandbox_list Work 70 tra status ok; danh muc Sandbox co DOC-057 Work En
 ### Đính chính triển khai ACL — 2026-12-09
 
 Bản ACL primitive được điều chỉnh: không còn cố gắng đổi owner bằng `SetNamedSecurityInfoW`. Broker phải tạo snapshot entries dưới LocalSystem để owner ban đầu là SYSTEM; primitive chỉ áp dụng DACL và đọc lại owner. Nếu owner không phải SYSTEM, bước xác minh thất bại và không được launch worker. Điều này tránh dựa vào quyền TAKE_OWNERSHIP/RESTORE không được kiểm soát trong helper. Kết quả kiểm tra CI trước đó áp dụng cho commit trước thay đổi; commit mới cần CI chạy lại. Giới hạn path-based API và yêu cầu parent namespace đã được bảo vệ vẫn giữ nguyên.
+
+
+### CI verification — Windows ACL primitive (2026-12-09)
+
+- **Tested source commit:** `2b4b9df7ca2dca5e122c5dfbc0dd8add727a2cb5`.
+- **Workflow:** `48356726856`, completed SUCCESS on Ubuntu and Windows.
+- **Windows hosted runner:** `23 passed, 1 skipped` (Python 3.12). This includes native SDDL parser validation and non-SYSTEM caller fail-closed behavior; it does not execute the LocalSystem ACL-application path.
+- **Ubuntu runner:** `21 passed, 3 skipped` (Python 3.12).
+- **Subsequent test-only wording commit:** `123d92181836932971a21dac11e70b04ad286036`; workflow `48356871649` also completed SUCCESS: Windows `23 passed, 1 skipped`; Ubuntu `21 passed, 3 skipped`.
+- **Interpretation:** hosted CI validates the ACL profile and native SDDL parsing, not effective worker access or actual ACL application on Win10 19045. Those remain NOT RUN. R-04 remains BLOCKED / NOT PASS.
