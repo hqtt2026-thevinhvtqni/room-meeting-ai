@@ -8,6 +8,7 @@ on:
   pull_request:
     branches:
       - work/10-computer-agent-mirror
+      - work/wp-co05-w10-f9-host-api-guard-20261209
 
 jobs:
   local-host-api-guard:
