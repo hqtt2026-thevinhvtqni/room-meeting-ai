@@ -7,14 +7,34 @@ from typing import Any
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from core.execution_authority import ExecutionAuthority, ExecutionAuthorityConfigError
+from core.execution_authority import (
+    ExecutionAuthority, ExecutionAuthorityConfigError,
+    ExecutionClaimConflict, ExecutionClaimReplay,
+)
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class GrantRequest(BaseModel):
     purpose: str = Field(min_length=1, max_length=64)
+    operation: str | None = Field(default=None, min_length=1, max_length=96)
     max_timeout_seconds: int = Field(default=60, ge=1, le=900)
+
+    class Config:
+        extra = "forbid"
+
+
+class ClaimRequest(BaseModel):
+    operation: str = Field(min_length=1, max_length=96)
+    execution_id: str = Field(min_length=1, max_length=128)
+    nonce: str = Field(min_length=32, max_length=128)
+    request_sha256: str = Field(min_length=64, max_length=64)
+    source_sha256: str = Field(min_length=64, max_length=64)
+    policy_revision: str = Field(min_length=64, max_length=64)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+    class Config:
+        extra = "forbid"
 
 
 class RunRecordRequest(BaseModel):
@@ -49,7 +69,7 @@ def mount_execution_authority_routes(app: FastAPI, authority: ExecutionAuthority
             identity = core.authenticate(service_credential)
             if not core.is_identity_allowed_for_work(identity, work_id):
                 raise HTTPException(status_code=403, detail="caller_not_authorized_for_work")
-            grant = core.issue_grant(identity, work_id, body.purpose, max_timeout_seconds=body.max_timeout_seconds)
+            grant = core.issue_grant(identity, work_id, body.purpose, max_timeout_seconds=body.max_timeout_seconds, operation=body.operation)
             # Token is returned once over the authenticated private transport.
             # Callers must keep it in memory and never log it.
             return grant
@@ -92,6 +112,66 @@ def mount_execution_authority_routes(app: FastAPI, authority: ExecutionAuthority
             if result["work_id"] != work_id:
                 raise HTTPException(status_code=403, detail="execution_grant_work_mismatch")
             return result
+        except KeyError:
+            raise HTTPException(status_code=404, detail="unknown_grant") from None
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+
+    @app.post("/works/{work_id}/execution-grants/{grant_id}/claims")
+    def claim_execution(
+        work_id: str,
+        grant_id: str,
+        body: ClaimRequest,
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> dict[str, Any]:
+        core = configured()
+        token = bearer(authorization)
+        try:
+            grant = core.validate_grant_token(grant_id, token)
+            if grant["work_id"] != work_id:
+                raise HTTPException(status_code=403, detail="execution_grant_work_mismatch")
+            if body.params != {}:
+                raise HTTPException(status_code=403, detail="execution_operation_params_not_allowed")
+            if body.source_sha256 != grant["source_sha256"] or body.policy_revision != grant["policy_revision"]:
+                raise HTTPException(status_code=403, detail="execution_claim_binding_mismatch")
+            return core.claim_execution(
+                grant_id,
+                grant_token=token,
+                work_id=work_id,
+                operation=body.operation,
+                execution_id=body.execution_id,
+                nonce=body.nonce,
+                request_sha256=body.request_sha256,
+                source_sha256=body.source_sha256,
+                policy_revision=body.policy_revision,
+            )
+        except ExecutionClaimConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except ExecutionClaimReplay as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except KeyError:
+            raise HTTPException(status_code=404, detail="unknown_grant") from None
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from None
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from None
+
+    @app.get("/works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}")
+    def get_execution_claim(
+        work_id: str,
+        grant_id: str,
+        execution_id: str,
+        authorization: str | None = Header(default=None, alias="Authorization"),
+    ) -> dict[str, Any]:
+        core = configured()
+        try:
+            grant = core.validate_grant_token(grant_id, bearer(authorization))
+            if grant["work_id"] != work_id:
+                raise HTTPException(status_code=403, detail="execution_grant_work_mismatch")
+            claim = core.get_execution_claim(grant_id, execution_id)
+            if claim is None:
+                raise HTTPException(status_code=404, detail="execution_claim_not_found")
+            return claim
         except KeyError:
             raise HTTPException(status_code=404, detail="unknown_grant") from None
         except PermissionError as exc:
