@@ -1758,3 +1758,16 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Intermediate run 48424810199 failed because the new test module omitted the ctypes.wintypes import; corrected in the next commit and validated by run 48424828206.
 - Evidence boundary: these tests mock native calls. They verify API argument construction and handle-lifecycle logic, not a real privileged NTFS walk, real token access check, LocalSystem Win10 19045 execution, or adversarial concurrent ancestor replacement/reparse insertion.
 - Status: B2b.5 source and scoped hosted regression suite PASS; native acceptance and adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, local ACL/account/privilege changes, deployment or merge.
+
+
+### B2b.5 LocalSystem-only native acceptance harness — 2026-12-10
+
+- Added tests/test_w14_r04_windows_ancestor_acceptance.py and included it in the R-04 CI workflow.
+- The test module runs only on Windows under LocalSystem; other environments skip explicitly. It performs no UAC elevation, privilege adjustment, account provisioning, service installation, or machine ACL mutation.
+- In LocalSystem mode it creates a temporary test tree, applies the fixed SYSTEM-owned broker namespace DACL, creates two distinct impersonation tokens with a synthetic restricting worker SID, and exercises the native ancestor walker.
+- Rename-pin test attempts to rename an ancestor from another thread while the chain handles remain open. It requires ERROR_SHARING_VIOLATION while pinned and a successful rename after close.
+- Reparse test creates a directory symlink where permitted and requires fail-closed rejection by the walker.
+- The synthetic restricted tokens are only an acceptance fixture for native API behavior; they are not the eventual production W14/worker identity provisioning mechanism.
+- Hosted workflow run 48425503907 completed SUCCESS: Windows Server runner 85 passed, 4 skipped; Ubuntu 82 passed, 7 skipped. The LocalSystem-only tests were skipped on both hosted environments, so native behavior remains unexecuted.
+- **Required next acceptance:** run on Windows 10 Pro build 19045 as LocalSystem in an isolated acceptance environment; collect OS error codes and logs; then add ancestor substitution/reparse/concurrent mutation cases. No race-resistance claim before that.
+- Status: harness ADDED; hosted CI PASS at collection/skip-gate scope; Win10 19045 LocalSystem native run NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, account/ACL/privilege change, deployment or merge.
