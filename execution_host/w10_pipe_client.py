@@ -122,6 +122,15 @@ def _encode(payload: dict[str, Any]) -> bytes:
     return struct.pack("<I", len(raw)) + raw
 
 
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate response key")
+        result[key] = value
+    return result
+
+
 def _decode(frame: bytes) -> dict[str, Any]:
     if len(frame) < 4:
         raise W10PipeOutcomeUnknown("truncated W10 response frame")
@@ -129,8 +138,8 @@ def _decode(frame: bytes) -> dict[str, Any]:
     if length <= 0 or length > MAX_MESSAGE_BYTES or len(frame) != length + 4:
         raise W10PipeOutcomeUnknown("invalid W10 response frame")
     try:
-        value = json.loads(frame[4:].decode("utf-8"))
-    except (UnicodeError, json.JSONDecodeError):
+        value = json.loads(frame[4:].decode("utf-8"), object_pairs_hook=_unique_pairs)
+    except (UnicodeError, json.JSONDecodeError, ValueError):
         raise W10PipeOutcomeUnknown("invalid W10 response JSON") from None
     if type(value) is not dict:
         raise W10PipeOutcomeUnknown("W10 response must be an object")
