@@ -110,7 +110,7 @@ def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
 
 
 def test_hash_chain_detects_tampering(tmp_path):
-    _, _, path = make_authority(tmp_path)
+    authority, _, path = make_authority(tmp_path)
     store = authority.store
     store.append("TEST_EVENT", {"value": "original"})
     with sqlite3.connect(path) as db:
