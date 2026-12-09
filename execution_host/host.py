@@ -260,9 +260,8 @@ class ExecutionHost:
             containment_status = "WINDOWS_JOB_OBJECT" if os.name == "nt" else "POSIX_PROCESS_GROUP"
 
             stdout, stderr = process.communicate(timeout=timeout_seconds)
-            if process_job is not None:
-                process_job.close()
-                process_job = None
+            terminate_process_tree(process, process_job)
+            process_job = None
 
             exit_code = process.returncode
 
@@ -499,11 +498,13 @@ class ExecutionHost:
         self.processes[name] = process
         if process_job is not None:
             self.process_jobs[name] = process_job
+        containment_status = "WINDOWS_JOB_OBJECT" if os.name == "nt" else "POSIX_PROCESS_GROUP"
 
         return {
             "status": "PASS",
             "name": name,
             "pid": process.pid,
+            "process_tree_containment": containment_status,
             "execution_id": ctx.execution_id,
             **self.identity(),
         }
@@ -551,12 +552,11 @@ class ExecutionHost:
                 **self.identity(),
             }
 
-        if process.poll() is None:
-            stdout, stderr = self._cleanup_process(
-                process,
-                job=process_job,
-                terminate_first=True,
-            )
+        stdout, stderr = self._cleanup_process(
+            process,
+            job=process_job,
+            terminate_first=True,
+        )
 
         return {
             "status": "PASS",
