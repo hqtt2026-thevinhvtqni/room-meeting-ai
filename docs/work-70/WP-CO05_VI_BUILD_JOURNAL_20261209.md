@@ -787,3 +787,32 @@ W10 handoff provenance addendum committed as `e34aa72d0cc084033174dafdbc2e126653
 - Latest W10 candidate branch head: `33f5ba1a2e4534e99e48f4cf62b95158c2f84c76`.
 
 [KÝ: VI | CODER]
+
+
+## VI — Authoritative W14 Sandbox / W1111 rev.D source reconciliation (2026-12-09)
+
+Direct W14 Sandbox reads supersede any inference that the separate W14 hardening Git branch is the canonical integrated product source.
+
+Evidence read:
+- W14 `W14_AUTHORITY_BOUNDARY_RECONCILIATION_20261204.md`.
+- W14 `W14_OPTION_A_SOURCE_RECONCILIATION_20261204.md`.
+- W14 `W14_EXECUTION_JOURNAL_20261206_XU.md`.
+- W14 `KA_W14_CORE_LIVE_AUTHORITY_WIRING_20261206.md`.
+- W14 `KA_W14_RUNTIME_AUTHORITY_TRACE_20261206.md`.
+- W14 `W14_ATOMIC_EXECUTION_CLAIM_PROTOCOL_REQUIREMENTS_V0_1.md`.
+- W14 `AUTONOMOUS-E2E-BUILDER/00_ROOT/WORK_MANIFEST.md` and `DOC-001_W14_WORK_MANIFEST.md`.
+- W1111 `DAILY_GATE_REVIEW_20261208.md`, Xu independent review v0.2.6, Contract/Test Plan v0.2.6 and Runbook v0.2 draft.
+
+Findings:
+1. W14 is sole product/release owner for W12+W13+W14. Canonical W14 Sandbox root is `AUTONOMOUS-E2E-BUILDER/`; GitHub main does not contain that canonical tree and historical release mapping/parity is not verified.
+2. W14 integrated Sandbox Host still accepts caller-supplied `work_context.authorized=true`; W14 bridges forward legacy WorkContext and do not validate Core Grant or record runs.
+3. W13 separate historical Host has Core grant validation but only `pytest_run`; its pinned integration test sets `authorized=True` in test-owned orchestration, not native Host authorization.
+4. Work 1111 rev.D is the identified Core Authority owner/candidate. Candidate has issue/validate/revoke/run-record but no pre-execution atomic claim; validate is non-consuming and run-record follows execution. Source-level TOCTOU gap confirmed, no live exploit claim.
+5. W14 atomic-claim protocol is design-only. W1111 v0.2.6 is DRAFT / NOT APPROVED / HASH NOT VERIFIED; G0 BLOCKED; AL-31a..AL-31ah NOT RUN; Implementation/Execution Gates CLOSED; U-18/U-19/U-21 OPEN. W14 U-19 effect-check catalog/inspector acceptance remains unfilled/open.
+6. W14 hardening branch Run `48092041667` is candidate CI only, not proof of canonical W14 source, live deployment, atomic claim or Job Object containment.
+
+Binding dependency order for W10: W1111 Core atomic claim approved/implemented/tested → W14 integrated Host/Bridge native authority + U-19 catalog → live Core/Host source/runtime attestation → W10 narrow authenticated/claimed capability under Job Object. W10 must not emulate missing upstream authority.
+
+W10 handoff cross-Work correction committed as `c059ae87fe4065c04616f7297d0cfb7607ba6266`.
+
+[KÝ: VI | CODER]
