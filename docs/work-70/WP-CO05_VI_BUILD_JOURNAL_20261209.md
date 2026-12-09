@@ -643,3 +643,15 @@ Decision: no W10 copy of generic bridge/Host; Core Grant not equivalent to W14 l
 - W10 handoff Run #140 entry committed as `bf4d22c2320424a55f3cf95c8130b43a0d3808fe`; a fresh CI run triggered for this updated handoff.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #141 final source-trace regression PASS (2026-12-09)
+
+- Workflow `48197628846`, exact tested W10 candidate SHA `bf4d22c2320424a55f3cf95c8130b43a0d3808fe`; overall SUCCESS.
+- Linux candidate-static PASS; Windows hosted runtime PASS 5/5, including stable snapshot/handle-based Job membership and abrupt Supervisor exit.
+- Manifest artifact ID `16232923821`, ZIP SHA-256 `46bf7c55f5121d9a37cba42938c57bd1601545f00d5f1d46ef2559ccb3b76e6e`; clean candidate snapshot `bf4d22c2320424a55f3cf95c8130b43a0d3808fe`, 13 files.
+- This is W10 candidate/hosted-runner evidence only. Core/W14 branches have not been CI-certified or deployed; W14 lease and target host remain unverified; production Worker execution remains disabled.
+
+W10 handoff Run #141 entry committed as `e154b205aad0ac9520a22b3a4a8f61cf4cd41ecd`; new CI triggered for this updated handoff.
+
+[KÝ: VI | CODER]
