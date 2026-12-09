@@ -1803,3 +1803,13 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Ubuntu Python 3.12: parser step SKIPPED by OS condition; R-04 scoped suite 84 passed, 8 skipped.
 - This validates PowerShell syntax on hosted Windows only. The script was not executed under LocalSystem; native Win10 19045 acceptance remains NOT RUN.
 - R-04 remains BLOCKED / NOT PASS; B2b IN PROGRESS; G1 CLOSED.
+
+
+### B2b.5 native acceptance coverage expansion — 2026-12-10
+
+- Added LocalSystem-only test for directory reparse substitution at each broker path depth: level0, level1, and broker leaf. Each case points the substituted component to a structurally valid target subtree and requires fail-closed rejection.
+- Added concurrent ancestor substitution test: eight attacker threads, 32 rename attempts each, while the trusted ancestor chain is pinned. All attempts must fail with ERROR_SHARING_VIOLATION; control rename must succeed after handles close.
+- Hosted CI run 48428213303 on source commit b0efdfa03a5874d428c9c68bd50a2fcb1bfe17da completed SUCCESS: Windows Server 87 passed, 7 skipped; Ubuntu 84 passed, 10 skipped.
+- The native tests are still skipped on hosted Windows because the runner is not LocalSystem. The added native operations have not executed on the target OS.
+- Scope boundary: no Win10 Pro build 19045 LocalSystem acceptance; no native reparse/rename/AccessCheck results; concurrency test is not a universal proof against all attacker or filesystem behaviors.
+- Status: source and hosted CI PASS; native acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. B2b.6 and B3 remain gated.
