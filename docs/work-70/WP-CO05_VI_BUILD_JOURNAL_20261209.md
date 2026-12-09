@@ -570,3 +570,21 @@ However:
 - Run #133 predates the branch-divergence addendum; updated W10 handoff triggers a fresh run.
 
 [KÝ: VI | CODER]
+
+
+## VI — W10 Run #135 Windows containment probe failure and race-safe correction (2026-12-09)
+
+- Run #135 / workflow `48196042801` tested W10 candidate `da1d3e61480c98a64ff609bafb2fc9ff86872ece`.
+- Linux candidate-static PASS; Windows runtime FAILED 4/5. Failure was `test_supervisor_crash_closes_job_and_kills_playwright_tree`: four PIDs appeared in Toolhelp's descendant snapshot but were absent from the Job PID list captured just before the snapshot.
+- Root cause is not yet established as a process escape. The test used two non-atomic observations (QueryInformationJobObject PID list, then Toolhelp process snapshot) and compared them as if they were one atomic snapshot. That can race with Chromium helper creation; the failure output also lacked parent/image detail.
+- Corrective candidate commit `9a41d5bf3dccd2e99080e33d0e9fb3fd02372baf` updates the test to:
+  - open process handles and verify each live descendant with `IsProcessInJob` against the exact Job handle;
+  - require stable repeated Job/Toolhelp snapshots;
+  - distinguish an exited PID from an active process outside the Job;
+  - capture process handles for all active Job members before abrupt Supervisor termination;
+  - retain hard failure for any active descendant proven outside the Job.
+- This does NOT weaken the containment assertion; it replaces a racy PID-set comparison with handle-based membership proof.
+
+Run #137 / workflow `48196975461` tests the correction. Linux candidate-static PASS; hosted Windows result was still IN_PROGRESS at this journal update.
+
+[KÝ: VI | CODER]
