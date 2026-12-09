@@ -58,3 +58,48 @@ def test_open_fails_closed_off_windows():
             worker_impersonation_token_handle=2,
             worker_sid="S-1-5-21-111-222-333-1001",
         )
+
+
+def test_rejects_primary_token_for_access_check():
+    from execution_host.windows_ancestor_walker import _require_impersonation_token
+
+    class FakeAdvapi:
+        def GetTokenInformation(self, token, info_class, output, output_size, needed):
+            if info_class == 8:
+                ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32))[0] = 1
+                return 1
+            raise AssertionError("impersonation level must not be queried for primary token")
+
+    import ctypes
+    with pytest.raises(AncestorWalkError, match="must_be_impersonation_token"):
+        _require_impersonation_token(FakeAdvapi(), 123)
+
+
+@pytest.mark.parametrize("level", [0, 1])
+def test_rejects_impersonation_token_below_security_impersonation(level):
+    import ctypes
+    from execution_host.windows_ancestor_walker import _require_impersonation_token
+
+    class FakeAdvapi:
+        def GetTokenInformation(self, token, info_class, output, output_size, needed):
+            ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32))[0] = (
+                2 if info_class == 8 else level
+            )
+            return 1
+
+    with pytest.raises(AncestorWalkError, match="impersonation_level_insufficient"):
+        _require_impersonation_token(FakeAdvapi(), 123)
+
+
+def test_accepts_security_impersonation_token():
+    import ctypes
+    from execution_host.windows_ancestor_walker import _require_impersonation_token
+
+    class FakeAdvapi:
+        def GetTokenInformation(self, token, info_class, output, output_size, needed):
+            ctypes.cast(output, ctypes.POINTER(ctypes.c_uint32))[0] = (
+                2 if info_class == 8 else 2
+            )
+            return 1
+
+    assert _require_impersonation_token(FakeAdvapi(), 123) is None
