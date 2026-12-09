@@ -1794,3 +1794,12 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Invocation is permitted only from an already-authorized isolated LocalSystem context. No mechanism to obtain LocalSystem was added.
 - Windows CI now parses the PowerShell script with the native PowerShell AST parser. This is syntax validation only, not execution under LocalSystem.
 - Status: runbook runner ADDED; native Win10 19045 LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+### Acceptance runner PowerShell parser CI — 2026-12-10
+
+- Workflow run 48427266804 on commit 7451260011e11bdde69822af5a7e37a816e0367a completed SUCCESS.
+- Windows Python 3.12: PowerShell AST parser step SUCCESS; R-04 scoped suite 87 passed, 5 skipped.
+- Ubuntu Python 3.12: parser step SKIPPED by OS condition; R-04 scoped suite 84 passed, 8 skipped.
+- This validates PowerShell syntax on hosted Windows only. The script was not executed under LocalSystem; native Win10 19045 acceptance remains NOT RUN.
+- R-04 remains BLOCKED / NOT PASS; B2b IN PROGRESS; G1 CLOSED.
