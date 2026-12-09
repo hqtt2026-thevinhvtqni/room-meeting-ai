@@ -33,7 +33,7 @@ def test_secret_redaction(tmp_path):
 def test_missing_git_authority_and_unavailable_adapters(tmp_path):
     c=ctx(tmp_path); h=ExecutionHost(); assert h.git_validate(c)['status']=='BLOCKED'; assert h.browser_execute(c,{})['status']=='NOT_CONFIGURED'; assert h.verify_head(c,'x')['status']=='NOT_CONFIGURED'; assert h.verify_ci(c,'x')['status']=='NOT_CONFIGURED'
 def test_artifact_isolation(tmp_path):
-    c=ctx(tmp_path); (Path(c.execution_workspace)/'a.txt').write_text('a'); r=ExecutionHost().execute_work(c,ExecutionRequest(command=('python3','-c','print(1)'),collect_artifacts=('a.txt',))); assert len(r.artifacts)==1; assert Path(r.artifacts[0]).is_relative_to(Path(c.evidence_root))
+    c=ctx(tmp_path); (Path(c.execution_workspace)/'a.txt').write_text('a'); r=ExecutionHost().execute_work(c,ExecutionRequest(command=(sys.executable,'-c','print(1)'),collect_artifacts=('a.txt',))); assert len(r.artifacts)==1; assert Path(r.artifacts[0]).is_relative_to(Path(c.evidence_root))
 def test_service_lifecycle(tmp_path):
     c=ctx(tmp_path); h=ExecutionHost(); s=h.start_service('x',[sys.executable,'-c','import time; time.sleep(5)'],c); assert s['status']=='PASS'; assert h.service_status('x',c)['status']=='PASS'; assert h.stop_service('x',c)['status']=='PASS'
 
