@@ -43,7 +43,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: hqtt2026-thevinhvtqni/room-meeting-ai
-          ref: fa8d67ce942a017447e409035f9062b853d0a636
+          42414a2e6ddde42b8bb08de61045e59640922993
           path: w10-source
       - name: Checkout exact W14 candidate under W10 test workspace
         uses: actions/checkout@v4
