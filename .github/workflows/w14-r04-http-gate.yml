@@ -24,4 +24,4 @@ jobs:
       - name: Install W14 test dependencies
         run: python -m pip install --upgrade pip pytest pyyaml python-dotenv groq
       - name: Run R-04 HTTP hard-gate and lease contract tests
-        run: python -m pytest -q tests/test_w14_r04_http_gate.py tests/test_w14_workspace_lease_contract.py
+        run: python -m pytest -q tests/test_w14_r04_http_gate.py tests/test_w14_workspace_lease_contract.py tests/test_w14_r04_snapshot_materializer.py
