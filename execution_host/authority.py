@@ -84,7 +84,7 @@ class ClaimCoordinator:
     """Claim-before-dispatch. Existing claims are reconciled, never redispatched."""
 
     def __init__(self, core: CoreAuthorityClient, operation_registry: dict[str, tuple[str, ...]],
-                 execute: Callable[[dict[str, Any], tuple[str, ...], float, str], dict[str, Any]]):
+                 execute: Callable[[dict[str, Any], tuple[str, ...], float, str, str, str, str], dict[str, Any]]):
         self.core = core
         self.operation_registry = dict(operation_registry)
         self.execute = execute
@@ -178,11 +178,20 @@ class ClaimCoordinator:
 
         # Once CLAIMED_NEW is durable, this is the only dispatch attempt for this execution ID.
         try:
-            result = self.execute(grant, tuple(command), float(timeout), execution_id)
+            result = self.execute({**grant, "grant_token": token}, tuple(command), float(timeout), execution_id,
+                                  claim_ref, nonce, request_sha)
         except Exception as exc:
             return {"status": "IN_DOUBT", "execution_id": execution_id, "claim_ref": claim_ref,
                     "blocker": "dispatch_outcome_unknown:" + type(exc).__name__, "redispatched": False}
         status = result.get("status")
+        if status == "IN_DOUBT":
+            # W10 has durably reserved the execution but cannot confirm a
+            # terminal outcome. Do not Complete it as BLOCKED and never retry.
+            return {
+                "status": "IN_DOUBT", "execution_id": execution_id,
+                "claim_ref": claim_ref, "blocker": "w10_provider_outcome_unknown",
+                "redispatched": False, "w10_result": result,
+            }
         if status not in {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}:
             status = "BLOCKED"
             result = {**result, "blocker": "invalid_execution_result_status"}

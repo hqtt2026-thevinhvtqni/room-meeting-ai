@@ -61,8 +61,8 @@ def _setup(tmp_path):
     }
     core = FakeCore(grant)
     calls = []
-    def execute(bound_grant, command, timeout, execution_id):
-        calls.append((bound_grant["work_id"], command, timeout, execution_id))
+    def execute(bound_grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
+        calls.append((bound_grant["work_id"], command, timeout, execution_id, claim_ref, nonce, request_sha256))
         return {"status": "PASS", "stdout_ref": "stdout:1", "stderr_ref": "stderr:1",
                 "evidence_ref": "evidence:1"}
     coordinator = ClaimCoordinator(core, {"w70.test.v1": ("pytest", "-q")}, execute)
@@ -247,7 +247,7 @@ def test_w14_weebridge_w14_http_core_claim_complete_end_to_end(tmp_path):
     execution_host = ExecutionHost()
     dispatches = []
 
-    def execute(bound_grant, command, timeout, execution_id):
+    def execute(bound_grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
         dispatches.append(execution_id)
         context = WorkContext(
             work_id=bound_grant["work_id"],
@@ -300,3 +300,91 @@ def test_w14_weebridge_w14_http_core_claim_complete_end_to_end(tmp_path):
         thread.join(timeout=5)
         Handler.host = None
         Handler.coordinator = None
+
+
+
+def test_w10_provider_sends_only_claim_bound_envelope():
+    import json
+    from execution_host.w10_provider import W10ProviderClient
+
+    seen = {}
+    def transport(url, raw, credential, timeout):
+        seen.update(url=url, body=json.loads(raw), credential=credential, timeout=timeout)
+        return 200, json.dumps({
+            "status": "PASS", "execution_id": "exec-1",
+            "stdout_ref": "w10:stdout", "stderr_ref": "w10:stderr",
+            "evidence_ref": "w10:evidence",
+        }).encode()
+
+    client = W10ProviderClient(
+        "http://127.0.0.1:8787", "c" * 40, timeout=30, transport=transport
+    )
+    grant = {
+        "work_id": "W70", "grant_id": "GRANT-1", "grant_token": "secret-token",
+        "operation": "w70.test.v1", "source_sha256": "a" * 64,
+        "policy_revision": "b" * 64, "max_timeout_seconds": 20,
+    }
+    result = client.execute(grant, "exec-1", "n" * 32, "CLAIM-1", "c" * 64, 60)
+    assert result["status"] == "PASS"
+    assert seen["url"] == "http://127.0.0.1:8787/room-hop/execute"
+    assert seen["credential"] == "c" * 40
+    assert seen["body"]["claim_ref"] == "CLAIM-1"
+    assert seen["body"]["nonce"] == "n" * 32
+    assert seen["body"]["request_sha256"] == "c" * 64
+    assert "command" not in seen["body"]
+    assert seen["body"]["timeout_seconds"] == 20
+
+
+def test_w10_provider_rejects_remote_http_and_invalid_response_identity():
+    from execution_host.w10_provider import W10ProviderClient, W10ProviderError
+    try:
+        W10ProviderClient("http://w10.internal", "c" * 40)
+    except ValueError as exc:
+        assert str(exc) == "remote_w10_provider_requires_https"
+    else:
+        raise AssertionError("remote HTTP W10 provider was accepted")
+
+    client = W10ProviderClient(
+        "http://127.0.0.1:8787", "c" * 40,
+        transport=lambda *args: (200, b'{"status":"PASS","execution_id":"other"}'),
+    )
+    try:
+        client.execute({
+            "work_id": "W70", "grant_id": "G", "grant_token": "T",
+            "operation": "op", "source_sha256": "a" * 64,
+            "policy_revision": "b" * 64, "max_timeout_seconds": 10,
+        }, "exec-1", "n" * 32, "C", "c" * 64, 10)
+    except W10ProviderError as exc:
+        assert str(exc) == "w10_provider_execution_id_mismatch"
+    else:
+        raise AssertionError("mismatched W10 execution identity was accepted")
+
+
+
+def test_w10_in_doubt_is_not_completed_as_blocked_or_retried(tmp_path):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    grant = {
+        "grant_id": "GRANT-1", "work_id": "W70", "work_name": "Work 70",
+        "purpose": "room_hop_execute", "operation": "w70.test.v1",
+        "status": "active", "execution_workspace": str(workspace),
+        "workspace_root": str(tmp_path), "evidence_root": str(tmp_path / "evidence"),
+        "source_sha256": workspace_source_sha256(workspace),
+        "policy_revision": "a" * 64, "expires_at": "2099-01-01T00:00:00+00:00",
+        "max_timeout_seconds": 30,
+    }
+    core = FakeCore(grant)
+    calls = []
+    def execute(bound_grant, command, timeout, execution_id, claim_ref, nonce, request_sha256):
+        calls.append(execution_id)
+        return {"status": "IN_DOUBT", "execution_id": execution_id,
+                "claim_ref": claim_ref, "redispatched": False}
+    coordinator = ClaimCoordinator(core, {"w70.test.v1": ("pytest", "-q")}, execute)
+    request = {"work_id": "W70", "grant_id": "GRANT-1", "grant_token": "grant-secret",
+               "execution_id": "exec-uncertain", "nonce": "n" * 32,
+               "operation": "w70.test.v1", "params": {}}
+    result = coordinator.run(request)
+    assert result["status"] == "IN_DOUBT"
+    assert result["redispatched"] is False
+    assert calls == ["exec-uncertain"]
+    assert core.complete_calls == 0

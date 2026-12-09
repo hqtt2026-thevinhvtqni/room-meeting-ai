@@ -50,8 +50,11 @@ class ExecutionHostBridge:
         req = request.Request(url, data=body,
                               headers={"Content-Type": "application/json", "Accept": "application/json"},
                               method="POST")
-        with request.urlopen(req, timeout=timeout) as response:
-            return response.status, response.read()
+        try:
+            with request.urlopen(req, timeout=timeout) as response:
+                return response.status, response.read()
+        except error.HTTPError as exc:
+            return exc.code, exc.read(65536)
 
     def invoke(self, grant: Any, execution_request: Any) -> BridgeResult:
         if not isinstance(grant, dict) or not isinstance(execution_request, dict):
@@ -80,7 +83,7 @@ class ExecutionHostBridge:
             if not isinstance(data, dict):
                 return BridgeResult(execution_id, work_id, "BLOCKED", blocker="invalid_execution_host_response")
             status = data.get("status", "BLOCKED")
-            if code < 200 or code >= 300:
+            if (code < 200 or code >= 300) and status != "IN_DOUBT":
                 status = "BLOCKED"
             result = data.get("execution_result") if isinstance(data.get("execution_result"), dict) else {}
             return BridgeResult(
