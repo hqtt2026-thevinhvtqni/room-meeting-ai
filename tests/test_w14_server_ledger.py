@@ -1,3 +1,4 @@
+import ast
 import http.client
 import json
 import threading
@@ -206,6 +207,34 @@ def test_execute_source_digest_mismatch_blocks_before_ledger_claim(monkeypatch, 
         status, payload = post(host_header, request_body(grant))
         assert status == 403
         assert payload["reason"] == "execution_source_digest_mismatch"
+        assert host.calls == 0
+    finally:
+        httpd.shutdown()
+        thread.join(timeout=2)
+        httpd.server_close()
+
+
+def test_w14_integrated_http_server_has_no_local_executor_path():
+    import inspect
+
+    tree = ast.parse(inspect.getsource(server_module))
+    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+    attributes = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    assert "ExecutionHost" not in names
+    assert "ExecutionRequest" not in names
+    assert "subprocess" not in names
+    assert "execute_work" not in attributes
+    assert "Popen" not in attributes
+
+
+def test_unknown_operation_is_rejected_before_workspace_lease_or_dispatch(monkeypatch, tmp_path):
+    httpd, thread, host, host_header, grant = start_server(monkeypatch, tmp_path)
+    try:
+        body = request_body(grant)
+        body["operation"] = "browser.navigate.arbitrary.v1"
+        status, payload = post(host_header, body)
+        assert status == 403
+        assert payload["reason"] == "execution_operation_not_allowed"
         assert host.calls == 0
     finally:
         httpd.shutdown()
