@@ -1,0 +1,342 @@
+from __future__ import annotations
+
+"""Windows ACL primitive for the R-04 broker.
+
+This module is deliberately not a complete workspace broker. It applies and
+reads back a protected DACL for a broker-owned snapshot tree. It requires a
+LocalSystem caller and an already-protected parent namespace. It does not
+create a restricted token, authenticate IPC, sign attestations, retain a
+lease, or launch a worker. W14's fail-closed dispatch gate must remain closed.
+"""
+
+import ctypes
+import os
+import re
+import stat
+from ctypes import wintypes
+from pathlib import Path
+
+
+class WorkspaceAclError(RuntimeError):
+    """A Windows snapshot ACL could not be established or verified."""
+
+
+_SYSTEM_SID = "S-1-5-18"
+_SE_FILE_OBJECT = 1
+_OWNER_SECURITY_INFORMATION = 0x00000001
+_DACL_SECURITY_INFORMATION = 0x00000004
+_PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+_TOKEN_QUERY = 0x0008
+_TOKEN_USER = 1
+_FILE_ATTRIBUTE_DIRECTORY = 0x10
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+_WIN32_FILE_ATTRIBUTE_DATA_SIZE = 0
+_ACL_SIZE_INFORMATION = 2
+_SE_DACL_PROTECTED = 0x1000
+_GENERIC_READ = 0x80000000
+_GENERIC_EXECUTE = 0x20000000
+_GENERIC_ALL = 0x10000000
+_INHERIT_ONLY_FLAGS = 0x03  # OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
+
+
+class _ACL_SIZE_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("AceCount", wintypes.DWORD),
+        ("AclBytesInUse", wintypes.DWORD),
+        ("AclBytesFree", wintypes.DWORD),
+    ]
+
+
+class _ACE_HEADER(ctypes.Structure):
+    _fields_ = [
+        ("AceType", ctypes.c_ubyte),
+        ("AceFlags", ctypes.c_ubyte),
+        ("AceSize", wintypes.WORD),
+    ]
+
+
+class _ACCESS_ALLOWED_ACE(ctypes.Structure):
+    _fields_ = [
+        ("Header", _ACE_HEADER),
+        ("Mask", wintypes.DWORD),
+        ("SidStart", wintypes.DWORD),
+    ]
+
+
+def _validate_sid(worker_sid: str) -> str:
+    if not isinstance(worker_sid, str) or not re.fullmatch(
+        r"S-1-(?:[0-9]+-){1,15}[0-9]+", worker_sid
+    ):
+        raise WorkspaceAclError("worker_sid_invalid")
+    return worker_sid
+
+
+def build_protected_dacl_sddl(worker_sid: str, *, is_directory: bool) -> str:
+    """Build the only accepted DACL: SYSTEM full control, worker read/execute.
+
+    The worker is never the owner. The DACL is protected from parent
+    inheritance; directory ACEs propagate read/execute to descendants.
+    """
+    sid = _validate_sid(worker_sid)
+    flags = "OICI" if is_directory else ""
+    return f"O:SYD:P(A;{flags};FA;;;SY)(A;{flags};GRGX;;;{sid})"
+
+
+def _require_windows() -> None:
+    if os.name != "nt":
+        raise WorkspaceAclError("windows_only")
+
+
+def _last_error(reason: str) -> WorkspaceAclError:
+    return WorkspaceAclError(f"{reason}:winerror={ctypes.get_last_error()}")
+
+
+def _current_user_is_system() -> bool:
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    token = wintypes.HANDLE()
+    if not advapi.OpenProcessToken(
+        kernel.GetCurrentProcess(), _TOKEN_QUERY, ctypes.byref(token)
+    ):
+        raise _last_error("open_process_token_failed")
+    try:
+        needed = wintypes.DWORD()
+        advapi.GetTokenInformation(token, _TOKEN_USER, None, 0, ctypes.byref(needed))
+        if not needed.value:
+            raise _last_error("token_user_size_failed")
+        buffer = ctypes.create_string_buffer(needed.value)
+        if not advapi.GetTokenInformation(
+            token, _TOKEN_USER, buffer, needed.value, ctypes.byref(needed)
+        ):
+            raise _last_error("token_user_query_failed")
+        sid_pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]
+        system_sid = ctypes.c_void_p()
+        if not advapi.ConvertStringSidToSidW(
+            _SYSTEM_SID, ctypes.byref(system_sid)
+        ):
+            raise _last_error("system_sid_parse_failed")
+        try:
+            return bool(advapi.EqualSid(sid_pointer, system_sid))
+        finally:
+            kernel.LocalFree(system_sid)
+    finally:
+        kernel.CloseHandle(token)
+
+
+def _check_ntfs(path: Path) -> None:
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    volume_path = ctypes.create_unicode_buffer(32768)
+    if not kernel.GetVolumePathNameW(
+        str(path), volume_path, len(volume_path)
+    ):
+        raise _last_error("volume_path_query_failed")
+    filesystem = ctypes.create_unicode_buffer(64)
+    if not kernel.GetVolumeInformationW(
+        volume_path.value,
+        None,
+        0,
+        None,
+        None,
+        None,
+        filesystem,
+        len(filesystem),
+    ):
+        raise _last_error("volume_information_query_failed")
+    if filesystem.value.upper() != "NTFS":
+        raise WorkspaceAclError("snapshot_filesystem_not_ntfs")
+
+
+def _get_security_descriptor(path: Path):
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    owner = ctypes.c_void_p()
+    dacl = ctypes.c_void_p()
+    descriptor = ctypes.c_void_p()
+    result = advapi.GetNamedSecurityInfoW(
+        str(path),
+        _SE_FILE_OBJECT,
+        _OWNER_SECURITY_INFORMATION | _DACL_SECURITY_INFORMATION,
+        ctypes.byref(owner),
+        None,
+        ctypes.byref(dacl),
+        None,
+        ctypes.byref(descriptor),
+    )
+    if result:
+        raise WorkspaceAclError(f"security_readback_failed:winerror={result}")
+    return advapi, owner, dacl, descriptor
+
+
+def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
+    advapi, owner, dacl, descriptor = _get_security_descriptor(path)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    try:
+        system_sid = ctypes.c_void_p()
+        worker_sid_ptr = ctypes.c_void_p()
+        if not advapi.ConvertStringSidToSidW(_SYSTEM_SID, ctypes.byref(system_sid)):
+            raise _last_error("system_sid_parse_failed")
+        if not advapi.ConvertStringSidToSidW(worker_sid, ctypes.byref(worker_sid_ptr)):
+            kernel.LocalFree(system_sid)
+            raise _last_error("worker_sid_parse_failed")
+        try:
+            if not advapi.EqualSid(owner, system_sid):
+                raise WorkspaceAclError("snapshot_owner_not_system")
+            control = wintypes.WORD()
+            revision = wintypes.DWORD()
+            if not advapi.GetSecurityDescriptorControl(
+                descriptor, ctypes.byref(control), ctypes.byref(revision)
+            ):
+                raise _last_error("security_control_query_failed")
+            if not (control.value & _SE_DACL_PROTECTED):
+                raise WorkspaceAclError("snapshot_dacl_not_protected")
+            present = wintypes.BOOL()
+            defaulted = wintypes.BOOL()
+            dacl_pointer = ctypes.c_void_p()
+            if not advapi.GetSecurityDescriptorDacl(
+                descriptor,
+                ctypes.byref(present),
+                ctypes.byref(dacl_pointer),
+                ctypes.byref(defaulted),
+            ) or not present.value or not dacl_pointer.value:
+                raise WorkspaceAclError("snapshot_dacl_missing")
+            acl_info = _ACL_SIZE_INFORMATION()
+            if not advapi.GetAclInformation(
+                dacl_pointer,
+                ctypes.byref(acl_info),
+                ctypes.sizeof(acl_info),
+                _ACL_SIZE_INFORMATION,
+            ):
+                raise _last_error("acl_information_query_failed")
+            if acl_info.AceCount != 2:
+                raise WorkspaceAclError("snapshot_dacl_has_unexpected_aces")
+            observed = []
+            for index in range(acl_info.AceCount):
+                ace_pointer = ctypes.c_void_p()
+                if not advapi.GetAce(dacl_pointer, index, ctypes.byref(ace_pointer)):
+                    raise _last_error("acl_ace_query_failed")
+                header = ctypes.cast(
+                    ace_pointer, ctypes.POINTER(_ACE_HEADER)
+                ).contents
+                if header.AceType != 0:  # ACCESS_ALLOWED_ACE_TYPE
+                    raise WorkspaceAclError("snapshot_dacl_has_non_allow_ace")
+                ace = ctypes.cast(
+                    ace_pointer, ctypes.POINTER(_ACCESS_ALLOWED_ACE)
+                ).contents
+                sid_address = ace_pointer.value + _ACCESS_ALLOWED_ACE.SidStart.offset
+                sid_length = advapi.GetLengthSid(ctypes.c_void_p(sid_address))
+                sid_bytes = ctypes.string_at(sid_address, sid_length)
+                observed.append((ace.Mask, header.AceFlags, sid_bytes))
+            system_len = advapi.GetLengthSid(system_sid)
+            worker_len = advapi.GetLengthSid(worker_sid_ptr)
+            expected = {
+                (_GENERIC_ALL, _INHERIT_ONLY_FLAGS if is_directory else 0,
+                 ctypes.string_at(system_sid, system_len)),
+                (_GENERIC_READ | _GENERIC_EXECUTE,
+                 _INHERIT_ONLY_FLAGS if is_directory else 0,
+                 ctypes.string_at(worker_sid_ptr, worker_len)),
+            }
+            if set(observed) != expected:
+                raise WorkspaceAclError("snapshot_dacl_readback_mismatch")
+        finally:
+            kernel.LocalFree(system_sid)
+            kernel.LocalFree(worker_sid_ptr)
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict[str, object]:
+    """Apply and verify SYSTEM-owned protected DACLs to a materialized tree.
+
+    Preconditions: caller is LocalSystem; the snapshot's parent namespace is
+    already protected from untrusted writers; the tree is quiescent and owned
+    by the broker. This function is not safe against a hostile writer that can
+    rename/replace entries in the parent while the broker walks by path.
+    """
+    _require_windows()
+    worker_sid = _validate_sid(worker_sid)
+    if not _current_user_is_system():
+        raise WorkspaceAclError("broker_must_run_as_local_system")
+
+    root = Path(snapshot_root)
+    try:
+        root_info = root.lstat()
+    except OSError as exc:
+        raise WorkspaceAclError("snapshot_root_unavailable") from exc
+    if (
+        stat.S_ISLNK(root_info.st_mode)
+        or not stat.S_ISDIR(root_info.st_mode)
+        or getattr(root_info, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise WorkspaceAclError("snapshot_root_reparse_or_not_directory")
+    _check_ntfs(root)
+
+    entries: list[Path] = []
+    for current, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        entries.append(current_path)
+        for name in list(dirs):
+            child = current_path / name
+            info = child.lstat()
+            if (
+                stat.S_ISLNK(info.st_mode)
+                or not stat.S_ISDIR(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                raise WorkspaceAclError("snapshot_directory_link_or_reparse")
+        for name in files:
+            child = current_path / name
+            info = child.lstat()
+            if (
+                stat.S_ISLNK(info.st_mode)
+                or not stat.S_ISREG(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & _FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                raise WorkspaceAclError("snapshot_file_link_or_reparse")
+            if getattr(info, "st_nlink", 1) != 1:
+                raise WorkspaceAclError("snapshot_hard_link_rejected")
+            entries.append(child)
+
+    advapi = ctypes.WinDLL("advapi32", use_last_error=True)
+    for entry in sorted(entries, key=lambda p: len(p.parts), reverse=True):
+        is_directory = entry.is_dir()
+        sddl = build_protected_dacl_sddl(worker_sid, is_directory=is_directory)
+        descriptor = ctypes.c_void_p()
+        if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl, 1, ctypes.byref(descriptor), None
+        ):
+            raise _last_error("security_descriptor_build_failed")
+        try:
+            owner = ctypes.c_void_p()
+            dacl = ctypes.c_void_p()
+            if not advapi.GetSecurityDescriptorOwner(
+                descriptor, ctypes.byref(owner), None
+            ):
+                raise _last_error("security_owner_extract_failed")
+            if not advapi.GetSecurityDescriptorDacl(
+                descriptor, None, ctypes.byref(dacl), None
+            ):
+                raise _last_error("security_dacl_extract_failed")
+            result = advapi.SetNamedSecurityInfoW(
+                str(entry),
+                _SE_FILE_OBJECT,
+                _OWNER_SECURITY_INFORMATION
+                | _DACL_SECURITY_INFORMATION
+                | _PROTECTED_DACL_SECURITY_INFORMATION,
+                owner,
+                None,
+                dacl,
+                None,
+            )
+            if result:
+                raise WorkspaceAclError(f"security_apply_failed:winerror={result}")
+        finally:
+            ctypes.WinDLL("kernel32", use_last_error=True).LocalFree(descriptor)
+        _verify_acl(entry, worker_sid, is_directory=is_directory)
+
+    return {
+        "status": "ACL_APPLIED_AND_READ_BACK",
+        "owner_sid": _SYSTEM_SID,
+        "worker_sid": worker_sid,
+        "entries_verified": len(entries),
+        "filesystem": "NTFS",
+        "dacl_profile": "SYSTEM_FULL_CONTROL_WORKER_READ_EXECUTE_PROTECTED_V1",
+    }
