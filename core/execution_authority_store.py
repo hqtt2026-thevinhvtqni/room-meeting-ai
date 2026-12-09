@@ -63,6 +63,7 @@ class SQLiteExecutionAuthorityStore:
                     completed_at TEXT,
                     result_sha256 TEXT,
                     exit_status TEXT,
+                    completion_manifest_json TEXT,
                     PRIMARY KEY (grant_id, execution_id)
                 )
             """)
@@ -71,6 +72,7 @@ class SQLiteExecutionAuthorityStore:
                 ("completed_at", "TEXT"),
                 ("result_sha256", "TEXT"),
                 ("exit_status", "TEXT"),
+                ("completion_manifest_json", "TEXT"),
             ):
                 if column not in columns:
                     db.execute(f"ALTER TABLE execution_claims ADD COLUMN {column} {declaration}")
@@ -254,6 +256,13 @@ class SQLiteExecutionAuthorityStore:
         ):
             if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
                 raise ValueError("invalid_" + name)
+        manifest_json = _canonical({
+            "result_sha256": result_sha256,
+            "exit_status": exit_status,
+            "output_refs": list(output_refs),
+            "evidence_refs": list(evidence_refs),
+            "handoff_ids": list(handoff_ids),
+        }).decode("utf-8")
 
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -274,13 +283,14 @@ class SQLiteExecutionAuthorityStore:
                 ):
                     raise PermissionError("execution_claim_binding_mismatch")
                 row = db.execute(
-                    """SELECT nonce,request_sha256,claim_ref,state,result_sha256,exit_status
+                    """SELECT nonce,request_sha256,claim_ref,state,result_sha256,exit_status,
+                              completion_manifest_json
                        FROM execution_claims WHERE grant_id=? AND execution_id=?""",
                     (grant_id, execution_id),
                 ).fetchone()
                 if row is None:
                     raise KeyError("execution_claim_not_found")
-                nonce, old_hash, old_claim_ref, state, old_result, old_exit = row
+                nonce, old_hash, old_claim_ref, state, old_result, old_exit, old_manifest_json = row
                 if old_claim_ref != claim_ref or old_hash != request_sha256:
                     raise PermissionError("execution_claim_binding_mismatch")
                 claim_event = next(
@@ -296,7 +306,7 @@ class SQLiteExecutionAuthorityStore:
                 ):
                     raise ExecutionAuthorityStoreError("execution_claim_event_binding_invalid")
                 if state == "COMPLETED":
-                    if old_result == result_sha256 and old_exit == exit_status:
+                    if old_manifest_json == manifest_json:
                         db.execute("COMMIT")
                         return {
                             "decision": "ALREADY_COMPLETED", "claim_ref": claim_ref,
@@ -308,9 +318,10 @@ class SQLiteExecutionAuthorityStore:
                     raise ExecutionClaimConflict("execution_claim_not_completable")
                 db.execute(
                     """UPDATE execution_claims
-                       SET state='COMPLETED',completed_at=?,result_sha256=?,exit_status=?
+                       SET state='COMPLETED',completed_at=?,result_sha256=?,exit_status=?,
+                           completion_manifest_json=?
                        WHERE grant_id=? AND execution_id=? AND state='DISPATCH_COMMITTED'""",
-                    (now, result_sha256, exit_status, grant_id, execution_id),
+                    (now, result_sha256, exit_status, manifest_json, grant_id, execution_id),
                 )
                 self._append_tx(db, "EXECUTION_COMPLETED", {
                     "grant_id": grant_id,
@@ -341,7 +352,7 @@ class SQLiteExecutionAuthorityStore:
         with closing(self._connect()) as db:
             row = db.execute(
                 """SELECT nonce,request_sha256,claim_ref,state,created_at,
-                          completed_at,result_sha256,exit_status
+                          completed_at,result_sha256,exit_status,completion_manifest_json
                    FROM execution_claims WHERE grant_id=? AND execution_id=?""",
                 (grant_id, execution_id),
             ).fetchone()
@@ -351,4 +362,5 @@ class SQLiteExecutionAuthorityStore:
             "grant_id": grant_id, "execution_id": execution_id, "nonce": row[0],
             "request_sha256": row[1], "claim_ref": row[2], "state": row[3], "created_at": row[4],
             "completed_at": row[5], "result_sha256": row[6], "exit_status": row[7],
+            "completion_manifest": json.loads(row[8]) if row[8] else None,
         }

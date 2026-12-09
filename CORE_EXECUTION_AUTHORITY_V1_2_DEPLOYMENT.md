@@ -101,3 +101,20 @@ the grant's \`max_timeout_seconds\`.
 
 No production identity, Work policy, secret, storage path, deployment host,
 or existing Core process is fabricated by this document.
+
+
+## Claim completion lifecycle (Core contract)
+
+- `POST /works/{work_id}/execution-grants/{grant_id}/claims` atomically
+  reserves one execution identity while the Grant is active. A replay returns
+  the existing Claim only when both nonce and request digest match.
+- `GET /works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}`
+  reads the durable Claim state, including after revoke or expiry.
+- `POST /works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}/complete`
+  records the outcome of an already committed Claim. It verifies the persisted
+  Grant token and Claim binding but deliberately does not require the Grant to
+  remain active. Repeating the same canonical completion manifest is
+  idempotent; changing any result reference or status conflicts.
+- Run Records remain a separate append-only record and do not complete Claims.
+- No fixed reconciliation deadline is imposed by this contract. A deadline
+  requires an explicit policy decision and must not be silently hard-coded.

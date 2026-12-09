@@ -456,6 +456,45 @@ class ExecutionAuthority:
         # or expiry so callers can resolve an ambiguous commit without retrying.
         return self.store.get_claim(grant_id, execution_id)
 
+    def complete_execution_claim(
+        self, grant_id: str, *, grant_token: str, work_id: str,
+        execution_id: str, claim_ref: str, request_sha256: str,
+        source_sha256: str, policy_revision: str, result_sha256: str,
+        exit_status: str, output_refs: list[str], evidence_refs: list[str],
+        handoff_ids: list[str],
+    ) -> dict[str, Any]:
+        """Record the outcome of a previously committed claim.
+
+        Deliberately does not require the Grant to remain active: revocation
+        and expiry prevent new claims, not reconciliation of an existing one.
+        The Store verifies the persisted Grant, Claim and event bindings inside
+        one SQLite transaction.
+        """
+        if not isinstance(grant_token, str) or not grant_token:
+            raise PermissionError("execution_grant_invalid")
+        issued, _ = self._grant_events(grant_id)
+        token_digest = hashlib.sha256(grant_token.encode("utf-8")).hexdigest()
+        if (
+            issued.get("work_id") != work_id
+            or not hmac.compare_digest(token_digest, issued.get("token_sha256", ""))
+        ):
+            raise PermissionError("execution_grant_invalid")
+        return self.store.complete_execution_claim(
+            grant_id=grant_id,
+            grant_token_sha256=token_digest,
+            work_id=work_id,
+            execution_id=execution_id,
+            claim_ref=claim_ref,
+            request_sha256=request_sha256,
+            source_sha256=source_sha256,
+            policy_revision=policy_revision,
+            result_sha256=result_sha256,
+            exit_status=exit_status,
+            output_refs=output_refs,
+            evidence_refs=evidence_refs,
+            handoff_ids=handoff_ids,
+        )
+
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
         issued, events = self._grant_events(grant_id)
         if any(e.get("event_type") == "GRANT_REVOKED" for e in events):

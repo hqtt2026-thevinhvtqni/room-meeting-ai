@@ -502,3 +502,183 @@ def test_grant_issuance_rejects_workspace_source_mismatch(tmp_path):
     (workspace / "changed.py").write_text("changed after policy load", encoding="utf-8")
     with pytest.raises(PermissionError, match="execution_workspace_source_digest_mismatch"):
         authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+
+
+
+def _claim_for_completion(authority, credential, execution_id="complete-001"):
+    import secrets
+
+    grant = authority.issue_grant(
+        authority.authenticate(credential), "W28", "room_hop_execute",
+        operation="browser.observe.blank.v1",
+    )
+    payload, fingerprint = _claim_payload(grant, execution_id, secrets.token_urlsafe(32))
+    claim = authority.claim_execution(
+        grant["grant_id"],
+        grant_token=grant["grant_token"],
+        work_id="W28",
+        operation=payload["operation"],
+        execution_id=execution_id,
+        nonce=payload["nonce"],
+        request_sha256=fingerprint,
+        source_sha256=grant["source_sha256"],
+        policy_revision=grant["policy_revision"],
+    )
+    return grant, payload, fingerprint, claim
+
+
+def _complete_args(grant, payload, fingerprint, claim, **overrides):
+    values = {
+        "grant_token": grant["grant_token"],
+        "work_id": "W28",
+        "execution_id": payload["execution_id"],
+        "claim_ref": claim["claim_ref"],
+        "request_sha256": fingerprint,
+        "source_sha256": grant["source_sha256"],
+        "policy_revision": grant["policy_revision"],
+        "result_sha256": hashlib.sha256(b"result artifact").hexdigest(),
+        "exit_status": "PASS",
+        "output_refs": ["artifact:sha256:result"],
+        "evidence_refs": ["evidence:run-001"],
+        "handoff_ids": ["handoff-001"],
+    }
+    values.update(overrides)
+    return values
+
+
+def test_complete_claim_is_durable_and_manifest_idempotent(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant, payload, fingerprint, claim = _claim_for_completion(authority, credential)
+    args = _complete_args(grant, payload, fingerprint, claim)
+
+    # A Run Record is deliberately independent and cannot complete the Claim.
+    authority.record_run(
+        grant["grant_id"], grant_token=grant["grant_token"],
+        source_sha256=grant["source_sha256"], exit_status="PASS",
+        output_refs=["legacy-output"], evidence_refs=["legacy-evidence"],
+        handoff_ids=["legacy-handoff"],
+    )
+    assert authority.get_execution_claim(
+        grant["grant_id"], payload["execution_id"],
+        grant_token=grant["grant_token"], work_id="W28",
+    )["state"] == "DISPATCH_COMMITTED"
+
+    first = authority.complete_execution_claim(grant["grant_id"], **args)
+    assert first["decision"] == "COMPLETED"
+    assert first["state"] == "COMPLETED"
+    second = authority.complete_execution_claim(grant["grant_id"], **args)
+    assert second["decision"] == "ALREADY_COMPLETED"
+
+    with pytest.raises(ExecutionClaimConflict, match="execution_claim_completion_conflict"):
+        authority.complete_execution_claim(
+            grant["grant_id"], **_complete_args(
+                grant, payload, fingerprint, claim, output_refs=["artifact:changed"]
+            )
+        )
+
+    persisted = authority.get_execution_claim(
+        grant["grant_id"], payload["execution_id"],
+        grant_token=grant["grant_token"], work_id="W28",
+    )
+    assert persisted["state"] == "COMPLETED"
+    assert persisted["completion_manifest"]["output_refs"] == ["artifact:sha256:result"]
+    kinds = [event["event_type"] for event in authority.store.read_events()]
+    assert kinds.count("EXECUTION_COMPLETED") == 1
+
+
+def test_complete_claim_allowed_after_revoke_for_existing_claim(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant, payload, fingerprint, claim = _claim_for_completion(
+        authority, credential, "complete-after-revoke"
+    )
+    authority.revoke_grant(grant["grant_id"])
+    result = authority.complete_execution_claim(
+        grant["grant_id"], **_complete_args(grant, payload, fingerprint, claim)
+    )
+    assert result["decision"] == "COMPLETED"
+
+
+def test_complete_claim_rejects_missing_claim_and_invalid_token(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant, payload, fingerprint, claim = _claim_for_completion(
+        authority, credential, "complete-invalid"
+    )
+    args = _complete_args(grant, payload, fingerprint, claim)
+    with pytest.raises(KeyError, match="execution_claim_not_found"):
+        authority.complete_execution_claim(
+            grant["grant_id"],
+            **{**args, "execution_id": "not-created", "claim_ref": "CLAIM-not-created"},
+        )
+    with pytest.raises(PermissionError, match="execution_grant_invalid"):
+        authority.complete_execution_claim(
+            grant["grant_id"], **{**args, "grant_token": "wrong-token"}
+        )
+
+
+def test_http_complete_claim_route_supports_post_revoke_reconciliation(tmp_path):
+    import secrets
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from room_hop_mcp.adapter.execution_authority_http import mount_execution_authority_routes
+
+    authority, credential, _ = make_authority(tmp_path)
+    app = FastAPI()
+    mount_execution_authority_routes(app, authority)
+    client = TestClient(app)
+    issued = client.post(
+        "/works/W28/execution-grants",
+        headers={"X-ROOM-HOP-SERVICE-CREDENTIAL": credential},
+        json={"purpose": "room_hop_execute", "operation": "browser.observe.blank.v1"},
+    )
+    assert issued.status_code == 200
+    grant = issued.json()
+    payload, fingerprint = _claim_payload(grant, "http-complete-1", secrets.token_urlsafe(32))
+    headers = {"Authorization": "Bearer " + grant["grant_token"]}
+    claim_response = client.post(
+        f"/works/W28/execution-grants/{grant['grant_id']}/claims",
+        headers=headers,
+        json={
+            "operation": payload["operation"],
+            "execution_id": payload["execution_id"],
+            "nonce": payload["nonce"],
+            "request_sha256": fingerprint,
+            "source_sha256": grant["source_sha256"],
+            "policy_revision": grant["policy_revision"],
+            "params": {},
+        },
+    )
+    assert claim_response.status_code == 200
+    claim = claim_response.json()
+    revoke = client.post(
+        f"/works/W28/execution-grants/{grant['grant_id']}/revoke",
+        headers=headers,
+    )
+    assert revoke.status_code == 200
+
+    complete_url = (
+        f"/works/W28/execution-grants/{grant['grant_id']}"
+        f"/claims/{payload['execution_id']}/complete"
+    )
+    body = {
+        "claim_ref": claim["claim_ref"],
+        "request_sha256": fingerprint,
+        "source_sha256": grant["source_sha256"],
+        "policy_revision": grant["policy_revision"],
+        "result_sha256": hashlib.sha256(b"http result").hexdigest(),
+        "exit_status": "PASS",
+        "output_refs": ["output:http-1"],
+        "evidence_refs": ["evidence:http-1"],
+        "handoff_ids": ["handoff:http-1"],
+    }
+    first = client.post(complete_url, headers=headers, json=body)
+    assert first.status_code == 200
+    assert first.json()["decision"] == "COMPLETED"
+    second = client.post(complete_url, headers=headers, json=body)
+    assert second.status_code == 200
+    assert second.json()["decision"] == "ALREADY_COMPLETED"
+
+    conflict = client.post(
+        complete_url, headers=headers,
+        json={**body, "evidence_refs": ["evidence:tampered"]},
+    )
+    assert conflict.status_code == 409
