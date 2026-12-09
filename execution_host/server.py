@@ -78,7 +78,7 @@ def _operation_registry(value: str | None) -> dict[str, tuple[str, ...]]:
         if not (isinstance(key, str) and key and isinstance(command, list)
                 and command and all(isinstance(part, str) and part for part in command)):
             continue
-        executable = command[0].replace("\\\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+        executable = command[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
         pytest_only = executable == "pytest" or (
             executable in {"python", "python3"} and len(command) >= 3
             and command[1] == "-m" and command[2] == "pytest"
