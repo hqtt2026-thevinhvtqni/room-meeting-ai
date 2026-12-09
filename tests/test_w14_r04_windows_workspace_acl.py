@@ -8,6 +8,7 @@ from execution_host.windows_workspace_acl import (
     WorkspaceAclError,
     build_protected_dacl_sddl,
     protect_snapshot_tree,
+    _expected_ace_inheritance_flags,
 )
 
 
@@ -45,6 +46,17 @@ def test_builds_non_inheriting_file_dacl():
 def test_rejects_invalid_or_privileged_worker_sid(worker_sid):
     with pytest.raises(WorkspaceAclError):
         build_protected_dacl_sddl(worker_sid, is_directory=True)
+
+
+
+@pytest.mark.parametrize(
+    ("is_directory", "expected_flags"),
+    [(True, 0x03), (False, 0)],
+)
+def test_acl_readback_flags_match_generated_sddl(is_directory, expected_flags):
+    # OICI applies to the directory itself and propagates to descendants.
+    # File ACEs do not inherit. Neither profile uses INHERIT_ONLY.
+    assert _expected_ace_inheritance_flags(is_directory=is_directory) == expected_flags
 
 
 def test_acl_primitive_fails_closed_off_windows(tmp_path):
