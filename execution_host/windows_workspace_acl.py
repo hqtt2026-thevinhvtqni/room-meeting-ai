@@ -306,6 +306,265 @@ def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
         kernel.LocalFree(descriptor)
 
 
+
+# Win32 directory provisioning and handle-based verification.
+_FILE_READ_ATTRIBUTES = 0x0080
+_FILE_TRAVERSE = 0x0020
+_READ_CONTROL = 0x00020000
+_FILE_SHARE_READ = 0x00000001
+_OPEN_EXISTING = 3
+_FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000
+_FILE_FLAG_BACKUP_SEMANTICS = 0x02000000
+_FILE_ATTRIBUTE_TAG_INFO_CLASS = 9
+_ERROR_ALREADY_EXISTS = 183
+_ERROR_FILE_EXISTS = 80
+_SE_DACL_SECURITY_INFORMATION = 0x00000004
+
+
+class _SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("nLength", wintypes.DWORD),
+        ("lpSecurityDescriptor", ctypes.c_void_p),
+        ("bInheritHandle", wintypes.BOOL),
+    ]
+
+
+class _FILE_ATTRIBUTE_TAG_INFO(ctypes.Structure):
+    _fields_ = [
+        ("FileAttributes", wintypes.DWORD),
+        ("ReparseTag", wintypes.DWORD),
+    ]
+
+
+def _configure_namespace_apis():
+    kernel = _kernel()
+    advapi = _advapi()
+    kernel.CreateFileW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.GetFileInformationByHandleEx.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+    ]
+    kernel.GetFileInformationByHandleEx.restype = wintypes.BOOL
+    kernel.CreateDirectoryW.argtypes = [
+        wintypes.LPCWSTR, ctypes.POINTER(_SECURITY_ATTRIBUTES),
+    ]
+    kernel.CreateDirectoryW.restype = wintypes.BOOL
+    advapi.GetSecurityInfo.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, wintypes.DWORD,
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_void_p),
+        ctypes.POINTER(ctypes.c_void_p),
+    ]
+    advapi.GetSecurityInfo.restype = wintypes.DWORD
+    return kernel, advapi
+
+
+def _open_directory_no_write_delete(path: Path):
+    kernel, _ = _configure_namespace_apis()
+    handle = kernel.CreateFileW(
+        str(path),
+        _READ_CONTROL | _FILE_READ_ATTRIBUTES | _FILE_TRAVERSE,
+        _FILE_SHARE_READ,
+        None,
+        _OPEN_EXISTING,
+        _FILE_FLAG_BACKUP_SEMANTICS | _FILE_FLAG_OPEN_REPARSE_POINT,
+        None,
+    )
+    if handle == wintypes.HANDLE(-1).value:
+        raise _last_error("directory_handle_open_failed")
+    return handle
+
+
+def _handle_is_plain_directory(handle) -> None:
+    kernel, _ = _configure_namespace_apis()
+    info = _FILE_ATTRIBUTE_TAG_INFO()
+    if not kernel.GetFileInformationByHandleEx(
+        handle, _FILE_ATTRIBUTE_TAG_INFO_CLASS, ctypes.byref(info), ctypes.sizeof(info)
+    ):
+        raise _last_error("directory_handle_attribute_query_failed")
+    if not (info.FileAttributes & 0x10) or (info.FileAttributes & _FILE_ATTRIBUTE_REPARSE_POINT):
+        raise WorkspaceAclError("directory_handle_is_reparse_or_not_directory")
+
+
+def _sid_bytes(advapi, sid_text: str) -> bytes:
+    kernel = _kernel()
+    sid = ctypes.c_void_p()
+    if not advapi.ConvertStringSidToSidW(sid_text, ctypes.byref(sid)):
+        raise _last_error("sid_parse_failed")
+    try:
+        return ctypes.string_at(sid, advapi.GetLengthSid(sid))
+    finally:
+        kernel.LocalFree(sid)
+
+
+def _read_handle_security(handle):
+    _, advapi = _configure_namespace_apis()
+    owner = ctypes.c_void_p()
+    dacl = ctypes.c_void_p()
+    descriptor = ctypes.c_void_p()
+    result = advapi.GetSecurityInfo(
+        handle, _SE_FILE_OBJECT,
+        _OWNER_SECURITY_INFORMATION | _DACL_SECURITY_INFORMATION,
+        ctypes.byref(owner), None, ctypes.byref(dacl), None,
+        ctypes.byref(descriptor),
+    )
+    if result:
+        raise WorkspaceAclError(f"handle_security_readback_failed:winerror={result}")
+    return advapi, owner, dacl, descriptor
+
+
+def _acl_entries(advapi, dacl) -> set[tuple[int, int, bytes]]:
+    info = _ACL_SIZE_INFORMATION_STRUCT()
+    if not advapi.GetAclInformation(
+        dacl, ctypes.byref(info), ctypes.sizeof(info), _ACL_SIZE_INFORMATION_CLASS
+    ):
+        raise _last_error("handle_acl_information_failed")
+    entries = set()
+    for index in range(info.AceCount):
+        ace_pointer = ctypes.c_void_p()
+        if not advapi.GetAce(dacl, index, ctypes.byref(ace_pointer)):
+            raise _last_error("handle_acl_ace_query_failed")
+        header = ctypes.cast(ace_pointer, ctypes.POINTER(_ACE_HEADER)).contents
+        if header.AceType != 0:
+            raise WorkspaceAclError("handle_acl_has_non_allow_ace")
+        ace = ctypes.cast(ace_pointer, ctypes.POINTER(_ACCESS_ALLOWED_ACE)).contents
+        sid_address = ace_pointer.value + _ACCESS_ALLOWED_ACE.SidStart.offset
+        sid_length = advapi.GetLengthSid(ctypes.c_void_p(sid_address))
+        entries.add((
+            int(ace.Mask), int(header.AceFlags),
+            ctypes.string_at(sid_address, sid_length),
+        ))
+    return entries
+
+
+def _verify_handle_profile(handle, expected_sddl: str) -> None:
+    advapi, owner, dacl, actual_descriptor = _read_handle_security(handle)
+    kernel = _kernel()
+    expected_descriptor = ctypes.c_void_p()
+    try:
+        if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            expected_sddl, 1, ctypes.byref(expected_descriptor), None
+        ):
+            raise _last_error("expected_security_descriptor_build_failed")
+        expected_owner = ctypes.c_void_p()
+        expected_dacl = ctypes.c_void_p()
+        if not advapi.GetSecurityDescriptorOwner(
+            expected_descriptor, ctypes.byref(expected_owner), None
+        ):
+            raise _last_error("expected_owner_query_failed")
+        if not advapi.GetSecurityDescriptorDacl(
+            expected_descriptor, None, ctypes.byref(expected_dacl), None
+        ):
+            raise _last_error("expected_dacl_query_failed")
+        if not advapi.EqualSid(owner, expected_owner):
+            raise WorkspaceAclError("directory_owner_profile_mismatch")
+        control = wintypes.WORD()
+        revision = wintypes.DWORD()
+        if not advapi.GetSecurityDescriptorControl(
+            actual_descriptor, ctypes.byref(control), ctypes.byref(revision)
+        ):
+            raise _last_error("directory_security_control_query_failed")
+        if not (control.value & _SE_DACL_PROTECTED):
+            raise WorkspaceAclError("directory_dacl_not_protected")
+        if _acl_entries(advapi, dacl) != _acl_entries(advapi, expected_dacl):
+            raise WorkspaceAclError("directory_dacl_profile_mismatch")
+    finally:
+        if expected_descriptor:
+            kernel.LocalFree(expected_descriptor)
+        kernel.LocalFree(actual_descriptor)
+
+
+def validate_broker_child_name(child_name: str) -> str:
+    """Accept one inert Windows directory component, never a path."""
+    if (
+        not isinstance(child_name, str)
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", child_name)
+        or child_name in {".", ".."}
+        or child_name.endswith((".", " "))
+    ):
+        raise WorkspaceAclError("broker_child_name_invalid")
+    return child_name
+
+
+def create_broker_directory(
+    parent_path: str | Path,
+    child_name: str,
+    *,
+    worker_sid: str,
+    profile: str = "namespace",
+) -> dict[str, object]:
+    """Atomically create a broker directory with its DACL already attached.
+
+    The configured parent must be a SYSTEM-owned namespace directory with the
+    exact protected namespace DACL. Its handle is held without write/delete
+    sharing while CreateDirectoryW creates the child. The child is then opened
+    with the same restrictive sharing and its owner/DACL are verified by handle.
+    """
+    _require_windows()
+    worker_sid = _validate_sid(worker_sid)
+    child_name = validate_broker_child_name(child_name)
+    if not _current_user_is_system():
+        raise WorkspaceAclError("broker_must_run_as_local_system")
+    if profile == "namespace":
+        child_sddl = build_broker_namespace_dacl_sddl(worker_sid)
+    elif profile == "output":
+        child_sddl = build_output_root_dacl_sddl(worker_sid)
+    elif profile == "snapshot":
+        child_sddl = build_protected_dacl_sddl(worker_sid, is_directory=True)
+    else:
+        raise WorkspaceAclError("broker_directory_profile_invalid")
+
+    parent = Path(parent_path)
+    if not parent.is_absolute() or not parent.exists():
+        raise WorkspaceAclError("broker_parent_must_be_existing_absolute_directory")
+    _check_ntfs(parent)
+    parent_handle = _open_directory_no_write_delete(parent)
+    child_handle = None
+    kernel, advapi = _configure_namespace_apis()
+    try:
+        _handle_is_plain_directory(parent_handle)
+        _verify_handle_profile(
+            parent_handle, build_broker_namespace_dacl_sddl(worker_sid)
+        )
+        descriptor = ctypes.c_void_p()
+        if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            child_sddl, 1, ctypes.byref(descriptor), None
+        ):
+            raise _last_error("child_security_descriptor_build_failed")
+        try:
+            attributes = _SECURITY_ATTRIBUTES(
+                ctypes.sizeof(_SECURITY_ATTRIBUTES), descriptor, False
+            )
+            child_path = parent / child_name
+            if not kernel.CreateDirectoryW(str(child_path), ctypes.byref(attributes)):
+                error = ctypes.get_last_error()
+                if error in (_ERROR_ALREADY_EXISTS, _ERROR_FILE_EXISTS):
+                    raise WorkspaceAclError("broker_child_already_exists")
+                raise WorkspaceAclError(f"broker_child_create_failed:winerror={error}")
+        finally:
+            kernel.LocalFree(descriptor)
+
+        child_path = parent / child_name
+        child_handle = _open_directory_no_write_delete(child_path)
+        _handle_is_plain_directory(child_handle)
+        _verify_handle_profile(child_handle, child_sddl)
+        return {
+            "status": "CREATED_AND_HANDLE_VERIFIED",
+            "child_name": child_name,
+            "profile": profile,
+            "owner_sid": _SYSTEM_SID,
+            "worker_sid": worker_sid,
+            "parent_handle_held_during_create": True,
+            "child_acl_verified_by_handle": True,
+        }
+    finally:
+        if child_handle is not None:
+            kernel.CloseHandle(child_handle)
+        kernel.CloseHandle(parent_handle)
+
 def protect_snapshot_tree(snapshot_root: str | Path, *, worker_sid: str) -> dict[str, object]:
     """Apply and verify SYSTEM-owned protected DACLs to a materialized tree.
 
