@@ -1813,3 +1813,11 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - The native tests are still skipped on hosted Windows because the runner is not LocalSystem. The added native operations have not executed on the target OS.
 - Scope boundary: no Win10 Pro build 19045 LocalSystem acceptance; no native reparse/rename/AccessCheck results; concurrency test is not a universal proof against all attacker or filesystem behaviors.
 - Status: source and hosted CI PASS; native acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. B2b.6 and B3 remain gated.
+
+
+### B2b.5 reparse rejection assertion correction — 2026-12-10
+
+- Tightened the per-depth reparse test to accept only either explicit ancestor_is_reparse_point after opening the reparse object, or native ERROR_REPARSE_TAG_INVALID (4390) when OBJ_DONT_REPARSE rejects name parsing before returning a handle.
+- Generic errors, missing paths, and unrelated failures are not accepted as evidence of reparse rejection.
+- Corrected hosted CI run 48428523247 on commit 5084e98b77cf3b1d07b2171a7c1eea2ac239ee0c completed SUCCESS: Windows Server 87 passed, 7 skipped; Ubuntu 84 passed, 10 skipped.
+- Native LocalSystem tests remain skipped on hosted Windows. No Win10 19045 native outcome is claimed.
