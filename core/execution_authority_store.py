@@ -159,10 +159,6 @@ class SQLiteExecutionAuthorityStore:
                 issued = next((e for e in matching if e.get("event_type") == "GRANT_ISSUED"), None)
                 if issued is None:
                     raise KeyError("unknown_grant")
-                if any(e.get("event_type") == "GRANT_REVOKED" for e in matching):
-                    raise PermissionError("execution_grant_revoked")
-                if now >= datetime.fromisoformat(issued["expires_at"]):
-                    raise PermissionError("execution_grant_expired")
                 if not hmac.compare_digest(grant_token_sha256, issued.get("token_sha256", "")):
                     raise PermissionError("execution_grant_invalid")
                 expected = {
@@ -187,6 +183,10 @@ class SQLiteExecutionAuthorityStore:
                         raise ExecutionClaimConflict("execution_claim_payload_conflict")
                     db.execute("COMMIT")
                     return {"decision": "ALREADY_CLAIMED", "claim_ref": claim_ref, "state": state}
+                if any(e.get("event_type") == "GRANT_REVOKED" for e in matching):
+                    raise PermissionError("execution_grant_revoked")
+                if now >= datetime.fromisoformat(issued["expires_at"]):
+                    raise PermissionError("execution_grant_expired")
                 nonce_row = db.execute(
                     "SELECT grant_id,execution_id FROM execution_claims WHERE nonce=?", (nonce,)
                 ).fetchone()
