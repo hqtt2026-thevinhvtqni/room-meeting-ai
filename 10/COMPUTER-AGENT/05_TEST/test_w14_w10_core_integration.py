@@ -26,6 +26,9 @@ sys.path.insert(0, str(W14_ROOT))
 core_package = types.ModuleType("core")
 core_package.__path__ = [str(W14_ROOT / "core")]
 sys.modules["core"] = core_package
+execution_host_package = types.ModuleType("execution_host")
+execution_host_package.__path__ = [str(W14_ROOT / "execution_host")]
+sys.modules["execution_host"] = execution_host_package
 
 
 def test_real_w14_provider_to_w10_protected_ingress_to_core_claim_complete(tmp_path, monkeypatch):
