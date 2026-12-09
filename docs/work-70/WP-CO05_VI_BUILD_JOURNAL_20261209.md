@@ -553,3 +553,20 @@ However:
 - This run predates the latest Core implementation details appended to W10 architecture/handoff; a new workflow was triggered for the latest documentation head.
 
 [KÝ: VI | CODER]
+
+
+## VI — Core branch divergence reconciliation and W10 Run #133 (2026-12-09)
+
+- Compared Core authority candidate heads:
+  - `work/wp-co05-core-authority-main-integration-20261208` @ `21265deb35d07ef8991ab0557fb5e412568b767b`, Core blob `969385c802099c51d84631e9b84f88f58e8ad3ed`.
+  - `work/wp-co05-core-authority-hardening-20261208` @ `8ca5c1dd238128352b1f72b852e58099d44e514f`, Core blob `76765e4636fb37e3da3effc00841458c0f8aaf75`.
+- The main-integration inspected source re-hashes workspace at Grant issuance, rejects mismatch and omits `authorized` from Grant response. The hardening inspected source includes `authorized: True` and lacks the same issuance digest guard. Both share HTTP adapter blob `8cb21fadf6bf2318f4884d368b77f2abf796b807`.
+- GitHub compare reports branch histories DIVERGED; no PR found. No Core branch chosen/merged. Main-integration appears stronger for this specific source-binding control, but canonical selection remains owner decision. No recorded Core CI run found.
+- W14 workspace lease remains separate and unverified; no lease-to-Worker enforcement found.
+
+### W10 Run #133
+- Workflow ID `48195660900`, tested candidate SHA `d38023f95498870c2111c0a12084b90df67ea26a`; overall SUCCESS.
+- Linux candidate-static PASS; Windows hosted Job Object/Playwright suite PASS 5/5.
+- Run #133 predates the branch-divergence addendum; updated W10 handoff triggers a fresh run.
+
+[KÝ: VI | CODER]
