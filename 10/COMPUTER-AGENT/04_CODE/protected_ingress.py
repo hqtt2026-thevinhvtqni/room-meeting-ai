@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -226,6 +227,7 @@ class DurableW10ExecutionLedger:
                     grant_id TEXT NOT NULL,
                     execution_id TEXT NOT NULL,
                     work_id TEXT NOT NULL,
+                    grant_token_sha256 TEXT NOT NULL,
                     operation TEXT NOT NULL,
                     source_sha256 TEXT NOT NULL,
                     policy_revision TEXT NOT NULL,
@@ -253,7 +255,7 @@ class DurableW10ExecutionLedger:
         """
         with self._connect() as db:
             row = db.execute(
-                "SELECT work_id,operation,source_sha256,policy_revision,timeout_seconds,"
+                "SELECT work_id,grant_token_sha256,operation,source_sha256,policy_revision,timeout_seconds,"
                 "nonce,claim_ref,request_sha256,state,response_json "
                 "FROM protected_executions WHERE grant_id=? AND execution_id=?",
                 (body["grant_id"], body["execution_id"]),
@@ -261,14 +263,14 @@ class DurableW10ExecutionLedger:
         if row is None:
             return None
         expected = (
-            body["work_id"], body["operation"], body["source_sha256"],
-            body["policy_revision"], body["timeout_seconds"], body["nonce"],
-            body["claim_ref"], body["request_sha256"],
+            body["work_id"], hashlib.sha256(body["grant_token"].encode("utf-8")).hexdigest(),
+            body["operation"], body["source_sha256"], body["policy_revision"],
+            body["timeout_seconds"], body["nonce"], body["claim_ref"], body["request_sha256"],
         )
-        if row[:8] != expected:
+        if row[:9] != expected:
             return "CONFLICT", None
-        response = json.loads(row[9]) if row[9] else None
-        if row[8] == "COMPLETED" and response:
+        response = json.loads(row[10]) if row[10] else None
+        if row[9] == "COMPLETED" and response:
             return "COMPLETED", response
         return "IN_DOUBT", None
 
@@ -283,25 +285,26 @@ class DurableW10ExecutionLedger:
             ).fetchone()
             if row:
                 same = row[:8] == (
-                    body["work_id"], body["operation"], body["source_sha256"],
-                    body["policy_revision"], body["timeout_seconds"], body["nonce"],
-                    body["claim_ref"], body["request_sha256"],
+                    body["work_id"], hashlib.sha256(body["grant_token"].encode("utf-8")).hexdigest(),
+                    body["operation"], body["source_sha256"], body["policy_revision"],
+                    body["timeout_seconds"], body["nonce"], body["claim_ref"], body["request_sha256"],
                 )
                 if not same:
                     db.execute("ROLLBACK")
                     return "CONFLICT", None
-                state = row[8]
-                response = json.loads(row[9]) if row[9] else None
+                state = row[9]
+                response = json.loads(row[10]) if row[10] else None
                 db.execute("COMMIT")
                 if state == "COMPLETED" and response:
                     return "COMPLETED", response
                 return "IN_DOUBT", None
             db.execute(
                 "INSERT INTO protected_executions "
-                "(grant_id,execution_id,work_id,operation,source_sha256,policy_revision,"
+                "(grant_id,execution_id,work_id,grant_token_sha256,operation,source_sha256,policy_revision,"
                 "timeout_seconds,nonce,claim_ref,request_sha256,state) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,'RUNNING')",
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,'RUNNING')",
                 (body["grant_id"], body["execution_id"], body["work_id"],
+                 hashlib.sha256(body["grant_token"].encode("utf-8")).hexdigest(),
                  body["operation"], body["source_sha256"], body["policy_revision"],
                  body["timeout_seconds"], body["nonce"], body["claim_ref"],
                  body["request_sha256"]),
