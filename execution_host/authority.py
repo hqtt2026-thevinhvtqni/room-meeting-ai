@@ -6,6 +6,7 @@ import secrets
 import urllib.error
 import urllib.request
 from typing import Any, Callable
+from urllib.parse import quote, urlparse
 
 from core.execution_source_digest import workspace_source_sha256
 
@@ -26,6 +27,9 @@ class CoreAuthorityClient:
                  transport: Callable | None = None):
         if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
             raise ValueError("invalid_core_authority_url")
+        parsed = urlparse(base_url)
+        if parsed.scheme != "https" and parsed.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("remote_core_authority_requires_https")
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.transport = transport or self._http
@@ -62,17 +66,17 @@ class CoreAuthorityClient:
         )
 
     def validate(self, work_id: str, grant_id: str, token: str) -> dict[str, Any]:
-        return self._call("GET", f"/works/{work_id}/execution-grants/{grant_id}/validate", token)
+        return self._call("GET", f"/works/{quote(work_id, safe='')}/execution-grants/{quote(grant_id, safe='')}/validate", token)
 
     def claim(self, work_id: str, grant_id: str, token: str, body: dict[str, Any]) -> dict[str, Any]:
-        return self._call("POST", f"/works/{work_id}/execution-grants/{grant_id}/claims", token, body)
+        return self._call("POST", f"/works/{quote(work_id, safe='')}/execution-grants/{quote(grant_id, safe='')}/claims", token, body)
 
     def get_claim(self, work_id: str, grant_id: str, execution_id: str, token: str) -> dict[str, Any]:
-        return self._call("GET", f"/works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}", token)
+        return self._call("GET", f"/works/{quote(work_id, safe='')}/execution-grants/{quote(grant_id, safe='')}/claims/{quote(execution_id, safe='')}", token)
 
     def complete(self, work_id: str, grant_id: str, execution_id: str, token: str,
                  body: dict[str, Any]) -> dict[str, Any]:
-        return self._call("POST", f"/works/{work_id}/execution-grants/{grant_id}/claims/{execution_id}/complete",
+        return self._call("POST", f"/works/{quote(work_id, safe='')}/execution-grants/{quote(grant_id, safe='')}/claims/{quote(execution_id, safe='')}/complete",
                           token, body)
 
 
@@ -96,6 +100,10 @@ class ClaimCoordinator:
 
         work_id, grant_id, token = request["work_id"], request["grant_id"], request["grant_token"]
         execution_id, nonce, operation = request["execution_id"], request["nonce"], request["operation"]
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}", execution_id):
+            raise AuthorityError("invalid_execution_id")
+        if not re.fullmatch(r"[A-Za-z0-9_-]{32,128}", nonce):
+            raise AuthorityError("invalid_execution_nonce")
         grant = self.core.validate(work_id, grant_id, token)
         if (grant.get("status") != "active" or grant.get("work_id") != work_id
                 or grant.get("grant_id") != grant_id):
