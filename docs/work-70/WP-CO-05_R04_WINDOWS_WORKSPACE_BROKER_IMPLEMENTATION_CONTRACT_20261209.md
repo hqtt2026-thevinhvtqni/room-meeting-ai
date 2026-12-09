@@ -421,3 +421,17 @@ Limitations remain:
 - The tests are an acceptance harness, not production broker identity provisioning.
 
 Status: expanded native acceptance source and hosted suite PASS; native Win10 19045 LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. Do not proceed to B2b.6 or B3 before native acceptance is executed and reviewed.
+
+
+### Addendum to §24 — no-follow reparse error normalization
+
+The per-depth reparse test now accepts either of the two intended native fail-closed outcomes:
+- The walker opens the reparse-point object and its handle attribute query returns ancestor_is_reparse_point.
+- Native name parsing rejects the reparse point before a handle is returned and the NTSTATUS maps to Win32 ERROR_REPARSE_TAG_INVALID (4390).
+
+The test does not accept arbitrary path-not-found or generic errors as evidence of reparse rejection.
+
+Corrected hosted CI run 48428523247 on test commit 5084e98b77cf3b1d07b2171a7c1eea2ac239ee0c completed SUCCESS:
+- Windows Server: 87 passed, 7 skipped.
+- Ubuntu: 84 passed, 10 skipped.
+Native LocalSystem cases remain skipped on hosted Windows. This correction validates the intended error contract in the harness; it is not native target-machine execution.
