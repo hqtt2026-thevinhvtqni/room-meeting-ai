@@ -28,15 +28,13 @@ _DACL_SECURITY_INFORMATION = 0x00000004
 _PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 _TOKEN_QUERY = 0x0008
 _TOKEN_USER = 1
-_FILE_ATTRIBUTE_DIRECTORY = 0x10
 _FILE_ATTRIBUTE_REPARSE_POINT = 0x400
-_WIN32_FILE_ATTRIBUTE_DATA_SIZE = 0
 _ACL_SIZE_INFORMATION = 2
 _SE_DACL_PROTECTED = 0x1000
 _GENERIC_READ = 0x80000000
 _GENERIC_EXECUTE = 0x20000000
 _GENERIC_ALL = 0x10000000
-_INHERIT_ONLY_FLAGS = 0x03  # OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
+_OBJECT_AND_CONTAINER_INHERIT_FLAGS = 0x03  # OBJECT_INHERIT_ACE | CONTAINER_INHERIT_ACE
 
 
 class _ACL_SIZE_INFORMATION(ctypes.Structure):
@@ -275,7 +273,7 @@ def _verify_acl(path: Path, worker_sid: str, *, is_directory: bool) -> None:
             system_len = advapi.GetLengthSid(system_sid)
             worker_len = advapi.GetLengthSid(worker_sid_ptr)
             expected = {
-                (_GENERIC_ALL, _INHERIT_ONLY_FLAGS if is_directory else 0,
+                (_GENERIC_ALL, _OBJECT_AND_CONTAINER_INHERIT_FLAGS if is_directory else 0,
                  ctypes.string_at(system_sid, system_len)),
                 (_GENERIC_READ | _GENERIC_EXECUTE,
                  _INHERIT_ONLY_FLAGS if is_directory else 0,
