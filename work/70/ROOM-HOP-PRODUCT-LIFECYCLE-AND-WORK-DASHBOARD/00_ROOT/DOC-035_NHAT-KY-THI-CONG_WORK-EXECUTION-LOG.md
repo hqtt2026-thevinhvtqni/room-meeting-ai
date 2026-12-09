@@ -1771,3 +1771,15 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Hosted workflow run 48425503907 completed SUCCESS: Windows Server runner 85 passed, 4 skipped; Ubuntu 82 passed, 7 skipped. The LocalSystem-only tests were skipped on both hosted environments, so native behavior remains unexecuted.
 - **Required next acceptance:** run on Windows 10 Pro build 19045 as LocalSystem in an isolated acceptance environment; collect OS error codes and logs; then add ancestor substitution/reparse/concurrent mutation cases. No race-resistance claim before that.
 - Status: harness ADDED; hosted CI PASS at collection/skip-gate scope; Win10 19045 LocalSystem native run NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, account/ACL/privilege change, deployment or merge.
+
+
+### B2b.5 LocalSystem guard and distinct-principal acceptance hardening — 2026-12-10
+
+- Hardened _require_local_system(): non-Windows skips; Windows skips only after a positive non-LocalSystem identity result. Identity-query errors now fail the test and cannot silently suppress native acceptance.
+- Added tests proving identity-query errors are not converted to skips and only a positively identified non-SYSTEM Windows process is skipped.
+- Native test fixture now creates distinct W14 and worker impersonation tokens with separate restricting SIDs. W14 restricting SID is absent from the namespace DACL; worker restricting SID has traverse-only access. Both use DISABLE_MAX_PRIVILEGE and WRITE_RESTRICTED. This is a test fixture, not production identity provisioning.
+- Added native rename pinning coverage for both intermediate ancestor and broker leaf: rename attempts must return ERROR_SHARING_VIOLATION while all handles are held and succeed after chain close.
+- Corrected hosted CI run 48426675412 on PR head d94cef1e12b8ee8a69d2fc103d47d2e8ec3e7855: Windows 87 passed, 5 skipped; Ubuntu 84 passed, 8 skipped.
+- Intermediate failed runs are retained: 48426215013, 48426324738, 48426470359, and 48426597946. They exposed flaws in the cross-platform test harness itself (platform branch not forced, then patching the module instead of the imported probe). Corrected run above validates the revised test harness. No source security gate was relaxed.
+- Evidence boundary: hosted Windows is not LocalSystem. All native privileged acceptance cases remain skipped there. No native Win10 Pro 19045 execution, actual broker identity creation, or adversarial race result is claimed.
+- Status: harness guard and contract suite PASS; native LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, ACL/account/privilege change, deployment or merge.
