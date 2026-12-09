@@ -26,4 +26,4 @@ jobs:
       - name: Install W14 test dependencies
         run: python -m pip install --upgrade pip pytest pyyaml python-dotenv groq
       - name: Run R-04 hard-gate, snapshot, ACL, and handle-relative namespace tests
-        run: python -m pytest -q tests/test_w14_r04_http_gate.py tests/test_w14_workspace_lease_contract.py tests/test_w14_r04_snapshot_materializer.py tests/test_w14_r04_windows_workspace_acl.py tests/test_w14_r04_windows_handle_namespace.py
+        run: python -m pytest -q tests/test_w14_r04_http_gate.py tests/test_w14_workspace_lease_contract.py tests/test_w14_r04_snapshot_materializer.py tests/test_w14_r04_windows_workspace_acl.py tests/test_w14_r04_windows_handle_namespace.py tests/test_w14_r04_windows_ancestor_walker.py
