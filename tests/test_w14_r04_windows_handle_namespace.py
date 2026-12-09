@@ -36,10 +36,16 @@ def test_native_structures_have_pointer_aligned_io_status_block():
     assert ctypes.sizeof(_IO_STATUS_BLOCK) == 2 * ctypes.sizeof(ctypes.c_void_p)
 
 
-def test_handle_relative_create_fails_closed_off_windows():
+def test_handle_relative_create_fails_closed_without_local_system():
+    from execution_host.windows_workspace_acl import _current_user_is_system
+
     if os.name == "nt":
-        pytest.skip("native Windows handle acceptance is required")
-    with pytest.raises(HandleRelativeNamespaceError, match="windows_only"):
+        if _current_user_is_system():
+            pytest.skip("LocalSystem native path requires dedicated Win10 acceptance")
+        expected_reason = "broker_must_run_as_local_system"
+    else:
+        expected_reason = "windows_only"
+    with pytest.raises(HandleRelativeNamespaceError, match=expected_reason):
         create_directory_relative(
             1, "snapshot-001", worker_sid="S-1-5-21-111-222-333-1001",
         )
