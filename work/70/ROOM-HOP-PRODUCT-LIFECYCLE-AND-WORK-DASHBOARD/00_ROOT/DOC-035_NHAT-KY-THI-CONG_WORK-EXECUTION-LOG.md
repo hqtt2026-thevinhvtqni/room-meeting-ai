@@ -1747,3 +1747,14 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - CI: run 48424419272 completed SUCCESS: Windows Python 3.12 81 passed, 2 skipped; Ubuntu Python 3.12 78 passed, 5 skipped.
 - Evidence boundary: The mock verifies Python-level call wiring and both principals/rights, not native AccessCheck against real process tokens. No LocalSystem Win10 19045 native execution or ancestor substitution/reparse race acceptance has been performed.
 - Decision: Keep R-04 hard gate closed. No Task 4 closure, no B3, no local PC/service/ACL/privilege changes, no deployment or merge. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+### B2b.5 handle-lifetime and relative-open test extension — 2026-12-10
+
+- Added regression tests for TrustedAncestorChain lifetime: handles remain open until explicit close, close in reverse order, and close idempotently.
+- Added a native-call contract test verifying NtCreateFile receives the exact parent HANDLE as OBJECT_ATTRIBUTES.RootDirectory, a single relative child name, OBJ_DONT_REPARSE and FILE_OPEN_REPARSE_POINT.
+- Added identity tests rejecting reparse-point directory handles and volume-serial changes.
+- Latest hosted workflow run 48424828206 completed SUCCESS: Windows Python 3.12 85 passed, 2 skipped; Ubuntu Python 3.12 82 passed, 5 skipped.
+- Intermediate run 48424810199 failed because the new test module omitted the ctypes.wintypes import; corrected in the next commit and validated by run 48424828206.
+- Evidence boundary: these tests mock native calls. They verify API argument construction and handle-lifecycle logic, not a real privileged NTFS walk, real token access check, LocalSystem Win10 19045 execution, or adversarial concurrent ancestor replacement/reparse insertion.
+- Status: B2b.5 source and scoped hosted regression suite PASS; native acceptance and adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, local ACL/account/privilege changes, deployment or merge.
