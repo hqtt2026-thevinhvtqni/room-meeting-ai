@@ -3,7 +3,7 @@ name: W14 R-04 HTTP Gate Regression
 on:
   push:
     branches:
-      - work/wp-co05-r04-http-gate-regression-20261209
+      - work/wp-co05-r04-http-gate-regression-20261209\n      - work/wp-co05-r04-snapshot-materializer-20261209
 
 permissions:
   contents: read
