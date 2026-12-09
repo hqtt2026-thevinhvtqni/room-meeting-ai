@@ -112,6 +112,27 @@ def test_windows_native_sddl_parser_accepts_generated_descriptor(is_directory):
     kernel.LocalFree(descriptor)
 
 
+@pytest.mark.skipif(os.name != "nt", reason="Windows security descriptor parser required")
+@pytest.mark.parametrize(
+    "builder",
+    [build_broker_namespace_dacl_sddl, build_output_root_dacl_sddl],
+)
+def test_windows_native_sddl_parser_accepts_namespace_and_output_profiles(builder):
+    import ctypes
+
+    from execution_host.windows_workspace_acl import _advapi, _kernel
+
+    advapi = _advapi()
+    kernel = _kernel()
+    descriptor = ctypes.c_void_p()
+    sddl = builder("S-1-5-21-111-222-333-1001")
+    assert advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        sddl, 1, ctypes.byref(descriptor), None
+    )
+    assert descriptor.value
+    kernel.LocalFree(descriptor)
+
+
 @pytest.mark.skipif(os.name != "nt", reason="Windows token APIs required")
 def test_windows_acl_primitive_fails_closed_for_non_system_caller():
     from execution_host.windows_workspace_acl import _current_user_is_system
