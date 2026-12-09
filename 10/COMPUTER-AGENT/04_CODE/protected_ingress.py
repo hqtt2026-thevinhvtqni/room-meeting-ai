@@ -121,7 +121,29 @@ class DurableW10ExecutionLedger:
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
         db.execute("PRAGMA busy_timeout=5000")
+        db.execute("PRAGMA synchronous=FULL")
         return db
+
+    def lookup(self, body: dict[str, Any]) -> tuple[str, dict[str, Any] | None] | None:
+        """Read an exact prior reservation before online Grant validation.
+
+        Completed results remain replay-readable after Grant expiry/revocation;
+        nonterminal reservations remain IN_DOUBT and are never redispatched.
+        """
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT nonce,claim_ref,request_sha256,state,response_json "
+                "FROM protected_executions WHERE grant_id=? AND execution_id=?",
+                (body["grant_id"], body["execution_id"]),
+            ).fetchone()
+        if row is None:
+            return None
+        if row[:3] != (body["nonce"], body["claim_ref"], body["request_sha256"]):
+            return "CONFLICT", None
+        response = json.loads(row[4]) if row[4] else None
+        if row[3] == "COMPLETED" and response:
+            return "COMPLETED", response
+        return "IN_DOUBT", None
 
     def reserve(self, body: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         with self._connect() as db:
@@ -239,6 +261,9 @@ class W10ProtectedIngress:
         config = self.registry.get(body["operation"])
         if not config:
             raise PermissionError("w10_operation_not_configured")
+        prior = self.ledger.lookup(body)
+        if prior is not None:
+            return prior[0], prior[1], None
         grant = self.verifier.verify(body)
         state, cached = self.ledger.reserve(body)
         return state, cached, {"body": body, "grant": grant, "operation": config["operation"],
