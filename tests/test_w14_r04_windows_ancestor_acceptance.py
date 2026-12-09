@@ -1,0 +1,276 @@
+from __future__ import annotations
+
+import ctypes
+import os
+import tempfile
+import threading
+from ctypes import wintypes
+from pathlib import Path
+
+import pytest
+
+from execution_host.windows_ancestor_walker import (
+    AncestorWalkError,
+    open_trusted_ancestor_chain,
+)
+from execution_host.windows_workspace_acl import (
+    _advapi,
+    _current_user_is_system,
+    _kernel,
+    _verify_handle_profile,
+    build_broker_namespace_dacl_sddl,
+)
+
+
+_SYSTEM_REQUIRED = "native_ancestor_acceptance_requires_local_system"
+_WORKER_SID = "S-1-5-21-700000000-700000000-700000000-17001"
+_TOKEN_QUERY = 0x0008
+_TOKEN_DUPLICATE = 0x0002
+_TOKEN_IMPERSONATE = 0x0004
+_TOKEN_PRIMARY = 1
+_TOKEN_IMPERSONATION = 2
+_SECURITY_IMPERSONATION = 2
+_DISABLE_MAX_PRIVILEGE = 0x1
+_WRITE_RESTRICTED = 0x8
+_DACL_SECURITY_INFORMATION = 0x4
+_PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+_SE_FILE_OBJECT = 1
+_ERROR_SHARING_VIOLATION = 32
+
+
+class _SID_AND_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", wintypes.DWORD)]
+
+
+class _SECURITY_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [
+        ("nLength", wintypes.DWORD),
+        ("lpSecurityDescriptor", ctypes.c_void_p),
+        ("bInheritHandle", wintypes.BOOL),
+    ]
+
+
+def _require_local_system():
+    if os.name != "nt":
+        pytest.skip("Windows native acceptance only")
+    try:
+        if not _current_user_is_system():
+            pytest.skip(_SYSTEM_REQUIRED)
+    except Exception as exc:
+        pytest.skip(f"{_SYSTEM_REQUIRED}:{exc}")
+
+
+def _create_restricted_impersonation_pair(worker_sid: str):
+    """Create two distinct SYSTEM-user tokens restricted by the worker SID.
+
+    This pair is only a native API acceptance fixture. It is not the eventual
+    production W14/worker identity provisioning mechanism.
+    """
+    advapi = _advapi()
+    kernel = _kernel()
+    advapi.CreateRestrictedToken.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD,
+        ctypes.POINTER(_SID_AND_ATTRIBUTES), wintypes.DWORD,
+        ctypes.c_void_p, wintypes.DWORD,
+        ctypes.POINTER(_SID_AND_ATTRIBUTES), ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi.CreateRestrictedToken.restype = wintypes.BOOL
+    advapi.DuplicateTokenEx.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE),
+    ]
+    advapi.DuplicateTokenEx.restype = wintypes.BOOL
+
+    process_token = wintypes.HANDLE()
+    if not advapi.OpenProcessToken(
+        kernel.GetCurrentProcess(),
+        _TOKEN_QUERY | _TOKEN_DUPLICATE,
+        ctypes.byref(process_token),
+    ):
+        raise OSError(ctypes.get_last_error(), "OpenProcessToken failed")
+
+    sid = ctypes.c_void_p()
+    restricted_primary = wintypes.HANDLE()
+    tokens = []
+    try:
+        if not advapi.ConvertStringSidToSidW(worker_sid, ctypes.byref(sid)):
+            raise OSError(ctypes.get_last_error(), "ConvertStringSidToSidW failed")
+        restricted_entry = _SID_AND_ATTRIBUTES(sid, 0)
+        if not advapi.CreateRestrictedToken(
+            process_token,
+            _DISABLE_MAX_PRIVILEGE | _WRITE_RESTRICTED,
+            0, None, 0, None, 1,
+            ctypes.byref(restricted_entry),
+            ctypes.byref(restricted_primary),
+        ):
+            raise OSError(ctypes.get_last_error(), "CreateRestrictedToken failed")
+
+        for _ in range(2):
+            token = wintypes.HANDLE()
+            if not advapi.DuplicateTokenEx(
+                restricted_primary,
+                _TOKEN_QUERY | _TOKEN_DUPLICATE | _TOKEN_IMPERSONATE,
+                None,
+                _SECURITY_IMPERSONATION,
+                _TOKEN_IMPERSONATION,
+                ctypes.byref(token),
+            ):
+                raise OSError(ctypes.get_last_error(), "DuplicateTokenEx failed")
+            tokens.append(token)
+        return tuple(tokens)
+    except Exception:
+        for token in tokens:
+            kernel.CloseHandle(token)
+        raise
+    finally:
+        if restricted_primary:
+            kernel.CloseHandle(restricted_primary)
+        if sid:
+            kernel.LocalFree(sid)
+        kernel.CloseHandle(process_token)
+
+
+def _apply_broker_namespace_acl(path: Path, worker_sid: str):
+    advapi = _advapi()
+    kernel = _kernel()
+    descriptor = ctypes.c_void_p()
+    if not advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        build_broker_namespace_dacl_sddl(worker_sid),
+        1,
+        ctypes.byref(descriptor),
+        None,
+    ):
+        raise OSError(ctypes.get_last_error(), "SDDL conversion failed")
+    try:
+        dacl = ctypes.c_void_p()
+        if not advapi.GetSecurityDescriptorDacl(
+            descriptor, None, ctypes.byref(dacl), None
+        ):
+            raise OSError(ctypes.get_last_error(), "GetSecurityDescriptorDacl failed")
+        result = advapi.SetNamedSecurityInfoW(
+            str(path),
+            _SE_FILE_OBJECT,
+            _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            dacl,
+            None,
+        )
+        if result:
+            raise OSError(result, "SetNamedSecurityInfoW failed")
+    finally:
+        kernel.LocalFree(descriptor)
+
+
+def _make_native_fixture():
+    base = Path(tempfile.mkdtemp(prefix="r04-ancestor-native-"))
+    outer = base / "outer"
+    leaf = outer / "broker"
+    outer.mkdir()
+    leaf.mkdir()
+    _apply_broker_namespace_acl(leaf, _WORKER_SID)
+    _verify_handle_profile(
+        _open_plain_directory_handle(leaf),
+        build_broker_namespace_dacl_sddl(_WORKER_SID),
+    )
+    return base, outer, leaf
+
+
+def _open_plain_directory_handle(path: Path):
+    kernel = _kernel()
+    kernel.CreateFileW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+    ]
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    handle = kernel.CreateFileW(
+        str(path),
+        0x00020000 | 0x0080 | 0x0001 | 0x0020,
+        0x1 | 0x2,
+        None,
+        3,
+        0x02000000 | 0x00200000,
+        None,
+    )
+    if handle == wintypes.HANDLE(-1).value:
+        raise OSError(ctypes.get_last_error(), "CreateFileW directory open failed")
+    return handle
+
+
+def _close_pair(tokens):
+    kernel = _kernel()
+    for token in tokens:
+        if token:
+            kernel.CloseHandle(token)
+
+
+def test_local_system_native_walk_and_ancestor_rename_pin():
+    _require_local_system()
+    base, outer, leaf = _make_native_fixture()
+    tokens = _create_restricted_impersonation_pair(_WORKER_SID)
+    kernel = _kernel()
+    kernel.MoveFileExW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+    kernel.MoveFileExW.restype = wintypes.BOOL
+    renamed = outer.with_name(outer.name + "-renamed")
+    try:
+        with open_trusted_ancestor_chain(
+            str(leaf),
+            w14_impersonation_token_handle=tokens[0],
+            worker_impersonation_token_handle=tokens[1],
+            worker_sid=_WORKER_SID,
+        ) as chain:
+            assert chain.leaf_handle
+            assert chain.identities[-1].component == "broker"
+            rename_result = {"ok": None, "error": None}
+
+            def attempt_rename():
+                rename_result["ok"] = bool(
+                    kernel.MoveFileExW(str(outer), str(renamed), 0)
+                )
+                if not rename_result["ok"]:
+                    rename_result["error"] = ctypes.get_last_error()
+
+            thread = threading.Thread(target=attempt_rename)
+            thread.start()
+            thread.join(timeout=5)
+            assert not thread.is_alive(), "rename attempt did not finish"
+            assert rename_result["ok"] is False, "ancestor rename unexpectedly succeeded while handles were pinned"
+            assert rename_result["error"] == _ERROR_SHARING_VIOLATION, (
+                f"expected ERROR_SHARING_VIOLATION, got {rename_result['error']}"
+            )
+
+        assert kernel.MoveFileExW(str(outer), str(renamed), 0), (
+            f"rename should succeed after lease handles close; winerror={ctypes.get_last_error()}"
+        )
+    finally:
+        _close_pair(tokens)
+        # The temporary tree is owned by the test's SYSTEM process.
+        import shutil
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def test_local_system_native_walk_rejects_reparse_ancestor():
+    _require_local_system()
+    base, outer, _leaf = _make_native_fixture()
+    target = base / "target"
+    target.mkdir()
+    link = outer / "junction-like-link"
+    try:
+        try:
+            os.symlink(str(target), str(link), target_is_directory=True)
+        except OSError as exc:
+            pytest.skip(f"LocalSystem symlink creation unavailable: {exc}")
+        tokens = _create_restricted_impersonation_pair(_WORKER_SID)
+        try:
+            with pytest.raises(AncestorWalkError):
+                open_trusted_ancestor_chain(
+                    str(link / "broker"),
+                    w14_impersonation_token_handle=tokens[0],
+                    worker_impersonation_token_handle=tokens[1],
+                    worker_sid=_WORKER_SID,
+                )
+        finally:
+            _close_pair(tokens)
+    finally:
+        import shutil
+        shutil.rmtree(base, ignore_errors=True)
