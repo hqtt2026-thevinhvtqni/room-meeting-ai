@@ -60,9 +60,20 @@ class SQLiteExecutionAuthorityStore:
                     claim_ref TEXT NOT NULL UNIQUE,
                     state TEXT NOT NULL,
                     created_at TEXT NOT NULL,
+                    completed_at TEXT,
+                    result_sha256 TEXT,
+                    exit_status TEXT,
                     PRIMARY KEY (grant_id, execution_id)
                 )
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(execution_claims)")}
+            for column, declaration in (
+                ("completed_at", "TEXT"),
+                ("result_sha256", "TEXT"),
+                ("exit_status", "TEXT"),
+            ):
+                if column not in columns:
+                    db.execute(f"ALTER TABLE execution_claims ADD COLUMN {column} {declaration}")
 
     def _connect(self):
         db = sqlite3.connect(str(self.path), timeout=self.busy_timeout_ms / 1000, isolation_level=None)
@@ -213,10 +224,124 @@ class SQLiteExecutionAuthorityStore:
                 db.execute("ROLLBACK")
                 raise
 
+    def complete_execution_claim(
+        self, *, grant_id: str, grant_token_sha256: str, work_id: str,
+        execution_id: str, claim_ref: str, request_sha256: str,
+        source_sha256: str, policy_revision: str, result_sha256: str,
+        exit_status: str, output_refs: list[str], evidence_refs: list[str],
+        handoff_ids: list[str],
+    ) -> dict[str, Any]:
+        """Durably close an already-authorized claim; idempotent, no re-dispatch.
+
+        Completion is allowed after grant expiry/revocation because the atomic
+        claim was committed while the grant was active. Revocation blocks new
+        claims, not recording the outcome of an already committed dispatch.
+        """
+        now = datetime.now(timezone.utc).isoformat()
+        for field, value in (
+            ("request_sha256", request_sha256),
+            ("source_sha256", source_sha256),
+            ("policy_revision", policy_revision),
+            ("result_sha256", result_sha256),
+        ):
+            if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                raise ValueError("invalid_" + field)
+        if exit_status not in {"PASS", "FAILED", "BLOCKED", "TIMEOUT", "DENIED", "CANCELLED"}:
+            raise ValueError("invalid_exit_status")
+        for name, values in (
+            ("output_refs", output_refs), ("evidence_refs", evidence_refs),
+            ("handoff_ids", handoff_ids),
+        ):
+            if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
+                raise ValueError("invalid_" + name)
+
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                events = self._read_events(db)
+                issued = next(
+                    (e for e in events if e.get("event_type") == "GRANT_ISSUED" and e.get("grant_id") == grant_id),
+                    None,
+                )
+                if issued is None:
+                    raise KeyError("unknown_grant")
+                if not hmac.compare_digest(grant_token_sha256, issued.get("token_sha256", "")):
+                    raise PermissionError("execution_grant_invalid")
+                if (
+                    issued.get("work_id") != work_id
+                    or issued.get("source_sha256") != source_sha256
+                    or issued.get("policy_revision") != policy_revision
+                ):
+                    raise PermissionError("execution_claim_binding_mismatch")
+                row = db.execute(
+                    """SELECT nonce,request_sha256,claim_ref,state,result_sha256,exit_status
+                       FROM execution_claims WHERE grant_id=? AND execution_id=?""",
+                    (grant_id, execution_id),
+                ).fetchone()
+                if row is None:
+                    raise KeyError("execution_claim_not_found")
+                nonce, old_hash, old_claim_ref, state, old_result, old_exit = row
+                if old_claim_ref != claim_ref or old_hash != request_sha256:
+                    raise PermissionError("execution_claim_binding_mismatch")
+                claim_event = next(
+                    (e for e in events if e.get("event_type") == "EXECUTION_CLAIMED" and e.get("claim_ref") == claim_ref),
+                    None,
+                )
+                if (
+                    claim_event is None
+                    or claim_event.get("execution_id") != execution_id
+                    or claim_event.get("work_id") != work_id
+                    or claim_event.get("source_sha256") != source_sha256
+                    or claim_event.get("policy_revision") != policy_revision
+                ):
+                    raise ExecutionAuthorityStoreError("execution_claim_event_binding_invalid")
+                if state == "COMPLETED":
+                    if old_result == result_sha256 and old_exit == exit_status:
+                        db.execute("COMMIT")
+                        return {
+                            "decision": "ALREADY_COMPLETED", "claim_ref": claim_ref,
+                            "execution_id": execution_id, "state": state,
+                            "result_sha256": old_result, "exit_status": old_exit,
+                        }
+                    raise ExecutionClaimConflict("execution_claim_completion_conflict")
+                if state != "DISPATCH_COMMITTED":
+                    raise ExecutionClaimConflict("execution_claim_not_completable")
+                db.execute(
+                    """UPDATE execution_claims
+                       SET state='COMPLETED',completed_at=?,result_sha256=?,exit_status=?
+                       WHERE grant_id=? AND execution_id=? AND state='DISPATCH_COMMITTED'""",
+                    (now, result_sha256, exit_status, grant_id, execution_id),
+                )
+                self._append_tx(db, "EXECUTION_COMPLETED", {
+                    "grant_id": grant_id,
+                    "work_id": work_id,
+                    "execution_id": execution_id,
+                    "claim_ref": claim_ref,
+                    "request_sha256": request_sha256,
+                    "source_sha256": source_sha256,
+                    "policy_revision": policy_revision,
+                    "result_sha256": result_sha256,
+                    "exit_status": exit_status,
+                    "output_refs": list(output_refs),
+                    "evidence_refs": list(evidence_refs),
+                    "handoff_ids": list(handoff_ids),
+                }, events)
+                db.execute("COMMIT")
+                return {
+                    "decision": "COMPLETED", "claim_ref": claim_ref,
+                    "execution_id": execution_id, "state": "COMPLETED",
+                    "result_sha256": result_sha256, "exit_status": exit_status,
+                    "completed_at": now,
+                }
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+
     def get_claim(self, grant_id: str, execution_id: str) -> dict[str, Any] | None:
         with closing(self._connect()) as db:
             row = db.execute(
-                """SELECT nonce,request_sha256,claim_ref,state,created_at
+                """SELECT nonce,request_sha256,claim_ref,state,created_at,
+                          completed_at,result_sha256,exit_status
                    FROM execution_claims WHERE grant_id=? AND execution_id=?""",
                 (grant_id, execution_id),
             ).fetchone()
@@ -225,4 +350,5 @@ class SQLiteExecutionAuthorityStore:
         return {
             "grant_id": grant_id, "execution_id": execution_id, "nonce": row[0],
             "request_sha256": row[1], "claim_ref": row[2], "state": row[3], "created_at": row[4],
+            "completed_at": row[5], "result_sha256": row[6], "exit_status": row[7],
         }
