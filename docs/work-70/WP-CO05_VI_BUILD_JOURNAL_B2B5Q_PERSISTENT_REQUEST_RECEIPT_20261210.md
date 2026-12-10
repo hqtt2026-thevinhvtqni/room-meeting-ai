@@ -44,3 +44,10 @@ Review found generic `transition()` could bypass persistent receipts for broker 
 - CI for latest bypass-guarded head: PENDING; no PASS-CI claim for latest code.
 
 The generic API still supports non-request internal journal transitions; receipt-bearing request lifecycle events cannot use it. Native Win10 LocalSystem acceptance remains NOT RUN.
+
+## Semantic-transition test precision
+
+The rehashed illegal-transition regression now also updates the duplicated receipt result state and event hash consistently before verification. This isolates the state-machine rule rather than relying on a receipt-row mismatch to reject the tampered history.
+
+- Test refinement commit: `3f47e357a052d2ac8dc4f46aa4772f5aad6a9078`
+- CI for this exact head: PENDING.
