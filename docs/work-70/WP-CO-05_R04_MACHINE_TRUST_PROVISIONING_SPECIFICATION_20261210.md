@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Machine Trust Provisioning Specification (B2b.5J)
 
 Date: 2026-12-10  
-Version: v0.2 — consolidated draft  
+Version: v0.3 — consolidated draft after independent review  
 Status: DOCUMENTATION DRAFT / NOT SECURITY PASS  
 Target: Windows 10 Pro, build 19045  
 Parent: PR #100, branch work/wp-co05-r04-windows-broker-20261209
@@ -26,7 +26,7 @@ A PASS at one layer does not imply a PASS at another. Layer B is BLOCKED until o
 
 - Worker, W14 and Broker identity separation and authentication.
 - Machine policy trust bootstrap and signing-key lifecycle.
-- Snapshot sealing, handle-relative access and Workspace Lease lifetime.
+- Snapshot sealing, handle-relative access, Workspace Lease acquisition/release ordering and Job Object lifetime.
 - Evidence finalization, signature, hash-chain continuity and anti-rollback anchor.
 - Crash/reboot recovery and at-most-once dispatch policy.
 - Negative tests and evidence requirements for Windows 10 build 19045.
@@ -71,6 +71,7 @@ A PASS at one layer does not imply a PASS at another. Layer B is BLOCKED until o
 |---|---|---|---|---|
 | Compromised Worker | Arbitrary code in Worker context; can call APIs and use handles granted to it | Write/delete/rename Snapshot; change DACL/owner; create symlink/junction/reparse entries; open alternate handles; forge result; access Evidence; replay request | Per-execution restricted token; read/execute only on sealed Snapshot; write only to dedicated output/cache/temp; no authority to mint tokens, create leases or sign evidence | Does not protect against kernel exploit or compromise of a more privileged Broker/OS |
 | Compromised W14 | Arbitrary code in W14 context; can submit malformed, replayed or unauthorized requests | Wrong Grant, wrong SID, replay nonce, alter workspace path/digest, request unauthorized operation, write/replace Snapshot/Evidence, request signing | W14 is authenticated client, not Broker; Core Grant and policy independently validated; W14 has no Snapshot/Evidence mutation or signing rights | A compromised W14 can deny service and misuse any authority legitimately granted to it; Broker must validate every operation |
+| Compromised Broker | Arbitrary code executing inside or controlling a process that legitimately holds Broker authority and may invoke token, lease or signing interfaces | Sign false/stale/out-of-order evidence; sign for another run or policy epoch; mint/reuse role tokens; release a live lease; fabricate process/job completion; suppress or reorder events | Minimize Broker privileges; isolate signing authority where provider supports caller/purpose/run binding; require state-bound signing; retain external checkpoints; reconcile Core Claim, Job Object and Evidence independently | A fully compromised authorized Broker cannot be assumed truthful. TPM/HSM non-exportability, service SID and local ACLs do not prevent an authorized process invoking permitted operations. If provider cannot independently enforce purpose/run/state constraints, false signing remains a residual risk and must be externally detected |
 | Ordinary Windows user | Standard user token; can invoke reachable local interfaces and manipulate user-writable paths | Call loopback/IPC endpoints, substitute user-writable paths, plant reparse points in untrusted ancestors, replay stale requests | Authenticate IPC peer/token; fixed protected roots; do not trust localhost or path strings; fail closed on identity/ACL mismatch | No protection if misconfiguration grants the user administrative/service capability |
 | Compromised Local Administrator | Local administrative control over much of host; may alter services, ACLs, processes, registry, local logs and machine configuration; may interfere with key use or platform state | Stop/replace Broker; change local policy/ACL; tamper local logs; inject into processes subject to OS protections; restore disk images; attempt TPM clear/reprovision where authorized | OUTSIDE current prevention scope. Detect/quarantine using remote append-only checkpoints, signature/epoch mismatch, machine re-enrollment state and external audit | Do not claim resistance to fully compromised Local Administrator. Detection is not prevention. A non-exportable key can still be invoked by a compromised process that retains authorized signing access |
 
@@ -149,6 +150,7 @@ Every N test must record at operation time:
 - Owner SID, DACL control flags, exact ACEs (SID/mask/flags/type) and effective-access result for each tested role.
 - API/NTSTATUS/Win32 result, expected result, before/after file identity and digest.
 - Source commit, test ID, runner identity and raw transcript/JUnit/structured JSON evidence.
+- Workspace Lease ID, stable Execution ID/nonce, Core Claim state and timestamped ordering of lease acquisition, claim, dispatch, Job Object assignment, termination, final verification and lease release.
 
 A path-only log, caller-supplied SID string or test skipped by identity guard is not native proof.
 
@@ -170,7 +172,24 @@ A path-only log, caller-supplied SID string or test skipped by identity guard is
 5. W10 must consume a Broker-owned opaque lease/handle capability, not reopen a caller-provided path after validation.
 6. Negative tests must include write attempts through any pre-existing handle created by the fixture; denial of a new open alone is insufficient.
 
-### 6.3 Evidence requirements
+### 6.3 Workspace Lease and Job Object lifecycle requirements
+
+The Workspace Lease is a security lifetime control, not merely a path-validation result. Its required ordering is:
+
+`GRANT_VALIDATED → WORKSPACE_LEASE_ACQUIRED_AND_VERIFIED → CORE_CLAIM_COMMITTED → DISPATCH_INTENT_DURABLE → W10_JOB_ASSIGNED_AND_VERIFIED → JOB_RUNNING → JOB_TERMINATED_WITH_ALL_DESCENDANTS → FINAL_EVIDENCE_VERIFIED → WORKSPACE_LEASE_RELEASED → CORE_COMPLETE_RECONCILED`.
+
+A failure before Core Claim must produce no durable claim, dispatch or child process. A failure after dispatch may have started must enter UNKNOWN / IN_DOUBT; it must not release a lease or redispatch until process/job and evidence state are reconciled. Lease release is performed only by trusted Broker/Host authority, not W14 or Worker. PID disappearance alone is not proof that the Job Object and every descendant have terminated. Use authoritative Job Object active-process/termination evidence and retained handles under the approved policy.
+
+| ID | Requirement | Preconditions | Negative test | Required evidence / PASS condition | Type | Dependency |
+|---|---|---|---|---|---|---|
+| LEASE-01 | Lease is acquired and verified before durable Core Claim or dispatch | Valid Core Grant; policy-bound Snapshot; authenticated Broker and lease provider | Force lease acquisition failure, expired/mismatched lease, wrong Snapshot ID/digest or volume/file identity | BLOCKED before Core Claim; zero durable claim, dispatch intent, W10 process or child; exact ordering/API result recorded | CI + N integration | P-04/P-05/P-06; Core Claim contract |
+| LEASE-02 | No dispatch occurs without a live lease bound to the same Grant, Execution ID, Snapshot and digest | Lease acquired; execution identity and nonce fixed | Omit lease, substitute another execution's lease, replay expired/revoked lease, alter Snapshot binding | Reject before claim/dispatch; no child process; no claim state consumed | CI + N integration | LEASE-01; authenticated IPC/capability |
+| LEASE-03 | Lease cannot be released while Job Object or any descendant remains active or termination is unconfirmed | W10 root assigned to exact Job Object; membership verified; lease held | Attempt release while root/child/grandchild remains; race descendant creation against release; submit stale PID-only termination assertion | Release denied; lease remains held; Job Object active-process and descendant evidence recorded | N | Job Object integration; authenticated W10 completion |
+| LEASE-04 | Lease release follows confirmed Job termination and final evidence verification | Job Object terminated; all descendants confirmed gone; final evidence independently verified | Attempt release before final verification, after partial evidence, or with mismatched Job/Execution ID | Only JOB_TERMINATED → FINAL_EVIDENCE_VERIFIED → LEASE_RELEASED succeeds; premature release denied; IDs correlate | CI state machine + N | LEASE-03; EV-01; recovery protocol |
+| LEASE-05 | Crash or lost status cannot reclaim a possibly-live lease or trigger automatic redispatch | Durable lease/dispatch state; Broker/W14 restart and Job status query path | Kill Broker/W14 after dispatch intent, during RUNNING, after Job close but before finalization; make Job query unavailable | UNKNOWN / IN_DOUBT; no automatic lease reclamation or redispatch; reconcile lease and Job evidence; human decision where ambiguous | CI state machine + N | REC-01…REC-07; Core Claim; Job Object |
+| LEASE-06 | Lease, Core Claim, W14 request, W10 Job and Evidence share one stable execution identity | Authenticated Grant, Execution ID, nonce, Lease ID and Job identity | Cross-wire IDs, reuse nonce, mismatch Grant/Execution/Lease/Job, replay stale completion | Reject mismatch; no false Core Complete; audit records stable IDs and correlation result | CI + N integration | Core Claim/Complete; AUTH-05; EV-01 |
+
+### 6.4 Evidence requirements
 
 | ID | Requirement | Preconditions | Negative test | Required evidence / PASS condition | Type | Dependency |
 |---|---|---|---|---|---|---|
@@ -195,9 +214,9 @@ Each event is hash-linked to its predecessor. A final Broker signature authentic
 
 An independent checkpoint must bind at least machine_enrollment_id, policy_epoch, run_id, highest_sequence, chain_head_hash and checkpoint time/authority. It must be stored outside the mutable event chain. Candidate mechanisms include a provisioned TPM NV monotonic counter plus externally retained signed head checkpoint, or a remote append-only witness/WORM service. No mechanism is selected here.
 
-A monotonic counter alone can detect some rollback/truncation but does not retain missing event contents. A remote checkpoint independently retains the expected head. TPM/HSM non-exportability prevents key extraction under defined conditions; it does not prevent a compromised authorized Broker from invoking a signing operation. The signing service must enforce caller identity, purpose, run binding and policy epoch, while external checkpoints enable detection of dishonest or missing records.
+The witness acknowledgment is a separate acceptance artifact. A run requiring external checkpointing remains CHECKPOINT_PENDING until that acknowledgment is verified; local signature and local chain completion do not override this state. The default outage policy is fail closed with no grace period unless the owner approves one in P-03/P-08 and records its exact bound. A monotonic counter alone can detect some rollback/truncation but does not retain missing event contents. A remote checkpoint independently retains the expected head. TPM/HSM non-exportability prevents key extraction under defined conditions; it does not prevent a compromised authorized Broker from invoking a signing operation. The signing service must enforce caller identity, purpose, run binding, execution state, event sequence and policy epoch where the selected provider can enforce these constraints independently of Broker application code. A provider that only authenticates the Broker process but trusts its requested payload does not contain a compromised Broker. External checkpoints enable detection of dishonest, missing, reordered or rolled-back records; they do not guarantee prevention of false statements by an authorized Broker.
 
-### 6.4 Broker authentication requirements
+### 6.5 Broker authentication requirements
 
 | ID | Requirement | Preconditions | Negative test | Required evidence / PASS condition | Type | Dependency |
 |---|---|---|---|---|---|---|
@@ -210,7 +229,7 @@ A monotonic counter alone can detect some rollback/truncation but does not retai
 
 TokenUser SID is necessary but insufficient. Broker must also bind authenticated IPC peer, process creation identity, pinned executable identity/hash, service SID attributes, TokenGroups attributes, restricting SIDs, integrity level, privileges, Session ID and logon SID as required by approved policy. AccessCheck is an authorization calculation, not identity authentication. Distinct HANDLE values do not prove distinct principals.
 
-### 6.5 Crash recovery requirements
+### 6.6 Crash recovery requirements
 
 | ID | Requirement | Preconditions | Negative test | Required evidence / PASS condition | Type | Dependency |
 |---|---|---|---|---|---|---|
@@ -276,6 +295,12 @@ Task 3 does NOT prove:
 
 Task 3 is evidence of scoped integration only. It is not coverage for WS, EV, AUTH or REC native requirements.
 
+### 6.7 Trusted time and independent checkpoint behavior
+
+Policy validity, signer validity, revocation freshness and evidence ordering depend on time. A local wall clock is not a trust anchor. Before time-dependent policy decisions are enabled, P-10 must define and provision the trusted time source, authentication method, maximum skew/uncertainty, wall-clock versus monotonic-time behavior, reboot semantics, and response to rollback, large forward jump or time-source outage. If trusted time cannot be established within the approved uncertainty, fail closed for policy expiry, signer validity and revocation freshness. Monotonic time may order events within one boot but must not be assumed persistent across reboot unless the platform property is provisioned and verified. Test rollback, forward jump, stale revocation and restart with changed wall clock.
+
+An external checkpoint is complete only after a verifiable acknowledgment binds machine enrollment ID, policy epoch, run ID, highest sequence, chain-head hash, request ID and witness sequence/time. Verify acknowledgment authenticity, monotonicity and replay resistance before recording CHECKPOINT_ACKNOWLEDGED. No offline grace period is assumed. Until owner approval, witness outage, stale acknowledgment, sequence rollback or mismatch keeps the run CHECKPOINT_PENDING / BLOCKED. Local signed evidence may be retained as prepared evidence but must not be called externally finalized. Any later grace period requires explicit owner approval, a numeric bound, permitted operations, alerting/quarantine behavior and native outage/recovery tests.
+
 ## 8. Traceability matrix
 
 | Requirement family | Test IDs | Minimum evidence artifact | CI may establish | Native-only proof |
@@ -283,6 +308,7 @@ Task 3 is evidence of scoped integration only. It is not coverage for WS, EV, AU
 | Workspace | WS-01…WS-04 | Token capture, ACL/owner readback, handle metadata, file IDs, before/after hashes, API status, race transcript | State logic, parser, deterministic hash comparisons | Win10 handle/share/reparse/ACL/effective-access and race behavior |
 | Evidence | EV-01…EV-03 | Signed manifest, signature verification, key/provider attributes, ACL transition, read-only reopen, checkpoint comparison | Canonical serialization, hash-chain and truncation logic | Key non-exportability/provider behavior, actual ACL/handle denial, protected monotonic store |
 | Broker authentication | AUTH-01…AUTH-06 | Peer PID/process identity, token evidence, role mapping, nonce/claim ledger, denied-operation transcript | Decision logic with synthetic token descriptions, replay state machine | Actual token and IPC peer binding, access checks, Broker-only privilege boundary |
+| Workspace Lease / Job Object | LEASE-01…LEASE-06 | Lease ID, Grant/Execution/nonce, Core Claim ordering, Job Object identity/active-process state, descendant termination, final evidence and release transcript | Ordering/state-machine logic, mismatched IDs, failure-before-claim, simulated crash states | Actual lease handle lifetime, Job Object termination, descendant denial, restart/recovery and release ordering on target OS |
 | Recovery | REC-01…REC-07 | Durable state snapshots, process/Job evidence, reboot/crash transcript, human decision signature | State-machine transitions and malformed/missing evidence handling | Actual process termination, restart/reboot, Job Object and target OS recovery semantics |
 
 Every test report must include requirement ID, source/test commit, environment, preconditions, attack attempt, expected/actual result, evidence filenames and hashes, status, reviewer and deviations. A skipped test is NOT RUN, never PASS.
@@ -299,13 +325,16 @@ Every test report must include requirement ID, source/test commit, environment, 
 
 ### 9.1 Current gates
 
-- Layer A: IN PROGRESS; this document is a consolidated draft.
+- Layer A: IN PROGRESS; requires owner approval and independent review recorded against an immutable commit.
 - Layer B: BLOCKED until P-01 through P-08 are approved/provisioned as applicable.
 - Layer C: NOT RUN until P-09 is available and native acceptance is separately authorized.
 - EV-02: BLOCKED until anti-truncation anchor/checkpoint authority are selected and provisioned.
 - EV-03: BLOCKED until non-exportable key/provider and authorized-use boundary are selected and tested.
 - AUTH: BLOCKED until principal model, IPC peer binding and token provenance are implemented.
+- LEASE: LEASE-01…LEASE-06 specified; implementation and native lease/Job lifecycle acceptance NOT RUN.
 - REC: design specified; implementation and native crash/reboot tests NOT RUN.
+- Trusted time: P-10 NOT APPROVED; time-dependent policy decisions fail closed if trusted time/freshness cannot be established.
+- External checkpoint: no grace period assumed until owner approval; finalization remains CHECKPOINT_PENDING until required witness acknowledgment is verified.
 - W14 R-04 HTTP 503 gate remains closed.
 - G1 remains CLOSED.
 - Privileged acceptance runner remains inert/fail-closed.
@@ -362,13 +391,13 @@ The source audit in WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md rem
 
 ## 13. Current disposition
 
-- B2b.5J specification: DRAFT v0.2; documentation work only.
+- B2b.5J specification: DRAFT v0.3; documentation work only; corrective text for F-01…F-04 incorporated, pending independent re-review and owner approval.
 - Threat model and adversary boundaries: specified, subject to owner review.
 - Trust Anchor: compared, NOT SELECTED; Layer B BLOCKED.
-- Workspace negative tests: specified; native tests NOT RUN.
-- Evidence chain and anti-truncation: specified; anchor NOT PROVISIONED; EV-02 BLOCKED.
+- Workspace and Lease/Job lifecycle negative tests WS-01…WS-04 and LEASE-01…LEASE-06 specified; native tests NOT RUN.
+- Evidence chain and anti-truncation: specified; anchor/witness NOT PROVISIONED; EV-02 BLOCKED; checkpoint pending until acknowledgment.
 - Non-exportable Broker signing key: requirement specified; key/provider NOT SELECTED; EV-03 BLOCKED.
-- Broker authentication: requirements specified; implementation BLOCKED.
+- Broker authentication and compromised-Broker signing residuals specified; implementation BLOCKED.
 - Recovery: requirements specified; implementation/native crash acceptance NOT RUN.
 - Task 3 evidence: referenced with explicit exclusions.
 - Native Win10 build 19045 acceptance: NOT RUN.
