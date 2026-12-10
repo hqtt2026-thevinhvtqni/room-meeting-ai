@@ -137,7 +137,7 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         raise MachinePolicySchemaError("policy_json_invalid") from exc
 
     doc = _object(doc, _TOP, "policy_top_level_schema_invalid")
-    if doc["schema_id"] != _SCHEMA_ID or isinstance(doc["schema_version"], bool) or doc["schema_version"] != _SCHEMA_VERSION:
+    if doc["schema_id"] != _SCHEMA_ID or isinstance(doc["schema_version"], bool) or not isinstance(doc["schema_version"], int) or doc["schema_version"] != _SCHEMA_VERSION:
         raise MachinePolicySchemaError("policy_schema_unsupported")
     policy_id = _text(doc["policy_id"], "policy_id_invalid", pattern=_ID)
     epoch = _integer(doc["policy_epoch"], "policy_epoch_invalid", minimum=1)
@@ -242,11 +242,17 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     for item in runtime["files"]:
         item = _object(item, {"path", "size", "sha256"}, "policy_runtime_file_schema_invalid")
         path = _text(item["path"], "policy_runtime_file_path_invalid")
-        if path.startswith(("/", "\\")) or ":" in path or any(p in {"", ".", ".."} for p in path.replace("\\", "/").split("/")):
+        normalized_path = path.replace("\\", "/")
+        parts = normalized_path.split("/")
+        reserved = {"CON", "PRN", "AUX", "NUL"}
+        reserved.update(f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10))
+        if normalized_path.startswith("/") or ":" in path or any(part in {"", ".", ".."} for part in parts):
             raise MachinePolicySchemaError("policy_runtime_file_path_ambiguous")
-        if path.casefold() in runtime_paths:
+        if any(part.endswith((".", " ")) or part.split(".", 1)[0].upper() in reserved for part in parts):
+            raise MachinePolicySchemaError("policy_runtime_file_path_ambiguous")
+        if normalized_path.casefold() in runtime_paths:
             raise MachinePolicySchemaError("policy_runtime_file_duplicate")
-        runtime_paths.add(path.casefold())
+        runtime_paths.add(normalized_path.casefold())
         _integer(item["size"], "policy_runtime_file_size_invalid")
         _text(item["sha256"], "policy_runtime_file_sha256_invalid", pattern=_SHA256)
 
