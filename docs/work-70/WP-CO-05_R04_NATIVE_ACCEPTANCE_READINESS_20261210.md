@@ -67,9 +67,9 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 
 ## 6. Current disposition
 
-- Hosted CI run 48443255805 on pre-hardening commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b: SUCCESS. It does not validate the later runner hardening and is not native LocalSystem acceptance.
+- Hosted CI run 48444849116 on PR head 12278c53ceeacb279893b59fc9d32bf7831e027c: SUCCESS. Windows job parsed the hardened PowerShell runner and ran the general test suite (87 passed, 7 skipped); Ubuntu ran 84 passed, 10 skipped. The five native LocalSystem cases were skipped on hosted runners, so this is not native acceptance and did not execute the runner end-to-end.
 - Native Win10 build 19045 / LocalSystem execution: NOT RUN.
-- Runner hardening: process primary-token SID is now queried independently of thread impersonation; JUnit is inspected and PASS requires all five native test cases to execute without skip/failure/error. A pytest zero exit alone is insufficient.
+- Runner hardening: process primary-token SID is now queried independently of thread impersonation; JUnit is inspected and PASS requires all five native test cases to execute without skip/failure/error. A pytest zero exit alone is insufficient. Windows hosted CI PowerShell AST parse succeeded; the five native tests remained skipped because the runner was not LocalSystem.
 - Current known PC evidence from the prior session identified an ordinary Administrator/medium-integrity process, not S-1-5-18. This is historical evidence only; current session identity must be queried in the authorized test context.
 - B2b.5 native acceptance: BLOCKED pending an already-authorized isolated LocalSystem context and exact clean PR #100 checkout.
 - R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED.
