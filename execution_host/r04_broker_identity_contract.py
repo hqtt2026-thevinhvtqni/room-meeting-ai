@@ -519,6 +519,10 @@ def assess_pipe_channel_peer_binding(
         raise IdentityContractError("named_pipe_peer_claim_type_invalid")
 
     blockers: list[str] = []
+    if (not isinstance(channel.lease_id, str) or not channel.lease_id.strip()
+            or len(channel.lease_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.lease_id)):
+        blockers.append("pipe_channel_lease_id_invalid")
     if type(channel.is_open) is not bool or channel.is_open is not True:
         blockers.append("pipe_connection_generation_closed")
     if (type(channel.connection_generation) is not int
@@ -771,6 +775,8 @@ def assess_pipe_reconnect_claims(
         blockers.append("pipe_reconnect_replacement_has_retired_nonce")
     if previous.pipe_instance_id == replacement.pipe_instance_id:
         blockers.append("pipe_reconnect_pipe_instance_reused")
+    if previous.lease_id != replacement.lease_id:
+        blockers.append("pipe_reconnect_lease_id_changed")
     if previous.lease_generation != replacement.lease_generation:
         blockers.append("pipe_reconnect_lease_generation_changed")
     if previous.policy_epoch != replacement.policy_epoch:
