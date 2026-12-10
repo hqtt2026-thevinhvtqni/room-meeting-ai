@@ -589,6 +589,11 @@ def assess_pipe_channel_request(
                 blockers.append("pipe_accepted_request_history_invalid")
                 break
             validated_history.append(item)
+    if (not any(item == "pipe_accepted_request_history_invalid" for item in blockers)
+            and type(channel.last_sequence) is int
+            and len(validated_history) > channel.last_sequence):
+        blockers.append("pipe_accepted_request_history_sequence_invalid")
+
     if not any(item == "pipe_accepted_request_history_invalid" for item in blockers):
         prior_ids = [item[0] for item in validated_history]
         prior_nonces = [item[1] for item in validated_history]
