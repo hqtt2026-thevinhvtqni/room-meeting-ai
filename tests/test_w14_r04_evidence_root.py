@@ -14,6 +14,7 @@ def _args():
         broker_impersonation_token_handle=11,
         w14_impersonation_token_handle=12,
         worker_impersonation_token_handle=13,
+        expected_volume_serial=123456789,
     )
 
 
@@ -47,6 +48,15 @@ def test_rejects_non_system_owner_profile_before_native_calls(monkeypatch):
             expected_owner_sid="S-1-5-19",
         )
 
+
+
+def test_rejects_missing_expected_volume_identity_before_native_calls(monkeypatch):
+    monkeypatch.setattr("execution_host.r04_evidence_root.os.name", "nt")
+    with pytest.raises(EvidenceRootError, match="trusted_expected_volume_serial_required"):
+        open_verified_evidence_root(
+            r"D:\\ROOM-HOP-EVIDENCE",
+            **{**_args(), "expected_volume_serial": 0},
+        )
 
 def test_fails_closed_off_windows():
     if os.name == "nt":
