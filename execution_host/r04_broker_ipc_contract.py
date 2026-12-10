@@ -107,6 +107,7 @@ class Request:
     snapshot_id: str
     workspace_root_id: str
     job_identity: str
+    channel_nonce: str
     peer: ProcessIdentity
     resource_id: str = ""
 
@@ -122,7 +123,8 @@ class Request:
                             ("machine_enrollment_id", self.machine_enrollment_id),
                             ("lease_id", self.lease_id), ("snapshot_id", self.snapshot_id),
                             ("workspace_root_id", self.workspace_root_id),
-                            ("job_identity", self.job_identity)):
+                            ("job_identity", self.job_identity),
+                            ("channel_nonce", self.channel_nonce)):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
         if not isinstance(self.peer, ProcessIdentity):
@@ -174,6 +176,7 @@ def apply_request(lease: Lease, request: Request, *,
         request.grant_id, request.execution_id, request.policy_epoch,
         request.machine_enrollment_id, request.lease_id, request.lease_generation,
         request.snapshot_id, request.workspace_root_id, request.job_identity,
+        request.channel_nonce,
     ) != (
         lease.binding.grant_id, lease.binding.execution_id, lease.binding.policy_epoch,
         lease.binding.machine_enrollment_id, lease.binding.lease_id,
