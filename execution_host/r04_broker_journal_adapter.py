@@ -134,3 +134,39 @@ def commit_validated_ipc_request(
         binding_fingerprint=fingerprint,
         request_digest=request_digest,
     )
+
+
+
+def reconcile_validated_ipc_request(
+    journal: SQLiteLeaseJournal,
+    binding: PeerBinding,
+    request: Request,
+):
+    """Classify a possibly lost IPC response using only verified durable receipts.
+
+    This is read-only. COMMITTED_MATCH is not permission to dispatch again or
+    resume a worker; after restart the journal may still be fenced UNKNOWN.
+    """
+    from execution_host.r04_lease_binding_reconciliation import RequestIntent
+
+    if not isinstance(journal, SQLiteLeaseJournal):
+        raise BrokerAdapterError("journal_invalid")
+    if not isinstance(binding, PeerBinding):
+        raise BrokerAdapterError("peer_binding_invalid")
+    if not isinstance(request, Request):
+        raise BrokerAdapterError("request_invalid")
+
+    _require_request_matches_binding(binding, request)
+    fingerprint = durable_binding_from_peer(binding).fingerprint()
+    digest = canonical_request_digest(request)
+    intent = RequestIntent(
+        lease_id=request.lease_id,
+        lease_generation=request.lease_generation,
+        sequence=request.sequence,
+        request_id=request.request_id,
+        nonce=request.nonce,
+        operation=request.operation.value,
+        binding_fingerprint=fingerprint,
+        request_digest=digest,
+    )
+    return journal.reconcile_request(intent)
