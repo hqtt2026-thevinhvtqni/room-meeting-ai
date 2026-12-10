@@ -166,6 +166,9 @@ def reconcile_committed_request(
     except ReconciliationError:
         return ReconciliationResult(ReconcileOutcome.UNKNOWN, "committed_record_invalid")
 
+    if not head_chain_verified:
+        return ReconciliationResult(ReconcileOutcome.UNKNOWN, "durable_head_chain_not_verified")
+
     same_slot = [
         record for record in records
         if (record.lease_id, record.lease_generation, record.sequence)
@@ -183,9 +186,16 @@ def reconcile_committed_request(
             and record.request_digest == intent.request_digest
         )
         if matches:
-            return ReconciliationResult(
-                ReconcileOutcome.COMMITTED_MATCH, "exact_committed_request_match", record
+            if durable_head_sequence < intent.sequence or durable_head_generation < intent.lease_generation:
+                return ReconciliationResult(
+                    ReconcileOutcome.UNKNOWN, "committed_record_ahead_of_verified_head"
+                )
+            reason = (
+                "exact_committed_request_match_lease_now_nonresumable"
+                if durable_head_state in ("UNKNOWN", "RELEASED")
+                else "exact_committed_request_match"
             )
+            return ReconciliationResult(ReconcileOutcome.COMMITTED_MATCH, reason, record)
         return ReconciliationResult(
             ReconcileOutcome.SEQUENCE_CONFLICT, "durable_sequence_has_different_request"
         )
@@ -201,8 +211,6 @@ def reconcile_committed_request(
             ReconcileOutcome.SEQUENCE_CONFLICT, "request_id_or_nonce_used_at_different_sequence"
         )
 
-    if not head_chain_verified:
-        return ReconciliationResult(ReconcileOutcome.UNKNOWN, "durable_head_chain_not_verified")
     if durable_head_generation != intent.lease_generation:
         return ReconciliationResult(ReconcileOutcome.UNKNOWN, "lease_generation_mismatch")
     if durable_head_state in ("UNKNOWN", "RELEASED"):
