@@ -1073,3 +1073,17 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
 
 [KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — SCM binding profile/token validation hardening (2026-12-10)
+
+- Source review found that `assess_scm_process_binding_claims()` compared SCM snapshots and token PID/creation-time claims but did not independently require a valid Broker identity profile or a startup-token claim assessment before returning `READY_FOR_REVIEW`.
+- Hardened the function to reject non-`BrokerIdentityProfile` input, include all profile blockers, and validate startup-token claims against that profile before evaluating SCM/process continuity.
+- Added regression tests for an invalid profile, startup-token service-name mismatch, and wrong profile input type.
+- Source commit: `030dd362208dc62cc536b22f223edfae66851022`; test commit: `021de17db865f3831642a3e2c6ad13237aefcb0e`.
+- Workflow run `48540265470`: Ubuntu job SUCCESS; Windows job still IN PROGRESS at journal time (dependency installation). No full cross-platform CI PASS claim until Windows completes.
+- This remains synthetic claim validation only. No SCM API, process handle, token API, named-pipe API or OS-derived provenance is implemented. No local tests are claimed.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+- No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
