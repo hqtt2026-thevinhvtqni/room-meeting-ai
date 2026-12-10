@@ -82,6 +82,33 @@ def test_revocation_is_append_only_and_effective(tmp_path):
     assert [json.loads(x)["event_type"] for x in lines] == ["GRANT_ISSUED", "GRANT_REVOKED"]
 
 
+def test_grant_source_binding_is_snapshotted_at_issuance(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    authority._work_policies["W28"]["source_sha256"] = "c" * 64
+    validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
+    assert validated["source_sha256"] == "a" * 64
+
+
+def test_run_record_rejects_source_hash_mismatch_and_audits_without_recording(tmp_path):
+    authority, credential, _ = make_authority(tmp_path)
+    grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
+    with pytest.raises(PermissionError, match="execution_source_hash_mismatch"):
+        authority.record_run(
+            grant["grant_id"],
+            grant_token=grant["grant_token"],
+            source_sha256="b" * 64,
+            exit_status="PASS",
+            output_refs=[],
+            evidence_refs=[],
+            handoff_ids=[],
+        )
+    events = authority.store.read_events()
+    assert [event["event_type"] for event in events] == ["GRANT_ISSUED", "RUN_REJECTED"]
+    assert events[-1]["expected_source_sha256"] == "a" * 64
+    assert events[-1]["submitted_source_sha256"] == "b" * 64
+
+
 def test_run_record_links_grant_source_exit_and_evidence(tmp_path):
     authority, credential, path = make_authority(tmp_path)
     grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
@@ -177,7 +204,7 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
     assert validated.status_code == 200
     assert validated.json()["status"] == "active"
 
-    recorded = client.post(
+    mismatched = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/runs",
         headers={"Authorization": "Bearer " + grant["grant_token"]},
         json={
@@ -188,8 +215,22 @@ def test_http_grant_flow_is_authenticated_and_work_scoped(tmp_path):
             "handoff_ids": ["handoff:1"],
         },
     )
+    assert mismatched.status_code == 403
+    assert mismatched.json()["detail"] == "execution_source_hash_mismatch"
+
+    recorded = client.post(
+        f"/works/W28/execution-grants/{grant['grant_id']}/runs",
+        headers={"Authorization": "Bearer " + grant["grant_token"]},
+        json={
+            "source_sha256": "a" * 64,
+            "exit_status": "PASS",
+            "output_refs": ["stdout:1"],
+            "evidence_refs": ["evidence:1"],
+            "handoff_ids": ["handoff:1"],
+        },
+    )
     assert recorded.status_code == 200
-    assert recorded.json()["source_sha256"] == "b" * 64
+    assert recorded.json()["source_sha256"] == "a" * 64
 
     revoked = client.post(
         f"/works/W28/execution-grants/{grant['grant_id']}/revoke",
