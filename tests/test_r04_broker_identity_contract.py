@@ -1260,3 +1260,81 @@ def test_reconnect_nonce_reuse_is_compared_with_retired_prior_nonce():
     result = assess_pipe_reconnect_claims(previous, replacement)
     assert result.state is ProfileState.BLOCKED
     assert "pipe_reconnect_channel_nonce_reused" in result.blockers
+
+
+def test_pipe_request_is_bound_to_lease_operation_and_binding_fingerprint():
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    bad_lease = assess_pipe_channel_request(
+        valid_pipe_channel(), valid_pipe_request(lease_id="other-lease")
+    )
+    assert bad_lease.state is ProfileState.BLOCKED
+    assert "pipe_request_lease_id_mismatch" in bad_lease.blockers
+
+    bad_operation = assess_pipe_channel_request(
+        valid_pipe_channel(), valid_pipe_request(operation="RELEASE")
+    )
+    assert bad_operation.state is ProfileState.BLOCKED
+    assert "pipe_request_operation_invalid" in bad_operation.blockers
+
+    bad_fingerprint = assess_pipe_channel_request(
+        valid_pipe_channel(), valid_pipe_request(binding_fingerprint="unverified")
+    )
+    assert bad_fingerprint.state is ProfileState.BLOCKED
+    assert "pipe_request_binding_fingerprint_invalid" in bad_fingerprint.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("lease_id", "other-lease", "pipe_durable_receipt_lease_id_mismatch"),
+        ("sequence", 2, "pipe_durable_receipt_sequence_mismatch"),
+        ("operation", "FINALIZE_BEGIN", "pipe_durable_receipt_operation_mismatch"),
+        ("binding_fingerprint", "sha256:" + "d" * 64,
+         "pipe_durable_receipt_binding_fingerprint_mismatch"),
+    ],
+)
+def test_reconnected_receipt_requires_full_lease_request_identity(field, value, expected):
+    from execution_host.r04_broker_identity_contract import (
+        DurableReceiptClaim,
+        DurableReceiptStatus,
+        assess_reconnected_request_receipt,
+    )
+
+    request = valid_pipe_request()
+    values = {
+        "status": DurableReceiptStatus.COMMITTED,
+        "lease_id": request.lease_id,
+        "lease_generation": request.lease_generation,
+        "sequence": request.sequence,
+        "operation": request.operation,
+        "binding_fingerprint": request.binding_fingerprint,
+        "request_id": request.request_id,
+        "request_nonce": request.request_nonce,
+        "canonical_digest": request.canonical_digest,
+        "policy_epoch": request.policy_epoch,
+        "receipt_id": "receipt-0001",
+        "receipt_digest": "b" * 64,
+    }
+    values[field] = value
+    result = assess_reconnected_request_receipt(request, DurableReceiptClaim(**values))
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+def test_pipe_reconnect_cannot_switch_lease_identity():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_reconnect_claims,
+        close_pipe_channel,
+    )
+
+    previous = close_pipe_channel(valid_pipe_channel())
+    replacement = valid_pipe_channel(
+        connection_generation=8,
+        channel_nonce="broker-challenge-generation-8",
+        pipe_instance_id="pipe-instance-generation-43",
+        lease_id="different-lease",
+    )
+    result = assess_pipe_reconnect_claims(previous, replacement)
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_reconnect_lease_id_changed" in result.blockers
