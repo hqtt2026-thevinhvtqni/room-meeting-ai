@@ -122,3 +122,19 @@ No untrusted caller boolean, caller-selected SID, WorkContext JSON, unkeyed dige
 - No service, account, ACL, privilege, key, process, deployment or production runtime was changed.
 
 [KÝ: XU | COORDINATOR]
+
+
+## 8. Latest-head CI verification update (2026-12-11)
+
+The follow-up legacy-Grant fail-closed test is now included in the current PR #101 head and has completed CI:
+- Current PR #101 head: 431187f0a61ee8c886ad648aba55e3755e78c87d.
+- Pull-request workflow run #159 / 48647144423: SUCCESS.
+- Core authority + Host authority + Core HTTP tests: 22 passed, 1 warning.
+- W12 canonical Host tests: 6 passed.
+- W13 Core-grant bridge, Host integration and WEE/W13/W12 E2E tests: 14 passed, 1 warning.
+- Total: 42 passed across the three pytest invocations.
+- GitHub job conclusion: SUCCESS.
+
+This supersedes the earlier statement that the legacy-grant test was awaiting CI. The workflow log includes a post-job cache warning, but the GitHub Actions job and workflow run concluded SUCCESS; the three pytest invocations completed with the counts above.
+
+Current disposition: PR #101 source-hash patch and legacy-grant fail-closed regression are HOSTED CI PASS at head 431187f...; still OPEN / DRAFT / UNMERGED. This does not prove native Windows acceptance or R-04 Broker admission.
