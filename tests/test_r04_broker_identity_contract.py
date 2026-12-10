@@ -422,3 +422,77 @@ def test_non_scm_binding_input_is_rejected():
         assess_scm_process_binding_claims(
             valid_profile(), {}, valid_startup_observation()
         )
+
+
+def valid_named_pipe_peer_claim(**overrides):
+    from execution_host.r04_broker_identity_contract import NamedPipePeerClaim
+
+    values = {
+        "pipe_client_process_id": 7654,
+        "pipe_client_session_id": 2,
+        "process_id": 7654,
+        "process_creation_time": 123456789,
+        "process_session_id": 2,
+        "process_image_file_id": "volume:file-id:w14.exe",
+        "token_user_sid": "S-1-5-21-100-200-300-1001",
+        "token_session_id": 2,
+        "token_authentication_id": "LUID:0x0000000000123456",
+        "pipe_instance_id": "pipe-instance-generation-42",
+        "connected": True,
+        "impersonation_succeeded": True,
+        "impersonation_reverted": True,
+    }
+    values.update(overrides)
+    return NamedPipePeerClaim(**values)
+
+
+def test_consistent_named_pipe_peer_claims_are_only_ready_for_review():
+    from execution_host.r04_broker_identity_contract import (
+        NamedPipePeerAssessment,
+        assess_named_pipe_peer_claims,
+    )
+
+    result = assess_named_pipe_peer_claims(valid_named_pipe_peer_claim())
+    assert isinstance(result, NamedPipePeerAssessment)
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.blockers == ()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("pipe_client_process_id", 9999, "named_pipe_client_pid_process_mismatch"),
+        ("process_id", 0, "named_pipe_process_id_invalid"),
+        ("process_creation_time", True, "named_pipe_process_creation_time_invalid"),
+        ("pipe_client_session_id", 1, "named_pipe_client_session_process_mismatch"),
+        ("process_session_id", 3, "named_pipe_client_session_process_mismatch"),
+        ("token_session_id", 4, "named_pipe_process_token_session_mismatch"),
+        ("connected", False, "named_pipe_connection_not_confirmed"),
+        ("impersonation_succeeded", False, "named_pipe_client_impersonation_not_confirmed"),
+        ("impersonation_reverted", False, "named_pipe_impersonation_revert_not_confirmed"),
+        ("process_image_file_id", "", "named_pipe_process_image_id_invalid"),
+        ("token_user_sid", "not-a-sid", "named_pipe_token_user_sid_invalid"),
+        ("token_authentication_id", "", "named_pipe_token_authentication_id_invalid"),
+        ("pipe_instance_id", "", "named_pipe_pipe_instance_id_invalid"),
+    ],
+)
+def test_named_pipe_peer_mismatch_or_cleanup_failure_fails_closed(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
+
+    result = assess_named_pipe_peer_claims(
+        valid_named_pipe_peer_claim(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+def test_non_named_pipe_peer_claim_input_is_rejected():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        assess_named_pipe_peer_claims,
+    )
+
+    with pytest.raises(
+        IdentityContractError, match="named_pipe_peer_claim_type_invalid"
+    ):
+        assess_named_pipe_peer_claims({})
