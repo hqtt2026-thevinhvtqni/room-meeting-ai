@@ -51,3 +51,14 @@ The rehashed illegal-transition regression now also updates the duplicated recei
 
 - Test refinement commit: `3f47e357a052d2ac8dc4f46aa4772f5aad6a9078`
 - CI for this exact head: PENDING.
+
+## CI readback — Run #339
+
+Workflow `W14 R-04 HTTP Gate Regression`, run `48505280504`, head `4e312e4fa847d9b5ea66ec5f6ec46a9bd8b48be3` completed SUCCESS:
+- Ubuntu Python 3.12: 307 passed / 10 skipped.
+- Windows hosted Python 3.12: 308 passed / 9 skipped.
+- Windows PowerShell JUnit synthetic gate and privileged-runner fail-closed checks: SUCCESS.
+
+This head includes the receipt schema, atomic write/read APIs, event-type binding, generic-transition bypass guard and its bypass regression. It predates only the subsequent test-precision refinement `3f47e357a052d2ac8dc4f46aa4772f5aad6a9078` and documentation commit `9610d53bbb4ebff03e8e10bece6d2cfe4930f424`. The final test refinement itself has not yet been read back in CI.
+
+CI #339 is not Native Windows 10 build 19045 LocalSystem acceptance.
