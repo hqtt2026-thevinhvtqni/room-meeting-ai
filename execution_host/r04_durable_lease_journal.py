@@ -99,6 +99,12 @@ class SQLiteLeaseJournal:
         ("FINALIZED", "REVOKE_STARTED"): "REVOKING",
     }
     _RECOVERY_FENCE_STATES = frozenset({"ACTIVE", "FINALIZING", "FINALIZED", "REVOKING"})
+    _REQUEST_EVENT_TYPES = {
+        "USE": "USE_COMMITTED",
+        "FINALIZE_BEGIN": "FINALIZE_STARTED",
+        "FINALIZE_COMMIT": "FINALIZE_COMMITTED",
+        "REVOKE": "REVOKE_STARTED",
+    }
 
     def __init__(self, path: str | Path):
         self.path = str(path)
@@ -309,6 +315,18 @@ class SQLiteLeaseJournal:
                         or set(receipt_data) != expected_receipt_fields
                         or stored_receipt is None):
                     return False
+                if (cls._REQUEST_EVENT_TYPES.get(receipt_data.get("operation"))
+                        != row["event_type"]):
+                    return False
+                for field in ("request_id", "nonce"):
+                    if (not isinstance(receipt_data.get(field), str)
+                            or not receipt_data[field].strip()):
+                        return False
+                for field in ("binding_fingerprint", "request_digest"):
+                    value = receipt_data.get(field)
+                    if (not isinstance(value, str)
+                            or re.fullmatch(r"sha256:[0-9a-f]{64}", value) is None):
+                        return False
                 expected_values = {
                     "lease_id": row["lease_id"],
                     "generation": row["generation"],
