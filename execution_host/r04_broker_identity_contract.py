@@ -442,3 +442,137 @@ def assess_named_pipe_peer_claims(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
         blockers=tuple(blockers),
     )
+
+
+@dataclass(frozen=True)
+class PipeChannelState:
+    """Synthetic Broker-issued channel state; never an OS-authenticated session."""
+    connection_generation: int
+    channel_nonce: str
+    lease_generation: int
+    policy_epoch: int
+    last_sequence: int = 0
+    is_open: bool = True
+    accepted_requests: tuple[tuple[str, str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class PipeRequestClaim:
+    """Untrusted request fields presented for consistency checking."""
+    connection_generation: int
+    channel_nonce: str
+    lease_generation: int
+    policy_epoch: int
+    sequence: int
+    request_id: str
+    request_nonce: str
+    canonical_digest: str
+
+
+@dataclass(frozen=True)
+class PipeLifecycleAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+    next_channel: PipeChannelState | None = None
+
+
+def assess_pipe_channel_request(
+    channel: PipeChannelState,
+    request: PipeRequestClaim,
+) -> PipeLifecycleAssessment:
+    """Pure replay/lifecycle check; it does not authenticate a pipe or commit a receipt.
+
+    Duplicate request IDs are blocked pending authoritative durable-receipt
+    reconciliation. This function never treats an in-memory duplicate as proof
+    that a prior side effect succeeded or is safe to replay.
+    """
+    if not isinstance(channel, PipeChannelState):
+        raise IdentityContractError("pipe_channel_state_type_invalid")
+    if not isinstance(request, PipeRequestClaim):
+        raise IdentityContractError("pipe_request_claim_type_invalid")
+
+    blockers: list[str] = []
+    integer_fields = (
+        ("connection_generation", channel.connection_generation, 1),
+        ("lease_generation", channel.lease_generation, 1),
+        ("policy_epoch", channel.policy_epoch, 1),
+        ("last_sequence", channel.last_sequence, 0),
+        ("request_connection_generation", request.connection_generation, 1),
+        ("request_lease_generation", request.lease_generation, 1),
+        ("request_policy_epoch", request.policy_epoch, 1),
+        ("request_sequence", request.sequence, 1),
+    )
+    for name, value, minimum in integer_fields:
+        if type(value) is not int or value < minimum:
+            blockers.append(f"pipe_{name}_invalid")
+
+    if type(channel.is_open) is not bool or channel.is_open is not True:
+        blockers.append("pipe_connection_generation_closed")
+    for name, value in (
+        ("channel_nonce", channel.channel_nonce),
+        ("request_channel_nonce", request.channel_nonce),
+        ("request_id", request.request_id),
+        ("request_nonce", request.request_nonce),
+    ):
+        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            blockers.append(f"pipe_{name}_invalid")
+
+    if (not isinstance(request.canonical_digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", request.canonical_digest) is None):
+        blockers.append("pipe_request_canonical_digest_invalid")
+
+    if request.connection_generation != channel.connection_generation:
+        blockers.append("pipe_stale_connection_generation")
+    if request.channel_nonce != channel.channel_nonce:
+        blockers.append("pipe_channel_nonce_mismatch")
+    if request.lease_generation != channel.lease_generation:
+        blockers.append("pipe_stale_lease_generation")
+    if request.policy_epoch != channel.policy_epoch:
+        blockers.append("pipe_stale_policy_epoch")
+    if type(request.sequence) is int and type(channel.last_sequence) is int:
+        if request.sequence != channel.last_sequence + 1:
+            blockers.append("pipe_sequence_gap_or_replay")
+
+    prior = channel.accepted_requests
+    if not isinstance(prior, tuple):
+        blockers.append("pipe_accepted_request_history_invalid")
+        prior = ()
+    for item in prior:
+        if (not isinstance(item, tuple) or len(item) != 3
+                or any(not isinstance(part, str) for part in item)):
+            blockers.append("pipe_accepted_request_history_invalid")
+            break
+    if not any(item == "pipe_accepted_request_history_invalid" for item in blockers):
+        for prior_id, prior_nonce, prior_digest in prior:
+            if prior_id == request.request_id:
+                blockers.append(
+                    "pipe_request_id_replay_same_digest_requires_receipt"
+                    if prior_digest == request.canonical_digest
+                    else "pipe_request_id_replay_digest_conflict"
+                )
+            if prior_nonce == request.request_nonce:
+                blockers.append("pipe_request_nonce_replay")
+
+    if blockers:
+        return PipeLifecycleAssessment(
+            state=ProfileState.BLOCKED, blockers=tuple(dict.fromkeys(blockers))
+        )
+
+    next_channel = replace(
+        channel,
+        last_sequence=request.sequence,
+        accepted_requests=channel.accepted_requests + ((
+            request.request_id, request.request_nonce, request.canonical_digest
+        ),),
+    )
+    return PipeLifecycleAssessment(
+        state=ProfileState.READY_FOR_REVIEW, blockers=(), next_channel=next_channel
+    )
+
+
+def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
+    """Invalidate a channel generation without changing durable lease state."""
+    if not isinstance(channel, PipeChannelState):
+        raise IdentityContractError("pipe_channel_state_type_invalid")
+    return replace(channel, is_open=False, channel_nonce="")
