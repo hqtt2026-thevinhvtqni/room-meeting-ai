@@ -115,6 +115,22 @@ def _absolute_local_path(value: Any, code: str) -> str:
     return path
 
 
+def _path_key(path: str) -> str:
+    return path.replace("/", "\\").rstrip("\\").casefold()
+
+
+def _paths_overlap(left: str, right: str) -> bool:
+    a = _path_key(left)
+    b = _path_key(right)
+    return a == b or a.startswith(b + "\\") or b.startswith(a + "\\")
+
+
+def _path_is_within(path: str, root: str) -> bool:
+    candidate = _path_key(path)
+    parent = _path_key(root)
+    return candidate.startswith(parent + "\\")
+
+
 def _unique_ids(values: Any, code: str) -> list[str]:
     if not isinstance(values, list) or not values:
         raise MachinePolicySchemaError(code)
@@ -193,6 +209,11 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     _enum(roots["filesystem"], _ALLOWED_FILESYSTEMS, "policy_filesystem_unsupported")
     _integer(roots["volume_serial"], "policy_volume_serial_invalid")
     _text(roots["volume_file_id"], "policy_volume_file_id_invalid", pattern=_HEX_ID)
+    protected_roots = [roots["runtime_root"], roots["broker_namespace_root"], roots["evidence_root"]]
+    for index, left in enumerate(protected_roots):
+        for right in protected_roots[index + 1:]:
+            if _paths_overlap(left, right):
+                raise MachinePolicySchemaError("policy_protected_roots_overlap")
 
     profiles = doc["acl_profiles"]
     if not isinstance(profiles, list) or not profiles:
@@ -234,6 +255,8 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         else:
             _text(runtime[key], f"policy_{key}_invalid", pattern=_ID)
     _absolute_local_path(runtime["interpreter_path"], "policy_interpreter_path_invalid")
+    if not _path_is_within(runtime["interpreter_path"], roots["runtime_root"]):
+        raise MachinePolicySchemaError("policy_interpreter_outside_runtime_root")
     for key in ("interpreter_sha256", "manifest_sha256"):
         _text(runtime[key], f"policy_{key}_invalid", pattern=_SHA256)
     if not isinstance(runtime["files"], list) or not runtime["files"]:
@@ -268,8 +291,14 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         raise MachinePolicySchemaError("policy_job_kill_on_close_required")
     if not isinstance(execution["output_roots"], list) or not execution["output_roots"]:
         raise MachinePolicySchemaError("policy_output_roots_invalid")
+    output_roots: list[str] = []
     for root in execution["output_roots"]:
         _absolute_local_path(root, "policy_output_root_invalid")
+        if any(_paths_overlap(root, protected) for protected in protected_roots):
+            raise MachinePolicySchemaError("policy_output_root_overlaps_protected_root")
+        if any(_paths_overlap(root, prior) for prior in output_roots):
+            raise MachinePolicySchemaError("policy_output_roots_overlap")
+        output_roots.append(root)
 
     evidence = _object(doc["evidence"], {"run_manifest_schema", "file_acl_transition", "signing_identity", "flush_and_readback", "retention_days", "recovery_policy"}, "policy_evidence_schema_invalid")
     for key in ("run_manifest_schema", "file_acl_transition", "signing_identity", "recovery_policy"):
