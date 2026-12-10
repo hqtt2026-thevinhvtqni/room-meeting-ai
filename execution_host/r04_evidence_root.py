@@ -204,7 +204,10 @@ def open_verified_evidence_root(
         raise EvidenceRootError("three_distinct_impersonation_tokens_required")
     if expected_owner_sid != "S-1-5-18":
         raise EvidenceRootError("only_system_owned_evidence_root_profile_supported")
-    root_path, components = parse_broker_root_path(evidence_root_path)
+    try:
+        root_path, components = parse_broker_root_path(evidence_root_path)
+    except AncestorWalkError as exc:
+        raise EvidenceRootError(f"evidence_root_path_rejected:{exc}") from exc
     ntdll, kernel = _native()
     root = kernel.CreateFileW(
         root_path, 0x00020000 | 0x0080 | 0x0001 | 0x0020 | 0x00100000,
