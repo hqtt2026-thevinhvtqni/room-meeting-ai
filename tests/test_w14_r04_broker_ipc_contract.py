@@ -27,7 +27,8 @@ def req(binding, peer, op, seq, nonce, resource=""):
         machine_enrollment_id=binding.machine_enrollment_id,
         lease_id=binding.lease_id, lease_generation=binding.lease_generation,
         snapshot_id=binding.snapshot_id, workspace_root_id=binding.workspace_root_id,
-        job_identity=binding.job_identity, peer=peer, resource_id=resource,
+        job_identity=binding.job_identity, channel_nonce=binding.channel_nonce,
+        peer=peer, resource_id=resource,
     )
 
 
@@ -144,6 +145,7 @@ def test_binding_mismatch_rejected(field, value):
         ("snapshot_id", "snapshot-B"),
         ("workspace_root_id", "root-B"),
         ("job_identity", "job-B"),
+        ("channel_nonce", "channel-B"),
     ],
 )
 def test_request_must_match_full_machine_and_workspace_lease_binding(field, value):
@@ -159,6 +161,7 @@ def test_request_must_match_full_machine_and_workspace_lease_binding(field, valu
     ("snapshot_id", ""),
     ("workspace_root_id", ""),
     ("job_identity", ""),
+    ("channel_nonce", ""),
     ("lease_generation", True),
     ("lease_generation", 3.0),
 ])
