@@ -634,12 +634,14 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
     """Invalidate a channel generation without changing durable lease state."""
     if not isinstance(channel, PipeChannelState):
         raise IdentityContractError("pipe_channel_state_type_invalid")
-    integer_fields = (
-        channel.connection_generation, channel.lease_generation,
-        channel.policy_epoch, channel.last_sequence,
+    positive_generation_fields = (
+        channel.connection_generation, channel.lease_generation, channel.policy_epoch,
     )
-    if any(type(value) is not int or value < 0 or value > _MAX_DWORD
-           for value in integer_fields):
+    if any(type(value) is not int or not 1 <= value <= _MAX_DWORD
+           for value in positive_generation_fields):
+        raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
+    if (type(channel.last_sequence) is not int
+            or not 0 <= channel.last_sequence <= _MAX_DWORD):
         raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
     if type(channel.is_open) is not bool:
         raise IdentityContractError("pipe_channel_state_open_flag_invalid")
