@@ -1034,4 +1034,15 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 
 [KÝ: VI | CODER / BUILD OWNER]
 
+
+### Typed TOKEN_GROUPS and restricting-SID arrays (Task 4 follow-up)
+- Replaced boolean token-group/restricting-SID capture markers and standalone service-SID flags with typed claim arrays in `BrokerStartupTokenObservation`: `TokenGroupObservation(sid, enabled, deny_only)`, explicit restricting-SID tuple, and typed privilege tuple. `None` means missing; empty tuple means captured-empty.
+- Fail-closed checks now require the selected unique service SID exactly once in TOKEN_GROUPS, enabled and not deny-only; group and restricting SIDs must be valid and unique; privilege entries must be typed and unique. This still validates claims only and does not prove the data came from Windows.
+- Tests added for missing/duplicate/disabled/deny-only service SID groups, malformed and duplicate token groups, malformed/duplicate restricting SIDs, and missing/duplicate/malformed privilege observations.
+- Workflow #412 / run `48534943668`, tested source/test head `8c062c9cbea3635591d7c46d2a2272d64a1dcb64`: Ubuntu SUCCESS `430 passed, 10 skipped`; Windows SUCCESS `431 passed, 9 skipped`.
+- Report updated: `docs/work-70/WP-CO-05_R04_TASK4_STARTUP_TOKEN_CLAIM_MODEL_20261210.md`; report commit `aa40847912df6e2f1789878d682c5e6f6a06a1c9`.
+- Remaining: exact privilege allowlist and service SID type still require Xu's independent review; process-to-SCM binding and native token acquisition are not implemented. No Windows service, token, ACL, privilege, pipe, or native runner operation.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
 [KÝ: XU | ARCHITECTURE REVIEW]
