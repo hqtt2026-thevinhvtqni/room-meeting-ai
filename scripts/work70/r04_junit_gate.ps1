@@ -22,15 +22,15 @@ function Assert-R04NativeJUnitEvidence {
     foreach ($testName in $RequiredTestNames) {
         $caseMatches = @($allCases | Where-Object { $_.GetAttribute("name") -eq $testName })
         if ($caseMatches.Count -ne 1) {
-            throw "BLOCKED: expected exactly one native test case '$testName'; observed $($caseMatches.Count)"
+            throw "BLOCKED: expected exactly one acceptance test case '$testName'; observed $($caseMatches.Count)"
         }
 
         $case = $caseMatches[0]
         if ($case.SelectSingleNode("./skipped")) {
-            throw "BLOCKED: required native test was skipped: $testName"
+            throw "BLOCKED: required acceptance test was skipped: $testName"
         }
         if ($case.SelectSingleNode("./failure") -or $case.SelectSingleNode("./error")) {
-            throw "BLOCKED: required native test did not pass: $testName"
+            throw "BLOCKED: required acceptance test did not pass: $testName"
         }
     }
 
