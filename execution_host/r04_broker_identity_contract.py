@@ -595,6 +595,11 @@ def assess_pipe_channel_request(
 
     if type(channel.is_open) is not bool or channel.is_open is not True:
         blockers.append("pipe_connection_generation_closed")
+    if (not isinstance(channel.pipe_instance_id, str)
+            or not channel.pipe_instance_id.strip()
+            or len(channel.pipe_instance_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.pipe_instance_id)):
+        blockers.append("pipe_channel_instance_id_invalid")
     for name, value in (
         ("channel_nonce", channel.channel_nonce),
         ("request_channel_nonce", request.channel_nonce),
@@ -698,6 +703,11 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
         raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
     if type(channel.is_open) is not bool:
         raise IdentityContractError("pipe_channel_state_open_flag_invalid")
+    if (not isinstance(channel.pipe_instance_id, str)
+            or not channel.pipe_instance_id.strip()
+            or len(channel.pipe_instance_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.pipe_instance_id)):
+        raise IdentityContractError("pipe_channel_state_instance_id_invalid")
     if (not isinstance(channel.channel_nonce, str)
             or len(channel.channel_nonce) > 256
             or any(ord(char) < 32 or ord(char) == 127
