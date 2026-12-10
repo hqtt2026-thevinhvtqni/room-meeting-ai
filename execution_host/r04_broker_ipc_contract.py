@@ -59,6 +59,12 @@ class PeerBinding:
     grant_id: str
     execution_id: str
     policy_epoch: int
+    machine_enrollment_id: str
+    lease_id: str
+    lease_generation: int
+    snapshot_id: str
+    workspace_root_id: str
+    job_identity: str
     channel_nonce: str
 
     def validate(self) -> None:
@@ -71,12 +77,19 @@ class PeerBinding:
         for name, value in (
             ("grant_id", self.grant_id),
             ("execution_id", self.execution_id),
+            ("machine_enrollment_id", self.machine_enrollment_id),
+            ("lease_id", self.lease_id),
+            ("snapshot_id", self.snapshot_id),
+            ("workspace_root_id", self.workspace_root_id),
+            ("job_identity", self.job_identity),
             ("channel_nonce", self.channel_nonce),
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
         if type(self.policy_epoch) is not int or self.policy_epoch <= 0:
             raise ProtocolError("policy_epoch_invalid")
+        if type(self.lease_generation) is not int or self.lease_generation <= 0:
+            raise ProtocolError("lease_generation_invalid")
 
 
 @dataclass(frozen=True)
@@ -88,6 +101,12 @@ class Request:
     grant_id: str
     execution_id: str
     policy_epoch: int
+    machine_enrollment_id: str
+    lease_id: str
+    lease_generation: int
+    snapshot_id: str
+    workspace_root_id: str
+    job_identity: str
     peer: ProcessIdentity
     resource_id: str = ""
 
@@ -95,10 +114,15 @@ class Request:
         if not isinstance(self.operation, Operation):
             raise ProtocolError("operation_invalid")
         if (type(self.sequence) is not int or self.sequence <= 0
-                or type(self.policy_epoch) is not int or self.policy_epoch <= 0):
-            raise ProtocolError("sequence_or_epoch_invalid")
+                or type(self.policy_epoch) is not int or self.policy_epoch <= 0
+                or type(self.lease_generation) is not int or self.lease_generation <= 0):
+            raise ProtocolError("sequence_epoch_or_generation_invalid")
         for name, value in (("request_id", self.request_id), ("nonce", self.nonce),
-                            ("grant_id", self.grant_id), ("execution_id", self.execution_id)):
+                            ("grant_id", self.grant_id), ("execution_id", self.execution_id),
+                            ("machine_enrollment_id", self.machine_enrollment_id),
+                            ("lease_id", self.lease_id), ("snapshot_id", self.snapshot_id),
+                            ("workspace_root_id", self.workspace_root_id),
+                            ("job_identity", self.job_identity)):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
         if not isinstance(self.peer, ProcessIdentity):
@@ -146,10 +170,17 @@ def apply_request(lease: Lease, request: Request, *,
         raise ProtocolError("nonce_replay")
     if request.request_id in lease.seen_request_ids:
         raise ProtocolError("request_id_replay")
-    if (request.grant_id, request.execution_id, request.policy_epoch) != (
-        lease.binding.grant_id, lease.binding.execution_id, lease.binding.policy_epoch
+    if (
+        request.grant_id, request.execution_id, request.policy_epoch,
+        request.machine_enrollment_id, request.lease_id, request.lease_generation,
+        request.snapshot_id, request.workspace_root_id, request.job_identity,
+    ) != (
+        lease.binding.grant_id, lease.binding.execution_id, lease.binding.policy_epoch,
+        lease.binding.machine_enrollment_id, lease.binding.lease_id,
+        lease.binding.lease_generation, lease.binding.snapshot_id,
+        lease.binding.workspace_root_id, lease.binding.job_identity,
     ):
-        raise ProtocolError("grant_execution_or_policy_epoch_mismatch")
+        raise ProtocolError("lease_machine_execution_binding_mismatch")
     if request.peer != lease.binding.w14:
         raise ProtocolError("ipc_peer_binding_mismatch")
 
