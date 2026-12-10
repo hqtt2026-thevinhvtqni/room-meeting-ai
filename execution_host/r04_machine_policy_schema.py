@@ -131,9 +131,9 @@ def _absolute_local_path(value: Any, code: str) -> str:
         raise MachinePolicySchemaError(code)
     reserved = {"CON", "PRN", "AUX", "NUL"}
     reserved.update(f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10))
-    parts = path[3:].split("\\\\")
+    parts = path[3:].split("\\")
     # Match parse_broker_root_path() exactly: conservative ASCII components.
-    component = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,127}\\Z")
+    component = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,127}\Z")
     if any(
         not component.fullmatch(part)
         or part.endswith((".", " "))
