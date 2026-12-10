@@ -509,8 +509,10 @@ def assess_pipe_channel_request(
         ("request_sequence", request.sequence, 1),
     )
     for name, value, minimum in integer_fields:
-        if type(value) is not int or value < minimum:
+        if type(value) is not int or not minimum <= value <= _MAX_DWORD:
             blockers.append(f"pipe_{name}_invalid")
+    if type(channel.last_sequence) is int and channel.last_sequence >= _MAX_DWORD:
+        blockers.append("pipe_last_sequence_exhausted")
 
     if type(channel.is_open) is not bool or channel.is_open is not True:
         blockers.append("pipe_connection_generation_closed")
@@ -541,16 +543,34 @@ def assess_pipe_channel_request(
             blockers.append("pipe_sequence_gap_or_replay")
 
     prior = channel.accepted_requests
-    if not isinstance(prior, tuple):
+    history_valid = isinstance(prior, tuple) and len(prior) <= 4096
+    if not history_valid:
         blockers.append("pipe_accepted_request_history_invalid")
         prior = ()
-    for item in prior:
-        if (not isinstance(item, tuple) or len(item) != 3
-                or any(not isinstance(part, str) for part in item)):
-            blockers.append("pipe_accepted_request_history_invalid")
-            break
+    validated_history: list[tuple[str, str, str]] = []
+    if history_valid:
+        for item in prior:
+            if (not isinstance(item, tuple) or len(item) != 3
+                    or any(not isinstance(part, str) for part in item)):
+                blockers.append("pipe_accepted_request_history_invalid")
+                break
+            prior_id, prior_nonce, prior_digest = item
+            if (not prior_id.strip() or len(prior_id) > 256
+                    or not prior_nonce.strip() or len(prior_nonce) > 256
+                    or any(ord(ch) < 32 or ord(ch) == 127
+                           for ch in prior_id + prior_nonce)
+                    or re.fullmatch(r"[0-9a-f]{64}", prior_digest) is None):
+                blockers.append("pipe_accepted_request_history_invalid")
+                break
+            validated_history.append(item)
     if not any(item == "pipe_accepted_request_history_invalid" for item in blockers):
-        for prior_id, prior_nonce, prior_digest in prior:
+        prior_ids = [item[0] for item in validated_history]
+        prior_nonces = [item[1] for item in validated_history]
+        if len(prior_ids) != len(set(prior_ids)):
+            blockers.append("pipe_accepted_request_history_duplicate_request_id")
+        if len(prior_nonces) != len(set(prior_nonces)):
+            blockers.append("pipe_accepted_request_history_duplicate_nonce")
+        for prior_id, prior_nonce, prior_digest in validated_history:
             if prior_id == request.request_id:
                 blockers.append(
                     "pipe_request_id_replay_same_digest_requires_receipt"
@@ -559,6 +579,8 @@ def assess_pipe_channel_request(
                 )
             if prior_nonce == request.request_nonce:
                 blockers.append("pipe_request_nonce_replay")
+        if len(validated_history) >= 4096:
+            blockers.append("pipe_accepted_request_history_capacity_exhausted")
 
     if blockers:
         return PipeLifecycleAssessment(
@@ -581,4 +603,15 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
     """Invalidate a channel generation without changing durable lease state."""
     if not isinstance(channel, PipeChannelState):
         raise IdentityContractError("pipe_channel_state_type_invalid")
+    integer_fields = (
+        channel.connection_generation, channel.lease_generation,
+        channel.policy_epoch, channel.last_sequence,
+    )
+    if any(type(value) is not int or value < 0 or value > _MAX_DWORD
+           for value in integer_fields):
+        raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
+    if type(channel.is_open) is not bool:
+        raise IdentityContractError("pipe_channel_state_open_flag_invalid")
+    if not isinstance(channel.accepted_requests, tuple) or len(channel.accepted_requests) > 4096:
+        raise IdentityContractError("pipe_channel_state_history_invalid")
     return replace(channel, is_open=False, channel_nonce="")
