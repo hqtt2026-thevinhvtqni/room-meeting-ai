@@ -1925,3 +1925,13 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Cross-check: five required test names configured in runner exactly match five native test functions in tests/test_w14_r04_windows_ancestor_acceptance.py. This is a static source consistency check, not execution proof.
 - PR #100 remains OPEN / DRAFT / UNMERGED at head 12278c53ceeacb279893b59fc9d32bf7831e027c. No native acceptance evidence artifact exists yet.
 - Status unchanged: runner source hardening + hosted parser/regression CI PASS; native Win10 19045 / process primary-token SYSTEM acceptance NOT RUN / BLOCKED. B2b.6 and B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+
+## W70-LOG-20261210-R04-JUNIT-GATE-TEST — deterministic test for anti-false-PASS gate
+
+- Finding: prior hosted CI parsed the native acceptance runner but did not execute its post-pytest JUnit enforcement. This left a meaningful anti-false-PASS logic gap untested.
+- Change: extracted the required-case JUnit validator into `scripts/work70/r04_junit_gate.ps1`; native runner calls the shared validator. Added `scripts/work70/test_r04_junit_gate.ps1` with eight synthetic scenarios: all-pass acceptance; missing case; duplicate case; skipped case; failure; error; malformed XML; missing JUnit file.
+- CI workflow runs the fixture test on Windows hosted runner. Workflow run `48446104797`: Windows SUCCESS, Ubuntu SUCCESS. Windows fixture log explicitly reports all eight assertions PASS; Windows pytest 87 passed / 7 skipped; Ubuntu pytest 84 passed / 10 skipped.
+- The native runner's security guards remain intact: Win10 build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, and required files. No bypass flag or elevation path added.
+- Scope: this is source-level/hosted validation of JUnit gate behavior, not native LocalSystem acceptance. The five native OS tests still skip on hosted runners.
+- PR #100 head `a721e55ba8edec88dcaccca1634047159680330f` was OPEN / DRAFT / UNMERGED at verification. Readiness document updated separately.
+- Status: JUnit gate source regression PASS; native B2b.5 Win10 19045 LocalSystem remains NOT RUN / BLOCKED. B2b.6/B3 not started. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
