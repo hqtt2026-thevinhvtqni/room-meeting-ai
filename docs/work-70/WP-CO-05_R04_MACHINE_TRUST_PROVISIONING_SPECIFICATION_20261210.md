@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Machine Trust Provisioning Specification (B2b.5J)
 
 Date: 2026-12-10  
-Version: v0.3 — consolidated draft after independent review  
+Version: v0.4 — corrective draft after B2b.5J.3 re-review  
 Status: DOCUMENTATION DRAFT / NOT SECURITY PASS  
 Target: Windows 10 Pro, build 19045  
 Parent: PR #100, branch work/wp-co05-r04-windows-broker-20261209
@@ -400,7 +400,7 @@ The source audit in WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md rem
 
 ## 13. Current disposition
 
-- B2b.5J specification: DRAFT v0.3; documentation work only; corrective text for F-01…F-04 incorporated, pending independent re-review and owner approval.
+- B2b.5J specification: DRAFT v0.4; documentation work only; corrective text for F-01…F-04 incorporated, pending independent re-review and owner approval.
 - Threat model and adversary boundaries: specified, subject to owner review.
 - Trust Anchor: compared, NOT SELECTED; Layer B BLOCKED.
 - Workspace and Lease/Job lifecycle negative tests WS-01…WS-04 and LEASE-01…LEASE-06 specified; native tests NOT RUN.
@@ -416,3 +416,105 @@ The source audit in WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md rem
 - PR #100: OPEN / DRAFT / UNMERGED at recorded source baseline.
 
 No key, certificate, SID, account, service, ACL, privilege, protected root, TPM state or local machine configuration was created or changed by this specification.
+
+## 14. v0.4 corrective requirements — superseding clarifications from B2b.5J.3
+
+This section is normative and supersedes any less-specific wording in §§6.2–6.4, §8 and §9 where they conflict. It addresses review findings FJ-01…FJ-04. This remains a documentation draft; it does not implement or prove these controls.
+
+### 14.1 Job Object containment and launch ordering (FJ-01)
+
+The Broker launch contract MUST enforce this order:
+
+`PROCESS_CREATED_SUSPENDED → ASSIGNED_TO_APPROVED_JOB → JOB_MEMBERSHIP_VERIFIED → RESUME_ALLOWED`.
+
+No Worker instruction may execute before assignment and membership verification succeed. If any step fails, terminate the suspended process, verify it is no longer active, retain the lease until cleanup is confirmed, and do not dispatch or report execution success.
+
+The approved Job Object profile MUST:
+- Require `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
+- Prohibit `JOB_OBJECT_LIMIT_BREAKAWAY_OK` and `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`; no exception is implied by this specification.
+- Define whether nested jobs are prohibited or which exact parent/child job hierarchy is permitted on Windows 10 build 19045. Until that compatibility and policy are proven, fail closed on unexpected nested-job assignment or membership.
+- Prevent the Worker from receiving handles or rights that permit it to close, replace, or reconfigure the controlling Job Object.
+- Bind the Job Object handle, root process creation identity, execution ID, lease ID and Core Grant to one opaque Broker-owned execution capability.
+
+All descendants MUST remain in the approved Job Object. The Broker must verify the platform's child-process job inheritance behavior and test attempts to create breakaway processes, use silent breakaway, assign to another job, or exploit nested-job behavior. A zero active-process count is meaningful only after the launch contract proves no permitted escape path exists. PID disappearance alone is never sufficient.
+
+Add the following native test IDs under LEASE:
+- **LEASE-07:** suspended process is assigned to the exact approved Job Object and membership is verified before resume; instrument the worker entry point to prove it did not execute earlier.
+- **LEASE-08:** breakaway and silent-breakaway attempts are denied; attempted nested-job changes are denied or follow the explicitly approved hierarchy; all created descendants remain accounted for by the approved Job Object.
+- **LEASE-09:** Job Object close/termination and KILL_ON_JOB_CLOSE behavior are verified on Win10 build 19045; no Worker/W14 handle can close or alter the controlling Job Object.
+
+Required evidence includes Job Object limit flags read back from the actual handle, process creation flags, root process identity, assignment result, membership/accounting data, child-process tree observations, and API status. Synthetic CI state-machine tests cannot establish these native properties.
+
+### 14.2 Evidence, witness, lease release and Core Complete ordering (FJ-02)
+
+The following states are distinct and MUST NOT be collapsed:
+1. `LOCAL_EVIDENCE_VERIFIED`: evidence files are flushed, independently reopened read-only, and local manifest/signature/inventory checks pass.
+2. `CHECKPOINT_PENDING`: local evidence is retained, but a required independent witness acknowledgment has not been verified.
+3. `EXTERNALLY_CHECKPOINTED`: the witness acknowledgment is authenticated and binds the machine enrollment, policy epoch, run ID, highest sequence, chain head, request ID and witness sequence/time.
+4. `FINAL_EVIDENCE_ACCEPTED`: all required local and external checks have passed under the approved policy.
+
+The Workspace Lease protects the live Snapshot and execution lifetime. It MUST remain held while the Job Object may still contain a process or while process termination is unconfirmed. Once the Job Object is authoritatively terminated and `LOCAL_EVIDENCE_VERIFIED` is complete, the lease MAY be released even if the evidence state remains `CHECKPOINT_PENDING`, but only if the signed/local evidence and all required reconciliation metadata have been durably moved to a separately protected Evidence root that does not depend on the leased Snapshot. This release does not mean the run is externally finalized or accepted.
+
+If policy explicitly requires witness acknowledgment before lease release, that policy must be separately approved and must define bounded availability/recovery behavior; no indefinite lease retention may be inferred from this draft.
+
+Core Complete is a separate durable reconciliation step. The implementation MUST record whether Core Complete occurred before or after lease release and support restart reconciliation at both boundaries. If Core Complete times out or fails after lease release:
+- retain the durable execution identity and evidence references;
+- set Core/W14 state to `UNKNOWN` / `IN_DOUBT` unless an authoritative read proves completion;
+- do not redispatch;
+- do not reopen or mutate the sealed Snapshot;
+- reconcile Core Claim/Complete against the signed evidence and witness state;
+- allow only an authenticated reconciliation operation to update the existing execution record.
+
+The canonical sequence is therefore:
+
+`GRANT_VALIDATED → WORKSPACE_LEASE_ACQUIRED_AND_VERIFIED → CORE_CLAIM_COMMITTED → DISPATCH_INTENT_DURABLE → JOB_ASSIGNED_AND_VERIFIED → JOB_RUNNING → JOB_TERMINATED_WITH_ALL_DESCENDANTS → LOCAL_EVIDENCE_VERIFIED → WORKSPACE_LEASE_RELEASED → CHECKPOINT_PENDING | EXTERNALLY_CHECKPOINTED → CORE_COMPLETE_RECONCILED → FINAL_EVIDENCE_ACCEPTED`.
+
+Where the owner-approved policy requires witness acknowledgment before lease release, the transition is instead explicitly `LOCAL_EVIDENCE_VERIFIED → EXTERNALLY_CHECKPOINTED → WORKSPACE_LEASE_RELEASED`. No implementation may silently choose between these policies.
+
+Add tests:
+- **LEASE-10:** witness unavailable before and after local evidence verification; assert correct checkpoint state and approved lease behavior.
+- **LEASE-11:** Core Complete timeout/failure after lease release; assert UNKNOWN/IN_DOUBT, no redispatch, and successful reconciliation of the same execution identity only.
+- **LEASE-12:** restart at each boundary (local verification, checkpoint pending, lease released, Core Complete pending); assert no false FINAL_EVIDENCE_ACCEPTED and no loss of evidence references.
+
+### 14.3 Independent witness semantics and compromised-Broker residual (FJ-03)
+
+A hash-only external witness that stores and acknowledges a chain head can detect later truncation, rollback or head mismatch against its retained checkpoint. It MUST NOT be described as proving that the Broker's event assertions were true when submitted.
+
+A witness acknowledgment is **cryptographic checkpointing only** unless the witness independently verifies event semantics against authenticated facts from separate authorities. Semantic verification requires a documented verifier that:
+- obtains Core Claim/Complete state from the Core authority, not from Broker-supplied copies;
+- obtains W10 Job Object/process termination facts from an independently authenticated execution authority or evidence source;
+- validates allowed event ordering and state transitions;
+- binds each corroborated fact to the same Grant, Execution ID, nonce, Job Object identity and policy epoch;
+- rejects contradictory, missing, stale or replayed facts before issuing a semantic acknowledgment.
+
+Add:
+- **EV-05:** submit a correctly signed but semantically false completion/termination event to a hash-only witness; expected result is explicitly `NOT DETECTED BY HASH-ONLY CHECKPOINT`, not PASS for semantic truth.
+- **EV-06:** submit the same false event to an independently corroborating semantic verifier; it must reject when Core or W10 facts contradict the assertion. If no such verifier is provisioned, classify semantic truth as an explicit residual risk and do not claim it is prevented or detected.
+
+The threat model must distinguish (a) cryptographic integrity/checkpointing, (b) independent semantic corroboration, and (c) residual truthfulness risk from a compromised authorized Broker. A signed, checkpointed false assertion remains possible where no independent source corroborates it.
+
+### 14.4 Lease capability ownership and HANDLE lifecycle (FJ-04)
+
+The production interface MUST expose an opaque, process-local Lease capability, not a raw integer HANDLE, path, caller-provided SID or caller-selected security descriptor. The capability contract must specify:
+- authenticated Broker process creation identity as the sole lease owner;
+- non-inheritable handle creation and explicit handle-inheritance list for child launch;
+- no duplication/transfer to W14 or Worker; any internal duplication must be Broker-authorized, purpose-limited, recorded and closed deterministically;
+- W14/Worker cannot close, replace, duplicate or release the lease;
+- only the owning Broker capability can request release after the required state predicates pass;
+- Broker crash/handle closure behavior is fail-closed and reconciled against Job Object and durable lease state; handle closure alone must not imply safe release while a Job may still be active;
+- capability invalidation, stale-handle rejection, process-reuse/PID-reuse resistance and cleanup failure handling.
+
+Add:
+- **LEASE-13:** W14/Worker attempts to inherit, duplicate, transfer, close or release the Lease capability; all unauthorized operations fail and the Broker-held lease remains valid.
+- **LEASE-14:** Broker crash, duplicated/stale handle and PID reuse scenarios cannot cause premature release or bind a new process to an old lease; recovery enters UNKNOWN where state cannot be proven.
+
+### 14.5 Updated traceability and gate rules
+
+The Workspace Lease / Job Object family is now **LEASE-01…LEASE-14**. The Evidence family is **EV-01…EV-06**. Traceability must include the new IDs and distinguish:
+- CI-only state-machine and malformed-input tests;
+- integration tests for Core/W14/W10 stable-ID correlation;
+- native Win10 19045 Job Object, handle inheritance, duplication and process-token tests;
+- external witness cryptographic checkpoint tests;
+- independent semantic-corroboration tests.
+
+No new ID is PASS merely because it is specified. Until its required environment and evidence exist, its status is NOT RUN or BLOCKED. Layer A remains IN PROGRESS pending independent review of this v0.4 text and owner approval. Layer B remains BLOCKED; Layer C remains NOT RUN; privileged runner remains inert; W14 HTTP 503 and G1 remain closed.
