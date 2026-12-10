@@ -32,3 +32,15 @@ GitHub source/test readback confirms the new schema, methods and named regressio
 No peer authentication, authorization, OS token verification, worker dispatch, retry, external exactly-once side effect, RELEASE, automatic resume, native IPC or Win10 19045 LocalSystem acceptance. Hashes are unkeyed consistency checks. Layer B BLOCKED; Layer C NOT RUN; privileged runner INERT / EXIT 90; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN/DRAFT/UNMERGED.
 
 [KÝ: XU | COORDINATOR]
+
+## Follow-up hardening — mandatory receipt path
+
+Review found generic `transition()` could bypass persistent receipts for broker request lifecycle events. It now rejects those event types; callers must use `commit_request()`. Regression cases were migrated and a bypass test was added.
+
+- Guard source: `c0246d95670c5516f4d2ea066a3af5c368924205`
+- Migrated tests: `862f7517ed7a29b89fe313ac27b955b6f806d39e`
+- Bypass test: `a431f4d660cca2e9ebeb9597b17e7a056d95839a`
+- CI #334 / run `48504951478` verified the earlier receipt implementation head: Ubuntu 306 passed / 10 skipped; Windows hosted 307 passed / 9 skipped.
+- CI for latest bypass-guarded head: PENDING; no PASS-CI claim for latest code.
+
+The generic API still supports non-request internal journal transitions; receipt-bearing request lifecycle events cannot use it. Native Win10 LocalSystem acceptance remains NOT RUN.
