@@ -60,25 +60,25 @@ try {
     Write-Host "PASS: all seven required acceptance cases accepted"
 
     $missingCases = @($required | Select-Object -Skip 1 | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
-    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="8">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
+    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="6">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
     Write-Host "PASS: missing required case blocked"
 
     $duplicateCases = $passingCases + ('<testcase classname="native" name="' + $required[0] + '" />')
-    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="6">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
+    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="8">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
     Write-Host "PASS: duplicate required case blocked"
 
     $skippedCases = @($required | ForEach-Object {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><skipped /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "skipped.xml" -Xml ('<testsuite tests="7" skipped="1">' + $skippedCases + '</testsuite>') -ExpectedMessage "required native test was skipped"
+    Assert-GateBlocks -Name "skipped.xml" -Xml ('<testsuite tests="7" skipped="1">' + $skippedCases + '</testsuite>') -ExpectedMessage "required acceptance test was skipped"
     Write-Host "PASS: skipped required case blocked"
 
     $failureCases = @($required | ForEach-Object {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><failure message="expected failure" /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "failure.xml" -Xml ('<testsuite tests="7" failures="1">' + $failureCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
+    Assert-GateBlocks -Name "failure.xml" -Xml ('<testsuite tests="7" failures="1">' + $failureCases + '</testsuite>') -ExpectedMessage "required acceptance test did not pass"
     Write-Host "PASS: failed required case blocked"
 
     $errorCases = @($required | ForEach-Object {
