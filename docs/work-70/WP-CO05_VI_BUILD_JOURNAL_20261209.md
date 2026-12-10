@@ -1046,3 +1046,17 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 [KÝ: VI | CODER / BUILD OWNER]
 
 [KÝ: XU | ARCHITECTURE REVIEW]
+
+
+## Task 4 — Named Pipe connection lifecycle, replay and revocation contract (2026-12-10)
+
+- Added design artifact: `docs/work-70/WP-CO-05_R04_TASK4_PIPE_CONNECTION_LIFECYCLE_REPLAY_REVOCATION_20261210.md`.
+- Separated pipe-instance identity, Broker-issued connection generation, OS-derived peer process identity, token AuthenticationId, channel nonce, durable lease generation and per-channel request sequence.
+- Defined future native accept/bind order, mandatory impersonation cleanup, worker-thread quarantine on revert failure, independent replay fences, stale-generation rejection, disconnect/reconnect behavior, revocation triggers and durable UNKNOWN handling.
+- Explicitly prohibits caller-supplied PID/session/identity, client-asserted sequence/receipt recovery and blind redispatch after uncertain side effects.
+- This is design-only. No synthetic lifecycle implementation or native Windows API/provider was added in this step; no claim of actual pipe authentication or impersonation.
+- Owner option A remains approved. Service SID type, exact privilege allowlist, pipe DACL/ACE matrix, W14 role/session policy, trusted-time/revocation source and Trust Anchor remain unresolved and require Xu review.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. Native Windows 10 build 19045 acceptance NOT RUN. PR #100 remains OPEN / DRAFT / UNMERGED.
+- No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
