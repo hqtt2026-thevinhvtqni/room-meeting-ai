@@ -73,3 +73,32 @@ The adapter also does not dispatch workers, authorize capabilities, perform exte
 - PR #100 remains OPEN / DRAFT / UNMERGED.
 
 [KÝ: XU | COORDINATOR]
+
+
+## 6. B2b.5V — Typed lost-response reconciliation
+
+Added `reconcile_validated_ipc_request(journal, binding, request)` to the same adapter module. It repeats structural binding validation and canonical digest derivation, constructs a `RequestIntent`, then delegates to the journal's verified, read-only `reconcile_request()`.
+
+Regression tests now prove:
+- lost ACQUIRE response returns exact `COMMITTED_MATCH` without a second genesis write;
+- lost USE response returns exact `COMMITTED_MATCH`;
+- changing a request payload field while reusing request ID / nonce yields `SEQUENCE_CONFLICT`;
+- historical ACQUIRE receipt may be matched after restart, while lease state remains `UNKNOWN` and fenced.
+
+Source commit: `983e79dff4b0aabee2baea922477537d9f65350c`.
+Test commit: `d051eb3e71b6440bb6746d6cce5a90db523dc5fb`.
+
+### CI evidence and correction record
+
+- CI #365 / run `48519859067`: FAILED on Ubuntu and Windows. All 14 failures were test assertions expecting `ValueError`, while the journal correctly raises `JournalError(RuntimeError)` for a missing lease. This was a test expectation defect; adapter behavior was not implicated.
+- Corrected test exception expectations in commit `44f6724120b4e2873eb78ed94e24f242204c7699`.
+- CI #366 / run `48519885392`: SUCCESS on Ubuntu and Windows for the typed adapter test suite.
+- CI #367 / run `48519957232`: SUCCESS on Ubuntu and Windows; Ubuntu: 384 passed / 10 skipped; Windows hosted: 385 passed / 9 skipped. Includes adapter, canonical digest, and the full R-04 gate test selection before the read-only typed reconciliation addition.
+- CI #368 / run `48520117009`: SUCCESS on Ubuntu and Windows for the read-only reconciliation source commit.
+- CI #369 / run `48520151841`: SUCCESS on Ubuntu and Windows for the reconciliation regressions. Ubuntu: 384 passed / 10 skipped; Windows hosted: 385 passed / 9 skipped.
+
+CI #369 is the latest source/test evidence for B2b.5U/V. Hosted Windows remains distinct from the required Windows 10 build 19045 LocalSystem acceptance.
+
+## 7. Current boundary
+
+B2b.5T canonical derivation, B2b.5U typed journal adapter and B2b.5V typed lost-response reconciliation are SOURCE + TEST + HOSTED CI VERIFIED. The native Windows Broker / Named Pipe server still does not call these functions; no trusted OS peer acquisition or Core Authority integration is implemented by these helpers. Raw journal APIs remain accessible to in-process callers, so the production broker module must enforce a single trusted entry path. No end-to-end Broker/worker integration or Native Windows 10 acceptance claim is made.
