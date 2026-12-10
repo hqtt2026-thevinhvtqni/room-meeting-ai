@@ -84,3 +84,32 @@ Commits:
 - Regression: `37696e137336d23a421ead7d87ea5caceb4342c2`
 
 This remains a reference-journal consistency check, not cryptographic authenticity or anti-rollback.
+
+## Verification update — CI #326
+
+Workflow: `W14 R-04 HTTP Gate Regression`
+Run: `48503120095`
+Test/source head included in this run: `36db45242c9b8537da31bdc7c029fd1abd354a5a`
+
+- Ubuntu Python 3.12: SUCCESS — 299 passed, 10 skipped.
+- Windows Python 3.12 hosted runner: SUCCESS — 300 passed, 9 skipped.
+- Windows PowerShell JUnit gate synthetic fixtures: SUCCESS.
+- Privileged acceptance runner fail-closed checks: SUCCESS.
+- Windows PowerShell acceptance-script parse: SUCCESS.
+
+The Windows hosted runner is not a LocalSystem acceptance host. These results establish PASS-CI for the named workflow and test commit only. They do not establish LocalSystem ACL provisioning, native Job Object/handle behavior, trust-anchor provisioning, external witness integration, or Windows 10 build 19045 PASS-NATIVE.
+
+## Final verification disposition
+
+- TJ-01 semantic transition validation: SOURCE + REGRESSION CI-VERIFIED.
+- TJ-02 canonical JSON event payload validation: SOURCE + REGRESSION CI-VERIFIED.
+- CI #326 / run `48503120095`: Ubuntu 299 passed / 10 skipped; Windows 300 passed / 9 skipped.
+- Native Windows 10 build 19045 acceptance: NOT RUN.
+- Layer A: IN PROGRESS; independent reviewer and owner approvals remain NOT RECORDED.
+- Layer B: BLOCKED.
+- Layer C: NOT RUN.
+- Trust Anchor: NOT SELECTED.
+- Privileged runner: INERT / EXIT 90.
+- W14 HTTP 503: CLOSED.
+- G1: CLOSED.
+- PR #100: OPEN / DRAFT / UNMERGED.
