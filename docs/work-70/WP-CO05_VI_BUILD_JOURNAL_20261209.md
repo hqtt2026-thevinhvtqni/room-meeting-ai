@@ -1114,3 +1114,11 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
 
 **KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+### CI closeout — pipe replay-state hardening
+- Workflow run `48541275503` completed SUCCESS on both Ubuntu and Windows hosted jobs.
+- Windows completed runner parsing, synthetic-fixture JUnit gate, privileged-runner fail-closed check, and R-04 regression step.
+- This is hosted CI only. It is not LocalSystem execution and does not establish native provisioning or acceptance.
+- PR #100 comment posted with source/test commits, test scope, and explicit limitations.
+- Gates unchanged: Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
