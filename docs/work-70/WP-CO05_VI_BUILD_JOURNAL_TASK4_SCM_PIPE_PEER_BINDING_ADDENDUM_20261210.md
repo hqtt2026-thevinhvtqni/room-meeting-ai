@@ -1,0 +1,46 @@
+# WP-CO05 Vi Build Journal — Task 4 SCM / Pipe Peer Binding Addendum
+
+Date: 2026-12-10
+Work: W70 / WP-CO05 / R-04 Windows Workspace Broker
+Task: 4 — Broker identity and IPC trust boundary
+Role: Vi — CODER / BUILD OWNER
+Parent: PR #100, branch work/wp-co05-r04-windows-broker-20261209
+
+## Work performed
+
+Read back PR #100 metadata, changed-file inventory, identity contract, IPC contract, startup-token report, identity design review, IPC lifecycle design, session/DACL matrix, and native integration-readiness audit.
+
+Added the design-only artifact:
+- docs/work-70/WP-CO-05_R04_TASK4_SCM_PROCESS_AND_NAMED_PIPE_PEER_BINDING_DESIGN_20261210.md
+
+The artifact defines:
+1. Fixed service-name → SCM configuration/status → retained process HANDLE → creation-time → process token binding.
+2. Re-query/race checks to reject service restart, PID substitution and mixed process observations.
+3. Token evidence collection requirements for TokenUser, TokenGroups, restricting SIDs, privileges, integrity, session, type and AuthenticationId.
+4. Explicit limitation that a path reopen does not prove the file object is the exact mapped executable image.
+5. Named Pipe server-side PID/session derivation, retained process identity, pipe-client impersonation/token inspection and mandatory revert/cleanup.
+6. Connection-generation, nonce, Core Grant/Execution, lease and durable UNKNOWN-state binding.
+7. Negative/race tests and decisions reserved for Xu/Owner.
+
+## Verification boundary
+
+This was a documentation-only change. No runtime Python, Windows API adapter, Named Pipe server, SCM provider, token provider, ACL/DACL, service configuration, account, privilege, registry, process, or host state was changed.
+
+No test or workflow was run for this documentation-only commit. Existing hosted CI #412 remains evidence for the prior pure-contract/test head only; it is not evidence for this new design and is not native Windows acceptance.
+
+## Decisions and gates preserved
+
+- Owner option A: LocalService + unique Service SID — APPROVED.
+- Service SID type: UNRESOLVED pending Xu independent review.
+- Exact privilege allowlist: UNRESOLVED.
+- Trust Anchor: NOT SELECTED.
+- SCM/token provider: NOT IMPLEMENTED.
+- Named Pipe server/peer authentication: NOT IMPLEMENTED.
+- Image-to-process provenance: NOT PROVEN.
+- Layer A: IN PROGRESS; Layer B: BLOCKED; Layer C: NOT RUN.
+- W14 HTTP 503 and G1: CLOSED.
+- PR #100 remains OPEN / DRAFT / UNMERGED.
+
+No provisioning, privileged native acceptance, deployment, merge, or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
