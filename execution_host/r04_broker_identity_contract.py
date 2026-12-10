@@ -495,6 +495,7 @@ class PipeChannelState:
     lease_generation: int
     pipe_instance_id: str
     policy_epoch: int
+    lease_id: str = ""
     last_sequence: int = 0
     is_open: bool = True
     accepted_requests: tuple[tuple[str, str, str], ...] = ()
@@ -547,6 +548,9 @@ def assess_pipe_channel_peer_binding(
 @dataclass(frozen=True)
 class PipeRequestClaim:
     """Untrusted request fields presented for consistency checking."""
+    lease_id: str
+    operation: str
+    binding_fingerprint: str
     connection_generation: int
     channel_nonce: str
     lease_generation: int
@@ -580,6 +584,21 @@ def assess_pipe_channel_request(
         raise IdentityContractError("pipe_request_claim_type_invalid")
 
     blockers: list[str] = []
+    if (not isinstance(channel.lease_id, str) or not channel.lease_id.strip()
+            or len(channel.lease_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.lease_id)):
+        blockers.append("pipe_channel_lease_id_invalid")
+    if (not isinstance(request.lease_id, str) or not request.lease_id.strip()
+            or len(request.lease_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in request.lease_id)):
+        blockers.append("pipe_request_lease_id_invalid")
+    if request.lease_id != channel.lease_id:
+        blockers.append("pipe_request_lease_id_mismatch")
+    if request.operation not in {"ACQUIRE", "USE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"}:
+        blockers.append("pipe_request_operation_invalid")
+    if (not isinstance(request.binding_fingerprint, str)
+            or re.fullmatch(r"sha256:[0-9a-f]{64}", request.binding_fingerprint) is None):
+        blockers.append("pipe_request_binding_fingerprint_invalid")
     integer_fields = (
         ("connection_generation", channel.connection_generation, 1),
         ("lease_generation", channel.lease_generation, 1),
@@ -777,10 +796,14 @@ class DurableReceiptStatus(str, Enum):
 class DurableReceiptClaim:
     """Untrusted projection of an authoritative durable receipt lookup."""
     status: DurableReceiptStatus
+    lease_id: str
+    lease_generation: int
+    sequence: int
+    operation: str
+    binding_fingerprint: str
     request_id: str
     request_nonce: str
     canonical_digest: str
-    lease_generation: int
     policy_epoch: int
     receipt_id: str = ""
     receipt_digest: str = ""
@@ -810,6 +833,19 @@ def assess_reconnected_request_receipt(
         raise IdentityContractError("pipe_durable_receipt_claim_type_invalid")
 
     blockers: list[str] = []
+    if (not isinstance(receipt.lease_id, str) or not receipt.lease_id.strip()
+            or len(receipt.lease_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in receipt.lease_id)):
+        blockers.append("pipe_durable_receipt_lease_id_invalid")
+    if (not isinstance(receipt.operation, str)
+            or receipt.operation not in {"ACQUIRE", "USE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"}):
+        blockers.append("pipe_durable_receipt_operation_invalid")
+    if (not isinstance(receipt.binding_fingerprint, str)
+            or re.fullmatch(r"sha256:[0-9a-f]{64}", receipt.binding_fingerprint) is None):
+        blockers.append("pipe_durable_receipt_binding_fingerprint_invalid")
+    if (type(receipt.sequence) is not int
+            or not 1 <= receipt.sequence <= _MAX_DWORD):
+        blockers.append("pipe_durable_receipt_sequence_invalid")
     if not isinstance(receipt.status, DurableReceiptStatus):
         blockers.append("pipe_durable_receipt_status_invalid")
     for name, value in (
@@ -833,6 +869,14 @@ def assess_reconnected_request_receipt(
             or not 1 <= receipt.policy_epoch <= _MAX_DWORD):
         blockers.append("pipe_durable_receipt_policy_epoch_invalid")
 
+    if receipt.lease_id != request.lease_id:
+        blockers.append("pipe_durable_receipt_lease_id_mismatch")
+    if receipt.sequence != request.sequence:
+        blockers.append("pipe_durable_receipt_sequence_mismatch")
+    if receipt.operation != request.operation:
+        blockers.append("pipe_durable_receipt_operation_mismatch")
+    if receipt.binding_fingerprint != request.binding_fingerprint:
+        blockers.append("pipe_durable_receipt_binding_fingerprint_mismatch")
     if receipt.request_id != request.request_id:
         blockers.append("pipe_durable_receipt_request_id_mismatch")
     if receipt.request_nonce != request.request_nonce:
@@ -878,6 +922,10 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
     if any(type(value) is not int or not 1 <= value <= _MAX_DWORD
            for value in positive_generation_fields):
         raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
+    if (not isinstance(channel.lease_id, str) or not channel.lease_id.strip()
+            or len(channel.lease_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.lease_id)):
+        raise IdentityContractError("pipe_channel_state_lease_id_invalid")
     if (type(channel.last_sequence) is not int
             or not 0 <= channel.last_sequence <= _MAX_DWORD):
         raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
