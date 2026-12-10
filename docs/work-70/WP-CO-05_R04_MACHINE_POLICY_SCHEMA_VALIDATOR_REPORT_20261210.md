@@ -72,3 +72,35 @@ Workflow runs [#196](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/ac
 - G1: CLOSED.
 - PR #100: OPEN / DRAFT / UNMERGED.
 - No machine trust anchor, production identity, service, ACL, root, privilege, deployment, merge, or gate state changed.
+
+
+## Follow-up security review — cross-field and Windows identity hardening
+
+Review target: PR #100 branch `work/wp-co05-r04-windows-broker-20261209`.
+
+Implementation updates:
+- SID parsing now requires Windows SID revision 1, canonical decimal components, a 48-bit identifier authority, one-to-fifteen 32-bit sub-authorities, and a bounded textual representation before integer conversion.
+- Filesystem paths in schema v1 are restricted to ASCII. This avoids treating Python Unicode `casefold()` as equivalent to Windows/NTFS ordinal path comparison.
+- Windows reserved device-name checks now trim spaces/dots before the first extension separator (for example, reject `CON .txt`).
+- Signer key validity must cover the policy's issued/expiry interval.
+- Rotation-chain identifiers are unique case-insensitively and capped at 16 entries.
+- Anti-rollback `policy_epoch_floor` cannot exceed the candidate policy epoch.
+- The interpreter must be present in the runtime file inventory, and its inventory SHA-256 must equal `interpreter_sha256`.
+- JSON recursion/value parsing failures are normalized to the validator's fail-closed schema error; oversized SID numerals are rejected before conversion.
+
+Regression coverage added for invalid SID revision/range/canonical form, oversized SID input, signer validity mismatch, duplicate rotation identifiers, epoch below rollback floor, interpreter inventory/hash mismatch, non-ASCII paths, and ambiguous Windows reserved-name paths.
+
+Source/test commits:
+- Schema implementation: `23c8d3a406cc140bc0889ea11da7de298848f58b`, followed by hardening `84088d6f4c3ba1720acb7e27c31558581fad3e05`.
+- Regression tests: `ebb993b47ba6f6acfa3f73da79c2d187acbf3dd7`, fixture correction `19b2dfba83ba87e1f3639ce5e766611907e22fcd`, final path fixture correction `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+
+Verification status at report update:
+- Latest push workflow run: `48468626025` (run #206), Windows + Ubuntu matrix, still IN_PROGRESS at time of inspection.
+- Earlier run `48468531095` completed both jobs SUCCESS on its then-current commit, including the full listed R-04 test command. Its Windows job also passed PowerShell parser checks, synthetic JUnit gate tests, and the disabled-runner fail-closed test. It does not cover the later source/test commits above.
+- No claim of PASS is made for the latest changes until run #206 completes on exact HEAD `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+
+Scope boundary:
+- This remains a pure schema-shape validator, not a trust bootstrap or authorization capability.
+- No signer/key, machine binding, production SID, ACL profile, root, or runtime bundle has been selected.
+- No native privileged Windows test was performed by this change. Hosted Windows CI is not evidence of LocalSystem execution on target Win10 build 19045.
+- R-04 remains BLOCKED; W14 hard gate remains HTTP 503; G1 remains CLOSED; privileged runner remains inert.
