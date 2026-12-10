@@ -193,8 +193,28 @@ class SQLiteLeaseJournal:
                 raise
         return self.get(lease_id)
 
+    @classmethod
+    def _chain_is_valid(cls, events: list[sqlite3.Row], *,
+                        last_event_hash: str, head_sequence: int) -> bool:
+        previous = "0" * 64
+        expected_sequence = 1
+        for row in events:
+            body = {
+                "lease_id": row["lease_id"], "sequence": row["sequence"],
+                "generation": row["generation"], "event_type": row["event_type"],
+                "state_before": row["state_before"], "state_after": row["state_after"],
+                "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
+            }
+            if (row["sequence"] != expected_sequence
+                    or row["previous_hash"] != previous
+                    or cls._hash_event(body) != row["event_hash"]):
+                return False
+            previous = row["event_hash"]
+            expected_sequence += 1
+        return bool(events) and expected_sequence - 1 == head_sequence and previous == last_event_hash
+
     def recover_after_restart(self, recovery_id: str) -> list[LeaseRecord]:
-        """Fence every nonterminal lease; never infer RELEASED from stale data."""
+        """Verify every candidate chain, then fence all nonterminal leases atomically."""
         if not isinstance(recovery_id, str) or not recovery_id.strip():
             raise ValueError("recovery_id_required")
         recovered: list[str] = []
@@ -204,6 +224,17 @@ class SQLiteLeaseJournal:
                 rows = db.execute(
                     "SELECT * FROM lease_heads WHERE state NOT IN ('RELEASED','UNKNOWN')"
                 ).fetchall()
+                # Validate the complete candidate set before writing any recovery event.
+                for row in rows:
+                    events = db.execute(
+                        "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                        (row["lease_id"],),
+                    ).fetchall()
+                    if not self._chain_is_valid(
+                        events, last_event_hash=row["last_event_hash"],
+                        head_sequence=row["sequence"],
+                    ):
+                        raise JournalError("lease_event_chain_invalid")
                 for row in rows:
                     seq = row["sequence"] + 1
                     generation = row["generation"] + 1
@@ -237,19 +268,17 @@ class SQLiteLeaseJournal:
 
     def verify_chain(self, lease_id: str) -> bool:
         with closing(self._connect()) as db:
+            head = db.execute(
+                "SELECT sequence,last_event_hash FROM lease_heads WHERE lease_id=?",
+                (lease_id,),
+            ).fetchone()
+            if head is None:
+                raise JournalError("lease_not_found")
             rows = db.execute(
                 "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                 (lease_id,),
             ).fetchall()
-        previous = "0" * 64
-        for row in rows:
-            body = {
-                "lease_id": row["lease_id"], "sequence": row["sequence"],
-                "generation": row["generation"], "event_type": row["event_type"],
-                "state_before": row["state_before"], "state_after": row["state_after"],
-                "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
-            }
-            if row["previous_hash"] != previous or self._hash_event(body) != row["event_hash"]:
-                return False
-            previous = row["event_hash"]
-        return bool(rows) and previous == self.get(lease_id).last_event_hash
+        return self._chain_is_valid(
+            rows, last_event_hash=head["last_event_hash"],
+            head_sequence=head["sequence"],
+        )
