@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Canonical Lease Binding & Commit-Result Reconciliation Design (B2b.5P)
 
 Date: 2026-12-10  
-Status: PURE REFERENCE CONTRACT IMPLEMENTED / HOSTED CI PENDING / NO PERSISTENCE OR DISPATCH  
+Status: PURE REFERENCE CONTRACT IMPLEMENTED / CI #312–#314 SUCCESS / NO PERSISTENCE OR DISPATCH  
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`  
 Predecessor: B2b.5O IPC / Durable Lease Journal Cross-Component Reconciliation Audit
 
@@ -103,10 +103,14 @@ Not implemented:
 
 All inputs, including `head_chain_verified` and committed records, are caller-supplied test fixtures in this model. Their values are not trusted evidence.
 
-## 8. Gate status
+## 8. Verification and gate status
 
-- B2b.5P pure binding/reconciliation model: IMPLEMENTED.
-- Hosted CI: PENDING final readback.
+- CI #312 (`48490223107`): SUCCESS; Ubuntu 296 passed / 10 skipped; Windows 297 passed / 9 skipped.
+- CI #313 (`48490291124`): SUCCESS; Ubuntu 296 passed / 10 skipped; Windows 297 passed / 9 skipped.
+- CI #314 (`48490306591`): SUCCESS; Ubuntu 297 passed / 10 skipped; Windows 298 passed / 9 skipped.
+- CI #311 failed during collection because a parameterization decorator was attached to the wrong test; corrected in the following test commit and #312 passed.
+
+- B2b.5P pure binding/reconciliation model: IMPLEMENTED / CI-VERIFIED.
 - Durable SQLite integration: NOT IMPLEMENTED.
 - Persistent replay/commit receipt: NOT IMPLEMENTED.
 - Native Broker IPC and worker dispatch: NOT IMPLEMENTED.
