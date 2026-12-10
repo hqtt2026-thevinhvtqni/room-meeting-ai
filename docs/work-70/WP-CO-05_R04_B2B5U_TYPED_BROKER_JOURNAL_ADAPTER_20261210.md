@@ -102,3 +102,23 @@ CI #369 is the latest source/test evidence for B2b.5U/V. Hosted Windows remains 
 ## 7. Current boundary
 
 B2b.5T canonical derivation, B2b.5U typed journal adapter and B2b.5V typed lost-response reconciliation are SOURCE + TEST + HOSTED CI VERIFIED. The native Windows Broker / Named Pipe server still does not call these functions; no trusted OS peer acquisition or Core Authority integration is implemented by these helpers. Raw journal APIs remain accessible to in-process callers, so the production broker module must enforce a single trusted entry path. No end-to-end Broker/worker integration or Native Windows 10 acceptance claim is made.
+
+
+## 8. B2b.5W — IPC text bounds and lifecycle coverage
+
+Hardened the pure IPC shape contract with bounded text fields and control-character rejection:
+- request ID <= 128 characters;
+- nonce and channel nonce <= 256 characters;
+- other protocol identifiers <= 256 characters;
+- image file identity <= 512 characters;
+- resource ID <= 512 characters;
+- process SID must have canonical `S-1-...` shape and remain within the Windows SID text bound;
+- control characters are rejected before canonical serialization.
+
+Source commit: `811eb0c37c868563aa47fb3a33dd39f6caa5b97a`.
+Tests commit: `3100bb44f00648923ddb7a0a6e4b1b8d94bcc79d`.
+A test fixture initially encoded the two literal characters backslash+n instead of an actual newline; CI #373 / run `48520647433` correctly reported one failed regression on Ubuntu and Windows. The fixture was corrected in `408c40ab840f65c34d5cf2d9e851e7a046684e1`. No source defect was identified by that failure. CI for the corrected fixture is pending.
+
+Additional adapter lifecycle coverage for FINALIZE_BEGIN, FINALIZE_COMMIT and REVOKE was added in commit `5bd01c2458938699de7805b8f65c8ac4092b2786`; CI #371 / run `48520421587` completed SUCCESS on Ubuntu and Windows.
+
+The IPC bounds are defense-in-depth for typed objects only. The native Named Pipe server must still enforce a maximum frame size before allocating/parsing the request, authenticate the peer through OS APIs, and reject malformed/oversized wire payloads before constructing these dataclasses.
