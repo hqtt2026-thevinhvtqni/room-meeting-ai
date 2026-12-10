@@ -1916,3 +1916,12 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Updated readiness document commit 0a9f53049bca5cef55c66a95e2596748e1380632. PR #100 current head is advanced by documentation only; acceptance should use the pinned code commit f0d253a for deterministic source provenance unless a later source/test commit is explicitly selected and re-reviewed.
 - No PowerShell runtime/Windows 10 LocalSystem environment was available in this work session. No CI run has been returned for the hardened runner commits. Script syntax/runtime remains UNVERIFIED; native acceptance NOT RUN.
 - Gate remains BLOCKED until a clean checkout at the pinned commit is run under process primary-token SID S-1-5-18 on Windows build 19045 and all five native cases pass without skips. R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+
+## W70-LOG-20261210-R04-NATIVE-GATE-CI-RESULT — Hosted CI after runner hardening
+
+- Workflow run 48444849116 on PR #100 head 12278c53ceeacb279893b59fc9d32bf7831e027c completed SUCCESS. Jobs: Ubuntu 148805670288 SUCCESS; Windows 148805670780 SUCCESS.
+- Windows job executed PowerShell AST parse for scripts/work70/run_r04_ancestor_acceptance.ps1 successfully, then test suite: 87 passed, 7 skipped in 4.50s. Ubuntu job: 84 passed, 10 skipped in 0.80s.
+- Critical scope: hosted runners are not LocalSystem. The five native LocalSystem test cases are skipped in hosted jobs; therefore this CI does NOT execute the hardened runner end-to-end and does NOT constitute native Win10 19045 LocalSystem acceptance. CI verifies PowerShell syntax parse plus general regression tests only.
+- Cross-check: five required test names configured in runner exactly match five native test functions in tests/test_w14_r04_windows_ancestor_acceptance.py. This is a static source consistency check, not execution proof.
+- PR #100 remains OPEN / DRAFT / UNMERGED at head 12278c53ceeacb279893b59fc9d32bf7831e027c. No native acceptance evidence artifact exists yet.
+- Status unchanged: runner source hardening + hosted parser/regression CI PASS; native Win10 19045 / process primary-token SYSTEM acceptance NOT RUN / BLOCKED. B2b.6 and B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
