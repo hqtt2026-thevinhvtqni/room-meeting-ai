@@ -2,7 +2,7 @@
 
 Status: READY FOR CONTROLLED EXECUTION; EXECUTION BLOCKED ON AUTHORIZED LOCALSYSTEM CONTEXT
 Date: 2026-12-10
-PR #100 acceptance source commit (includes hardened runner): f0d253a67e7672856f3906170b9d76c8b44b93bd
+PR #100 acceptance source commit (includes hardened runner): 025cab7aa3585200198e16e3a84d40c685116604
 OS target: Windows 10 Pro 22H2, build 19045
 
 ## 1. Purpose and exact scope
@@ -37,7 +37,7 @@ Only after an already-authorized isolated LocalSystem process is available and a
 $RepoRoot = "<absolute path to clean PR #100 checkout>"
 $PythonExe = "<absolute path to that checkout's Python 3.12 executable>"
 $EvidenceDir = "<separate evidence output directory>"
-$ExpectedCommit = "f0d253a67e7672856f3906170b9d76c8b44b93bd"
+$ExpectedCommit = "025cab7aa3585200198e16e3a84d40c685116604"
 & "$RepoRoot\scripts\work70\run_r04_ancestor_acceptance.ps1" -RepoRoot $RepoRoot -PythonExe $PythonExe -EvidenceDir $EvidenceDir -ExpectedCommit $ExpectedCommit
 $LASTEXITCODE
 ~~~
@@ -78,9 +78,9 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 
 - PR #100 head is `be69a73d16f3b2b0fad9ae0d23c79e95154ff252` (OPEN / DRAFT / UNMERGED).
 - Workflow `48444849116` ran on prior code head `12278c53ceeacb279893b59fc9d32bf7831e027c`: Windows PowerShell AST parse SUCCESS; Windows test suite 87 passed / 7 skipped; Ubuntu 84 passed / 10 skipped. The five LocalSystem-only native tests were skipped on both hosted platforms.
-- The hosted workflow does NOT invoke `run_r04_ancestor_acceptance.ps1`; it parses the script and runs pytest directly. Consequently the runner's process-primary-token guard, exact-commit/clean-tree guards, JUnit parser, and metadata PASS/BLOCKED transitions have not been executed end-to-end in CI.
+- The hosted workflow does NOT invoke `run_r04_ancestor_acceptance.ps1`; it parses the script, tests the JUnit helper and runner wiring, then runs pytest directly. Consequently the runner's process-primary-token guard, exact-commit/clean-tree guards, and metadata PASS/BLOCKED transitions have not been executed end-to-end in CI.
 - The five configured required test names were statically cross-checked against the five native test function names. This only proves name consistency.
-- Additional test gap: no independent deterministic test currently exercises the runner's JUnit gate with synthetic fixtures (all five pass; one missing; duplicate; skipped; failure/error; malformed/missing XML). This is a worthwhile source-only hardening task before any native run, but it must not add a bypass flag or weaken the SYSTEM/Win10/commit/clean-tree guards.
+- Closed on 2026-12-10: deterministic Windows-hosted fixtures now exercise the shared JUnit gate for all-pass, missing, duplicate, skipped, failure, error, malformed XML, and missing file. A separate CI assertion verifies the native runner binds, preflights, and dot-sources that exact helper. See workflow 48446901302. This closes the JUnit logic/wiring test gap, but not end-to-end execution of the native runner under LocalSystem.
 - No workflow run was returned for the documentation-only head `be69a73...`; the previous successful run remains attached to code head `12278c53...`. Do not attribute that run to the later documentation commit.
 - Native Win10 19045 LocalSystem execution remains NOT RUN. B2b.6/B3 remain not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
 ## 2026-12-10 follow-up — JUnit gate isolated and exercised
