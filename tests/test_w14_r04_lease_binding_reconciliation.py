@@ -117,6 +117,30 @@ def test_exact_committed_request_match_returns_prior_result_without_dispatch():
         ("request_digest", "sha256:" + "d" * 64),
     ],
 )
+def test_exact_record_is_not_trusted_when_head_chain_is_unverified():
+    result = reconcile(
+        intent(), (committed(),), durable_head_sequence=2,
+        head_chain_verified=False,
+    )
+    assert result.outcome == ReconcileOutcome.UNKNOWN
+    assert result.reason == "durable_head_chain_not_verified"
+
+
+def test_record_ahead_of_verified_head_is_unknown():
+    result = reconcile(intent(), (committed(),), durable_head_sequence=1)
+    assert result.outcome == ReconcileOutcome.UNKNOWN
+    assert result.reason == "committed_record_ahead_of_verified_head"
+
+
+def test_historical_commit_can_be_matched_but_nonresumable_head_stays_fenced():
+    result = reconcile(
+        intent(), (committed(),), durable_head_sequence=2,
+        durable_head_state="UNKNOWN",
+    )
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
+
+
 def test_same_sequence_with_different_request_is_conflict(field, value):
     record = replace(committed(), **{field: value})
     result = reconcile(intent(), (record,), durable_head_sequence=2)
