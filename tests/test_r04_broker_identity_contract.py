@@ -1093,12 +1093,13 @@ def test_pipe_reconnect_rejects_stale_or_reused_generation_state(
     )
 
     previous = close_pipe_channel(valid_pipe_channel())
-    replacement = valid_pipe_channel(
-        connection_generation=8,
-        channel_nonce="broker-challenge-generation-8",
-        pipe_instance_id="pipe-instance-generation-43",
-        **replacement_overrides,
-    )
+    replacement_values = {
+        "connection_generation": 8,
+        "channel_nonce": "broker-challenge-generation-8",
+        "pipe_instance_id": "pipe-instance-generation-43",
+    }
+    replacement_values.update(replacement_overrides)
+    replacement = valid_pipe_channel(**replacement_values)
     result = assess_pipe_reconnect_claims(previous, replacement)
     assert result.state is ProfileState.BLOCKED
     assert expected in result.blockers
