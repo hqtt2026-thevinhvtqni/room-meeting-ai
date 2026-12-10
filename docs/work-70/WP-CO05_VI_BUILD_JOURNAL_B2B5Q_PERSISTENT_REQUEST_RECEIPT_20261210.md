@@ -283,3 +283,16 @@ The B2b.5W audit addendum was updated in commit a91b6d63c000370bb9710fe34a8a91a8
 - Current PR #101 head is 431187f0a61ee8c886ad648aba55e3755e78c87d after adding a legacy-Grant fail-closed test. No completed CI run for this latest head is yet confirmed. Do not extend the earlier CI PASS to the added test.
 
 PR #100 head at this journal update: a91b6d63c000370bb9710fe34a8a91a803e64b52, OPEN / DRAFT / UNMERGED.
+
+
+### Final PR #101 head CI update — 2026-12-11
+
+The follow-up legacy-Grant test is now verified on current PR #101 head 431187f0a61ee8c886ad648aba55e3755e78c87d:
+- Pull-request run #159 / 48647144423: SUCCESS.
+- Core authority + Host authority + Core HTTP: 22 passed, 1 warning.
+- W12 canonical Host: 6 passed.
+- W13 Grant bridge / Host integration / WEE-W13-W12 E2E: 14 passed, 1 warning.
+- Total: 42 passed across three pytest invocations.
+- GitHub job conclusion: SUCCESS. A post-job cache warning was present, but all test invocations completed and the workflow job remained successful.
+
+B2b.5W current status is now HOSTED CI PASS at PR #101 head 431187f... (not merely pending). The patch remains an isolated draft stacked on PR #48 and is not merged. It does not complete R-04 Broker admission or native Win10 acceptance.
