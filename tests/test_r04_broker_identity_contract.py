@@ -551,6 +551,7 @@ def valid_pipe_channel(**overrides):
         "lease_generation": 3,
         "policy_epoch": 12,
         "pipe_instance_id": "pipe-instance-generation-42",
+        "lease_id": "lease-001",
     }
     values.update(overrides)
     return PipeChannelState(**values)
@@ -560,6 +561,9 @@ def valid_pipe_request(**overrides):
     from execution_host.r04_broker_identity_contract import PipeRequestClaim
 
     values = {
+        "lease_id": "lease-001",
+        "operation": "USE",
+        "binding_fingerprint": "sha256:" + "c" * 64,
         "connection_generation": 7,
         "channel_nonce": "broker-challenge-generation-7",
         "lease_generation": 3,
@@ -625,6 +629,7 @@ def test_pipe_channel_duplicate_request_id_requires_durable_receipt_reconciliati
     )
 
     channel = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -650,6 +655,7 @@ def test_pipe_channel_duplicate_nonce_is_rejected():
     )
 
     channel = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -683,6 +689,7 @@ def test_pipe_channel_rejects_malformed_history_digest_and_duplicate_history():
     )
 
     malformed = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -695,6 +702,7 @@ def test_pipe_channel_rejects_malformed_history_digest_and_duplicate_history():
     assert "pipe_accepted_request_history_invalid" in result.blockers
 
     duplicate = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -722,6 +730,7 @@ def test_pipe_channel_rejects_oversized_integer_and_history_capacity():
     assert "pipe_connection_generation_invalid" in result.blockers
 
     full = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -896,6 +905,7 @@ def test_pipe_channel_rejects_history_ahead_of_sequence_watermark():
     )
 
     inconsistent = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -917,6 +927,7 @@ def test_pipe_channel_rejects_history_short_of_sequence_watermark():
     )
 
     inconsistent = PipeChannelState(
+        lease_id="lease-001",
         connection_generation=7,
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
@@ -1130,6 +1141,11 @@ def test_reconnected_request_matching_committed_receipt_is_replayed_without_disp
     request = valid_pipe_request()
     receipt = DurableReceiptClaim(
         status=DurableReceiptStatus.COMMITTED,
+        lease_id=request.lease_id,
+        lease_generation=request.lease_generation,
+        sequence=request.sequence,
+        operation=request.operation,
+        binding_fingerprint=request.binding_fingerprint,
         request_id=request.request_id,
         request_nonce=request.request_nonce,
         canonical_digest=request.canonical_digest,
@@ -1165,6 +1181,11 @@ def test_reconnected_request_unknown_or_absent_receipt_never_allows_redispatch(
     request = valid_pipe_request()
     receipt = DurableReceiptClaim(
         status=DurableReceiptStatus(status),
+        lease_id=request.lease_id,
+        lease_generation=request.lease_generation,
+        sequence=request.sequence,
+        operation=request.operation,
+        binding_fingerprint=request.binding_fingerprint,
         request_id=request.request_id,
         request_nonce=request.request_nonce,
         canonical_digest=request.canonical_digest,
