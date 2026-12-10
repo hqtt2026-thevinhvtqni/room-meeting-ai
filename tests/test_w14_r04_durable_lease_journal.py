@@ -109,17 +109,18 @@ def test_reconcile_request_returns_historical_match_but_keeps_recovered_lease_fe
     assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
 
 
-def test_reconcile_request_returns_unknown_when_head_advanced_without_matching_receipt(tmp_path):
+def test_reconcile_request_returns_unknown_for_acquire_without_durable_receipt(tmp_path):
     journal = make_journal(tmp_path)
+    # The current create() writes ACQUIRE_COMMITTED but does not yet persist
+    # the original ACQUIRE request ID/nonce receipt.
     journal.create("lease-1", "grant-1", "exec-1", 4,
                    binding_fingerprint=BINDING_FINGERPRINT)
-    journal.commit_request(
-        "lease-1", expected_sequence=1, generation=1,
-        request_id="different-request", nonce="different-nonce", operation="USE",
-        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
-    )
 
-    result = journal.reconcile_request(make_request_intent())
+    intent = make_request_intent(
+        sequence=1, request_id="acquire-request", nonce="acquire-nonce",
+        operation="ACQUIRE",
+    )
+    result = journal.reconcile_request(intent)
     assert result.outcome == ReconcileOutcome.UNKNOWN
     assert result.reason == "head_advanced_without_matching_record"
 
