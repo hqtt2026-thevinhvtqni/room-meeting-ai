@@ -249,3 +249,30 @@ def test_contract_has_no_handle_or_authority_issuer_surface():
     assert not hasattr(module, "DuplicateHandle")
     assert not hasattr(module, "mint_capability")
     assert not hasattr(module, "open_named_pipe")
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("request_id", "r" * 129, "request_id_required"),
+        ("nonce", "n" * 257, "nonce_required"),
+        ("channel_nonce", "c" * 257, "channel_nonce_required"),
+        ("job_identity", "j" * 257, "job_identity_required"),
+        ("resource_id", "x" * 513, "resource_id_invalid"),
+        ("request_id", "bad\\nrequest", "request_id_required"),
+    ],
+)
+def test_request_rejects_oversized_or_control_character_text(field, value, error):
+    binding, peer = identities()
+    request = req(binding, peer, Operation.USE, 1, "nonce", "resource")
+    with pytest.raises(ProtocolError, match=error):
+        replace(request, **{field: value}).validate_shape()
+
+
+def test_process_identity_requires_bounded_image_id_and_canonical_sid_shape():
+    binding, _ = identities()
+    with pytest.raises(ProtocolError, match="process_identity_binding_missing"):
+        replace(binding.w14, image_file_id="x" * 513).validate()
+    with pytest.raises(ProtocolError, match="process_identity_sid_invalid"):
+        replace(binding.w14, user_sid="not-a-sid").validate()
