@@ -73,6 +73,44 @@ def test_event_hash_chain_detects_tampering(tmp_path):
     assert journal.verify_chain("lease-1") is False
 
 
+def test_recovery_fails_closed_and_is_atomic_when_any_candidate_chain_is_corrupt(tmp_path):
+    journal = make_journal(tmp_path)
+    first = journal.create("lease-1", "grant-1", "exec-1", 4,
+                           binding_fingerprint="sha256:binding-1")
+    second = journal.create("lease-2", "grant-2", "exec-2", 4,
+                            binding_fingerprint="sha256:binding-2")
+    before = {first.lease_id: first, second.lease_id: second}
+
+    with sqlite3.connect(journal.path) as db:
+        db.execute(
+            "UPDATE lease_events SET payload_json=? WHERE lease_id=? AND sequence=1",
+            ('{"tampered":true}', "lease-2"),
+        )
+
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.recover_after_restart("boot-corrupt")
+
+    # No candidate may be fenced when any candidate's durable history is invalid.
+    assert journal.get("lease-1") == before["lease-1"]
+    assert journal.get("lease-2") == before["lease-2"]
+    with sqlite3.connect(journal.path) as db:
+        fence_count = db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE event_type='RECOVERY_FENCE'"
+        ).fetchone()[0]
+    assert fence_count == 0
+    assert journal.verify_chain("lease-1") is True
+    assert journal.verify_chain("lease-2") is False
+
+
+def test_verify_chain_rejects_head_sequence_mismatch(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint="sha256:binding")
+    with sqlite3.connect(journal.path) as db:
+        db.execute("UPDATE lease_heads SET sequence=2 WHERE lease_id='lease-1'")
+    assert journal.verify_chain("lease-1") is False
+
+
 def test_missing_lease_is_not_reconstructed_from_event_guess(tmp_path):
     journal = make_journal(tmp_path)
     with pytest.raises(JournalError, match="lease_not_found"):
