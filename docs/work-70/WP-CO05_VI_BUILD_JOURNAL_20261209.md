@@ -854,3 +854,16 @@ CI run `48468626025` (run #206) was triggered for the schema source/test candida
 No trust anchors, signer algorithms, machine identity, production SIDs, roots, ACLs, service identities, or runtime bundle were selected. This change does not create a trusted policy capability or authorize execution. Native LocalSystem acceptance on Win10 build 19045 remains NOT RUN. Privileged acceptance runner remains inert; W14 HTTP hard gate remains 503; R-04 BLOCKED; G1 CLOSED.
 
 [KÝ: VI | CODER]
+
+
+## VI — R-04 schema hardening CI #206 verified (2026-12-10)
+
+Exact schema source/test candidate `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f` passed workflow run `48468626025` on both hosted Ubuntu and Windows Python 3.12.
+- Ubuntu: complete R-04 hard-gate, snapshot, ACL, handle-relative namespace, runtime manifest, machine-policy schema, evidence writer/root test command SUCCESS.
+- Windows: same complete test command SUCCESS; PowerShell parser, synthetic JUnit gate, and disabled privileged-runner fail-closed checks SUCCESS.
+- Hosted Windows is not LocalSystem; privileged native acceptance tests remain gated/skipped. This is not target Win10 build 19045 acceptance.
+- The report and journal commits after the tested SHA are documentation-only.
+
+Scoped result: schema implementation and hosted regressions PASS. Machine trust bootstrap and R-04 remain BLOCKED / NOT PASS. PR #100 remains DRAFT / UNMERGED; W14 hard gate HTTP 503; G1 CLOSED; privileged runner inert.
+
+[KÝ: VI | CODER]
