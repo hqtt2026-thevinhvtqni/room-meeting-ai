@@ -63,7 +63,7 @@ _MAX_DWORD = 0xFFFFFFFF
 def _valid_service_sid(value: str) -> bool:
     if not isinstance(value, str) or _SERVICE_SID.fullmatch(value) is None:
         return False
-    parts = value.split("-")[5:]
+    parts = value.split("-")[4:]
     return len(parts) == 5 and all(0 <= int(part) <= _MAX_DWORD for part in parts)
 
 
