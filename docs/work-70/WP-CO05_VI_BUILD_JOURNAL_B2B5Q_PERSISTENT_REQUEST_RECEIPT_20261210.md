@@ -271,3 +271,15 @@ New document: docs/work-70/WP-CO-05_R04_B2B5W_CORE_AUTHORITY_ENFORCEMENT_REMEDIA
 - W14 HTTP 503 and G1 CLOSED; Layer B BLOCKED; Layer C NOT RUN.
 - Native Windows 10 build 19045 acceptance NOT RUN.
 - No service, account, ACL, privilege, key, process, deployment or production runtime was changed.
+
+
+### CI evidence correction — PR #101 (2026-12-11)
+
+The B2b.5W audit addendum was updated in commit a91b6d63c000370bb9710fe34a8a91a803e64b52:
+- Push run #156 / 48646860644: SUCCESS.
+- Pull-request run #157 / 48646890515: SUCCESS.
+- 21 passed (Core authority/Host/Core HTTP) + 6 passed (W12 canonical Host) + 14 passed (W13 Grant bridge/Host integration/E2E) = 41 passed per run.
+- These runs tested commit dcda53c228c7b414d1fa164aeef87507d342c5bf.
+- Current PR #101 head is 431187f0a61ee8c886ad648aba55e3755e78c87d after adding a legacy-Grant fail-closed test. No completed CI run for this latest head is yet confirmed. Do not extend the earlier CI PASS to the added test.
+
+PR #100 head at this journal update: a91b6d63c000370bb9710fe34a8a91a803e64b52, OPEN / DRAFT / UNMERGED.
