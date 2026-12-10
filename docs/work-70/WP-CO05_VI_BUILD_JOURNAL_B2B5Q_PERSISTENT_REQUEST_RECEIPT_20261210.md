@@ -115,3 +115,33 @@ CI #351 / run `48506243397`, head `6919386d0df9458da1cee1f3aca99dd8e85cbebf`: SU
 This head includes the ACQUIRE receipt implementation and tests (`55957c2e`, `edd51e04`) and the preceding B2b.5Q/B2b.5R changes. B2b.5Q receipt persistence, B2b.5R SQLite reconciliation and B2b.5S receipt-bearing ACQUIRE are now SOURCE + CI-VERIFIED within the named workflow.
 
 The Windows runner is hosted Windows, not the required Windows 10 build 19045 LocalSystem machine. Native acceptance remains NOT RUN.
+
+
+## B2b.5T — Canonical request digest + typed Broker/Journal adapter hardening
+
+A branch re-read confirmed that the typed adapter already existed at `execution_host/r04_broker_journal_adapter.py`, with focused tests at `tests/test_w14_r04_broker_journal_adapter.py`. The earlier audit statement that no adapter existed was stale and has been corrected in the B2b.5T audit document.
+
+The adapter validates typed `PeerBinding` and `Request` objects, checks all binding fields and W14 peer identity, computes the durable binding fingerprint and canonical request digest internally, routes ACQUIRE through `create_request()`, and routes supported subsequent lifecycle operations through `commit_request()`. Its reconciliation path is read-only.
+
+Hardening found a reconciliation gap: the adapter did not compare the supplied binding's canonical fingerprint with the persisted genesis binding before classifying a missing receipt. In the exact pre-request-head case, a different binding could otherwise be classified as NOT_COMMITTED. This is now closed:
+
+- Added `SQLiteLeaseJournal.get_binding_fingerprint()`, which verifies the complete event/receipt chain before exposing the genesis fingerprint.
+- Updated `reconcile_validated_ipc_request()` to compare that verified fingerprint with the canonical binding; mismatch or corrupt chain fails closed.
+- Added regression tests for a mismatched durable binding at the pre-request head and for corrupted chain evidence.
+- Added canonical digest and Broker adapter test modules to the R-04 CI command.
+
+Commits:
+- Canonical digest helper: `d45cf0a15c99a6d73cbbe62eb0de5f5ab93bdc47`
+- Canonical digest tests: `bccd25970f574029e2fe15713ae57b7ac5e9688e`
+- Verified genesis binding accessor: `b5ea68a9ac134dee07104709579da11021391ab9`
+- Reconciliation binding fence: `e8ebad225c9a5f07a5ef12db19ee2b961cc7390f`
+- Mismatch/corruption regressions: `006ad800eea6262206cd1a21ad8576aab1c61a34`
+- CI workflow inclusion: `75bd3f5b2e162305fde42d1bb9b4d871770903ad`
+- Audit correction and CI record: `97794b13dc29c0c1a0a5a7f142d33867201add64`, `5a8d7c8930c1fb519b46d1fb1a29a937045a21af`
+
+CI #383 / run `48522689757`: SUCCESS.
+- Ubuntu Python 3.12: 394 passed / 10 skipped.
+- Windows hosted Python 3.12: 395 passed / 9 skipped.
+- Windows PowerShell acceptance-script parse, synthetic JUnit gate, and privileged-runner fail-closed checks: SUCCESS.
+
+Scope limitation remains: this is a typed reference adapter, not a running privileged Broker. It does not authenticate Named Pipe clients, query Windows token/PID/process creation identity, resolve Core Authority, verify machine enrollment/policy, inspect Job Object handles, or authorize worker dispatch. No end-to-end W37 Core → W14 → W10 execution proof is claimed. Native Windows 10 build 19045 LocalSystem acceptance remains NOT RUN.
