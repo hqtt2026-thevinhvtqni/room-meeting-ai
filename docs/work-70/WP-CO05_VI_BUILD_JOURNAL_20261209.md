@@ -903,3 +903,49 @@ Run `48471736582` completed SUCCESS on exact source/test SHA `0391a70394d986f1ec
 Audit report CI addendum commit: `31c035492e332433e50e2c810c76f02cb5bcd1bd`. This journal update is documentation-only. R-04 remains BLOCKED; G1 CLOSED; W14 HTTP 503; runner inert.
 
 [KÝ: VI | CODER]
+
+
+---
+
+## XU independent review — B2b.5J.1 Machine Trust Provisioning Specification v0.2 (2026-12-10)
+
+### Baseline and CI refresh
+- PR #100: OPEN / DRAFT / UNMERGED; base remains `work/wp-co05-r04-snapshot-materializer-20261209`.
+- Reviewed PR head before this documentation update: `59272fee94658199ce0e8b700857a079ed0e5a2e`.
+- B2b.5J spec blob: `7407ed54736c1fdaa4684654467d15a4b402c3bf`.
+- Workflow #221 / run `48475612718`: Ubuntu SUCCESS and Windows SUCCESS.
+- Windows executed PowerShell runner parser, synthetic JUnit gate, inert fail-closed runner test and R-04 regression suite. Ubuntu executed R-04 regression suite; PowerShell-specific steps were skipped.
+- This is hosted regression CI, not dedicated semantic validation of the Markdown spec and not native Win10 build 19045 acceptance.
+
+### Independent review artifact
+- Report: `docs/work-70/WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPEC_REVIEW_20261210.md`.
+- Review report commit: `62b1c70af92aa89573c5aa76efb7e09262ede6aa`.
+- Review disposition: v0.2 is directionally sound but **NOT PASS-DOCUMENTATION**; corrective v0.3 is required.
+
+### Findings
+1. **F-01 HIGH — compromised Broker adversary omitted.** v0.2 acknowledges that an authorized compromised Broker can invoke signing and produce false evidence, but the adversary table omits this class. Add explicit prevention/detection/residual boundaries and tests for purpose/run/state-bound signing misuse.
+2. **F-02 HIGH — Workspace Lease / Job Object lifecycle acceptance absent.** Add LEASE-01…LEASE-05 covering lease-before-Core-Claim/dispatch, zero dispatch on lease failure, retention until Job Object and descendants terminate, final verification before release, crash/UNKNOWN recovery, and stable correlation of Core Claim, W14, W10 Job and Lease IDs.
+3. **F-03 MEDIUM — trusted time / clock rollback underspecified.** Define trusted time source, wall versus monotonic time, skew/rollback/forward-jump behavior and fail-closed rules for policy expiry and revocation freshness.
+4. **F-04 MEDIUM — independent checkpoint outage semantics underspecified.** Define checkpoint request/ack identity, monotonic sequence, replay behavior, outage behavior, owner-approved grace (default none), and checkpoint-pending versus finalized state.
+5. **F-05 LOW — Layer A approval/review record.** Record owner approval separately from independent technical review, including reviewer role, commit, findings and disposition.
+
+### Cross-contract result
+- Machine Trust Policy Contract, token provenance audit and privileged runner trust design: broadly consistent; additions F-01/F-03/F-04 required.
+- Workspace Lease / Job Object: incomplete in v0.2; direct test IDs and traceability required.
+- Core Claim / UNKNOWN mapping: mostly consistent; add stable Lease/Job correlation.
+- Evidence finalization: correctly not represented as immutable from digest receipt alone; checkpoint outage semantics remain open.
+- Task 3 exclusions: consistent and bounded.
+
+### Current gates / non-actions
+- B2b.5J.1 review: COMPLETE.
+- B2b.5J v0.2: REVIEWED / CORRECTIVE REVISION REQUIRED; not PASS-DOCUMENTATION.
+- Trust Anchor: NOT SELECTED; Layer B BLOCKED.
+- Native Win10 build 19045 acceptance: NOT RUN.
+- Privileged runner: INERT / EXIT 90.
+- W14 R-04 HTTP 503: CLOSED; G1: CLOSED.
+- No source code, PC, account, service, privilege, ACL, registry, TPM, key, root, deployment or production state changed.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Review report and this journal update are documentation-only.
+
+Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review before Layer A can be considered complete.
+
+[KÝ: XU | ARCHITECTURE REVIEW]
