@@ -1,0 +1,254 @@
+"""Durable, non-authoritative lease journal for R-04 crash recovery.
+
+This SQLite journal records lease intent and lifecycle history. It does not
+authenticate peers, inspect Windows processes/Job Objects, hold HANDLEs, issue
+capabilities, or decide that an execution is safe to resume or release.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+
+class JournalError(RuntimeError):
+    pass
+
+
+class StaleLeaseError(JournalError):
+    pass
+
+
+@dataclass(frozen=True)
+class LeaseRecord:
+    lease_id: str
+    grant_id: str
+    execution_id: str
+    policy_epoch: int
+    state: str
+    sequence: int
+    generation: int
+    last_event_hash: str
+
+
+class SQLiteLeaseJournal:
+    """Append-only event journal with atomic materialized lease heads.
+
+    SQLite WAL + synchronous=FULL are requested on every connection. The
+    containing directory ACL, disk/controller guarantees, backup policy and
+    Windows LocalSystem deployment remain external acceptance requirements.
+    """
+
+    _SCHEMA = """
+    CREATE TABLE IF NOT EXISTS lease_heads (
+      lease_id TEXT PRIMARY KEY,
+      grant_id TEXT NOT NULL,
+      execution_id TEXT NOT NULL,
+      policy_epoch INTEGER NOT NULL CHECK(policy_epoch > 0),
+      state TEXT NOT NULL,
+      sequence INTEGER NOT NULL CHECK(sequence >= 0),
+      generation INTEGER NOT NULL CHECK(generation > 0),
+      last_event_hash TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS lease_events (
+      lease_id TEXT NOT NULL,
+      sequence INTEGER NOT NULL,
+      generation INTEGER NOT NULL,
+      event_type TEXT NOT NULL,
+      state_before TEXT NOT NULL,
+      state_after TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      previous_hash TEXT NOT NULL,
+      event_hash TEXT NOT NULL,
+      PRIMARY KEY(lease_id, sequence),
+      FOREIGN KEY(lease_id) REFERENCES lease_heads(lease_id)
+    );
+    CREATE INDEX IF NOT EXISTS lease_events_generation
+      ON lease_events(lease_id, generation);
+    """
+
+    def __init__(self, path: str | Path):
+        self.path = str(path)
+        if self.path == ":memory:":
+            raise ValueError("in_memory_database_not_durable")
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA busy_timeout=10000")
+        db.execute("PRAGMA synchronous=FULL")
+        return db
+
+    def _initialize(self) -> None:
+        Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        with self._connect() as db:
+            mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
+            if str(mode).lower() != "wal":
+                raise JournalError("wal_mode_unavailable")
+            db.executescript(self._SCHEMA)
+
+    @staticmethod
+    def _canonical(value: dict[str, Any]) -> str:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+    @staticmethod
+    def _hash_event(body: dict[str, Any]) -> str:
+        raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+    def _append(self, db: sqlite3.Connection, *, lease_id: str, sequence: int,
+                generation: int, event_type: str, before: str, after: str,
+                payload: dict[str, Any], previous_hash: str) -> str:
+        body = {
+            "lease_id": lease_id, "sequence": sequence, "generation": generation,
+            "event_type": event_type, "state_before": before, "state_after": after,
+            "payload_json": self._canonical(payload), "previous_hash": previous_hash,
+        }
+        digest = self._hash_event(body)
+        db.execute(
+            """INSERT INTO lease_events
+            (lease_id,sequence,generation,event_type,state_before,state_after,
+             payload_json,previous_hash,event_hash)
+            VALUES(?,?,?,?,?,?,?,?,?)""",
+            (lease_id, sequence, generation, event_type, before, after,
+             body["payload_json"], previous_hash, digest),
+        )
+        return digest
+
+    def create(self, lease_id: str, grant_id: str, execution_id: str,
+               policy_epoch: int, *, binding_fingerprint: str) -> LeaseRecord:
+        if not all(isinstance(v, str) and v.strip() for v in
+                   (lease_id, grant_id, execution_id, binding_fingerprint)):
+            raise ValueError("lease_binding_fields_required")
+        if policy_epoch <= 0:
+            raise ValueError("policy_epoch_invalid")
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute(
+                    """INSERT INTO lease_heads
+                    VALUES(?,?,?,?,?,?,?,?)""",
+                    (lease_id, grant_id, execution_id, policy_epoch,
+                     "ACTIVE", 1, 1, ""),
+                )
+                digest = self._append(
+                    db, lease_id=lease_id, sequence=1, generation=1,
+                    event_type="ACQUIRE_COMMITTED", before="NEW", after="ACTIVE",
+                    payload={"binding_fingerprint": binding_fingerprint},
+                    previous_hash="0" * 64,
+                )
+                db.execute("UPDATE lease_heads SET last_event_hash=? WHERE lease_id=?",
+                           (digest, lease_id))
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return self.get(lease_id)
+
+    def transition(self, lease_id: str, *, expected_sequence: int,
+                   event_type: str, next_state: str,
+                   payload: dict[str, Any] | None = None) -> LeaseRecord:
+        allowed = {
+            ("ACTIVE", "USE_COMMITTED"): "ACTIVE",
+            ("ACTIVE", "FINALIZE_STARTED"): "FINALIZING",
+            ("FINALIZING", "FINALIZE_COMMITTED"): "FINALIZED",
+            ("ACTIVE", "REVOKE_STARTED"): "REVOKING",
+            ("FINALIZED", "REVOKE_STARTED"): "REVOKING",
+        }
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                row = db.execute("SELECT * FROM lease_heads WHERE lease_id=?",
+                                 (lease_id,)).fetchone()
+                if row is None:
+                    raise JournalError("lease_not_found")
+                if row["sequence"] != expected_sequence:
+                    raise StaleLeaseError("lease_sequence_conflict")
+                required = allowed.get((row["state"], event_type))
+                if required is None or required != next_state:
+                    raise JournalError("transition_not_allowed")
+                seq = row["sequence"] + 1
+                digest = self._append(
+                    db, lease_id=lease_id, sequence=seq,
+                    generation=row["generation"], event_type=event_type,
+                    before=row["state"], after=next_state,
+                    payload=payload or {}, previous_hash=row["last_event_hash"],
+                )
+                db.execute(
+                    """UPDATE lease_heads SET state=?,sequence=?,last_event_hash=?
+                    WHERE lease_id=? AND sequence=?""",
+                    (next_state, seq, digest, lease_id, expected_sequence),
+                )
+                if db.total_changes < 2:
+                    raise StaleLeaseError("lease_compare_and_swap_failed")
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return self.get(lease_id)
+
+    def recover_after_restart(self, recovery_id: str) -> list[LeaseRecord]:
+        """Fence every nonterminal lease; never infer RELEASED from stale data."""
+        if not isinstance(recovery_id, str) or not recovery_id.strip():
+            raise ValueError("recovery_id_required")
+        recovered: list[str] = []
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                rows = db.execute(
+                    "SELECT * FROM lease_heads WHERE state NOT IN ('RELEASED','UNKNOWN')"
+                ).fetchall()
+                for row in rows:
+                    seq = row["sequence"] + 1
+                    generation = row["generation"] + 1
+                    digest = self._append(
+                        db, lease_id=row["lease_id"], sequence=seq,
+                        generation=generation, event_type="RECOVERY_FENCE",
+                        before=row["state"], after="UNKNOWN",
+                        payload={"recovery_id": recovery_id,
+                                 "reason": "restart_requires_fresh_os_reconciliation"},
+                        previous_hash=row["last_event_hash"],
+                    )
+                    db.execute(
+                        """UPDATE lease_heads SET state='UNKNOWN',sequence=?,
+                        generation=?,last_event_hash=? WHERE lease_id=?""",
+                        (seq, generation, digest, row["lease_id"]),
+                    )
+                    recovered.append(row["lease_id"])
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        return [self.get(item) for item in recovered]
+
+    def get(self, lease_id: str) -> LeaseRecord:
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM lease_heads WHERE lease_id=?",
+                             (lease_id,)).fetchone()
+        if row is None:
+            raise JournalError("lease_not_found")
+        return LeaseRecord(**dict(row))
+
+    def verify_chain(self, lease_id: str) -> bool:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                (lease_id,),
+            ).fetchall()
+        previous = "0" * 64
+        for row in rows:
+            body = {
+                "lease_id": row["lease_id"], "sequence": row["sequence"],
+                "generation": row["generation"], "event_type": row["event_type"],
+                "state_before": row["state_before"], "state_after": row["state_after"],
+                "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
+            }
+            if row["previous_hash"] != previous or self._hash_event(body) != row["event_hash"]:
+                return False
+            previous = row["event_hash"]
+        return bool(rows) and previous == self.get(lease_id).last_event_hash
