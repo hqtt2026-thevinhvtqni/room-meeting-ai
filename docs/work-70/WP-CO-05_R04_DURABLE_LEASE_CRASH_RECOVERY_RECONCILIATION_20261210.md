@@ -81,7 +81,11 @@ The tests cover:
 10. Two independent journal instances contend on one sequence; exactly one writer commits.
 11. Strict rejection of bool, float, string, zero and negative `policy_epoch` and `expected_sequence`.
 
-CI run #269 (`48482394892`) completed SUCCESS on head `bb71b7ec534ef9b74d8a37c8d6062c249ecc1007`. It ran the concurrency test and the then-current suite. It predates the strict numeric validation changes in this revision; a new CI run is required before claiming those new regressions pass.
+CI run #269 (`48482394892`) completed SUCCESS on head `bb71b7ec534ef9b74d8a37c8d6062c249ecc1007`, covering the concurrent-writer test before strict numeric validation.
+
+After F-03 remediation, CI #271 (`48487646550`) completed SUCCESS on test head `106b2cc2bb7d53288e3744f3c520de2258fcba0a` on both Windows-latest and Ubuntu-latest. CI #272 (`48487700911`) also completed SUCCESS on report head `302eba4207497da620e8e6065e8126dbac4f00f1` on both jobs. CI #273 (`48487765471`) is queued on the current addendum head `65cf19f1929b997c26d92a1ac8aa1c8dd9005c58`.
+
+The successful hosted jobs execute the configured Python test suite and Windows PowerShell guard checks; they are not native Win10 build 19045 LocalSystem acceptance.
 
 Hosted CI establishes only Python/SQLite reference behavior. It does not establish Windows native recovery.
 
@@ -90,7 +94,7 @@ Hosted CI establishes only Python/SQLite reference behavior. It does not establi
 - Durable journal reference: IMPLEMENTED.
 - Corrupt-chain write/recovery fail-closed checks: IMPLEMENTED.
 - Concurrent independent-connection regression: CI SUCCESS at pre-F-03 head.
-- Strict numeric input validation and new regressions: SOURCE/TEST UPDATED; CI PENDING.
+- Strict numeric input validation and new regressions: SOURCE/TEST UPDATED; CI #271 and #272 SUCCESS; current documentation head CI #273 QUEUED.
 - Broker/OS reconciliation: NOT IMPLEMENTED.
 - Native Win10 19045 LocalSystem crash recovery: NOT RUN.
 - Layer B: BLOCKED.
