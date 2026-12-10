@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Broker IPC Contract & Capability Lifecycle Design (B2b.5M)
 
 Date: 2026-12-10  
-Status: PURE CONTRACT HARDENED / CI #284–#290 SUCCESS / NO IPC OR OS AUTHORITY  
+Status: PURE CONTRACT HARDENED / CI #284–#290 AND #300–#302 SUCCESS / NO IPC OR OS AUTHORITY  
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`  
 Predecessor: B2b.5L Trust Provider Boundary & Capability Security Review
 
@@ -28,12 +28,15 @@ The pure request shape contains:
 - operation and strictly increasing per-lease sequence;
 - unique request ID and nonce; the pure lease model rejects reuse of either, including a reused request ID paired with a fresh nonce;
 - Grant ID, Execution ID and policy epoch;
+- machine enrollment ID, lease ID and lease generation;
+- snapshot ID, Workspace root ID and stable Job identity;
+- channel nonce plus unique request nonce and request ID;
 - claimed IPC peer process identity: PID, process creation time, image file identity, user SID and session ID;
 - resource ID only for resource-scoped operations.
 
-The peer identity fields are claims in this test model. A future native server must derive them from the connected pipe client and OS process/token APIs; it must not accept them as caller-authored authentication.
+The peer identity and machine/workspace/Job fields are claims in this test model. A future native server must derive/verify them from the connected pipe client, machine enrollment, Core grant, pinned filesystem handles, Job Object and OS process/token APIs; it must not accept them as caller-authored authentication.
 
-Every request is bound to the immutable lease tuple (Grant ID, Execution ID, policy epoch) and the expected W14 process identity. PID alone is insufficient: creation time and image identity are included to make PID-reuse substitution detectable by the future adapter. This model does not prove those values are authentic.
+Every request is bound to the immutable tuple (machine enrollment ID, lease ID, lease generation, Grant ID, Execution ID, policy epoch, snapshot ID, Workspace root ID, Job identity and channel nonce), plus the expected W14 process identity. The Broker process identity is separately represented in the binding context. These are schema fields and caller claims only; a future native adapter must derive/verify each value from trusted machine enrollment, Core grant, pinned workspace handles, Job Object state and OS process/token evidence. PID alone is insufficient: creation time and image identity are included to make PID-reuse substitution detectable by the future adapter. This model does not prove those values are authentic.
 
 ## 4. Operation allowlist
 
@@ -45,7 +48,7 @@ Every request is bound to the immutable lease tuple (Grant ID, Execution ID, pol
 | FINALIZE_COMMIT | FINALIZING | FINALIZED; resource receipt recorded in model |
 | REVOKE | ACTIVE or FINALIZED | REVOKING |
 | RELEASE | REVOKING | RELEASED only when all four release predicates are supplied true |
-| RECOVER | Any nonterminal context | UNKNOWN; never infers release |
+| RECOVER | Nonterminal state other than UNKNOWN | UNKNOWN; never infers release; UNKNOWN/RELEASED cannot be re-entered |
 
 Unknown operations, duplicate allowlist entries, sequence gaps, replayed nonces, identity substitution, Grant/Execution/epoch mismatch and illegal state transitions fail closed.
 
@@ -109,11 +112,11 @@ No cryptographic suite, key, certificate, signer, machine identity or service ac
 
 ## 9. Verification and gate status
 
-CI runs #284 (`48488512463`), #285 (`48488543610`) and #286 (`48488571585`) completed SUCCESS on both Ubuntu and Windows. Run #286 recorded Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #287 (`48488629883`) passed with Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #288 (`48488646795`) passed with Ubuntu 247 passed / 10 skipped and Windows 248 passed / 9 skipped. These runs cover the numeric type, request-ID replay, release-predicate shape and state-shape guards committed through `3451cc413a9bbcc41ba9fe994b6d97e101d7733c`. CI #289 (`48488738270`) and #290 (`48488754887`) completed SUCCESS after the UNKNOWN-recovery and allowlist refinements. Run #289: Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped. Run #290: Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped.
+CI runs #284–#290 completed SUCCESS on both Ubuntu and Windows for the preceding contract hardening. The expanded full-binding schema was then staged through several commits. Intermediate runs #295, #296, #298, #299 and #301 failed while source/test fixtures and assertions were being brought into sync; the failures were read from job logs, corrected, and are not counted as PASS. Run #300 (`48489326802`) passed the full binding implementation on Ubuntu 262 passed / 10 skipped and Windows 263 passed / 9 skipped. Run #302 (`48489437234`) passed after the final PeerBinding generation assertion correction: Ubuntu 264 passed / 10 skipped; Windows 265 passed / 9 skipped. Run #302 is SUCCESS on head `167cffb0327b877da99bb664aa52240ddbb7238a`.
 
 - B2b.5L source audit: COMPLETE.
 - B2b.5M pure IPC/lifecycle contract: IMPLEMENTED.
-- B2b.5M hosted regression: CI #284–#290 SUCCESS on both hosted OS; no native IPC acceptance.
+- B2b.5M hosted regression: CI #284–#290 and #300–#302 SUCCESS on both hosted OS; no native IPC acceptance.
 - Native IPC / HANDLE security: NOT RUN.
 - Layer A: IN PROGRESS.
 - Layer B: BLOCKED.
