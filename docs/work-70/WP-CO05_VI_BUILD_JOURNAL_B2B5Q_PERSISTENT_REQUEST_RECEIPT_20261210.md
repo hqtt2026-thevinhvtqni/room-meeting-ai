@@ -145,3 +145,27 @@ CI #383 / run `48522689757`: SUCCESS.
 - Windows PowerShell acceptance-script parse, synthetic JUnit gate, and privileged-runner fail-closed checks: SUCCESS.
 
 Scope limitation remains: this is a typed reference adapter, not a running privileged Broker. It does not authenticate Named Pipe clients, query Windows token/PID/process creation identity, resolve Core Authority, verify machine enrollment/policy, inspect Job Object handles, or authorize worker dispatch. No end-to-end W37 Core → W14 → W10 execution proof is claimed. Native Windows 10 build 19045 LocalSystem acceptance remains NOT RUN.
+
+
+## B2b.5U — Core Authority admission boundary trace (2026-12-10)
+
+Read-only inspection compared R-04's typed Broker/Journal adapter with the separate Core Execution Authority candidate PR #48.
+
+PR #48 metadata at inspection:
+- OPEN / UNMERGED; branch `work/w1111-core-execution-authority-v1-2`.
+- head `c70eb2b82f54a000a81263dc519078ddf105f075`.
+- Core source `core/execution_authority.py`, blob `163b126178b67c6e0a3f68ba33eaf7b9e6d91503`.
+- HTTP route adapter `room_hop_mcp/adapter/execution_authority_http.py`, blob `8cb21fadf6bf2318f4884d368b77f2abf796b807`.
+- Legacy Host `execution_host/host.py`, blob `4a8f2fee6ab8f8a481c0224d0a16d0c1b49aace4`.
+- WEE bridge `execution_host/wee_bridge.py`, blob `eec29b8f43d907e06551329f4ed9e350f51352dc`.
+- Authority tests `tests/test_execution_authority.py`, blob `4ea5158c07df1e66183a6fbe7a6f79042332605d`.
+
+Confirmed source defect: `ExecutionAuthority.record_run()` validates only source-hash syntax after grant validation and does not compare the supplied source hash with the Work policy's immutable grant-bound hash. The HTTP route accepts the supplied hash. The PR #48 test issues a grant with `"a" * 64`, posts `"b" * 64`, and asserts HTTP 200. This is a deterministic test-level defect, not a live exploit claim.
+
+Confirmed integration gap: inspected WEE bridge still sends caller-populated WorkContext JSON and relies on `authorized is True`; it does not send/validate a Core bearer grant on the actual W14 request path. Thus Core grant issuance, W14 Host and WEE bridge are not proven as one enforcement path. The Core authority candidate is a separate open PR and is not integrated into PR #100.
+
+Audit record: `docs/work-70/WP-CO-05_R04_B2B5U_CORE_AUTHORITY_ADMISSION_AUDIT_20261210.md`, commit `bebca97aa3d8b7328d244cce9e213726d3e54435`.
+
+PR #100 head `e00cfd623f24a23e75186e148aec803fc1448ff3`, CI #386 / run `48522972711`: SUCCESS — Ubuntu 394 passed / 10 skipped; Windows hosted 395 passed / 9 skipped; acceptance script parse, synthetic JUnit gate and privileged runner fail-closed checks SUCCESS. This CI validates PR #100 R-04 scoped tests only; it does not validate or repair PR #48.
+
+Decision: do not import or merge PR #48 Core source into PR #100. Keep Core Authority admission BLOCKED until source-hash pinning/comparison, Host grant enforcement, WEE bridge adaptation, mounted-route proof and independent review are complete. R-04 Core admission adapter is NOT IMPLEMENTED. No runtime endpoint, service credential or bearer token was accessed. No worker dispatch or deployment occurred. Native Win10 19045 LocalSystem acceptance remains NOT RUN.
