@@ -188,6 +188,12 @@ def test_invalid_durable_record_is_unknown():
     assert result.reason == "committed_record_invalid"
 
 
+def test_unknown_durable_head_state_is_not_treated_as_resumable():
+    result = reconcile(intent(), (), durable_head_state="MADE_UP_STATE")
+    assert result.outcome == ReconcileOutcome.UNKNOWN
+    assert result.reason == "durable_head_state_invalid"
+
+
 def test_malformed_head_arguments_are_rejected():
     with pytest.raises(ReconciliationError, match="durable_head_sequence_invalid"):
         reconcile(intent(), (), durable_head_sequence=True)
