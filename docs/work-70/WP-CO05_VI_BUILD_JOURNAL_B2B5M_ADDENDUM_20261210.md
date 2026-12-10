@@ -27,7 +27,7 @@ Recovery enters UNKNOWN. PID disappearance, Broker restart or lost IPC never imp
 
 Added tests for valid lifecycle, incomplete release denial, sequence/nonce replay, Grant/Execution/epoch substitution, peer substitution/PID reuse, Broker/W14 identity collision, UNKNOWN recovery, illegal transitions, allowlist validation and absence of native authority primitives.
 
-Hosted CI was triggered by the workflow change. Its exact run and both OS job results must be read back before claiming PASS. No local or native Windows acceptance is claimed.
+Hosted CI run **48480327424** (run #248) was read back. Ubuntu test step SUCCESS; Windows test step SUCCESS; Windows PowerShell parser, synthetic JUnit gate and inert-runner fail-closed checks SUCCESS. At the last readback the Windows job was still completing post-job cleanup, so the overall workflow had not yet reported a terminal conclusion. No local or privileged native Windows acceptance is claimed.
 
 ## 5. Non-actions and status
 
