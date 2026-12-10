@@ -78,3 +78,20 @@ A follow-up tightened the model to carry typed token-group and restricting-SID a
 No service/account provisioning, service configuration, token API, named-pipe API, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition was performed.
 
 [KÝ: VI | CODER / BUILD OWNER]
+
+
+## 2026-12-10 follow-up — SCM/process continuity claim model
+
+Added to `execution_host/r04_broker_identity_contract.py`:
+- `ScmProcessSnapshot`: typed caller claims for service name/state, PID, process creation time, configuration fingerprint and liveness.
+- `ScmProcessBindingObservation`: before/after snapshots for one proposed collection interval.
+- `assess_scm_process_binding_claims()`: checks RUNNING state, strict positive PID/time, bounded configuration fingerprint, liveness, stable PID/creation time/configuration across the interval, and equality with the startup token claim's PID/creation time.
+
+Added regression cases for stopped service, malformed/zero PID and creation time, missing configuration fingerprint, unconfirmed liveness, service stop/restart, PID change, creation-time change, configuration-generation change, and SCM/token PID or creation-time mismatch.
+
+This is a pure synthetic consistency model. It does not call SCM, pin a process HANDLE, query process creation time, detect PID reuse, query token data, or prove process liveness. A consistent result is only READY_FOR_REVIEW and must not be treated as native identity evidence. The actual race-resistant binding still requires a native provider implementing the design addendum.
+
+Source SHA: `7bd3231918abe72ea7e8cca9d0b1bb2f9abfae19`
+Test SHA: `365cebb1cdcba13b2ff4b87d7a0ee6ee079c36bd`
+Commit containing test update: `9b853206664362de55b4412191233824f60495ba`
+Hosted workflow run: `48536931393` — pending final Windows/Ubuntu result at journal time.
