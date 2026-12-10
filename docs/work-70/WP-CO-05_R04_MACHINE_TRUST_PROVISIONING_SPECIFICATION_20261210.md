@@ -310,17 +310,23 @@ Task 3 does NOT prove:
 Task 3 is evidence of scoped integration only. It is not coverage for WS, EV, AUTH or REC native requirements.
 
 
-## 8. Traceability matrix
+## 8. Traceability matrix — authoritative
 
-| Requirement family | Test IDs | Minimum evidence artifact | CI may establish | Native-only proof |
+This is the single authoritative traceability matrix for the specification. §14.5 adds interpretive rules only and does not create a second competing matrix.
+
+| Requirement family | Test IDs | Minimum evidence artifact | CI / integration may establish | Native / external-only proof |
 |---|---|---|---|---|
 | Workspace | WS-01…WS-04 | Token capture, ACL/owner readback, handle metadata, file IDs, before/after hashes, API status, race transcript | State logic, parser, deterministic hash comparisons | Win10 handle/share/reparse/ACL/effective-access and race behavior |
-| Evidence | EV-01…EV-04 | Signed manifest, signature verification, key/provider attributes, ACL transition, read-only reopen, checkpoint comparison | Canonical serialization, hash-chain and truncation logic | Key non-exportability/provider behavior, actual ACL/handle denial, protected monotonic store |
-| Broker authentication | AUTH-01…AUTH-06 | Peer PID/process identity, token evidence, role mapping, nonce/claim ledger, denied-operation transcript | Decision logic with synthetic token descriptions, replay state machine | Actual token and IPC peer binding, access checks, Broker-only privilege boundary |
-| Workspace Lease / Job Object | LEASE-01…LEASE-06 | Lease ID, Grant/Execution/nonce, Core Claim ordering, Job Object identity/active-process state, descendant termination, final evidence and release transcript | Ordering/state-machine logic, mismatched IDs, failure-before-claim, simulated crash states | Actual lease handle lifetime, Job Object termination, descendant denial, restart/recovery and release ordering on target OS |
+| Evidence finalization and integrity | EV-01…EV-04 | Signed manifest, signature verification, key/provider attributes, ACL transition, read-only reopen, checkpoint comparison | Canonical serialization, hash-chain and truncation logic, policy decision logic | Key non-exportability/provider behavior, actual ACL/handle denial, protected monotonic store and signing caller boundary |
+| Witness semantics | EV-05…EV-06 | Witness request/ack, signed event, independent Core and W10 facts, verifier decision and rejection transcript | Hash-only witness behavior and semantic verifier logic with authenticated test fixtures | External witness persistence/authentication and independently sourced semantic corroboration |
+| Broker authentication | AUTH-01…AUTH-06 | Peer PID/process identity, token evidence, role mapping, nonce/claim ledger, denied-operation transcript | Decision logic with synthetic token descriptions and replay state machine | Actual token and IPC peer binding, access checks and Broker-only privilege boundary |
+| Workspace Lease / Job Object | LEASE-01…LEASE-06 | Lease ID, Grant/Execution/nonce, Core Claim ordering, Job Object identity/active-process state, descendant termination, final evidence and release transcript | Ordering/state-machine logic, mismatched IDs, failure-before-claim and simulated crash states | Actual lease handle lifetime, Job Object termination, descendant denial, restart/recovery and release ordering on target OS |
+| Job Object launch and escape resistance | LEASE-07…LEASE-09 | Process creation flags, Job identity/limits, assignment/membership, worker-entry marker, breakaway attempts and descendant accounting | Contract/state-machine tests and negative API decision logic | Native Win10 19045 suspended launch, membership-before-resume, breakaway/nested-job behavior and KILL_ON_JOB_CLOSE |
+| Witness / Core / lease recovery | LEASE-10…LEASE-12 | State transition log, witness request/ack, lease state, Core readback, durable state snapshots and evidence references | State-machine and Core/W14 integration, failure/restart simulation | External witness integration and native restart/recovery behavior where required |
+| Lease capability / handle ownership | LEASE-13…LEASE-14 | Actual process/token identities, handle inheritance/duplication result, Broker identity, durable lease/Job state and recovery transcript | Capability decision logic and simulated stale-handle/PID-reuse cases | Native Win10 19045 handle inheritance/duplication/close behavior, Broker crash and process identity binding |
 | Recovery | REC-01…REC-07 | Durable state snapshots, process/Job evidence, reboot/crash transcript, human decision signature | State-machine transitions and malformed/missing evidence handling | Actual process termination, restart/reboot, Job Object and target OS recovery semantics |
 
-Every test report must include requirement ID, source/test commit, environment, preconditions, attack attempt, expected/actual result, evidence filenames and hashes, status, reviewer and deviations. A skipped test is NOT RUN, never PASS.
+Every test report must include requirement ID, source/test commit, environment, preconditions, attack attempt, expected/actual result, evidence filenames and hashes, status, reviewer and deviations. A skipped test is NOT RUN, never PASS. CI PASS for one family does not imply native or external PASS for another family.
 
 ## 9. PASS / BLOCKED rules
 
@@ -335,7 +341,7 @@ Every test report must include requirement ID, source/test commit, environment, 
 ### 9.1 Current gates
 
 - Layer A: IN PROGRESS; requires owner approval and independent review recorded against an immutable commit.
-- Layer B: BLOCKED until P-01 through P-08 are approved/provisioned as applicable.
+- Layer B: BLOCKED until P-01…P-08 and P-10 are approved/provisioned as applicable. P-10 is mandatory for every enabled function that depends on policy validity, signer validity, revocation freshness, evidence ordering or checkpoint freshness. If P-10 is unavailable or not approved, those time-dependent functions MUST remain fail-closed and cannot be used to claim Layer B acceptance. P-09 is the separate native-host prerequisite for Layer C.
 - Layer C: NOT RUN until P-09 is available and native acceptance is separately authorized.
 - EV-02: BLOCKED until anti-truncation anchor/checkpoint authority are selected and provisioned.
 - EV-03: BLOCKED until non-exportable key/provider and authorized-use boundary are selected and tested.
@@ -398,22 +404,19 @@ The source audit in WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md rem
 | DEC-09 | Does at-most-once prove an external side effect happened once? | No; destination reconciliation/idempotency is required |
 | DEC-10 | Can runner/HTTP 503/G1 change as part of B2b.5J? | No |
 
-## 13. Current disposition
+## 13. Current disposition — superseding v0.5 summary
 
-- B2b.5J specification: DRAFT v0.4; documentation work only; corrective text for F-01…F-04 incorporated, pending independent re-review and owner approval.
-- Threat model and adversary boundaries: specified, subject to owner review.
-- Trust Anchor: compared, NOT SELECTED; Layer B BLOCKED.
-- Workspace and Lease/Job lifecycle negative tests WS-01…WS-04 and LEASE-01…LEASE-06 specified; native tests NOT RUN.
-- Evidence chain and anti-truncation: specified; anchor/witness NOT PROVISIONED; EV-02 BLOCKED; checkpoint pending until acknowledgment; EV-04 signing misuse prevention NOT ESTABLISHED.
-- Non-exportable Broker signing key: requirement specified; key/provider NOT SELECTED; EV-03 BLOCKED.
-- Broker authentication and compromised-Broker signing residuals specified; EV-04 requires independent signing-boundary proof or explicit residual classification; implementation BLOCKED.
-- Recovery: requirements specified; implementation/native crash acceptance NOT RUN.
-- Task 3 evidence: referenced with explicit exclusions.
-- Native Win10 build 19045 acceptance: NOT RUN.
+- Reviewed specification baseline: v0.5 corrective draft; exact blob SHA is recorded in the append-only build journal and PR commit history. This document is NOT PASS-DOCUMENTATION.
+- B2b.5J requirements: WS-01…WS-04; LEASE-01…LEASE-14; EV-01…EV-06; AUTH-01…AUTH-06; REC-01…REC-07 are specified at design level only. New native/external test IDs remain NOT RUN.
+- CI: Workflow #232 / run 48477176498 passed Ubuntu and Windows for the existing R-04 HTTP gate regression suite only. This is not CI evidence for the newly added LEASE-07…LEASE-14 or EV-05…EV-06 requirements.
+- Trust Anchor: NOT SELECTED. P-01…P-10 remain owner-controlled and not fully approved/provisioned.
+- Layer A: IN PROGRESS; coordinator consistency audit is not a separate independent reviewer approval. Independent reviewer approval: NOT RECORDED. Owner approval: NOT RECORDED.
+- Layer B: BLOCKED; no integrated authenticated Broker, Lease, Job Object and Evidence capability has been proven.
+- Layer C: NOT RUN; native Windows 10 build 19045 acceptance has not occurred.
 - Privileged runner: INERT / EXIT 90.
 - W14 R-04 HTTP 503: CLOSED.
 - G1: CLOSED.
-- PR #100: OPEN / DRAFT / UNMERGED at recorded source baseline.
+- PR #100: OPEN / DRAFT / UNMERGED at last repository metadata readback.
 
 No key, certificate, SID, account, service, ACL, privilege, protected root, TPM state or local machine configuration was created or changed by this specification.
 
@@ -510,27 +513,16 @@ Add:
 
 ### 14.5 Updated traceability and gate rules
 
-The Workspace Lease / Job Object family is now **LEASE-01…LEASE-14**. The Evidence family is **EV-01…EV-06**. Traceability must include the new IDs and distinguish:
+Section 8 is the single authoritative traceability matrix for all test IDs. The IDs introduced by this corrective section are LEASE-07…LEASE-14 and EV-05…EV-06; their required environments and evidence are fully mapped in §8. This section does not replace or duplicate the matrix.
+
+The implementation/review record MUST distinguish:
 - CI-only state-machine and malformed-input tests;
 - integration tests for Core/W14/W10 stable-ID correlation;
 - native Win10 19045 Job Object, handle inheritance, duplication and process-token tests;
 - external witness cryptographic checkpoint tests;
 - independent semantic-corroboration tests.
 
-| New ID | Coverage | Minimum evidence | Required environment |
-|---|---|---|---|
-| LEASE-07 | Suspended launch, assign exact Job, verify membership before resume | Process creation flags, Job identity/limits, membership result, worker-entry marker | Native Win10 19045 |
-| LEASE-08 | Breakaway, silent-breakaway and nested-job attempts | Job limit readback, attempted operation status, descendant membership/accounting | Native Win10 19045 |
-| LEASE-09 | KILL_ON_JOB_CLOSE and controlling Job handle protection | Job handle identity, limit flags, close/termination result, unauthorized close denial | Native Win10 19045 |
-| LEASE-10 | Witness outage around local evidence verification | State transition log, witness request/ack, lease state | CI state machine + external witness integration |
-| LEASE-11 | Core Complete failure after lease release | Core readback, UNKNOWN/IN_DOUBT state, no redispatch, same execution ID reconciliation | CI + Core/W14 integration |
-| LEASE-12 | Restart at each evidence/lease/Core boundary | Durable state snapshots, evidence references, recovery transcript | CI state machine + native restart |
-| LEASE-13 | Unauthorized Lease handle inheritance/duplication/transfer/close | Actual process/token identities, handle inheritance/duplication result, lease still held | Native Win10 19045 |
-| LEASE-14 | Broker crash, stale handle and PID reuse | Broker process creation identity, lease/Job durable state, fail-closed recovery | Native Win10 19045 |
-| EV-05 | Correctly signed false event presented to hash-only witness | Witness acknowledgment and explicit NOT DETECTED semantic outcome | External witness integration |
-| EV-06 | False event rejected by independent semantic corroborator | Independent Core and W10 facts, verifier decision, rejection transcript | External semantic verifier integration |
-
-No new ID is PASS merely because it is specified. Until its required environment and evidence exist, its status is NOT RUN or BLOCKED. Layer A remains IN PROGRESS pending independent review of this v0.4 text and owner approval. Layer B remains BLOCKED; Layer C remains NOT RUN; privileged runner remains inert; W14 HTTP 503 and G1 remain closed.
+No new ID is PASS merely because it is specified. Until its required environment and evidence exist, its status is NOT RUN or BLOCKED. Layer A remains IN PROGRESS pending a separate independent reviewer and owner approval. Layer B remains BLOCKED; Layer C remains NOT RUN; privileged runner remains inert; W14 HTTP 503 and G1 remain closed.
 
 ### 14.6 Superseding status matrix
 
