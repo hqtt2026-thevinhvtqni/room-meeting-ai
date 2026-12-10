@@ -7,10 +7,28 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
+import re
 
 
 class ProtocolError(ValueError):
     """Malformed, stale, replayed, or out-of-state protocol input."""
+
+
+_MAX_IDENTIFIER_TEXT = 256
+_MAX_REQUEST_ID = 128
+_MAX_NONCE = 256
+_MAX_IMAGE_FILE_ID = 512
+_MAX_RESOURCE_ID = 512
+
+
+def _require_text(value: object, code: str, *, maximum: int = _MAX_IDENTIFIER_TEXT,
+                  allow_empty: bool = False) -> None:
+    if not isinstance(value, str) or len(value) > maximum:
+        raise ProtocolError(code)
+    if not allow_empty and not value.strip():
+        raise ProtocolError(code)
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise ProtocolError(code)
 
 
 class LeaseState(str, Enum):
@@ -47,9 +65,15 @@ class ProcessIdentity:
                 or type(self.creation_time) is not int or self.creation_time <= 0
                 or type(self.session_id) is not int or self.session_id < 0):
             raise ProtocolError("process_identity_numeric_field_invalid")
-        if (not isinstance(self.image_file_id, str) or not self.image_file_id.strip()
-                or not isinstance(self.user_sid, str) or not self.user_sid.strip()):
-            raise ProtocolError("process_identity_binding_missing")
+        _require_text(
+            self.image_file_id, "process_identity_binding_missing",
+            maximum=_MAX_IMAGE_FILE_ID,
+        )
+        _require_text(
+            self.user_sid, "process_identity_binding_missing", maximum=184,
+        )
+        if re.fullmatch(r"S-1-[0-9]+(?:-[0-9]+){1,15}", self.user_sid) is None:
+            raise ProtocolError("process_identity_sid_invalid")
 
 
 @dataclass(frozen=True)
@@ -84,8 +108,7 @@ class PeerBinding:
             ("job_identity", self.job_identity),
             ("channel_nonce", self.channel_nonce),
         ):
-            if not isinstance(value, str) or not value.strip():
-                raise ProtocolError(f"{name}_required")
+            _require_text(value, f"{name}_required")
         if type(self.policy_epoch) is not int or self.policy_epoch <= 0:
             raise ProtocolError("policy_epoch_invalid")
         if type(self.lease_generation) is not int or self.lease_generation <= 0:
@@ -125,13 +148,19 @@ class Request:
                             ("workspace_root_id", self.workspace_root_id),
                             ("job_identity", self.job_identity),
                             ("channel_nonce", self.channel_nonce)):
-            if not isinstance(value, str) or not value.strip():
-                raise ProtocolError(f"{name}_required")
+            maximum = _MAX_REQUEST_ID if name == "request_id" else (
+                _MAX_NONCE if name in ("nonce", "channel_nonce") else _MAX_IDENTIFIER_TEXT
+            )
+            _require_text(value, f"{name}_required", maximum=maximum)
         if not isinstance(self.peer, ProcessIdentity):
             raise ProtocolError("request_peer_identity_invalid")
         self.peer.validate()
         if not isinstance(self.resource_id, str):
             raise ProtocolError("resource_id_type_invalid")
+        _require_text(
+            self.resource_id, "resource_id_invalid",
+            maximum=_MAX_RESOURCE_ID, allow_empty=True,
+        )
         if self.operation in (Operation.USE, Operation.FINALIZE_COMMIT):
             if not isinstance(self.resource_id, str) or not self.resource_id.strip():
                 raise ProtocolError("resource_id_required_for_operation")
