@@ -146,7 +146,7 @@ class SQLiteLeaseJournal:
                 digest = self._append(
                     db, lease_id=lease_id, sequence=1, generation=1,
                     event_type="ACQUIRE_COMMITTED", before="NEW", after="ACTIVE",
-                    payload={"binding_fingerprint": binding_fingerprint},
+                    payload={"binding_fingerprint": binding_fingerprint, "grant_id": grant_id,\n                             "execution_id": execution_id, "policy_epoch": policy_epoch},
                     previous_hash="0" * 64,
                 )
                 db.execute("UPDATE lease_heads SET last_event_hash=? WHERE lease_id=?",
@@ -183,10 +183,7 @@ class SQLiteLeaseJournal:
                     "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                     (lease_id,),
                 ).fetchall()
-                if not self._chain_is_valid(
-                    events, last_event_hash=row["last_event_hash"],
-                    head_sequence=row["sequence"],
-                ):
+                if not self._chain_is_valid(events, head=row):
                     raise JournalError("lease_event_chain_invalid")
                 required = allowed.get((row["state"], event_type))
                 if required is None or required != next_state:
@@ -213,8 +210,39 @@ class SQLiteLeaseJournal:
 
     @classmethod
     def _chain_is_valid(cls, events: list[sqlite3.Row], *,
-                        last_event_hash: str, head_sequence: int) -> bool:
-        previous = "0" * 64
+                        head: sqlite3.Row) -> bool:
+        if not events:
+            return False
+
+        first = events[0]
+        if (first["sequence"] != 1
+                or first["generation"] != 1
+                or first["event_type"] != "ACQUIRE_COMMITTED"
+                or first["state_before"] != "NEW"
+                or first["state_after"] != "ACTIVE"
+                or first["previous_hash"] != "0" * 64):
+            return False
+
+        try:
+            genesis_payload = json.loads(first["payload_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return False
+        expected_binding = {
+            "binding_fingerprint": genesis_payload.get("binding_fingerprint")
+                if isinstance(genesis_payload, dict) else None,
+            "grant_id": head["grant_id"],
+            "execution_id": head["execution_id"],
+            "policy_epoch": head["policy_epoch"],
+        }
+        if (not isinstance(genesis_payload, dict)
+                or genesis_payload != expected_binding
+                or not isinstance(expected_binding["binding_fingerprint"], str)
+                or not expected_binding["binding_fingerprint"].strip()):
+            return False
+
+        previous_hash = "0" * 64
+        previous_state = "NEW"
+        previous_generation = 1
         expected_sequence = 1
         for row in events:
             body = {
@@ -224,12 +252,31 @@ class SQLiteLeaseJournal:
                 "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
             }
             if (row["sequence"] != expected_sequence
-                    or row["previous_hash"] != previous
+                    or row["previous_hash"] != previous_hash
+                    or row["state_before"] != previous_state
                     or cls._hash_event(body) != row["event_hash"]):
                 return False
-            previous = row["event_hash"]
+
+            if expected_sequence == 1:
+                if row["generation"] != 1:
+                    return False
+            elif row["event_type"] == "RECOVERY_FENCE":
+                if row["generation"] != previous_generation + 1 or row["state_after"] != "UNKNOWN":
+                    return False
+            elif row["generation"] != previous_generation:
+                return False
+
+            previous_hash = row["event_hash"]
+            previous_state = row["state_after"]
+            previous_generation = row["generation"]
             expected_sequence += 1
-        return bool(events) and expected_sequence - 1 == head_sequence and previous == last_event_hash
+
+        return (
+            expected_sequence - 1 == head["sequence"]
+            and previous_hash == head["last_event_hash"]
+            and previous_state == head["state"]
+            and previous_generation == head["generation"]
+        )
 
     def recover_after_restart(self, recovery_id: str) -> list[LeaseRecord]:
         """Verify every candidate chain, then fence all nonterminal leases atomically."""
@@ -248,10 +295,7 @@ class SQLiteLeaseJournal:
                         "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                         (row["lease_id"],),
                     ).fetchall()
-                    if not self._chain_is_valid(
-                        events, last_event_hash=row["last_event_hash"],
-                        head_sequence=row["sequence"],
-                    ):
+                    if not self._chain_is_valid(events, head=row):
                         raise JournalError("lease_event_chain_invalid")
                 for row in rows:
                     seq = row["sequence"] + 1
@@ -296,7 +340,4 @@ class SQLiteLeaseJournal:
                 "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                 (lease_id,),
             ).fetchall()
-        return self._chain_is_valid(
-            rows, last_event_hash=head["last_event_hash"],
-            head_sequence=head["sequence"],
-        )
+        return self._chain_is_valid(rows, head=head)
