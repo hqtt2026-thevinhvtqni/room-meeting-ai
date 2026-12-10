@@ -105,11 +105,11 @@ No cryptographic suite, key, certificate, signer, machine identity or service ac
 
 ## 9. Verification and gate status
 
-The workflow has been updated to include the new test module. CI result is PENDING at report creation; no PASS is claimed until the exact run and both OS jobs are read back.
+The workflow includes the new test module. Workflow run **48480327424** (run #248), triggered by workflow commit `a6c1b0e1510776db9d9236676a3f804a24af2ea6`, was read back: Ubuntu test step SUCCESS; Windows test step SUCCESS; Windows PowerShell parse, synthetic JUnit gate and inert-runner fail-closed checks SUCCESS. At the last readback, the Windows job was still completing post-job cleanup, so the overall workflow conclusion had not yet reached a terminal state. No test counts are asserted here.
 
 - B2b.5L source audit: COMPLETE.
 - B2b.5M pure IPC/lifecycle contract: IMPLEMENTED.
-- B2b.5M hosted regression: PENDING.
+- B2b.5M hosted regression: BOTH OS TEST STEPS PASS; workflow terminal conclusion pending post-job cleanup at last readback.
 - Native IPC / HANDLE security: NOT RUN.
 - Layer A: IN PROGRESS.
 - Layer B: BLOCKED.
