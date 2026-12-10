@@ -143,3 +143,35 @@ def test_rejects_invalid_utf8_and_malformed_json():
     for raw in (b"\xff", b"{"):
         with pytest.raises(MachinePolicySchemaError):
             validate_machine_policy_shape(raw)
+
+
+
+def test_rejects_protected_root_overlap_case_insensitively():
+    doc = _policy()
+    doc["roots"]["evidence_root"] = "d:\\SYNTHETIC\\RUNTIME\\evidence"
+    with pytest.raises(MachinePolicySchemaError, match="policy_protected_roots_overlap"):
+        validate_machine_policy_shape(_raw(doc))
+
+
+def test_rejects_output_root_nested_under_runtime_root():
+    doc = _policy()
+    doc["execution"]["output_roots"] = ["D:\\synthetic\\runtime\\cache"]
+    with pytest.raises(MachinePolicySchemaError, match="policy_output_root_overlaps_protected_root"):
+        validate_machine_policy_shape(_raw(doc))
+
+
+def test_rejects_output_roots_that_overlap_each_other():
+    doc = _policy()
+    doc["execution"]["output_roots"] = [
+        "D:\\synthetic\\output",
+        "d:\\SYNTHETIC\\OUTPUT\\temp",
+    ]
+    with pytest.raises(MachinePolicySchemaError, match="policy_output_roots_overlap"):
+        validate_machine_policy_shape(_raw(doc))
+
+
+def test_rejects_interpreter_outside_authenticated_runtime_root():
+    doc = _policy()
+    doc["runtime"]["interpreter_path"] = "D:\\synthetic\\other\\python.exe"
+    with pytest.raises(MachinePolicySchemaError, match="policy_interpreter_outside_runtime_root"):
+        validate_machine_policy_shape(_raw(doc))
