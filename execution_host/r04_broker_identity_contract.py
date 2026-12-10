@@ -7,7 +7,7 @@ is not runtime evidence and never opens a gate.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 import re
 
