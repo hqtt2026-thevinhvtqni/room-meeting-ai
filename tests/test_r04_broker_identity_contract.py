@@ -667,3 +667,74 @@ def test_pipe_channel_transition_is_pure_and_does_not_mutate_prior_state():
     assert original.last_sequence == 0
     assert original.accepted_requests == ()
     assert result.next_channel.last_sequence == 1
+
+
+
+def test_pipe_channel_rejects_malformed_history_digest_and_duplicate_history():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    malformed = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        accepted_requests=(("old-id", "old-nonce", "not-a-digest"),),
+    )
+    result = assess_pipe_channel_request(malformed, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_accepted_request_history_invalid" in result.blockers
+
+    duplicate = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        accepted_requests=(
+            ("old-id", "nonce-a", "a" * 64),
+            ("old-id", "nonce-b", "b" * 64),
+        ),
+    )
+    result = assess_pipe_channel_request(duplicate, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_accepted_request_history_duplicate_request_id" in result.blockers
+
+
+def test_pipe_channel_rejects_oversized_integer_and_history_capacity():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    oversized = valid_pipe_channel(connection_generation=0x100000000)
+    result = assess_pipe_channel_request(oversized, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_connection_generation_invalid" in result.blockers
+
+    full = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        accepted_requests=tuple(
+            (f"id-{i}", f"nonce-{i}", "a" * 64) for i in range(4096)
+        ),
+    )
+    result = assess_pipe_channel_request(full, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_accepted_request_history_capacity_exhausted" in result.blockers
+
+
+def test_close_pipe_channel_rejects_malformed_numeric_state():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        close_pipe_channel,
+    )
+
+    malformed = valid_pipe_channel(connection_generation=True)
+    with pytest.raises(
+        IdentityContractError, match="pipe_channel_state_numeric_field_invalid"
+    ):
+        close_pipe_channel(malformed)
