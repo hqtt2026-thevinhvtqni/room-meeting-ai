@@ -38,6 +38,70 @@ def test_acquire_use_finalize_revoke_release_requires_all_release_predicates():
     assert lease.state == LeaseState.RELEASED
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("pid", True), ("pid", 100.0),
+        ("creation_time", False), ("creation_time", 1000.0),
+        ("session_id", True), ("session_id", 0.0),
+    ],
+)
+def test_process_identity_rejects_bool_and_non_integer_numeric_fields(field, value):
+    binding, _ = identities()
+    identity = replace(binding.w14, **{field: value})
+    with pytest.raises(ProtocolError, match="process_identity_numeric_field_invalid"):
+        identity.validate()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("policy_epoch", True), ("policy_epoch", 7.0),
+])
+def test_peer_binding_rejects_bool_and_float_policy_epoch(field, value):
+    binding, _ = identities()
+    with pytest.raises(ProtocolError, match="policy_epoch_invalid"):
+        replace(binding, **{field: value}).validate()
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("sequence", True), ("sequence", 1.0),
+        ("policy_epoch", False), ("policy_epoch", 7.0),
+    ],
+)
+def test_request_rejects_bool_and_float_sequence_or_epoch(field, value):
+    binding, peer = identities()
+    request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
+    with pytest.raises(ProtocolError, match="sequence_or_epoch_invalid"):
+        replace(request, **{field: value}).validate_shape()
+
+
+def test_request_id_replay_rejected_even_with_new_nonce_and_sequence():
+    binding, peer = identities()
+    lease = apply_request(
+        Lease(binding), req(binding, peer, Operation.ACQUIRE, 1, "nonce-1")
+    )
+    duplicate_id = replace(
+        req(binding, peer, Operation.USE, 2, "nonce-2", "resource-1"),
+        request_id="req-1",
+    )
+    with pytest.raises(ProtocolError, match="request_id_replay"):
+        apply_request(lease, duplicate_id)
+
+
+def test_recovery_cannot_reopen_a_released_lease():
+    binding, peer = identities()
+    lease = apply_request(Lease(binding), req(binding, peer, Operation.ACQUIRE, 1, "n1"))
+    lease = apply_request(lease, req(binding, peer, Operation.REVOKE, 2, "n2"))
+    lease = apply_request(
+        lease, req(binding, peer, Operation.RELEASE, 3, "n3"),
+        evidence_sealed=True, all_writer_handles_closed=True,
+        job_terminated=True, durable_release_recorded=True,
+    )
+    with pytest.raises(ProtocolError, match="operation_not_allowed_in_state"):
+        apply_request(lease, req(binding, peer, Operation.RECOVER, 4, "n4"))
+
+
 def test_sequence_replay_and_nonce_replay_are_rejected():
     binding, peer = identities()
     lease = apply_request(Lease(binding), req(binding, peer, Operation.ACQUIRE, 1, "same"))
