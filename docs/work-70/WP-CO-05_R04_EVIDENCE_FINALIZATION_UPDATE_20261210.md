@@ -19,7 +19,7 @@ Code commits:
 - updated tests with mandatory volume identity: `0023ea50d035d9f8d392c1b7e72e34b9ab15e8a5`
 - corrected token guard test inputs: `fcb0f034e7e61a6f9754d216cfadb58a991347ed`
 
-A further source hardening commit, `c052cea99a1748796136a1d306e6307d3f2113c5`, added explicit negative AccessCheck assertions for excessive Broker namespace rights and makes the root lease wrapper irreversibly closed even if handle cleanup reports an error. This change awaits its own CI run.
+A further source hardening commit, `c052cea99a1748796136a1d306e6307d3f2113c5`, added explicit negative AccessCheck assertions for excessive Broker namespace rights and makes the root lease wrapper irreversibly closed even if handle cleanup reports an error. Workflow #177 / run `48457514260` completed SUCCESS on Windows and Ubuntu after this change. Windows also passed the JUnit synthetic-gate checks and runner wiring checks; the native LocalSystem acceptance cases remain skipped.
 
 ## Evidence file finalization
 
@@ -52,6 +52,7 @@ Test commit: `3bc2f424891ff89c64a519e8a5915be0b3a6a251`.
 - Evidence root verifier: SOURCE HARDENED / NATIVE NOT VERIFIED.
 - Evidence writer/finalizer: SOURCE ADDED / NATIVE NOT VERIFIED.
 - CI #174: SUCCESS / 141 passed, 9 skipped Windows; 140 passed, 10 skipped Ubuntu.
+- CI #177: SUCCESS on Windows and Ubuntu after broker-rights hardening; Windows JUnit/runner wiring checks also SUCCESS. The hosted test suite does not execute native LocalSystem-only tests.
 - Trusted machine policy and token provenance: BLOCKED.
 - Privileged runner integration: NOT STARTED.
 - R-04: BLOCKED / NOT PASS.
