@@ -77,6 +77,13 @@ class SQLiteLeaseJournal:
             raise ValueError("in_memory_database_not_durable")
         self._initialize()
 
+    @staticmethod
+    def _require_positive_int(value: object, error_code: str) -> int:
+        # bool is a subclass of int in Python; exact type checking is deliberate.
+        if type(value) is not int or value <= 0:
+            raise ValueError(error_code)
+        return value
+
     def _connect(self) -> sqlite3.Connection:
         db = sqlite3.connect(self.path, timeout=10, isolation_level=None)
         db.row_factory = sqlite3.Row
@@ -126,8 +133,7 @@ class SQLiteLeaseJournal:
         if not all(isinstance(v, str) and v.strip() for v in
                    (lease_id, grant_id, execution_id, binding_fingerprint)):
             raise ValueError("lease_binding_fields_required")
-        if policy_epoch <= 0:
-            raise ValueError("policy_epoch_invalid")
+        policy_epoch = self._require_positive_int(policy_epoch, "policy_epoch_invalid")
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -154,6 +160,9 @@ class SQLiteLeaseJournal:
     def transition(self, lease_id: str, *, expected_sequence: int,
                    event_type: str, next_state: str,
                    payload: dict[str, Any] | None = None) -> LeaseRecord:
+        expected_sequence = self._require_positive_int(
+            expected_sequence, "expected_sequence_invalid"
+        )
         allowed = {
             ("ACTIVE", "USE_COMMITTED"): "ACTIVE",
             ("ACTIVE", "FINALIZE_STARTED"): "FINALIZING",
