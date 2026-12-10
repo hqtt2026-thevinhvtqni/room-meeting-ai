@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Strict Machine Policy Schema Validator Report (B2b.5G)
 
 Date: 2026-12-10  
-Status: IMPLEMENTED — HOSTED CI PENDING / NON-AUTHORITATIVE  
+Status: IMPLEMENTED — FOLLOW-UP ROOT-SEPARATION TESTS PENDING / NON-AUTHORITATIVE  
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`
 
 ## 1. Scope
@@ -22,6 +22,7 @@ The validator is deliberately not a policy loader, trust verifier, or execution 
 - UTC timestamp syntax and validity-window ordering.
 - Syntactic SID shape and distinct Broker/W14/Worker SID strings.
 - Local drive absolute path checks for configured roots/interpreter; rejects UNC, device-style ambiguity, traversal, ADS, reserved names and ambiguous components.
+- Protected roots must not overlap or nest; output roots must be disjoint from protected roots and from each other; interpreter must be inside the declared runtime root.
 - Relative runtime inventory path checks, case-fold collision rejection, reserved-name and trailing-dot/space rejection.
 - SHA-256 string shape, file-size bounds, duplicate identifiers/profile/ACE checks.
 - Fixed structural constraints required by the design contract, including fail-closed revocation behavior, Job Object kill-on-close, and evidence flush/readback flags.
@@ -60,11 +61,11 @@ Test module includes:
 
 The R-04 workflow was updated to include `tests/test_w14_r04_machine_policy_schema.py` in its pytest command. The workflow-file update is commit `b0d4864c1155af14be5029144f0acc59785d7f40`.
 
-Workflow run for the initial implementation: [run 48467407167](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467407167) completed SUCCESS on the initial implementation commit. Follow-up hardening commits were pushed afterward; final head run is [run 48467499145](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467499145), which was IN PROGRESS when this report was written. Do not treat the initial run as final-head verification.
+Workflow runs [#196](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467557072) and [#197](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467589537) completed SUCCESS on Windows and Ubuntu for the pre-root-separation validator. Follow-up root-separation source commit `a6022eea2bd5143100b9b870435a74f7c3a1c0e7` started run [#198](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467969316). Additional regression tests were then added in commit `04d4386fcebcd499c7a995268bfe628f05c15e76`; because run #198 targets the earlier source commit, it does not verify those newest tests. A subsequent run on the latest PR head is required before marking the expanded suite verified.
 
 ## 5. Current gate status
 
-- B2b.5G: implementation present; final-head CI pending.
+- B2b.5G: implementation present; root-separation hardening added; expanded latest-head CI pending.
 - R-04: BLOCKED / NOT PASS.
 - Privileged acceptance runner: inert fail-closed stub.
 - W14 immutable workspace gate: HTTP 503.
