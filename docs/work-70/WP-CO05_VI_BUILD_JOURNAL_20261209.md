@@ -867,3 +867,27 @@ Exact schema source/test candidate `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f` pa
 Scoped result: schema implementation and hosted regressions PASS. Machine trust bootstrap and R-04 remain BLOCKED / NOT PASS. PR #100 remains DRAFT / UNMERGED; W14 hard gate HTTP 503; G1 CLOSED; privileged runner inert.
 
 [KÝ: VI | CODER]
+
+
+## VI — B2b.5I Trust Bootstrap Readiness Audit + deterministic parser hardening (2026-12-10)
+
+Completed source-only audit across machine policy, runtime manifest, ancestor walker, ACL, handle-relative namespace, evidence root/writer, runner and design contracts. Audit artifact:
+`docs/work-70/WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md`.
+
+Key blockers confirmed:
+- No independently provisioned trust anchor, approved signer/algorithm, authenticated policy read, machine binding provider, protected anti-rollback store or revocation provider.
+- No OS-authenticated Broker/W14/Worker TokenUser/IPC/process provenance binding; AccessCheck is not role authentication.
+- Runtime manifest callback/allowlist are caller supplied; inventory verification remains path-based staging support with TOCTOU exposure.
+- Root/ACL primitives lack approved exact policy profiles and authenticated role tokens; raw HANDLEs remain exposed.
+- Evidence finalizer is a point-in-time receipt, not immutable evidence; raw descriptor bytes and HANDLEs remain caller supplied.
+- Privileged runner remains inert; target Win10 19045 native acceptance NOT RUN.
+
+Source-only fixes:
+1. Machine policy SID grammar now requires at least one sub-authority. Source `5eedd5b719450dc4a3bdbd08e106d2a1e7afc972`; regression test `73afdf0ff58807c48cc7d8463d98d424b4a5127b`.
+2. Runtime manifest parser rejects duplicate JSON keys, bool/non-integer schema version, non-ASCII paths and ambiguous reserved device names. Source `53761cd2361912bb81b5f21e6b0c3cee0b7dc6fc`; tests `0391a70394d986f1ece2629138fddc13079e9608`.
+
+Workflow #215 / run `48471736582` targets exact source/test HEAD `0391a70394d986f1ece2629138fddc13079e9608`. Ubuntu job SUCCESS; Windows job test steps SUCCESS and cleanup still IN_PROGRESS at journal time. Do not mark complete until the run and exact branch head are refreshed.
+
+Disposition: schema/runtime parser source changes pending final CI readback; bootstrap implementation NOT STARTED; native acceptance NOT RUN; runner inert; W14 HTTP 503; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+[KÝ: VI | CODER]
