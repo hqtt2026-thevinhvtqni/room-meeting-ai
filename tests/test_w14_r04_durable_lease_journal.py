@@ -77,3 +77,26 @@ def test_missing_lease_is_not_reconstructed_from_event_guess(tmp_path):
     journal = make_journal(tmp_path)
     with pytest.raises(JournalError, match="lease_not_found"):
         journal.get("missing")
+
+
+def test_database_connection_is_closed_when_read_raises(tmp_path, monkeypatch):
+    journal = make_journal(tmp_path)
+    real_connection = journal._connect()
+
+    class TrackedConnection:
+        closed = False
+
+        def __getattr__(self, name):
+            return getattr(real_connection, name)
+
+        def close(self):
+            self.closed = True
+            real_connection.close()
+
+    tracked = TrackedConnection()
+    monkeypatch.setattr(journal, "_connect", lambda: tracked)
+
+    with pytest.raises(JournalError, match="lease_not_found"):
+        journal.get("missing")
+
+    assert tracked.closed is True
