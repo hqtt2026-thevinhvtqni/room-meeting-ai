@@ -92,7 +92,14 @@ Commits:
 - mismatch/corruption regressions: `006ad800eea6262206cd1a21ad8576aab1c61a34`
 - CI workflow includes adapter suite: `75bd3f5b2e162305fde42d1bb9b4d871770903ad`
 
-CI #383 / run `48522689757` is associated with the workflow update that includes both new test modules. Ubuntu job has completed SUCCESS; Windows hosted job was still in progress at the time of this documentation update. Do not claim full cross-platform PASS until Windows job completes and its test log confirms the suite.
+CI #383 / run `48522689757` is associated with the workflow update that includes both new test modules and the reconciliation binding-fence regressions. Both jobs completed SUCCESS:
+- Ubuntu Python 3.12: 394 passed / 10 skipped.
+- Windows hosted Python 3.12: 395 passed / 9 skipped.
+- Windows PowerShell acceptance-script parse: SUCCESS.
+- Synthetic JUnit gate cases: SUCCESS.
+- Privileged runner fail-closed check: SUCCESS.
+
+This is hosted Windows, not native Windows 10 build 19045 LocalSystem acceptance.
 
 ### Remaining trust boundary
 
