@@ -181,6 +181,39 @@ def test_chain_rejects_semantically_illegal_transition_even_if_hashes_are_recomp
         journal.recover_after_restart("boot-semantic-corruption")
 
 
+def test_chain_rejects_noncanonical_or_invalid_event_payload_even_if_rehashed(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint="sha256:binding")
+    journal.transition("lease-1", expected_sequence=1,
+                       event_type="USE_COMMITTED", next_state="ACTIVE")
+
+    # Rehash an invalid JSON payload and align the materialized head. Hash validity
+    # must not make malformed event data acceptable to recovery.
+    with sqlite3.connect(journal.path) as db:
+        row = db.execute(
+            "SELECT lease_id,sequence,generation,event_type,state_before,state_after,previous_hash "
+            "FROM lease_events WHERE lease_id=? AND sequence=2", ("lease-1",)
+        ).fetchone()
+        body = {
+            "lease_id": row[0], "sequence": row[1], "generation": row[2],
+            "event_type": row[3], "state_before": row[4], "state_after": row[5],
+            "payload_json": "{not-json}", "previous_hash": row[6],
+        }
+        digest = journal._hash_event(body)
+        db.execute(
+            "UPDATE lease_events SET payload_json=?,event_hash=? "
+            "WHERE lease_id=? AND sequence=2", ("{not-json}", digest, "lease-1")
+        )
+        db.execute(
+            "UPDATE lease_heads SET last_event_hash=? WHERE lease_id=?", (digest, "lease-1")
+        )
+
+    assert journal.verify_chain("lease-1") is False
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.recover_after_restart("boot-invalid-payload")
+
+
 def test_recovery_fails_closed_and_is_atomic_when_any_candidate_chain_is_corrupt(tmp_path):
     journal = make_journal(tmp_path)
     first = journal.create("lease-1", "grant-1", "exec-1", 4,
