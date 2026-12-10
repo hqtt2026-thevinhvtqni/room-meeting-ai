@@ -982,4 +982,19 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - PR #100 OPEN / DRAFT / UNMERGED.
 - No source runtime, PC, account, service, privilege, ACL, registry, TPM, key, root, deployment or production state changed.
 
+
+## Task 4 — Owner identity A compatibility audit (2026-12-10)
+
+- Owner decision recorded: **A — LocalService + unique Service SID**. Decision is identity selection only; no Windows account/service provisioning, privilege or ACL change, native privileged execution, deployment, merge or gate transition is authorized.
+- Updated Task 4 identity decision matrix and PR #100 conversation. Decision commit: `864fb41ee87d9c709b365a733999547ac819ff65`.
+- Read-only compatibility audit: `WP-CO-05_R04_TASK4_LOCAL_SERVICE_SERVICE_SID_COMPATIBILITY_AUDIT_20261210.md`; report commit: `500412498c0ea4988198010e43a4e7650703af38`.
+- Finding: current `windows_workspace_acl.py` still requires TokenUser LocalSystem, and current SDDL profiles grant SYSTEM/Worker but no unique Broker service SID. Existing tests encode non-SYSTEM rejection. The pure IPC/bootstrap models do not perform OS-derived pipe peer authentication or service-token verification.
+- Additional unresolved design: exact service-SID positive rights, SYSTEM recovery rights, owner-derived rights, versioned DACL profile, actual service token startup validation, handle-relative namespace creation, native effective-access and Worker isolation evidence.
+- W10 session audit supports the reviewed headless Playwright path in a non-interactive context, but does not prove parity with the pinned Task 3 W10 acceptance source; arbitrary desktop/CUA remains a separate user-session agent.
+- Next: contract/profile and pure tests first; only then source changes. Native token/ACL/Job/IPC acceptance remains Layer C and requires the authorized Win10 build 19045 environment.
+- Trust Anchor NOT SELECTED; provisioning authority/custodian/verifier NOT ASSIGNED. Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No runtime source/test, account, service, privilege, ACL, registry, key, root, PC or deployment state changed. No privileged runner invoked.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
 [KÝ: XU | ARCHITECTURE REVIEW]
