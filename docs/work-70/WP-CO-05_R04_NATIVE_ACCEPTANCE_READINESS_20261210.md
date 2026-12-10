@@ -117,3 +117,20 @@ The runner also accepts caller-supplied `-EvidenceDir` and creates it with `New-
 **Disposition:** do not invoke this runner from a LocalSystem context yet. This is a source-level privilege-boundary finding, not proof of exploitation. Before native acceptance, define and implement a trusted runtime policy (approved interpreter provenance/hash/signature plus controlled dependency environment) and a protected evidence-directory policy (pre-provisioned trusted directory, no unsafe reparse/ancestor path, explicit ACL/ownership expectations). Add regression tests for rejection of unapproved runtime and unsafe evidence paths, then hosted CI validation. Do not solve this by weakening the SYSTEM/build/commit/clean-tree guards or by creating a new SYSTEM context.
 
 Until that work is completed, native B2b.5 remains BLOCKED even if an authorized LocalSystem process becomes available. B2b.6/B3 remain prohibited.
+
+## 2026-12-10 follow-up — reconcile privileged runner source against prior finding
+
+A fresh fetch of the current PR #100 branch shows that the earlier caller-controlled `PythonExe` / `EvidenceDir` runner is no longer the current source. The current `scripts/work70/run_r04_ancestor_acceptance.ps1` is deliberately inert: it accepts no parameters, performs no filesystem writes, launches no child process, emits an explicit BLOCKED diagnostic and exits 90. The companion `test_r04_runner_fail_closed.ps1` checks that prohibited caller-input and execution tokens are absent, launches the inert script, and requires exit 90 plus the BLOCKED diagnostic.
+
+This means the immediate arbitrary-interpreter / caller-selected-evidence-path execution path is **removed by disabling the privileged runner**, not solved by a trusted runtime or protected evidence-root implementation. The runner is not usable for native acceptance. Do not describe trusted interpreter provenance or protected evidence-root policy as implemented.
+
+Current hosted workflow run `48541707104` on PR head `e3477564ad924aad2ab1e278450a8743f8b913c0`: Windows and Ubuntu jobs both SUCCESS. Windows completed PowerShell parse, synthetic JUnit gate fixtures, fail-closed runner assertion, and R-04 regression suite. Hosted CI does not execute the runner as LocalSystem and does not provide Win10 build 19045 native evidence.
+
+Required future work before re-enabling any privileged runner:
+1. Define an independently approved interpreter/runtime provenance policy, including exact executable identity/hash/signature and dependency environment.
+2. Define a pre-provisioned protected evidence-root policy, including ancestor no-reparse traversal, ownership, DACL and handle-bound creation.
+3. Bind runner inputs to authenticated machine policy or remove caller control entirely; verify exact runtime and evidence-root identities before privileged execution.
+4. Add negative tests for runtime substitution, dependency substitution, unsafe/reparse evidence ancestors, output replacement and crash/partial evidence.
+5. Obtain independent review and explicit authorization before any privileged native execution.
+
+Until then, the runner remains intentionally inert and native acceptance remains NOT RUN / BLOCKED. No service/account/privilege/ACL/registry/key/TPM changes, native execution, merge, deployment or gate transition occurred.
