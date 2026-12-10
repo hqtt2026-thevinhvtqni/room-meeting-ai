@@ -654,6 +654,7 @@ def test_pipe_channel_duplicate_nonce_is_rejected():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         last_sequence=1,
         accepted_requests=(("request-old", "nonce-001", "a" * 64),),
     )
@@ -698,6 +699,7 @@ def test_pipe_channel_rejects_malformed_history_digest_and_duplicate_history():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         accepted_requests=(
             ("old-id", "nonce-a", "a" * 64),
             ("old-id", "nonce-b", "b" * 64),
@@ -724,6 +726,7 @@ def test_pipe_channel_rejects_oversized_integer_and_history_capacity():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         accepted_requests=tuple(
             (f"id-{i}", f"nonce-{i}", "a" * 64) for i in range(4096)
         ),
