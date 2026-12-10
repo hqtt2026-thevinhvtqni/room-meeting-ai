@@ -1,0 +1,121 @@
+"""Non-authoritative R-04 Broker identity profile contract.
+
+Pure data validation only. This module does not inspect Windows tokens, query
+SCM, authenticate named-pipe peers, calculate service SIDs, create accounts or
+services, modify ACLs, or authorize execution. A READY_FOR_REVIEW assessment
+is not runtime evidence and never opens a gate.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import re
+
+
+LOCAL_SERVICE_SID = "S-1-5-19"
+LOCAL_SYSTEM_SID = "S-1-5-18"
+
+
+class IdentityContractError(ValueError):
+    """Malformed Broker identity profile input."""
+
+
+class ServiceSidType(str, Enum):
+    UNRESOLVED = "UNRESOLVED"
+    UNRESTRICTED = "UNRESTRICTED"
+    RESTRICTED = "RESTRICTED"
+
+
+class ProfileState(str, Enum):
+    BLOCKED = "BLOCKED"
+    READY_FOR_REVIEW = "READY_FOR_REVIEW"
+
+
+@dataclass(frozen=True)
+class BrokerIdentityProfile:
+    """Declarative target profile; fields are claims, not OS observations."""
+
+    service_name: str
+    base_account_sid: str = LOCAL_SERVICE_SID
+    service_sid: str = ""
+    service_sid_type: ServiceSidType = ServiceSidType.UNRESOLVED
+    object_owner_sid: str = LOCAL_SYSTEM_SID
+    dacl_profile_version: str = ""
+    w14_direct_filesystem_access: bool = False
+    worker_broker_namespace_access: bool = False
+    worker_sealed_snapshot_read: bool = True
+    worker_output_root_write: bool = True
+    broker_service_sid_is_object_owner: bool = False
+
+
+@dataclass(frozen=True)
+class ProfileAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+_SERVICE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,256}\Z")
+_SERVICE_SID = re.compile(r"S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}\Z")
+_PROFILE_VERSION = re.compile(r"R04-ACL-[A-Z0-9][A-Z0-9._-]{0,63}\Z")
+_MAX_DWORD = 0xFFFFFFFF
+
+
+def _valid_service_sid(value: str) -> bool:
+    if not isinstance(value, str) or _SERVICE_SID.fullmatch(value) is None:
+        return False
+    parts = value.split("-")[5:]
+    return len(parts) == 5 and all(0 <= int(part) <= _MAX_DWORD for part in parts)
+
+
+def assess_broker_identity_profile(
+    profile: BrokerIdentityProfile,
+) -> ProfileAssessment:
+    """Classify profile completeness without performing OS authentication."""
+    if not isinstance(profile, BrokerIdentityProfile):
+        raise IdentityContractError("broker_identity_profile_type_invalid")
+
+    blockers: list[str] = []
+    if (not isinstance(profile.service_name, str)
+            or _SERVICE_NAME.fullmatch(profile.service_name) is None):
+        blockers.append("broker_service_name_invalid")
+    if profile.base_account_sid != LOCAL_SERVICE_SID:
+        blockers.append("broker_base_account_must_be_local_service")
+    if not _valid_service_sid(profile.service_sid):
+        blockers.append("broker_unique_service_sid_missing_or_invalid")
+    elif profile.service_sid in (LOCAL_SERVICE_SID, LOCAL_SYSTEM_SID):
+        blockers.append("broker_service_sid_not_unique")
+    if not isinstance(profile.service_sid_type, ServiceSidType):
+        blockers.append("broker_service_sid_type_invalid")
+    elif profile.service_sid_type is ServiceSidType.UNRESOLVED:
+        blockers.append("broker_service_sid_type_unresolved")
+    if profile.object_owner_sid != LOCAL_SYSTEM_SID:
+        blockers.append("broker_object_owner_profile_not_approved")
+    if (not isinstance(profile.dacl_profile_version, str)
+            or _PROFILE_VERSION.fullmatch(profile.dacl_profile_version) is None):
+        blockers.append("broker_dacl_profile_version_missing_or_invalid")
+
+    for field_name in (
+        "w14_direct_filesystem_access",
+        "worker_broker_namespace_access",
+        "worker_sealed_snapshot_read",
+        "worker_output_root_write",
+        "broker_service_sid_is_object_owner",
+    ):
+        if type(getattr(profile, field_name)) is not bool:
+            blockers.append(f"{field_name}_must_be_boolean")
+
+    if profile.w14_direct_filesystem_access is not False:
+        blockers.append("w14_direct_filesystem_access_forbidden")
+    if profile.worker_broker_namespace_access is not False:
+        blockers.append("worker_broker_namespace_access_forbidden")
+    if profile.worker_sealed_snapshot_read is not True:
+        blockers.append("worker_snapshot_read_required_by_current_contract")
+    if profile.worker_output_root_write is not True:
+        blockers.append("worker_output_root_write_required_by_current_contract")
+    if profile.broker_service_sid_is_object_owner is not False:
+        blockers.append("broker_service_sid_owner_not_approved")
+
+    return ProfileAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(blockers),
+    )
