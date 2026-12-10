@@ -162,7 +162,7 @@ class StartupIdentityAssessment:
     blockers: tuple[str, ...]
 
 
-_INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\\Z")
+_INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\Z")
 
 
 def assess_broker_startup_token_claims(
