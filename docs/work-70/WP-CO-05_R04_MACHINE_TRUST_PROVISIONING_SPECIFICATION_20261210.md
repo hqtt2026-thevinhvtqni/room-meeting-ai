@@ -86,7 +86,7 @@ When deployment supports an external witness, security-relevant checkpoints must
 5. Runtime, Snapshot and Evidence identities/hashes match the signed run manifest.
 6. Local security logs are not the only source of truth.
 
-Any mismatch, missing external checkpoint beyond approved grace period, unexpected re-enrollment or signature failure places machine/run in UNTRUSTED / BLOCKED pending investigation. A clean signature alone does not prove a compromised Broker signed truthful events.
+Any mismatch, missing required external checkpoint, unexpected re-enrollment or signature failure places machine/run in UNTRUSTED / BLOCKED pending investigation. No grace period is assumed unless the owner explicitly approves a bounded policy under P-03/P-08. A clean signature alone does not prove a compromised Broker signed truthful events.
 
 ## 4. Trust Anchor options — comparison only, no selection
 
@@ -119,6 +119,14 @@ Before Layer B starts, the owner must approve and record:
 
 **Gate:** if any required decision is missing, all Layer B implementation depending on machine trust, signing, protected monotonic state or authenticated policy is BLOCKED. This specification may only be PASS-DOCUMENTATION; it cannot be PASS-SECURITY.
 
+
+### 4.2 Trusted time and independent checkpoint behavior
+
+Policy validity, signer validity, revocation freshness and evidence ordering depend on time. A local wall clock is not a trust anchor. Before time-dependent policy decisions are enabled, P-10 must define and provision the trusted time source, authentication method, maximum skew/uncertainty, wall-clock versus monotonic-time behavior, reboot semantics, and response to rollback, large forward jump or time-source outage. If trusted time cannot be established within the approved uncertainty, fail closed for policy expiry, signer validity and revocation freshness. Monotonic time may order events within one boot but must not be assumed persistent across reboot unless the platform property is provisioned and verified. Test rollback, forward jump, stale revocation and restart with changed wall clock.
+
+An external checkpoint is complete only after a verifiable acknowledgment binds machine enrollment ID, policy epoch, run ID, highest sequence, chain-head hash, request ID and witness sequence/time. Verify acknowledgment authenticity, monotonicity and replay resistance before recording CHECKPOINT_ACKNOWLEDGED. No offline grace period is assumed. Until owner approval, witness outage, stale acknowledgment, sequence rollback or mismatch keeps the run CHECKPOINT_PENDING / BLOCKED. Local signed evidence may be retained as prepared evidence but must not be called externally finalized. Any later grace period requires explicit owner approval, a numeric bound, permitted operations, alerting/quarantine behavior and native outage/recovery tests.
+
+
 ## 5. Provisioning inputs — owner controlled
 
 | ID | Required input | Why | Current disposition |
@@ -132,8 +140,9 @@ Before Layer B starts, the owner must approve and record:
 | P-07 | Evidence root, volume/file identity and exact ACL/owner profiles | Secure evidence creation | MISSING |
 | P-08 | Evidence sealing transition, signed run manifest, anti-truncation checkpoint and recovery format | Durable evidence integrity | MISSING |
 | P-09 | Target Win10 19045 acceptance host and separately authorized isolated identity | Validate target OS semantics | NOT AVAILABLE / NOT RUN |
+| P-10 | Trusted time source, monotonic-time assumptions, allowed clock skew and rollback response | Validate policy validity, signer validity, revocation freshness and evidence ordering | NOT APPROVED |
 
-No P-01–P-09 value is inferred from current source code or hosted CI.
+No P-01–P-10 value is inferred from current source code or hosted CI.
 
 ## 6. Security requirements and negative tests
 
@@ -295,11 +304,6 @@ Task 3 does NOT prove:
 
 Task 3 is evidence of scoped integration only. It is not coverage for WS, EV, AUTH or REC native requirements.
 
-### 6.7 Trusted time and independent checkpoint behavior
-
-Policy validity, signer validity, revocation freshness and evidence ordering depend on time. A local wall clock is not a trust anchor. Before time-dependent policy decisions are enabled, P-10 must define and provision the trusted time source, authentication method, maximum skew/uncertainty, wall-clock versus monotonic-time behavior, reboot semantics, and response to rollback, large forward jump or time-source outage. If trusted time cannot be established within the approved uncertainty, fail closed for policy expiry, signer validity and revocation freshness. Monotonic time may order events within one boot but must not be assumed persistent across reboot unless the platform property is provisioned and verified. Test rollback, forward jump, stale revocation and restart with changed wall clock.
-
-An external checkpoint is complete only after a verifiable acknowledgment binds machine enrollment ID, policy epoch, run ID, highest sequence, chain-head hash, request ID and witness sequence/time. Verify acknowledgment authenticity, monotonicity and replay resistance before recording CHECKPOINT_ACKNOWLEDGED. No offline grace period is assumed. Until owner approval, witness outage, stale acknowledgment, sequence rollback or mismatch keeps the run CHECKPOINT_PENDING / BLOCKED. Local signed evidence may be retained as prepared evidence but must not be called externally finalized. Any later grace period requires explicit owner approval, a numeric bound, permitted operations, alerting/quarantine behavior and native outage/recovery tests.
 
 ## 8. Traceability matrix
 
