@@ -612,6 +612,32 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
         raise IdentityContractError("pipe_channel_state_numeric_field_invalid")
     if type(channel.is_open) is not bool:
         raise IdentityContractError("pipe_channel_state_open_flag_invalid")
-    if not isinstance(channel.accepted_requests, tuple) or len(channel.accepted_requests) > 4096:
+    if (not isinstance(channel.channel_nonce, str)
+            or len(channel.channel_nonce) > 256
+            or any(ord(char) < 32 or ord(char) == 127
+                   for char in channel.channel_nonce)
+            or (channel.is_open and not channel.channel_nonce.strip())
+            or (not channel.is_open and channel.channel_nonce != "")):
+        raise IdentityContractError("pipe_channel_state_nonce_invalid")
+    history = channel.accepted_requests
+    if not isinstance(history, tuple) or len(history) > 4096:
         raise IdentityContractError("pipe_channel_state_history_invalid")
+    seen_ids: set[str] = set()
+    seen_nonces: set[str] = set()
+    for item in history:
+        if (not isinstance(item, tuple) or len(item) != 3
+                or any(not isinstance(part, str) for part in item)):
+            raise IdentityContractError("pipe_channel_state_history_invalid")
+        request_id, request_nonce, digest = item
+        if (not request_id.strip() or len(request_id) > 256
+                or not request_nonce.strip() or len(request_nonce) > 256
+                or any(ord(char) < 32 or ord(char) == 127
+                       for char in request_id + request_nonce)
+                or re.fullmatch(r"[0-9a-f]{64}", digest) is None
+                or request_id in seen_ids or request_nonce in seen_nonces):
+            raise IdentityContractError("pipe_channel_state_history_invalid")
+        seen_ids.add(request_id)
+        seen_nonces.add(request_nonce)
+    if len(history) > channel.last_sequence:
+        raise IdentityContractError("pipe_channel_state_history_sequence_invalid")
     return replace(channel, is_open=False, channel_nonce="")
