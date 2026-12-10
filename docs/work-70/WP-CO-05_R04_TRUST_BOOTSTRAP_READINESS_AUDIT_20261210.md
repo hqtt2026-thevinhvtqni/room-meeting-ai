@@ -206,3 +206,15 @@ No values are fabricated or inferred in this audit.
 - PR #100: OPEN / DRAFT / UNMERGED.
 
 [KÝ: VI | CODER]
+
+
+## 8. CI readback for source-only fixes
+
+Workflow run `48471736582` (run #215) completed SUCCESS on exact code/test HEAD `0391a70394d986f1ece2629138fddc13079e9608`:
+- Windows Python 3.12: full R-04 pytest command SUCCESS; PowerShell runner parser, synthetic JUnit gate, and inert-runner fail-closed tests SUCCESS.
+- Ubuntu Python 3.12: full R-04 pytest command SUCCESS.
+- Hosted Windows is not LocalSystem; identity-gated native acceptance tests remain skipped/not run. This is not target Win10 build 19045 acceptance.
+
+Later commits `b63b6ba2bd8dd3696ec51bd40661b9056a5f0a25` (this audit) and `1fb9263c14f62fd218f95b3a752c347031b87e44` (journal) are documentation-only.
+
+Scoped disposition: SID grammar and runtime-manifest parser hardening = PASS in hosted regression. Trust bootstrap, token provenance, evidence immutability and native broker acceptance remain BLOCKED.
