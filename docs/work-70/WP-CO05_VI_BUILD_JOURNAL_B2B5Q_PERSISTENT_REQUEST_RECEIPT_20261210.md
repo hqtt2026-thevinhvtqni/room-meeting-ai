@@ -215,3 +215,59 @@ This is scoped hosted CI evidence only; it does not prove actual service identit
 Current PR #100 was re-read after branch activity: OPEN / DRAFT / UNMERGED; head at verification time ddabd6cd3647a8b650f66c9eb102426d0a5c4965. The B2b.5V file commit advances the branch after that snapshot; re-read PR metadata before recording a later head SHA.
 
 Disposition unchanged: W14 HTTP 503 and G1 CLOSED; Layer B BLOCKED; Layer C NOT RUN; no merge or deployment.
+
+
+## B2b.5V / B2b.5W — Identity matrix and Core Grant source-binding remediation (2026-12-11)
+
+### B2b.5V
+- Added docs/work-70/WP-CO-05_R04_B2B5V_IDENTITY_PERMISSION_MATRIX_20261211.md.
+- Commit: 56c31c445c9247fdd3bf4b9ef4129d9be52eb702.
+- Defines identity register for Core Authority, Broker, W14 and Worker; required process-token/service observations; protected-resource permission matrix; ancestor-to-leaf ACL inspection; tests ID/ACL/IPC/JOB/EV; native PASS/FAIL/BLOCKED/NOT RUN rules.
+- Actual identities and Core deployment topology remain BLOCKED / UNVERIFIED. No account or service was selected.
+
+CI #390 / run 48524829713 was rechecked and completed SUCCESS:
+- Ubuntu Python 3.12: 394 passed, 10 skipped.
+- Windows hosted Python 3.12: 395 passed, 9 skipped.
+- Windows PowerShell acceptance-script parse, synthetic JUnit gate and privileged-runner fail-closed check: SUCCESS.
+- Hosted CI only; no native Win10 19045 identity/ACL/Job Object acceptance.
+
+### B2b.5W
+A correction was appended to the B2b.5U audit in commit 470c1ba7eac54a73dc55820f0ff48034e8b973bb. PR #48 includes a newer candidate WEE → Core Grant → W13/W12 Host online-validation path in 13/EXECUTION-HOST-INFRASTRUCTURE, with bridge and end-to-end tests. The prior statement that the WEE bridge had no online Grant path was too broad because it described the legacy root-level bridge. The newer candidate path is not proven to be the mounted production W14 runtime and is not integrated into R-04 Broker admission.
+
+Confirmed remaining Core defect: GRANT_ISSUED did not snapshot Work execution binding; validate_grant_token resolved the current Work policy; record_run accepted a syntactically valid but mismatching source hash. Existing test expected HTTP 200 for a Grant issued with hash A and a run submitted with hash B.
+
+An isolated stacked draft PR #101 was created:
+- Branch: work/w1111-core-grant-source-pin-fix-20261211.
+- PR: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/101
+- Base: PR #48 candidate branch work/w1111-core-execution-authority-v1-2.
+- Tested commit: dcda53c228c7b414d1fa164aeef87507d342c5bf.
+- Current head after adding a further legacy-grant regression test: 431187f0a61ee8c886ad648aba55e3755e78c87d.
+- PR #101 remains OPEN / DRAFT / UNMERGED. PR #48 was not modified or merged.
+
+Patch behavior:
+- Snapshots Work name, workspace root, execution workspace, evidence root and source hash into the append-only GRANT_ISSUED event.
+- Grant validation returns issuance-time fields and fails closed for legacy grants lacking the binding.
+- record_run compares submitted source hash with the grant-bound digest using constant-time comparison.
+- Mismatch appends RUN_REJECTED, does not append RUN_RECORDED, and returns HTTP 403.
+- Matching digest records RUN_RECORDED.
+
+CI runs for tested commit dcda53c...:
+- Push run #156 / 48646860644: SUCCESS.
+- Pull-request run #157 / 48646890515: SUCCESS.
+- Core authority + Host authority + Core HTTP: 21 passed, 1 warning.
+- W12 canonical Host: 6 passed.
+- W13 Core-grant bridge / Host integration / WEE-W13-W12 E2E: 14 passed, 1 warning.
+- 41 passed across the three pytest invocations in each run.
+- The additional legacy-grant fail-closed test was added after these runs at head 431187f...; no completed workflow for that latest head has yet been observed. Do not claim that added test PASS.
+
+New document: docs/work-70/WP-CO-05_R04_B2B5W_CORE_AUTHORITY_ENFORCEMENT_REMEDIATION_20261211.md, commit 716e78451ef980c6f23ceba243a160dbe86caede.
+
+### Disposition
+- B2b.5V specification: RECORDED; native identity/ACL acceptance BLOCKED.
+- B2b.5W source-hash fix: isolated candidate; tested commit CI PASS; latest follow-up test pending CI.
+- PR #100 remains OPEN / DRAFT / UNMERGED; no Core source imported.
+- PR #48 and PR #101 remain OPEN / DRAFT / UNMERGED.
+- Core → R-04 Broker verifier/mapping remains NOT IMPLEMENTED / BLOCKED.
+- W14 HTTP 503 and G1 CLOSED; Layer B BLOCKED; Layer C NOT RUN.
+- Native Windows 10 build 19045 acceptance NOT RUN.
+- No service, account, ACL, privilege, key, process, deployment or production runtime was changed.
