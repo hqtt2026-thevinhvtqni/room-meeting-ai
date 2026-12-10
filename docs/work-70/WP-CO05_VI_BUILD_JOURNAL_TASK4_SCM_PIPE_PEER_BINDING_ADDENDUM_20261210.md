@@ -44,3 +44,18 @@ No test or workflow was run for this documentation-only commit. Existing hosted 
 No provisioning, privileged native acceptance, deployment, merge, or gate transition.
 
 [KÝ: VI | CODER / BUILD OWNER]
+
+
+## Follow-up implementation — SCM/process continuity claim model
+
+Extended the pure identity contract with `ScmProcessSnapshot`, `ScmProcessBindingObservation`, and `assess_scm_process_binding_claims()`. The model compares before/after service state, PID, process creation time and configuration fingerprint, checks explicit liveness claims, and cross-checks PID/creation time against the startup-token claim.
+
+Added negative tests for stopped service, malformed/zero process identifiers, absent config fingerprint, liveness false, PID reuse/restart indicators, creation-time drift, configuration change, and token/process mismatch.
+
+Files:
+- `execution_host/r04_broker_identity_contract.py` blob `7bd3231918abe72ea7e8cca9d0b1bb2f9abfae19`
+- `tests/test_r04_broker_identity_contract.py` blob `365cebb1cdcba13b2ff4b87d7a0ee6ee079c36bd`
+
+The implementation remains synthetic caller-claim validation. It cannot pin a process HANDLE, query SCM, detect PID reuse, or authenticate token claims. The model is not a native provider and READY_FOR_REVIEW is not proof.
+
+Workflow run `48536931393` was observed running after the code/test commits; final job result must be read back before declaring hosted regression PASS. No native Windows 10 build 19045 test was run.
