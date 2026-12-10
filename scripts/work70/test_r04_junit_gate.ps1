@@ -65,7 +65,7 @@ try {
 
     $duplicateCases = @($required | Select-Object -SkipLast 1 | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
     $duplicateCases += '<testcase classname="native" name="' + $required[0] + '" />'
-    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="8">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
+    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="7">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
     Write-Host "PASS: duplicate required case blocked"
 
     $unexpectedCases = $passingCases + '<testcase classname="native" name="unexpected_extra_case" />'
