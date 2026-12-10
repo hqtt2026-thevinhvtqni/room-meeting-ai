@@ -3,7 +3,7 @@
 - Owner: Xu coordination
 - Workstream: WP-CO-05, R-04, Task 4 — Broker IPC Contract & Capability Lifecycle
 - Date-Time: 2026-12-10
-- Status: SOURCE + TEST HARDENING IMPLEMENTED; CI #284–#288 SUCCESS; LATEST RECOVERY REFINEMENT CI PENDING
+- Status: SOURCE + TEST HARDENING IMPLEMENTED; CI #284–#290 SUCCESS; NO NATIVE IPC
 
 ## Finding F-06
 
@@ -47,7 +47,8 @@ CI:
 - #286 / `48488571585`: SUCCESS; Ubuntu 244 passed / 10 skipped; Windows 245 passed / 9 skipped.
 - #287 / `48488629883`: SUCCESS; Ubuntu 244 passed / 10 skipped; Windows 245 passed / 9 skipped.
 - #288 / `48488646795`: SUCCESS; Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped.
-- #289 and #290 run the final UNKNOWN-recovery/allowlist refinement and are pending readback at the time of this addendum.
+- #289 / `48488738270`: SUCCESS; Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped.
+- #290 / `48488754887`: SUCCESS; Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped.
 
 ## Limits
 
