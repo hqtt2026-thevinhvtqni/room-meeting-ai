@@ -31,6 +31,127 @@ def test_create_rejects_bool_and_non_positive_or_non_integer_policy_epoch(
         assert db.execute("SELECT COUNT(*) FROM lease_events").fetchone()[0] == 0
 
 
+def test_request_receipt_commits_atomically_and_survives_reopen(tmp_path):
+    path = tmp_path / "leases.sqlite3"
+    journal = SQLiteLeaseJournal(path)
+    binding = "sha256:" + "a" * 64
+    digest = "sha256:" + "b" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+
+    result = journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=binding, request_digest=digest,
+    )
+    assert (result.state, result.sequence, result.generation) == ("ACTIVE", 2, 1)
+    assert journal.verify_chain("lease-1")
+
+    reopened = SQLiteLeaseJournal(path)
+    receipts = reopened.get_request_receipts("lease-1", generation=1)
+    assert len(receipts) == 1
+    assert receipts[0]["request_id"] == "request-2"
+    assert receipts[0]["nonce"] == "nonce-2"
+    assert receipts[0]["operation"] == "USE"
+    assert receipts[0]["binding_fingerprint"] == binding
+    assert receipts[0]["request_digest"] == digest
+    assert receipts[0]["result_state"] == "ACTIVE"
+    assert receipts[0]["event_hash"] == reopened.get("lease-1").last_event_hash
+
+
+@pytest.mark.parametrize("identity_field", ["request_id", "nonce"])
+def test_request_receipt_replay_conflict_rolls_back_event_and_head(
+    tmp_path, identity_field
+):
+    journal = make_journal(tmp_path)
+    binding = "sha256:" + "a" * 64
+    digest = "sha256:" + "b" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=binding, request_digest=digest,
+    )
+    before = journal.get("lease-1")
+    with pytest.raises(JournalError, match="request_receipt_replay_conflict"):
+        journal.commit_request(
+            "lease-1", expected_sequence=2, generation=1,
+            request_id=("request-2" if identity_field == "request_id" else "request-3"),
+            nonce=("nonce-2" if identity_field == "nonce" else "nonce-3"),
+            operation="USE", binding_fingerprint=binding,
+            request_digest="sha256:" + "c" * 64,
+        )
+    assert journal.get("lease-1") == before
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
+        ).fetchone()[0] == 2
+        assert db.execute(
+            "SELECT COUNT(*) FROM request_receipts WHERE lease_id='lease-1'"
+        ).fetchone()[0] == 1
+    assert journal.verify_chain("lease-1")
+
+
+def test_request_receipt_binding_mismatch_fails_without_mutation(tmp_path):
+    journal = make_journal(tmp_path)
+    binding = "sha256:" + "a" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+    before = journal.get("lease-1")
+    with pytest.raises(JournalError, match="request_binding_fingerprint_mismatch"):
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=1,
+            request_id="request-2", nonce="nonce-2", operation="USE",
+            binding_fingerprint="sha256:" + "c" * 64,
+            request_digest="sha256:" + "b" * 64,
+        )
+    assert journal.get("lease-1") == before
+    assert journal.verify_chain("lease-1")
+
+
+def test_receipt_row_tampering_or_deletion_invalidates_verified_chain(tmp_path):
+    journal = make_journal(tmp_path)
+    binding = "sha256:" + "a" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=binding, request_digest="sha256:" + "b" * 64,
+    )
+    with sqlite3.connect(journal.path) as db:
+        db.execute(
+            "UPDATE request_receipts SET request_id='forged-request' "
+            "WHERE lease_id='lease-1' AND sequence=2"
+        )
+    assert journal.verify_chain("lease-1") is False
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.get_request_receipts("lease-1", generation=1)
+
+
+def test_request_receipt_rejects_invalid_digest_and_generation_before_write(tmp_path):
+    journal = make_journal(tmp_path)
+    binding = "sha256:" + "a" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+    before = journal.get("lease-1")
+    with pytest.raises(ValueError, match="request_digest_invalid"):
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=1,
+            request_id="request-2", nonce="nonce-2", operation="USE",
+            binding_fingerprint=binding, request_digest="not-a-digest",
+        )
+    with pytest.raises(ValueError, match="lease_generation_invalid"):
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=True,
+            request_id="request-2", nonce="nonce-2", operation="USE",
+            binding_fingerprint=binding, request_digest="sha256:" + "b" * 64,
+        )
+    assert journal.get("lease-1") == before
+    assert journal.verify_chain("lease-1")
+
+
 def test_restart_fences_active_lease_to_unknown_and_never_releases(tmp_path):
     path = tmp_path / "leases.sqlite3"
     journal = SQLiteLeaseJournal(path)
