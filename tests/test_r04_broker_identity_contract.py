@@ -123,6 +123,7 @@ def test_service_sid_type_must_be_an_explicit_enum_value():
 def valid_startup_observation(**overrides):
     from execution_host.r04_broker_identity_contract import (
         BrokerStartupTokenObservation,
+        TokenGroupObservation,
         TokenPrivilegeObservation,
         TokenType,
     )
@@ -131,17 +132,17 @@ def valid_startup_observation(**overrides):
         "service_name": "RoomHopWorkspaceBroker",
         "token_user_sid": LOCAL_SERVICE_SID,
         "service_sid": VALID_SERVICE_SID,
-        "service_sid_enabled": True,
-        "service_sid_deny_only": False,
         "process_id": 4321,
         "process_creation_time": 987654321,
         "image_file_id": "volume:file-id:broker.exe",
         "session_id": 0,
         "token_type": TokenType.PRIMARY,
         "integrity_sid": "S-1-16-8192",
-        "token_groups_captured": True,
-        "restricting_sids_captured": True,
-        "privileges_captured": True,
+        "token_groups": (
+            TokenGroupObservation(VALID_SERVICE_SID, True, False),
+            TokenGroupObservation("S-1-5-32-545", True, False),
+        ),
+        "restricting_sids": (),
         "privileges": (
             TokenPrivilegeObservation("SeChangeNotifyPrivilege", True),
             TokenPrivilegeObservation("SeImpersonatePrivilege", False),
@@ -171,17 +172,15 @@ def test_complete_synthetic_startup_claims_are_only_ready_for_review():
         ("service_name", "OtherService", "broker_startup_service_name_mismatch"),
         ("token_user_sid", LOCAL_SYSTEM_SID, "broker_startup_token_user_not_local_service"),
         ("service_sid", "S-1-5-80-1-2-3-4-5", "broker_startup_service_sid_mismatch"),
-        ("service_sid_enabled", False, "broker_startup_service_sid_not_enabled"),
-        ("service_sid_deny_only", True, "broker_startup_service_sid_deny_only"),
         ("process_id", True, "broker_startup_process_id_invalid"),
         ("process_creation_time", 0, "broker_startup_process_creation_time_invalid"),
         ("image_file_id", "", "broker_startup_image_file_id_invalid"),
         ("session_id", 1, "broker_startup_session_not_service_session"),
         ("token_type", "PRIMARY", "broker_startup_token_not_primary"),
         ("integrity_sid", "S-1-5-18", "broker_startup_integrity_sid_invalid"),
-        ("token_groups_captured", False, "broker_startup_token_groups_captured_missing"),
-        ("restricting_sids_captured", False, "broker_startup_restricting_sids_captured_missing"),
-        ("privileges_captured", False, "broker_startup_privileges_captured_missing"),
+        ("token_groups", None, "broker_startup_token_groups_missing"),
+        ("restricting_sids", None, "broker_startup_restricting_sids_missing"),
+        ("privileges", None, "broker_startup_privileges_missing"),
     ],
 )
 def test_startup_identity_claim_mismatch_fails_closed(field, value, expected):
@@ -192,6 +191,63 @@ def test_startup_identity_claim_mismatch_fails_closed(field, value, expected):
     )
     assert result.state is ProfileState.BLOCKED
     assert expected in result.blockers
+
+
+def test_service_sid_must_be_present_once_enabled_and_not_deny_only():
+    from execution_host.r04_broker_identity_contract import (
+        TokenGroupObservation,
+        assess_broker_startup_token_claims,
+    )
+
+    missing = valid_startup_observation(token_groups=())
+    duplicate = valid_startup_observation(
+        token_groups=(
+            TokenGroupObservation(VALID_SERVICE_SID, True, False),
+            TokenGroupObservation(VALID_SERVICE_SID, True, False),
+        )
+    )
+    disabled = valid_startup_observation(
+        token_groups=(TokenGroupObservation(VALID_SERVICE_SID, False, False),)
+    )
+    deny_only = valid_startup_observation(
+        token_groups=(TokenGroupObservation(VALID_SERVICE_SID, True, True),)
+    )
+    assert "broker_startup_service_sid_group_missing_or_duplicate" in (
+        assess_broker_startup_token_claims(valid_profile(), missing).blockers
+    )
+    assert "broker_startup_duplicate_token_group" in (
+        assess_broker_startup_token_claims(valid_profile(), duplicate).blockers
+    )
+    assert "broker_startup_service_sid_group_not_enabled" in (
+        assess_broker_startup_token_claims(valid_profile(), disabled).blockers
+    )
+    assert "broker_startup_service_sid_group_not_enabled" in (
+        assess_broker_startup_token_claims(valid_profile(), deny_only).blockers
+    )
+
+
+def test_token_group_and_restricting_sid_shapes_are_validated():
+    from execution_host.r04_broker_identity_contract import (
+        TokenGroupObservation,
+        assess_broker_startup_token_claims,
+    )
+
+    malformed_group = valid_startup_observation(
+        token_groups=(TokenGroupObservation("not-a-sid", True, False),)
+    )
+    malformed_restricted = valid_startup_observation(restricting_sids=("bad-sid",))
+    duplicate_restricted = valid_startup_observation(
+        restricting_sids=("S-1-5-32-545", "S-1-5-32-545")
+    )
+    assert "broker_startup_token_group_entry_invalid" in (
+        assess_broker_startup_token_claims(valid_profile(), malformed_group).blockers
+    )
+    assert "broker_startup_restricting_sid_invalid" in (
+        assess_broker_startup_token_claims(valid_profile(), malformed_restricted).blockers
+    )
+    assert "broker_startup_duplicate_restricting_sid" in (
+        assess_broker_startup_token_claims(valid_profile(), duplicate_restricted).blockers
+    )
 
 
 def test_duplicate_or_malformed_privilege_claims_fail_closed():
@@ -228,3 +284,15 @@ def test_startup_claim_assessment_cannot_override_unresolved_profile():
     )
     assert result.state is ProfileState.BLOCKED
     assert "profile:broker_service_sid_type_unresolved" in result.blockers
+
+
+def test_non_observation_input_is_rejected():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        assess_broker_startup_token_claims,
+    )
+
+    with pytest.raises(
+        IdentityContractError, match="broker_startup_observation_type_invalid"
+    ):
+        assess_broker_startup_token_claims(valid_profile(), {"token_user_sid": LOCAL_SERVICE_SID})
