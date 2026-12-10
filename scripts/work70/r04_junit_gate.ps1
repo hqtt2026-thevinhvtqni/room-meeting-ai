@@ -19,6 +19,9 @@ function Assert-R04NativeJUnitEvidence {
     }
 
     $allCases = @($junit.SelectNodes("//testcase"))
+    if ($allCases.Count -ne $RequiredTestNames.Count) {
+        throw "BLOCKED: expected exactly $($RequiredTestNames.Count) acceptance test cases; observed $($allCases.Count)"
+    }
     foreach ($testName in $RequiredTestNames) {
         $caseMatches = @($allCases | Where-Object { $_.GetAttribute("name") -eq $testName })
         if ($caseMatches.Count -ne 1) {
