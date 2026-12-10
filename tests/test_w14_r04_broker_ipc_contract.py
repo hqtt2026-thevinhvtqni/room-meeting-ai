@@ -72,7 +72,8 @@ def test_process_identity_rejects_bool_and_non_integer_numeric_fields(field, val
 ])
 def test_peer_binding_rejects_bool_and_float_epoch_or_generation(field, value):
     binding, _ = identities()
-    with pytest.raises(ProtocolError, match="policy_epoch_invalid"):
+    error_code = "policy_epoch_invalid" if field == "policy_epoch" else "lease_generation_invalid"
+    with pytest.raises(ProtocolError, match=error_code):
         replace(binding, **{field: value}).validate()
 
 
