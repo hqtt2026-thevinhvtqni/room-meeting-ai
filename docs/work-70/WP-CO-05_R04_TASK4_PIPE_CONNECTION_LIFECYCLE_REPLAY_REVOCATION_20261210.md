@@ -86,6 +86,10 @@ On disconnect, pipe error, client process exit, Broker restart or failed peer re
 
 A reconnect obtains a new generation and challenge and must re-authenticate the peer from OS state. It may resume only through an explicit recovery protocol that loads the durable lease/journal and reconciles the exact request digest and operation receipt. It must never continue from client-provided last-sequence or last-result claims.
 
+The deterministic reconnect fence must require: the prior channel is closed; the replacement connection generation is strictly greater; the pipe-instance identifier and channel nonce are both new; the lease generation and policy epoch remain equal to the currently authorized values (otherwise a separate re-authorization path is required); and the replacement channel starts with sequence zero and empty connection-local request history. This is a model invariant only; generation and nonce must be minted by the native Broker, not supplied by W14.
+
+Receipt reconciliation is separate from connection-local sequence history. A matching committed receipt may be replayed as a result only after exact request ID, request nonce, canonical digest, lease generation and policy epoch match. It must never cause redispatch. IN_PROGRESS, UNKNOWN, NOT_FOUND or CONFLICT all remain blocked for authoritative reconciliation; in particular, NOT_FOUND alone is not proof that an operation never started.
+
 If a side effect may have started but no durable terminal receipt exists, state remains UNKNOWN. The system must reconcile from authoritative operation evidence or require a separately authorized recovery decision. Blind redispatch is prohibited.
 
 ## 7. Revocation and lease termination
@@ -100,6 +104,8 @@ Revocation does not mean immediate deletion, forced termination, or automatic re
 
 Before native integration, add pure tests for:
 - generation must be Broker-issued and strictly newer than the prior generation;
+- prior channel must be closed; replacement pipe-instance ID and channel nonce must be fresh;
+- replacement starts at sequence zero with empty channel-local history and retains the same lease/policy generations unless separately re-authorized;
 - channel state and peer observation must carry the same pipe-instance identity;
 - a message from a closed or older generation is rejected;
 - channel nonce cannot be reused across generations;
@@ -110,6 +116,8 @@ Before native integration, add pure tests for:
 - lease-generation and policy-epoch drift block before dispatch;
 - disconnect during each operation phase preserves UNKNOWN where outcome is not authoritative;
 - reconnect cannot trust client-reported sequence, receipt or completion state;
+- a matching committed durable receipt is replay-only and never redispatched;
+- UNKNOWN, NOT_FOUND, IN_PROGRESS and CONFLICT receipt states remain blocked; NOT_FOUND alone never proves no side effect started;
 - revocation prevents new dispatch but does not falsely mark in-flight work RELEASED;
 - impersonation cleanup failure quarantines the worker and fails the Broker closed;
 - cleanup closes all temporary handles in reverse acquisition order.
