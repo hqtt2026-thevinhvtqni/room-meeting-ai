@@ -186,3 +186,32 @@ Identity decision is explicitly `BLOCKED / UNVERIFIED` for Broker, W14 and Worke
 WS/EV requirements WS-01..WS-04 and EV-01..EV-05 now trace to adversaries and native verification gates. No implementation PASS is claimed. ACL inheritance and actual account privileges require native Windows 10 build 19045 tests under each selected identity.
 
 No service/account/ACL/privilege/key/process changes, no deployment, no native acceptance. W14 HTTP 503 and G1 remain CLOSED; PR #100 remains OPEN/DRAFT/UNMERGED.
+
+
+## B2b.5V — Identity & Permission Verification Matrix (2026-12-11)
+
+Added specification and test contract:
+- File: docs/work-70/WP-CO-05_R04_B2B5V_IDENTITY_PERMISSION_MATRIX_20261211.md
+- Commit: 56c31c445c9247fdd3bf4b9ef4129d9be52eb702
+
+The document converts Threat Model WS-01..WS-04 and EV-01..EV-05 into:
+- Explicit identity decision register for Core Authority, Broker, W14 and Worker.
+- Required observations for account/logon type, service SID, TokenUser SID, groups/restricted SIDs, privileges, integrity level, session/logon identity and process creation identity.
+- Resource/permission matrix for Broker IPC, Snapshot, Worker output, Evidence, SQLite receipts, machine policy, signing key, Job Object, SCM configuration and protected ACL/owner.
+- Ancestor-to-leaf ACL inspection scope; effective access must be tested with actual process tokens, not inferred from leaf DACL or an unrelated interactive shell.
+- Test IDs ID-01..ID-02, ACL-01..ACL-07, IPC-01..IPC-03, JOB-01..JOB-02 and EV-01..EV-05, including positive and negative controls.
+- Explicit PASS/FAIL/BLOCKED/NOT RUN semantics and native acceptance preconditions.
+
+Identity decisions remain BLOCKED / UNVERIFIED for Core topology, Broker, W14 and Worker. No account, service, ACL, privilege, key, process, deployment or runtime was changed. Native Windows 10 build 19045 acceptance remains NOT RUN.
+
+CI #390 / run 48524829713 was rechecked:
+- Ubuntu Python 3.12: 394 passed, 10 skipped.
+- Windows hosted Python 3.12: 395 passed, 9 skipped.
+- PowerShell acceptance-script parse: SUCCESS.
+- Synthetic JUnit gate cases: SUCCESS.
+- Privileged runner fail-closed check: SUCCESS.
+This is scoped hosted CI evidence only; it does not prove actual service identities, inherited ACLs, privileged provisioning, Job Object containment, or native Windows 10 acceptance.
+
+Current PR #100 was re-read after branch activity: OPEN / DRAFT / UNMERGED; head at verification time ddabd6cd3647a8b650f66c9eb102426d0a5c4965. The B2b.5V file commit advances the branch after that snapshot; re-read PR metadata before recording a later head SHA.
+
+Disposition unchanged: W14 HTTP 503 and G1 CLOSED; Layer B BLOCKED; Layer C NOT RUN; no merge or deployment.
