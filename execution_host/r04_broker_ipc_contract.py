@@ -181,7 +181,7 @@ def apply_request(lease: Lease, request: Request, *,
         if not all(release_predicates):
             raise ProtocolError("release_predicates_not_proven")
         state = LeaseState.RELEASED
-    elif op == Operation.RECOVER and state != LeaseState.RELEASED:
+    elif op == Operation.RECOVER and state not in (LeaseState.RELEASED, LeaseState.UNKNOWN):
         # Recovery never infers release from PID absence or broker restart.
         state = LeaseState.UNKNOWN
     else:
@@ -196,9 +196,11 @@ def apply_request(lease: Lease, request: Request, *,
 
 
 def validate_operation_allowlist(operations: tuple[Operation, ...]) -> None:
-    if not operations or len(set(operations)) != len(operations):
+    if not isinstance(operations, tuple) or not operations:
         raise ProtocolError("operation_allowlist_empty_or_duplicate")
     if any(not isinstance(item, Operation) for item in operations):
         raise ProtocolError("operation_allowlist_contains_unknown")
+    if len(set(operations)) != len(operations):
+        raise ProtocolError("operation_allowlist_empty_or_duplicate")
     if Operation.RECOVER in operations and len(operations) != 1:
         raise ProtocolError("recovery_must_be_isolated_operation")
