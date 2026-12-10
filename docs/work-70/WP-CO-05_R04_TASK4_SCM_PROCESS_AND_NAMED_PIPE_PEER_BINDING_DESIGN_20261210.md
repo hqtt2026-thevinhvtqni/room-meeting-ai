@@ -105,7 +105,7 @@ For each accepted connection:
 3. Open the reported PID immediately with minimum query/synchronize rights and retain the process HANDLE.
 4. Capture process creation time from that HANDLE.
 5. Query the process image path and obtain image provenance under the same limitations in §3.3.
-6. Verify the process remains alive and re-check the pipe-reported PID/session against the retained process identity before admitting a request.
+6. Verify the process remains alive and re-check the pipe-reported PID/session against the retained process identity before admitting a request. The process-liveness result must be derived from the retained process HANDLE (for example, a wait/query operation), not a caller-supplied boolean.
 7. Bind the connection to this one process instance; if the pipe disconnects, process exits, PID changes, or the server accepts a new connection, discard the binding and repeat authentication.
 
 GetNamedPipeClientProcessId returns a PID association, not a complete authenticated process identity. PID plus creation time and retained HANDLE are required to prevent PID reuse from silently changing the process instance.
@@ -115,7 +115,7 @@ GetNamedPipeClientProcessId returns a PID association, not a complete authentica
 - Impersonate the connected Named Pipe client on the serving thread using the documented pipe impersonation API.
 - Open the thread impersonation token with TOKEN_QUERY; require that impersonation succeeded and that a token is present.
 - Query TokenUser, groups, restricted SIDs, privileges, integrity, session ID, token type and TokenStatistics/AuthenticationId as required by the W14 role policy.
-- Compare the impersonation token's user/session/logon identity with the expected W14 policy and with the process-token observations obtained from the retained client process HANDLE. In particular, compare TokenUser SID and TokenStatistics AuthenticationId across the impersonation token and process primary token; any unexplained mismatch is rejection.
+- Capture the impersonation token and process primary token as separate observations. Validate each against the independently approved W14 role/session policy. Do not assume their TokenUser SID or TokenStatistics AuthenticationId must always be equal: a client thread may itself be impersonating, and the allowed relationship must be explicitly selected for the W14 operating mode by Xu. Until that policy is approved, retain both observations and keep admission BLOCKED; any mismatch is evidence for policy evaluation, not an implicit authorization or an unconditional generic equality rule.
 - Revert to self in a guaranteed finally/cleanup path on every success and failure branch. A failed revert poisons the serving thread: do not reuse it for another client; terminate or quarantine the worker thread according to the native server design.
 - Do not use a caller-supplied SID or a process token opened by PID as a substitute for authenticating the pipe's connected client token.
 
@@ -156,6 +156,7 @@ The pipe impersonation token proves the security context presented by the connec
 ### Named Pipe peer
 - remote client rejected;
 - pipe PID/session query failure;
+- process HANDLE reports signaled/exited before admission or during request;
 - PID reuse, client exits, process restart, same PID/different creation time;
 - pipe impersonation fails, token query fails, token SID/session/AuthId mismatch;
 - impersonation revert failure prevents thread reuse;
