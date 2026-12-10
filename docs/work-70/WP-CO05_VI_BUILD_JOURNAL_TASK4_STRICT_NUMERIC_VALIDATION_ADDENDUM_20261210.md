@@ -34,8 +34,9 @@ The tests also assert:
 - Report reconciliation commit: `302eba4207497da620e8e6065e8126dbac4f00f1`
 - Prior CI #269 / run `48482394892`: SUCCESS on pre-F-03 head `bb71b7ec534ef9b74d8a37c8d6062c249ecc1007`; it does not cover this remediation.
 - CI #270 / run `48487594296`: SUCCESS on source commit `6597bb1ccbde79e2d2c7b72d7d1c7590f2bc13c2`; this run predates the new regression test commit.
-- CI #271 / run `48487646550`: IN PROGRESS on test commit `106b2cc2bb7d53288e3744f3c520de2258fcba0a`.
-- CI #272 / run `48487700911`: IN PROGRESS on report commit `302eba4207497da620e8e6065e8126dbac4f00f1`.
+- CI #271 / run `48487646550`: SUCCESS on Windows-latest and Ubuntu-latest, test commit `106b2cc2bb7d53288e3744f3c520de2258fcba0a`.
+- CI #272 / run `48487700911`: SUCCESS on Windows-latest and Ubuntu-latest, report commit `302eba4207497da620e8e6065e8126dbac4f00f1`.
+- CI #273 / run `48487765471`: QUEUED on addendum head `65cf19f1929b997c26d92a1ac8aa1c8dd9005c58`.
 
 ## Limits
 
