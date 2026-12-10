@@ -16,13 +16,14 @@ This document does not authenticate a Windows client. It does not call Named Pip
 The implementation must keep these identities distinct:
 1. Pipe instance — one kernel pipe instance and its server-side handle lifetime.
 2. Connection generation — monotonically increasing Broker-local generation assigned when a new client connection is accepted. It is never supplied by W14.
-3. Peer process identity — OS-derived PID plus process creation identity, bound to a retained process handle and actual token observation.
+3. Pipe instance identity — one Broker-recorded identifier for the exact server-side pipe instance HANDLE; the channel state and peer observation must bind to the same instance identifier.
+4. Peer process identity — OS-derived PID plus process creation identity, bound to a retained process handle and actual token observation.
 4. Authentication identity — token AuthenticationId / logon-session identity captured from the impersonation token and bound to the process/token observation.
 5. Channel nonce — fresh unpredictable challenge for this connection generation; not reused across reconnects.
 6. Lease generation — durable execution lease generation, independent of the pipe connection generation.
 7. Request sequence — strictly increasing within one authenticated channel; durable idempotency is enforced separately by request ID, nonce, canonical digest and receipt.
 
-A reconnect MUST create a new pipe instance identity, connection generation and channel nonce. It MUST NOT silently revive an old channel or lease.
+A reconnect MUST create a new pipe instance identity, connection generation and channel nonce. The channel-to-peer binding must reject different pipe-instance identifiers even when PID, session or channel-generation claims otherwise match. It MUST NOT silently revive an old channel or lease.
 
 ## 3. Native accept and bind sequence
 
@@ -99,6 +100,7 @@ Revocation does not mean immediate deletion, forced termination, or automatic re
 
 Before native integration, add pure tests for:
 - generation must be Broker-issued and strictly newer than the prior generation;
+- channel state and peer observation must carry the same pipe-instance identity;
 - a message from a closed or older generation is rejected;
 - channel nonce cannot be reused across generations;
 - sequence duplicate, gap, rollback and overflow are rejected;
