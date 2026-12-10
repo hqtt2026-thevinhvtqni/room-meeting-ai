@@ -127,6 +127,10 @@ Policy validity, signer validity, revocation freshness and evidence ordering dep
 An external checkpoint is complete only after a verifiable acknowledgment binds machine enrollment ID, policy epoch, run ID, highest sequence, chain-head hash, request ID and witness sequence/time. Verify acknowledgment authenticity, monotonicity and replay resistance before recording CHECKPOINT_ACKNOWLEDGED. No offline grace period is assumed. Until owner approval, witness outage, stale acknowledgment, sequence rollback or mismatch keeps the run CHECKPOINT_PENDING / BLOCKED. Local signed evidence may be retained as prepared evidence but must not be called externally finalized. Any later grace period requires explicit owner approval, a numeric bound, permitted operations, alerting/quarantine behavior and native outage/recovery tests.
 
 
+### 4.3 Layer A approval and independent review record
+
+Layer A cannot be marked PASS-DOCUMENTATION solely by the document author or by CI. The acceptance record must separately identify (1) owner approval of the threat boundary, provisioning inputs and residual risks, and (2) an independent technical reviewer who did not author the reviewed revision. Record reviewer role, immutable commit SHA, document blob SHA, findings, disposition, unresolved deviations and explicit approval/rejection. If independent review is unavailable or findings remain open, Layer A stays IN PROGRESS.
+
 ## 5. Provisioning inputs — owner controlled
 
 | ID | Required input | Why | Current disposition |
@@ -205,6 +209,7 @@ A failure before Core Claim must produce no durable claim, dispatch or child pro
 | EV-01 | Finalized Evidence cannot be modified by W14/Worker and is independently verifiable | Authenticated Evidence root; finalization transition and exact file ACL approved; writer handles tracked | W14/Worker attempt write, truncate, delete, rename, replace, reopen writable and alter parent directory | Operations denied; writable handles closed/revoked; independent read-only reopen matches signed size/hash; signature and ACL/effective-rights readback valid | N | P-01/P-02/P-07/P-08; capability-based writer |
 | EV-02 | Detect chain truncation and rollback | Chain format and independent checkpoint anchor provisioned | Delete tail records; restore older chain/manifest; replay stale checkpoint | Verifier rejects sequence/head/epoch mismatch against protected monotonic state or externally witnessed checkpoint; expected/actual counter and checkpoint recorded | CI for verifier logic; N for local anchor; external test for remote witness | P-01/P-02/P-03/P-08 |
 | EV-03 | Broker signing private key is non-exportable and signing use is authorized | Real key/provider provisioned; Broker identity and signing policy approved | Non-Broker attempts export/read; W14/Worker attempts sign; unauthorized Broker process attempts sign | Provider denies export and unauthorized signing; key/provider identity and caller token recorded; authorized signature verifies against enrolled public key | N | P-01/P-02/P-04/P-05 |
+| EV-04 | Signing authority rejects requests outside the authorized run, purpose, event sequence or policy state | Provider or independently enforced signing authorization binds caller, run ID, purpose, sequence, execution state and policy epoch | Authenticated Broker requests signature for another run, stale epoch, duplicate/out-of-order sequence, invalid state transition or disallowed event type | Independent signing boundary rejects request and records caller/policy/run context; if selected provider cannot enforce these constraints independently of Broker code, record as NOT PREVENTED / RESIDUAL and require external witness detection; never mark prevention PASS | N + external witness test | P-01/P-02/P-03/P-05/P-08 |
 
 #### Evidence format and anti-truncation protocol
 
@@ -310,7 +315,7 @@ Task 3 is evidence of scoped integration only. It is not coverage for WS, EV, AU
 | Requirement family | Test IDs | Minimum evidence artifact | CI may establish | Native-only proof |
 |---|---|---|---|---|
 | Workspace | WS-01…WS-04 | Token capture, ACL/owner readback, handle metadata, file IDs, before/after hashes, API status, race transcript | State logic, parser, deterministic hash comparisons | Win10 handle/share/reparse/ACL/effective-access and race behavior |
-| Evidence | EV-01…EV-03 | Signed manifest, signature verification, key/provider attributes, ACL transition, read-only reopen, checkpoint comparison | Canonical serialization, hash-chain and truncation logic | Key non-exportability/provider behavior, actual ACL/handle denial, protected monotonic store |
+| Evidence | EV-01…EV-04 | Signed manifest, signature verification, key/provider attributes, ACL transition, read-only reopen, checkpoint comparison | Canonical serialization, hash-chain and truncation logic | Key non-exportability/provider behavior, actual ACL/handle denial, protected monotonic store |
 | Broker authentication | AUTH-01…AUTH-06 | Peer PID/process identity, token evidence, role mapping, nonce/claim ledger, denied-operation transcript | Decision logic with synthetic token descriptions, replay state machine | Actual token and IPC peer binding, access checks, Broker-only privilege boundary |
 | Workspace Lease / Job Object | LEASE-01…LEASE-06 | Lease ID, Grant/Execution/nonce, Core Claim ordering, Job Object identity/active-process state, descendant termination, final evidence and release transcript | Ordering/state-machine logic, mismatched IDs, failure-before-claim, simulated crash states | Actual lease handle lifetime, Job Object termination, descendant denial, restart/recovery and release ordering on target OS |
 | Recovery | REC-01…REC-07 | Durable state snapshots, process/Job evidence, reboot/crash transcript, human decision signature | State-machine transitions and malformed/missing evidence handling | Actual process termination, restart/reboot, Job Object and target OS recovery semantics |
@@ -399,9 +404,9 @@ The source audit in WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md rem
 - Threat model and adversary boundaries: specified, subject to owner review.
 - Trust Anchor: compared, NOT SELECTED; Layer B BLOCKED.
 - Workspace and Lease/Job lifecycle negative tests WS-01…WS-04 and LEASE-01…LEASE-06 specified; native tests NOT RUN.
-- Evidence chain and anti-truncation: specified; anchor/witness NOT PROVISIONED; EV-02 BLOCKED; checkpoint pending until acknowledgment.
+- Evidence chain and anti-truncation: specified; anchor/witness NOT PROVISIONED; EV-02 BLOCKED; checkpoint pending until acknowledgment; EV-04 signing misuse prevention NOT ESTABLISHED.
 - Non-exportable Broker signing key: requirement specified; key/provider NOT SELECTED; EV-03 BLOCKED.
-- Broker authentication and compromised-Broker signing residuals specified; implementation BLOCKED.
+- Broker authentication and compromised-Broker signing residuals specified; EV-04 requires independent signing-boundary proof or explicit residual classification; implementation BLOCKED.
 - Recovery: requirements specified; implementation/native crash acceptance NOT RUN.
 - Task 3 evidence: referenced with explicit exclusions.
 - Native Win10 build 19045 acceptance: NOT RUN.
