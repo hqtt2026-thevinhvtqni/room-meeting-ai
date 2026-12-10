@@ -29,6 +29,12 @@ The journal now requires exact Python `int` values (not subclasses) and positive
 
 This deliberately rejects `True` and `False`, because Python's `bool` is a subclass of `int`. It also rejects floats, numeric strings, zero and negative values before opening a write transaction. Regression tests assert that invalid inputs create no lease/event and do not advance an existing lease.
 
+### Materialized-head integrity cross-check
+
+The event chain now validates its genesis record against the materialized immutable binding fields (`grant_id`, `execution_id`, `policy_epoch`) and validates the final event state/generation against the materialized head. Event state continuity and generation progression are checked across the chain. Recovery validates every stored head, including rows already marked `UNKNOWN` or `RELEASED`, before selecting nonterminal candidates to fence. This prevents a corrupted head from being silently skipped merely because its state field was changed to a terminal/fenced label.
+
+These checks detect divergence between the event history and materialized view. They do not authenticate a database against an attacker able to rewrite both records and recompute the unkeyed hashes.
+
 ## 3. Recovery algorithm
 
 1. Open the journal and require WAL mode.
@@ -81,9 +87,11 @@ The tests cover:
 10. Two independent journal instances contend on one sequence; exactly one writer commits.
 11. Strict rejection of bool, float, string, zero and negative `policy_epoch` and `expected_sequence`.
 
-CI run #269 (`48482394892`) completed SUCCESS on head `bb71b7ec534ef9b74d8a37c8d6062c249ecc1007`, covering the concurrent-writer test before strict numeric validation.
+CI #269 (`48482394892`) completed SUCCESS on head `bb71b7ec534ef9b74d8a37c8d6062c249ecc1007`, covering the concurrent-writer test before strict numeric validation.
 
-After F-03 remediation, CI #271 (`48487646550`) completed SUCCESS on test head `106b2cc2bb7d53288e3744f3c520de2258fcba0a` on both Windows-latest and Ubuntu-latest. CI #272 (`48487700911`) also completed SUCCESS on report head `302eba4207497da620e8e6065e8126dbac4f00f1` on both jobs. CI #273 (`48487765471`) is queued on the current addendum head `65cf19f1929b997c26d92a1ac8aa1c8dd9005c58`.
+After F-03 remediation, CI #271 (`48487646550`) and #272 (`48487700911`) completed SUCCESS on both Windows-latest and Ubuntu-latest. Strict numeric validation tests are therefore CI-verified.
+
+The materialized-head integrity change had three intermediate failed runs (#276–#278) because a source-edit formatting error introduced a literal escaped newline in the Python file. The issue was corrected before run #279. CI #279 (`48488077465`) then completed SUCCESS: Ubuntu 229 passed / 10 skipped; Windows 230 passed / 9 skipped. CI #280 (`48488179736`) completed SUCCESS after recovery was changed to validate all heads: Ubuntu 229 passed / 10 skipped; Windows 230 passed / 9 skipped. CI #281 (`48488201840`) completed SUCCESS with the additional recovery regression: Ubuntu 230 passed / 10 skipped; Windows 231 passed / 9 skipped.
 
 The successful hosted jobs execute the configured Python test suite and Windows PowerShell guard checks; they are not native Win10 build 19045 LocalSystem acceptance.
 
@@ -94,7 +102,8 @@ Hosted CI establishes only Python/SQLite reference behavior. It does not establi
 - Durable journal reference: IMPLEMENTED.
 - Corrupt-chain write/recovery fail-closed checks: IMPLEMENTED.
 - Concurrent independent-connection regression: CI SUCCESS at pre-F-03 head.
-- Strict numeric input validation and new regressions: SOURCE/TEST UPDATED; CI #271 and #272 SUCCESS; current documentation head CI #273 QUEUED.
+- Strict numeric input validation: SOURCE/TEST VERIFIED; CI #271 and #272 SUCCESS.
+- Materialized-head/genesis binding integrity and all-head recovery validation: SOURCE/TEST VERIFIED; CI #279, #280 and #281 SUCCESS on Windows-latest and Ubuntu-latest.
 - Broker/OS reconciliation: NOT IMPLEMENTED.
 - Native Win10 19045 LocalSystem crash recovery: NOT RUN.
 - Layer B: BLOCKED.
