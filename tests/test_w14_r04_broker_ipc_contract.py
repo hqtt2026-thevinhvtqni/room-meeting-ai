@@ -10,13 +10,25 @@ from execution_host.r04_broker_ipc_contract import (
 def identities():
     broker = ProcessIdentity(100, 1000, "vol1:file-broker", "S-1-5-18", 0)
     w14 = ProcessIdentity(200, 2000, "vol1:file-w14", "S-1-5-80-42", 0)
-    binding = PeerBinding(broker, w14, "grant-A", "exec-A", 7, "channel-nonce")
+    binding = PeerBinding(
+        broker=broker, w14=w14, grant_id="grant-A", execution_id="exec-A",
+        policy_epoch=7, machine_enrollment_id="machine-A", lease_id="lease-A",
+        lease_generation=3, snapshot_id="snapshot-A", workspace_root_id="root-A",
+        job_identity="job-A", channel_nonce="channel-nonce",
+    )
     return binding, w14
 
 
 def req(binding, peer, op, seq, nonce, resource=""):
-    return Request(op, seq, f"req-{seq}", nonce, binding.grant_id,
-                   binding.execution_id, binding.policy_epoch, peer, resource)
+    return Request(
+        operation=op, sequence=seq, request_id=f"req-{seq}", nonce=nonce,
+        grant_id=binding.grant_id, execution_id=binding.execution_id,
+        policy_epoch=binding.policy_epoch,
+        machine_enrollment_id=binding.machine_enrollment_id,
+        lease_id=binding.lease_id, lease_generation=binding.lease_generation,
+        snapshot_id=binding.snapshot_id, workspace_root_id=binding.workspace_root_id,
+        job_identity=binding.job_identity, peer=peer, resource_id=resource,
+    )
 
 
 def test_acquire_use_finalize_revoke_release_requires_all_release_predicates():
@@ -119,8 +131,42 @@ def test_binding_mismatch_rejected(field, value):
     lease = Lease(binding)
     request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
     request = replace(request, **{field: value})
-    with pytest.raises(ProtocolError, match="grant_execution_or_policy_epoch_mismatch"):
+    with pytest.raises(ProtocolError, match="lease_machine_execution_binding_mismatch"):
         apply_request(lease, request)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("machine_enrollment_id", "machine-B"),
+        ("lease_id", "lease-B"),
+        ("lease_generation", 4),
+        ("snapshot_id", "snapshot-B"),
+        ("workspace_root_id", "root-B"),
+        ("job_identity", "job-B"),
+    ],
+)
+def test_request_must_match_full_machine_and_workspace_lease_binding(field, value):
+    binding, peer = identities()
+    request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
+    with pytest.raises(ProtocolError, match="lease_machine_execution_binding_mismatch"):
+        apply_request(Lease(binding), replace(request, **{field: value}))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("machine_enrollment_id", ""),
+    ("lease_id", ""),
+    ("snapshot_id", ""),
+    ("workspace_root_id", ""),
+    ("job_identity", ""),
+    ("lease_generation", True),
+    ("lease_generation", 3.0),
+])
+def test_request_rejects_missing_or_malformed_machine_workspace_binding(field, value):
+    binding, peer = identities()
+    request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
+    with pytest.raises(ProtocolError):
+        replace(request, **{field: value}).validate_shape()
 
 
 def test_peer_substitution_pid_reuse_or_wrong_creation_identity_rejected():
