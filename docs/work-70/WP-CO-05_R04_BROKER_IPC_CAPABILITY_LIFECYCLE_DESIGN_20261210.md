@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Broker IPC Contract & Capability Lifecycle Design (B2b.5M)
 
 Date: 2026-12-10  
-Status: PURE CONTRACT IMPLEMENTED / HOSTED CI PENDING / NO IPC OR OS AUTHORITY  
+Status: PURE CONTRACT HARDENED / CI #287–#288 SUCCESS / LATEST RECOVERY GUARDS CI PENDING / NO IPC OR OS AUTHORITY  
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`  
 Predecessor: B2b.5L Trust Provider Boundary & Capability Security Review
 
@@ -26,7 +26,7 @@ Commits:
 
 The pure request shape contains:
 - operation and strictly increasing per-lease sequence;
-- unique request ID and nonce;
+- unique request ID and nonce; the pure lease model rejects reuse of either, including a reused request ID paired with a fresh nonce;
 - Grant ID, Execution ID and policy epoch;
 - claimed IPC peer process identity: PID, process creation time, image file identity, user SID and session ID;
 - resource ID only for resource-scoped operations.
@@ -49,7 +49,7 @@ Every request is bound to the immutable lease tuple (Grant ID, Execution ID, pol
 
 Unknown operations, duplicate allowlist entries, sequence gaps, replayed nonces, identity substitution, Grant/Execution/epoch mismatch and illegal state transitions fail closed.
 
-The four modeled release predicates are: evidence sealed, all writer HANDLEs closed, Job Object termination proven, and durable release record committed. In production these must be independently verified by trusted Broker-owned/native sources, not booleans supplied by W14.
+The four modeled release predicates are: evidence sealed, all writer HANDLEs closed, Job Object termination proven, and durable release record committed. The model requires actual boolean values, but those values remain caller-supplied test inputs and are not proof. In production these must be independently verified by trusted Broker-owned/native sources, not booleans supplied by W14.
 
 ## 5. HANDLE ownership and transfer matrix
 
@@ -66,7 +66,10 @@ No HANDLE duplication or transfer is defined as an IPC operation. The future Bro
 ## 6. State and failure semantics
 
 - A request with a sequence other than last+1 is rejected.
-- A repeated nonce is rejected even if the caller changes request ID.
+- A repeated nonce or request ID is rejected, including a repeated request ID paired with a fresh nonce.
+- PID, process creation time, session ID, sequence and policy epoch require exact positive/nonnegative integer types; bool and float values are rejected.
+- Resource IDs and replay-state collections are type-checked; release predicate inputs must be actual booleans.
+- RECOVER is allowed only for a nonterminal, non-UNKNOWN lease; UNKNOWN is already fenced and cannot be reprocessed by the normal request path.
 - Peer identity, Grant ID, Execution ID and policy epoch are immutable for the lease.
 - Broker restart, crash, lost IPC, PID disappearance, failed cleanup, uncertain Job state or missing durable evidence transitions recovery to UNKNOWN.
 - UNKNOWN is not RELEASED and cannot be converted to RELEASED by a normal W14 request.
@@ -77,15 +80,16 @@ No HANDLE duplication or transfer is defined as an IPC operation. The future Bro
 
 The pure tests cover:
 1. Valid acquire → use → finalize → revoke → release sequence.
-2. Missing release predicate blocks release.
-3. Sequence replay and nonce replay.
-4. Grant, Execution and policy-epoch substitution.
-5. Peer substitution including same PID with different process creation identity.
-6. Broker/W14 identity collision.
-7. Recovery enters UNKNOWN and cannot infer RELEASED.
-8. Illegal state transitions.
-9. Closed operation allowlist and isolated recovery operation.
-10. Absence of named-pipe, HANDLE, and capability-issuer primitives in this module.
+2. Missing release predicate blocks release; non-boolean predicate input is rejected.
+3. Sequence, nonce and request-ID replay rejection, including duplicate request ID with a fresh nonce.
+4. Exact numeric type validation for PID, process creation time, session ID, sequence and policy epoch.
+5. Grant, Execution and policy-epoch substitution.
+6. Peer substitution including same PID with different process creation identity.
+7. Broker/W14 identity collision.
+8. Recovery enters UNKNOWN, cannot infer RELEASED and cannot be re-entered through normal RECOVER.
+9. Illegal state transitions, malformed resource IDs and malformed Lease state shape.
+10. Closed operation allowlist and isolated recovery operation.
+11. Absence of named-pipe, HANDLE, and capability-issuer primitives in this module.
 
 The tests establish deterministic behavior of the Python contract only. They do not establish Windows security semantics or IPC authentication.
 
@@ -105,11 +109,11 @@ No cryptographic suite, key, certificate, signer, machine identity or service ac
 
 ## 9. Verification and gate status
 
-The workflow includes the new test module. Workflow run **48480327424** (run #248), triggered by workflow commit `a6c1b0e1510776db9d9236676a3f804a24af2ea6`, was read back: Ubuntu test step SUCCESS; Windows test step SUCCESS; Windows PowerShell parse, synthetic JUnit gate and inert-runner fail-closed checks SUCCESS. At the last readback, the Windows job was still completing post-job cleanup, so the overall workflow conclusion had not yet reached a terminal state. No test counts are asserted here.
+CI runs #284 (`48488512463`), #285 (`48488543610`) and #286 (`48488571585`) completed SUCCESS on both Ubuntu and Windows. Run #286 recorded Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #287 (`48488629883`) passed with Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #288 (`48488646795`) passed with Ubuntu 247 passed / 10 skipped and Windows 248 passed / 9 skipped. These runs cover the numeric type, request-ID replay, release-predicate shape and state-shape guards committed through `3451cc413a9bbcc41ba9fe994b6d97e101d7733c`. CI #289 and #290 are running/queued for the final UNKNOWN-recovery and allowlist refinements.
 
 - B2b.5L source audit: COMPLETE.
 - B2b.5M pure IPC/lifecycle contract: IMPLEMENTED.
-- B2b.5M hosted regression: BOTH OS TEST STEPS PASS; workflow terminal conclusion pending post-job cleanup at last readback.
+- B2b.5M hosted regression: CI #284–#288 SUCCESS on both hosted OS; latest refinements #289–#290 pending.
 - Native IPC / HANDLE security: NOT RUN.
 - Layer A: IN PROGRESS.
 - Layer B: BLOCKED.
