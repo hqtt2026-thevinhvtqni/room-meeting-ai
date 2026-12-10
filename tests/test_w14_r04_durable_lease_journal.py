@@ -5,6 +5,9 @@ from execution_host.r04_durable_lease_journal import (
     JournalError, SQLiteLeaseJournal, StaleLeaseError,
 )
 
+BINDING_FINGERPRINT = "sha256:" + "a" * 64
+REQUEST_DIGEST = "sha256:" + "b" * 64
+
 
 def make_journal(tmp_path):
     return SQLiteLeaseJournal(tmp_path / "broker" / "leases.sqlite3")
@@ -13,7 +16,7 @@ def make_journal(tmp_path):
 def test_create_is_durable_and_event_chain_verifies(tmp_path):
     journal = make_journal(tmp_path)
     lease = journal.create("lease-1", "grant-1", "exec-1", 4,
-                           binding_fingerprint="sha256:binding")
+                           binding_fingerprint=BINDING_FINGERPRINT)
     assert (lease.state, lease.sequence, lease.generation) == ("ACTIVE", 1, 1)
     assert journal.verify_chain("lease-1")
 
@@ -25,7 +28,7 @@ def test_create_rejects_bool_and_non_positive_or_non_integer_policy_epoch(
     journal = make_journal(tmp_path)
     with pytest.raises(ValueError, match="policy_epoch_invalid"):
         journal.create("lease-invalid", "grant-1", "exec-1", policy_epoch,
-                       binding_fingerprint="sha256:binding")
+                       binding_fingerprint=BINDING_FINGERPRINT)
     with sqlite3.connect(journal.path) as db:
         assert db.execute("SELECT COUNT(*) FROM lease_heads").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM lease_events").fetchone()[0] == 0
@@ -203,10 +206,12 @@ def test_restart_fences_active_lease_to_unknown_and_never_releases(tmp_path):
     path = tmp_path / "leases.sqlite3"
     journal = SQLiteLeaseJournal(path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
-    journal.transition("lease-1", expected_sequence=1,
-                       event_type="USE_COMMITTED", next_state="ACTIVE",
-                       payload={"resource": "evidence-root"})
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-restart", nonce="nonce-restart", operation="USE",
+        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
+    )
 
     restarted = SQLiteLeaseJournal(path)
     recovered = restarted.recover_after_restart("boot-2")
@@ -224,12 +229,20 @@ def test_restart_fences_active_lease_to_unknown_and_never_releases(tmp_path):
 def test_sequence_compare_and_swap_rejects_stale_writer(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
-    journal.transition("lease-1", expected_sequence=1,
-                       event_type="FINALIZE_STARTED", next_state="FINALIZING")
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-finalize", nonce="nonce-finalize",
+        operation="FINALIZE_BEGIN", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST,
+    )
     with pytest.raises(StaleLeaseError, match="lease_sequence_conflict"):
-        journal.transition("lease-1", expected_sequence=1,
-                           event_type="FINALIZE_STARTED", next_state="FINALIZING")
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=1,
+            request_id="request-stale", nonce="nonce-stale",
+            operation="FINALIZE_BEGIN", binding_fingerprint=BINDING_FINGERPRINT,
+            request_digest=REQUEST_DIGEST,
+        )
 
 
 @pytest.mark.parametrize("expected_sequence", [True, False, 1.0, "1", 0, -1])
@@ -238,10 +251,14 @@ def test_transition_rejects_bool_and_non_positive_or_non_integer_expected_sequen
 ):
     journal = make_journal(tmp_path)
     lease = journal.create("lease-1", "grant-1", "exec-1", 4,
-                           binding_fingerprint="sha256:binding")
+                           binding_fingerprint=BINDING_FINGERPRINT)
     with pytest.raises(ValueError, match="expected_sequence_invalid"):
-        journal.transition("lease-1", expected_sequence=expected_sequence,
-                           event_type="USE_COMMITTED", next_state="ACTIVE")
+        journal.commit_request(
+            "lease-1", expected_sequence=expected_sequence, generation=1,
+            request_id="request-invalid-sequence", nonce="nonce-invalid-sequence",
+            operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+            request_digest=REQUEST_DIGEST,
+        )
     assert journal.get("lease-1") == lease
     with sqlite3.connect(journal.path) as db:
         assert db.execute(
@@ -256,7 +273,7 @@ def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path)
     first = SQLiteLeaseJournal(path)
     second = SQLiteLeaseJournal(path)
     lease = first.create("lease-1", "grant-1", "exec-1", 4,
-                         binding_fingerprint="sha256:binding")
+                         binding_fingerprint=BINDING_FINGERPRINT)
     barrier = threading.Barrier(2)
     outcomes = []
     outcome_lock = threading.Lock()
@@ -264,10 +281,11 @@ def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path)
     def writer(journal, marker):
         barrier.wait(timeout=5)
         try:
-            result = journal.transition(
-                "lease-1", expected_sequence=lease.sequence,
-                event_type="USE_COMMITTED", next_state="ACTIVE",
-                payload={"writer": marker},
+            result = journal.commit_request(
+                "lease-1", expected_sequence=lease.sequence, generation=1,
+                request_id=f"request-writer-{marker}", nonce=f"nonce-writer-{marker}",
+                operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+                request_digest=REQUEST_DIGEST,
             )
             outcome = ("success", result.sequence)
         except StaleLeaseError:
@@ -296,7 +314,7 @@ def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path)
 def test_illegal_state_transition_rolls_back_without_event(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
+                   binding_fingerprint=BINDING_FINGERPRINT)
     before = journal.get("lease-1")
     with pytest.raises(JournalError, match="transition_not_allowed"):
         journal.transition("lease-1", expected_sequence=1,
@@ -309,7 +327,7 @@ def test_illegal_state_transition_rolls_back_without_event(tmp_path):
 def test_event_hash_chain_detects_tampering(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
+                   binding_fingerprint=BINDING_FINGERPRINT)
     with sqlite3.connect(journal.path) as db:
         db.execute("UPDATE lease_events SET payload_json='{}' WHERE lease_id='lease-1'")
     assert journal.verify_chain("lease-1") is False
@@ -318,9 +336,12 @@ def test_event_hash_chain_detects_tampering(tmp_path):
 def test_chain_rejects_semantically_illegal_transition_even_if_hashes_are_recomputed(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
-    journal.transition("lease-1", expected_sequence=1,
-                       event_type="USE_COMMITTED", next_state="ACTIVE")
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-tamper", nonce="nonce-tamper", operation="USE",
+        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
+    )
 
     # Simulate internally consistent but semantically impossible stored history:
     # recompute the unkeyed event hash and materialized head after changing state.
@@ -352,7 +373,7 @@ def test_chain_rejects_semantically_illegal_transition_even_if_hashes_are_recomp
 def test_chain_rejects_noncanonical_or_invalid_event_payload_even_if_rehashed(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
+                   binding_fingerprint=BINDING_FINGERPRINT)
     journal.transition("lease-1", expected_sequence=1,
                        event_type="USE_COMMITTED", next_state="ACTIVE")
 
@@ -413,7 +434,7 @@ def test_recovery_fails_closed_and_is_atomic_when_any_candidate_chain_is_corrupt
 def test_verify_chain_rejects_head_sequence_mismatch(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
-                   binding_fingerprint="sha256:binding")
+                   binding_fingerprint=BINDING_FINGERPRINT)
     with sqlite3.connect(journal.path) as db:
         db.execute("UPDATE lease_heads SET sequence=2 WHERE lease_id='lease-1'")
     assert journal.verify_chain("lease-1") is False
@@ -434,7 +455,7 @@ def test_materialized_head_tampering_is_detected_against_genesis_and_tail(
 ):
     journal = make_journal(tmp_path)
     lease = journal.create("lease-1", "grant-1", "exec-1", 4,
-                           binding_fingerprint="sha256:binding")
+                           binding_fingerprint=BINDING_FINGERPRINT)
 
     # Column comes from a fixed test allowlist; no caller input reaches SQL.
     with sqlite3.connect(journal.path) as db:
@@ -475,7 +496,7 @@ def test_recovery_validates_already_unknown_heads_before_fencing_other_leases(tm
 def test_transition_fails_closed_without_extending_corrupt_chain(tmp_path):
     journal = make_journal(tmp_path)
     lease = journal.create("lease-1", "grant-1", "exec-1", 4,
-                           binding_fingerprint="sha256:binding")
+                           binding_fingerprint=BINDING_FINGERPRINT)
     with sqlite3.connect(journal.path) as db:
         db.execute(
             "UPDATE lease_events SET payload_json=? WHERE lease_id=? AND sequence=1",
