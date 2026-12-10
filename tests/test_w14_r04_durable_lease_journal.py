@@ -51,6 +51,52 @@ def test_sequence_compare_and_swap_rejects_stale_writer(tmp_path):
                            event_type="FINALIZE_STARTED", next_state="FINALIZING")
 
 
+def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path):
+    import threading
+
+    path = tmp_path / "leases.sqlite3"
+    first = SQLiteLeaseJournal(path)
+    second = SQLiteLeaseJournal(path)
+    lease = first.create("lease-1", "grant-1", "exec-1", 4,
+                         binding_fingerprint="sha256:binding")
+    barrier = threading.Barrier(2)
+    outcomes = []
+    outcome_lock = threading.Lock()
+
+    def writer(journal, marker):
+        barrier.wait(timeout=5)
+        try:
+            result = journal.transition(
+                "lease-1", expected_sequence=lease.sequence,
+                event_type="USE_COMMITTED", next_state="ACTIVE",
+                payload={"writer": marker},
+            )
+            outcome = ("success", result.sequence)
+        except StaleLeaseError:
+            outcome = ("stale", None)
+        with outcome_lock:
+            outcomes.append(outcome)
+
+    threads = [
+        threading.Thread(target=writer, args=(first, "a")),
+        threading.Thread(target=writer, args=(second, "b")),
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=10)
+    assert all(not thread.is_alive() for thread in threads)
+    assert sorted(item[0] for item in outcomes) == ["stale", "success"]
+    final = first.get("lease-1")
+    assert final.sequence == lease.sequence + 1
+    assert first.verify_chain("lease-1")
+    with sqlite3.connect(path) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
+        ).fetchone()[0]
+    assert count == 2
+
+
 def test_illegal_state_transition_rolls_back_without_event(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
