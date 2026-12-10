@@ -1087,3 +1087,30 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition.
 
 [KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / Pipe replay-state validation hardening
+
+**Vai trò:** VI — CODER / BUILD OWNER  
+**Phạm vi:** synthetic claim model only; no native Windows integration.
+
+### Evidence and actions
+- Rechecked hosted workflow run `48540265470`: Windows and Ubuntu jobs both completed SUCCESS. This is hosted CI evidence only; it does not establish LocalSystem execution or native Broker acceptance.
+- Reviewed `assess_pipe_channel_request()` and `close_pipe_channel()` for malformed replay-history and boundary-state handling.
+- Hardened pipe channel integer fields to strict bounded DWORD-like values and blocked sequence exhaustion.
+- Bounded accepted-request history to 4,096 entries; validated history tuple shape, request IDs/nonces, lowercase SHA-256 digest shape, and duplicate IDs/nonces before replay comparisons.
+- Added fail-closed capacity handling and validation of malformed numeric channel state during close.
+- Added regression tests for malformed history digest, duplicate history request ID, oversized generation, history capacity exhaustion, and malformed close-state numeric fields.
+- Source commit: `0fb0c86e5b6496e246284d70067be5533ca2c6e8`.
+- Test commit: `589541fd3914ddaa7439fcb8d090c97129e2a459`.
+- Workflow run `48541275503` was discovered for the test commit and is IN PROGRESS at journal time. No test result is claimed until job completion is checked.
+
+### Limits / gates
+- Pipe lifecycle model remains synthetic and non-authoritative. It does not authenticate an OS pipe, issue secure nonces, persist receipts, or dispatch side effects.
+- No LocalService account/service provisioning, Windows privilege/ACL/registry changes, native token or pipe API integration, privileged runner, native acceptance, deployment, merge, or G1 action was performed.
+- Owner-approved identity remains LocalService + unique Service SID (option A); Service SID type, privilege allowlist, Trust Anchor, W14 role/session policy, and other independent policy decisions remain unresolved.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
