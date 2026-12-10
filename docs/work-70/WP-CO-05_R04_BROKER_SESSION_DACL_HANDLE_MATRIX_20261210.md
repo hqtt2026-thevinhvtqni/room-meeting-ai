@@ -1,6 +1,6 @@
 # WP-CO-05 R-04 — Broker Session and DACL/Handle Boundary Matrix
 
-Status: DESIGN PROPOSAL v0.1 — NOT APPROVED FOR IMPLEMENTATION
+Status: DESIGN PROPOSAL v0.2 — NOT APPROVED FOR IMPLEMENTATION
 Date: 2026-12-10
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`
 
@@ -8,9 +8,8 @@ Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`
 
 Reviewed W10 source at the broker candidate branch:
 
-- `10/COMPUTER-AGENT/04_CODE/agent_api.py` blob `44e16cf75af614b93146f86863beceaf445c35e6`: `COMPUTER_AGENT_HEADLESS` defaults to `0`; `/agent/execute` creates `PlaywrightBrowserAdapter(HEADLESS)`.
-- `10/COMPUTER-AGENT/04_CODE/browser_adapter.py` blob `8e176d07a0f83d0431e16aba221c6e83adc7fa63`: `PlaywrightBrowserAdapter.start()` calls `chromium.launch(headless=self.headless)`, then creates a browser page. Actions are Playwright browser actions (observe, navigate, click, type, key press, scroll, screenshot, download).
-- `10/COMPUTER-AGENT/04_CODE/agent_runtime.py` blob `e8153c180afc571efc5fe3e2b2afdee3afc88d13`: runtime delegates to the browser adapter; this source does not itself call Windows desktop APIs.
+- **Task 3 pinned W10 source** (`3c7faa044b52e20776e3074497d2fa27f24d63ec`): `agent_api.py` blob `15c418b9ade0e5efbd85f381a70b5149b31b8ba9`; `browser_adapter.py` blob `9f2c847448f3c15f2cd972fb40ca0bef20e6260e`; `agent_runtime.py` blob `7283cf113b01b951b56a204fbbc177ef8b400523`. These exact files default to headed Chromium (`COMPUTER_AGENT_HEADLESS=0`) and use Playwright browser-page actions.
+- **PR #100/main snapshot** uses different blobs: `agent_api.py` `44e16cf75af614b93146f86863beceaf445c35e6`; `browser_adapter.py` `8e176d07a0f83d0431e16aba221c6e83adc7fa63`; `agent_runtime.py` `e8153c180afc571efc5fe3e2b2afdee3afc88d13`. Do not treat these as byte-identical to Task 3 source. See `WP-CO-05_R04_W10_SOURCE_RECONCILIATION_20261210.md` for exact comparison.
 
 Conclusion:
 - The current default is a **headed Chromium browser**, so the current deployment intent may include a visible browser window.
