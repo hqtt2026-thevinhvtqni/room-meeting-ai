@@ -88,3 +88,19 @@ CI #339 / run `48505280504`: SUCCESS for the receipt-persistence and mandatory-r
 - The failure and correction are both retained in the journal; #344 is not counted as PASS.
 
 The read-only SQLite reconciliation integration and its corrected tests are now CI-VERIFIED. Native Windows 10 build 19045 LocalSystem acceptance remains NOT RUN.
+
+## B2b.5S — Receipt-bearing ACQUIRE creation
+
+Closed the missing initial ACQUIRE receipt path with `create_request()`. It atomically creates the lease head, genesis ACQUIRE event and persistent request receipt. The genesis payload embeds the receipt fields; the event-chain verifier validates the receipt row, exact operation/event mapping and event hash. ACQUIRE is now represented in the durable request operation map.
+
+Tests verify:
+- ACQUIRE receipt exists at generation 1 / sequence 1;
+- exact lost-response reconciliation returns COMMITTED_MATCH;
+- after restart, historical ACQUIRE still returns COMMITTED_MATCH while the lease remains UNKNOWN and cannot resume.
+
+- Source commit: `55957c2e84078fded1eab2c1073758c6f82bb869`
+- Tests commit: `edd51e0411520eb8bacda42d04987163b4b89c87`
+
+Important migration boundary: legacy `create()` still creates an unreceipted bootstrap event. It must not be used for Broker ACQUIRE. Reconciliation of such an unreceipted genesis returns UNKNOWN. The future Broker adapter must use `create_request()`.
+
+CI for the ACQUIRE receipt commits is pending readback. No PASS-CI claim yet.
