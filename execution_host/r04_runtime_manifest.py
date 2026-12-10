@@ -40,6 +40,10 @@ _ALLOWED_FILE_KEYS = {"path", "size", "sha256"}
 def _canonical_relative_path(value: object) -> str:
     if not isinstance(value, str) or not value or "\x00" in value:
         raise RuntimeManifestError("manifest_path_invalid")
+    # Schema v1 is ASCII-only: Python Unicode casefold is not equivalent to
+    # Windows/NTFS ordinal path comparison used by the native broker.
+    if not value.isascii():
+        raise RuntimeManifestError("manifest_path_ambiguous")
     if value.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", value):
         raise RuntimeManifestError("manifest_path_must_be_relative")
     if "\\" in value or ":" in value:
@@ -51,9 +55,18 @@ def _canonical_relative_path(value: object) -> str:
         raise RuntimeManifestError("manifest_path_component_ambiguous")
     reserved = {"CON", "PRN", "AUX", "NUL"}
     reserved.update(f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10))
-    if any(part.split(".", 1)[0].upper() in reserved for part in parts):
+    if any(part.split(".", 1)[0].rstrip(" .").upper() in reserved for part in parts):
         raise RuntimeManifestError("manifest_path_reserved_name")
     return "/".join(parts)
+
+
+def _pairs_no_duplicates(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise RuntimeManifestError("manifest_duplicate_json_key")
+        result[key] = value
+    return result
 
 
 def verify_signed_manifest(
@@ -83,12 +96,14 @@ def verify_signed_manifest(
         raise RuntimeManifestError("manifest_signer_not_allowed")
 
     try:
-        doc = json.loads(raw_manifest.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        doc = json.loads(raw_manifest.decode("utf-8"), object_pairs_hook=_pairs_no_duplicates)
+    except RuntimeManifestError:
+        raise
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise RuntimeManifestError("manifest_json_invalid") from exc
     if not isinstance(doc, dict) or set(doc) != _ALLOWED_TOP_LEVEL:
         raise RuntimeManifestError("manifest_schema_invalid")
-    if doc["schema_version"] != 1:
+    if isinstance(doc["schema_version"], bool) or not isinstance(doc["schema_version"], int) or doc["schema_version"] != 1:
         raise RuntimeManifestError("manifest_schema_version_unsupported")
     version = doc["python_version"]
     if not isinstance(version, str) or not _VERSION.fullmatch(version):
