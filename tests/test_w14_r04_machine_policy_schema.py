@@ -26,7 +26,7 @@ def _policy():
         "trust": {
             "trust_anchor_ref": "synthetic-anchor", "signer_key_id": "synthetic-key",
             "signature_algorithm": "synthetic-algorithm",
-            "key_not_before": "2026-01-01T00:00:00Z", "key_expires_at": "2027-01-01T00:00:00Z",
+            "key_not_before": "2026-01-01T00:00:00Z", "key_expires_at": "2027-02-01T00:00:00Z",
             "rotation_chain": [], "revocation_source": "synthetic-revocation",
             "max_revocation_age_seconds": 3600,
         },
