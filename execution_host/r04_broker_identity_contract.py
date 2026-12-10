@@ -58,6 +58,7 @@ _SERVICE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,256}\Z")
 _SERVICE_SID = re.compile(r"S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}\Z")
 _PROFILE_VERSION = re.compile(r"R04-ACL-[A-Z0-9][A-Z0-9._-]{0,63}\Z")
 _MAX_DWORD = 0xFFFFFFFF
+_MAX_FILETIME = (1 << 64) - 1
 _MAX_IMAGE_FILE_ID = 512
 
 
@@ -211,10 +212,11 @@ def assess_broker_startup_token_claims(
         blockers.append("broker_startup_token_user_not_local_service")
     if observation.service_sid != profile.service_sid:
         blockers.append("broker_startup_service_sid_mismatch")
-    if type(observation.process_id) is not int or observation.process_id <= 0:
+    if (type(observation.process_id) is not int
+            or not 1 <= observation.process_id <= _MAX_DWORD):
         blockers.append("broker_startup_process_id_invalid")
     if (type(observation.process_creation_time) is not int
-            or observation.process_creation_time <= 0):
+            or not 1 <= observation.process_creation_time <= _MAX_FILETIME):
         blockers.append("broker_startup_process_creation_time_invalid")
     if (not isinstance(observation.image_file_id, str)
             or not observation.image_file_id.strip()
@@ -222,7 +224,9 @@ def assess_broker_startup_token_claims(
             or any(ord(char) < 32 or ord(char) == 127
                    for char in observation.image_file_id)):
         blockers.append("broker_startup_image_file_id_invalid")
-    if type(observation.session_id) is not int or observation.session_id != 0:
+    if (type(observation.session_id) is not int
+            or not 0 <= observation.session_id <= _MAX_DWORD
+            or observation.session_id != 0):
         blockers.append("broker_startup_session_not_service_session")
     if observation.token_type is not TokenType.PRIMARY:
         blockers.append("broker_startup_token_not_primary")
@@ -352,10 +356,11 @@ def assess_scm_process_binding_claims(
             blockers.append(f"scm_{label}_service_name_mismatch")
         if snapshot.service_state != "RUNNING":
             blockers.append(f"scm_{label}_service_not_running")
-        if type(snapshot.process_id) is not int or snapshot.process_id <= 0:
+        if (type(snapshot.process_id) is not int
+                or not 1 <= snapshot.process_id <= _MAX_DWORD):
             blockers.append(f"scm_{label}_process_id_invalid")
         if (type(snapshot.process_creation_time) is not int
-                or snapshot.process_creation_time <= 0):
+                or not 1 <= snapshot.process_creation_time <= _MAX_FILETIME):
             blockers.append(f"scm_{label}_process_creation_time_invalid")
         if (not isinstance(snapshot.configuration_fingerprint, str)
                 or not snapshot.configuration_fingerprint.strip()
