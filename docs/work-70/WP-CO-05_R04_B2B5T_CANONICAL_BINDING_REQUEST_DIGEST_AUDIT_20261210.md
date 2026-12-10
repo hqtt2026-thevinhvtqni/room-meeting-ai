@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 Task: 4
-Status: SOURCE + TESTS ADDED; CI READBACK PENDING; BROKER/JOURNAL ADAPTER NOT IMPLEMENTED
+Status: TYPED ADAPTER EXISTS; RECONCILIATION BINDING FENCE HARDENED; CI #383 IN PROGRESS
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`
 
 ## 1. Finding
@@ -52,8 +52,9 @@ The current journal API still accepts opaque caller-supplied fingerprint and req
 
 - Canonical serialization and digest derivation helpers: SOURCE ADDED.
 - Unit regression suite: ADDED; CI status pending.
-- SQLite recomputation/enforcement: NOT IMPLEMENTED.
-- W14 Broker adapter and call-site migration: NOT IMPLEMENTED / NOT VERIFIED.
+- SQLite API remains a low-level primitive accepting strings; typed adapter recomputes both values before invoking it.
+- Typed Broker-to-journal adapter exists at `execution_host/r04_broker_journal_adapter.py`; focused tests exist at `tests/test_w14_r04_broker_journal_adapter.py`.
+- Runtime call-site integration from the privileged Windows IPC server into this adapter: NOT VERIFIED.
 - Native authenticated Named Pipe peer acquisition: NOT IMPLEMENTED.
 - Hashes remain unkeyed consistency digests, not signatures, authentication or anti-rollback anchors.
 - No worker dispatch, retry, authorization, RELEASE, automatic resume, service installation, privilege/ACL change, deployment or merge was performed.
@@ -62,3 +63,37 @@ The current journal API still accepts opaque caller-supplied fingerprint and req
 - PR #100 remains OPEN / DRAFT / UNMERGED.
 
 [KÝ: XU | COORDINATOR]
+
+
+## 6. Source re-read correction and B2b.5T adapter hardening
+
+A subsequent full branch read found that the typed adapter and its focused test suite were already present. The earlier statement that no Broker/Journal adapter existed was stale and is corrected here. The existing adapter:
+- validates the typed `PeerBinding` and `Request`;
+- requires all durable binding fields plus channel nonce to match;
+- requires request peer identity to equal the W14 identity in the binding;
+- computes the durable fingerprint and request digest internally;
+- routes ACQUIRE through `create_request()`, and USE / FINALIZE_BEGIN / FINALIZE_COMMIT / REVOKE through `commit_request()`;
+- provides read-only lost-response reconciliation.
+
+### Newly discovered reconciliation gap
+
+Before hardening, `reconcile_validated_ipc_request()` compared the proposed request intent with receipts, but did not first compare the supplied binding fingerprint with the persisted genesis binding fingerprint. If the verified head was immediately before the request sequence and no receipt existed, a request under a different durable binding could be classified as `NOT_COMMITTED`. That classification would be unsafe because the request did not belong to the lease represented by the journal.
+
+### Fixes added
+
+- `SQLiteLeaseJournal.get_binding_fingerprint()` now verifies the full event/receipt chain before returning the genesis binding fingerprint.
+- `reconcile_validated_ipc_request()` now requires that persisted fingerprint to equal the canonical fingerprint derived from the supplied binding. Mismatch or unverifiable chain fails closed as `BrokerAdapterError`, never `NOT_COMMITTED`.
+- Added regressions for mismatched binding at the pre-request head and corrupted durable chain.
+- Added both canonical-digest and broker-adapter test files to the R-04 CI pytest command.
+
+Commits:
+- verified genesis binding accessor: `b5ea68a9ac134dee07104709579da11021391ab9`
+- reconciliation binding fence: `e8ebad225c9a5f07a5ef12db19ee2b961cc7390f`
+- mismatch/corruption regressions: `006ad800eea6262206cd1a21ad8576aab1c61a34`
+- CI workflow includes adapter suite: `75bd3f5b2e162305fde42d1bb9b4d871770903ad`
+
+CI #383 / run `48522689757` is associated with the workflow update that includes both new test modules. Ubuntu job has completed SUCCESS; Windows hosted job was still in progress at the time of this documentation update. Do not claim full cross-platform PASS until Windows job completes and its test log confirms the suite.
+
+### Remaining trust boundary
+
+The adapter remains a reference integration, not a running privileged Broker. It does not itself authenticate Named Pipe clients, query the Windows token/PID/process creation identity, resolve Core Authority, verify machine enrollment or policy, inspect Job Object handles, or authorize worker dispatch. The caller must supply values obtained from those trusted sources. No end-to-end W37 Core → W14 → W10 execution proof is claimed.
