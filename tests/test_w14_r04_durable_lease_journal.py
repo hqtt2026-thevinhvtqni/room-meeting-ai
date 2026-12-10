@@ -379,6 +379,11 @@ def test_chain_rejects_semantically_illegal_transition_even_if_hashes_are_recomp
             "WHERE lease_id=? AND sequence=2", (digest, "lease-1")
         )
         db.execute(
+            "UPDATE request_receipts SET result_state='RELEASED',event_hash=? "
+            "WHERE lease_id=? AND generation=1 AND sequence=2",
+            (digest, "lease-1"),
+        )
+        db.execute(
             "UPDATE lease_heads SET state='RELEASED',last_event_hash=? WHERE lease_id=?",
             (digest, "lease-1"),
         )
