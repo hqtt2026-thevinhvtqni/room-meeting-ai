@@ -484,6 +484,7 @@ def valid_named_pipe_peer_claim(**overrides):
         "connected": True,
         "impersonation_succeeded": True,
         "impersonation_reverted": True,
+        "process_alive": True,
     }
     values.update(overrides)
     return NamedPipePeerClaim(**values)
@@ -956,32 +957,33 @@ def test_close_pipe_channel_requires_positive_generation_fields(field):
 
 
 @pytest.mark.parametrize(
-    ("field", "value", "expected"),
+    ("field", "value"),
     [
-        (
-            "process_token_user_sid",
-            "S-1-5-21-100-200-300-1002",
-            "named_pipe_process_impersonation_token_user_mismatch",
-        ),
-        (
-            "process_token_authentication_id",
-            "LUID:0x0000000000654321",
-            "named_pipe_process_impersonation_authentication_id_mismatch",
-        ),
-        (
-            "process_token_user_sid",
-            "malformed-sid",
-            "named_pipe_process_token_user_sid_invalid",
-        ),
+        ("process_token_user_sid", "S-1-5-21-100-200-300-1002"),
+        ("process_token_authentication_id", "LUID:0x0000000000654321"),
     ],
 )
-def test_named_pipe_impersonation_identity_must_match_process_primary_token(
-    field, value, expected
-):
+def test_named_pipe_does_not_assume_primary_and_impersonation_tokens_are_equal(field, value):
+    from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
+
+    result = assess_named_pipe_peer_claims(valid_named_pipe_peer_claim(**{field: value}))
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.blockers == ()
+
+
+def test_named_pipe_process_token_sid_still_requires_valid_sid():
     from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
 
     result = assess_named_pipe_peer_claims(
-        valid_named_pipe_peer_claim(**{field: value})
+        valid_named_pipe_peer_claim(process_token_user_sid="malformed-sid")
     )
     assert result.state is ProfileState.BLOCKED
-    assert expected in result.blockers
+    assert "named_pipe_process_token_user_sid_invalid" in result.blockers
+
+
+def test_named_pipe_peer_process_must_be_alive():
+    from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
+
+    result = assess_named_pipe_peer_claims(valid_named_pipe_peer_claim(process_alive=False))
+    assert result.state is ProfileState.BLOCKED
+    assert "named_pipe_peer_process_not_alive" in result.blockers
