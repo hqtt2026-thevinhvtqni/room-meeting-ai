@@ -1136,11 +1136,11 @@ def test_reconnected_request_matching_committed_receipt_is_replayed_without_disp
         lease_generation=request.lease_generation,
         policy_epoch=request.policy_epoch,
         receipt_id="receipt-0001",
-        outcome_digest="b" * 64,
+        receipt_digest="b" * 64,
     )
     result = assess_reconnected_request_receipt(request, receipt)
     assert result.state is ProfileState.READY_FOR_REVIEW
-    assert result.disposition == "REPLAY_COMMITTED_RECEIPT_NO_REDISPATCH"
+    assert result.disposition == "REPLAY_COMMITTED_REQUEST_RECEIPT_NO_REDISPATCH"
     assert result.blockers == ()
 
 
@@ -1193,7 +1193,7 @@ def test_reconnected_request_receipt_identity_mismatch_is_blocked():
         lease_generation=request.lease_generation,
         policy_epoch=request.policy_epoch,
         receipt_id="receipt-0001",
-        outcome_digest="b" * 64,
+        receipt_digest="b" * 64,
     )
     result = assess_reconnected_request_receipt(request, receipt)
     assert result.state is ProfileState.BLOCKED
