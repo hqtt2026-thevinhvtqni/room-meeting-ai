@@ -115,3 +115,14 @@ Commits:
 CI #334 / run `48504951478` completed SUCCESS for the earlier receipt implementation head `88eaab17572380b61011b052547caf73e8931b5e`: Ubuntu `306 passed, 10 skipped`; Windows hosted `307 passed, 9 skipped`. This run predates the receipt-bypass guard and the migrated/bypass tests above. It is not CI verification of the latest source head.
 
 Latest code/test head after bypass closure: `a431f4d660cca2e9ebeb9597b17e7a056d95839a`. CI for that exact head: PENDING.
+
+## 11. ACQUIRE receipt closure
+
+The initial `create()` path remains a legacy unreceipted bootstrap and intentionally reconciles to UNKNOWN if treated as an ACQUIRE request. Added `create_request()` as the request-bearing path: it creates the lease head, ACQUIRE_COMMITTED genesis event and ACQUIRE receipt in one `BEGIN IMMEDIATE` transaction. The genesis event includes the receipt payload; chain verification cross-checks it against the receipt row. ACQUIRE is now part of the operation-to-event mapping.
+
+New regressions cover exact ACQUIRE lost-response reconciliation and historical receipt matching after restart fencing. The latter returns the prior result while keeping the lease UNKNOWN/nonresumable.
+
+- Source: `55957c2e84078fded1eab2c1073758c6f82bb869`
+- Tests: `edd51e0411520eb8bacda42d04987163b4b89c87`
+
+Do not use legacy `create()` for a Broker ACQUIRE request. The Broker-facing adapter must use `create_request()`. Legacy create remains only as a reference/bootstrap fixture until callers are migrated.
