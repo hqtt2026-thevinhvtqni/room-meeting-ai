@@ -1909,3 +1909,10 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Validation: source reviewed after edits. No PowerShell runtime is available in this environment, and no workflow run has yet been returned for these commits. Therefore PowerShell syntax/runtime validation and Windows native acceptance are NOT VERIFIED. Do not claim CI PASS.
 - Decision: This hardening is required before native acceptance can be trusted. The five native tests must actually execute; a symlink/reparse fixture skip blocks the full gate rather than silently passing.
 - Status: B2b.5 native acceptance remains NOT RUN / BLOCKED pending an already-authorized LocalSystem process on Win10 build 19045 and a clean exact PR #100 checkout. B2b.6/B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED. No account, service, privilege, ACL, deployment, merge, or main-branch changes.
+
+## W70-LOG-20261210-R04-NATIVE-GATE-PIN — Pin acceptance checkout to hardened runner source
+
+- Pinned the acceptance runner/test checkout to immutable commit f0d253a67e7672856f3906170b9d76c8b44b93bd, which includes the process-primary-token guard, JUnit enforcement for all five native test cases, fail-closed catch exit, and repeat-call-safe type declaration. The readiness note invocation no longer points to the pre-hardening 5f7c246 commit.
+- Updated readiness document commit 0a9f53049bca5cef55c66a95e2596748e1380632. PR #100 current head is advanced by documentation only; acceptance should use the pinned code commit f0d253a for deterministic source provenance unless a later source/test commit is explicitly selected and re-reviewed.
+- No PowerShell runtime/Windows 10 LocalSystem environment was available in this work session. No CI run has been returned for the hardened runner commits. Script syntax/runtime remains UNVERIFIED; native acceptance NOT RUN.
+- Gate remains BLOCKED until a clean checkout at the pinned commit is run under process primary-token SID S-1-5-18 on Windows build 19045 and all five native cases pass without skips. R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
