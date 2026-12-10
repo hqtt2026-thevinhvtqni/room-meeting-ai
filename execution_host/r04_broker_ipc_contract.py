@@ -1,0 +1,174 @@
+"""Non-authoritative B2b.5M broker IPC and lease lifecycle contract.
+
+Pure protocol/state model only. It performs no IPC, OS identity lookup, crypto,
+HANDLE operation, persistence, clock access, or authorization.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+from enum import Enum
+import re
+
+
+class ProtocolError(ValueError):
+    """Malformed, stale, replayed, or out-of-state protocol input."""
+
+
+class LeaseState(str, Enum):
+    NEW = "NEW"
+    ACTIVE = "ACTIVE"
+    FINALIZING = "FINALIZING"
+    FINALIZED = "FINALIZED"
+    REVOKING = "REVOKING"
+    RELEASED = "RELEASED"
+    UNKNOWN = "UNKNOWN"
+
+
+class Operation(str, Enum):
+    ACQUIRE = "ACQUIRE"
+    USE = "USE"
+    FINALIZE_BEGIN = "FINALIZE_BEGIN"
+    FINALIZE_COMMIT = "FINALIZE_COMMIT"
+    REVOKE = "REVOKE"
+    RELEASE = "RELEASE"
+    RECOVER = "RECOVER"
+
+
+@dataclass(frozen=True)
+class ProcessIdentity:
+    """Claim shape; values must be supplied by a future trusted OS adapter."""
+    pid: int
+    creation_time: int
+    image_file_id: str
+    user_sid: str
+    session_id: int
+
+    def validate(self) -> None:
+        if self.pid <= 0 or self.creation_time <= 0 or self.session_id < 0:
+            raise ProtocolError("process_identity_numeric_field_invalid")
+        if not self.image_file_id or not self.user_sid:
+            raise ProtocolError("process_identity_binding_missing")
+
+
+@dataclass(frozen=True)
+class PeerBinding:
+    broker: ProcessIdentity
+    w14: ProcessIdentity
+    grant_id: str
+    execution_id: str
+    policy_epoch: int
+    channel_nonce: str
+
+    def validate(self) -> None:
+        self.broker.validate()
+        self.w14.validate()
+        if self.broker == self.w14:
+            raise ProtocolError("broker_and_w14_identity_must_differ")
+        for name, value in (
+            ("grant_id", self.grant_id),
+            ("execution_id", self.execution_id),
+            ("channel_nonce", self.channel_nonce),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ProtocolError(f"{name}_required")
+        if self.policy_epoch <= 0:
+            raise ProtocolError("policy_epoch_invalid")
+
+
+@dataclass(frozen=True)
+class Request:
+    operation: Operation
+    sequence: int
+    request_id: str
+    nonce: str
+    grant_id: str
+    execution_id: str
+    policy_epoch: int
+    peer: ProcessIdentity
+    resource_id: str = ""
+
+    def validate_shape(self) -> None:
+        if not isinstance(self.operation, Operation):
+            raise ProtocolError("operation_invalid")
+        if self.sequence <= 0 or self.policy_epoch <= 0:
+            raise ProtocolError("sequence_or_epoch_invalid")
+        for name, value in (("request_id", self.request_id), ("nonce", self.nonce),
+                            ("grant_id", self.grant_id), ("execution_id", self.execution_id)):
+            if not isinstance(value, str) or not value.strip():
+                raise ProtocolError(f"{name}_required")
+        self.peer.validate()
+        if self.operation == Operation.USE and not self.resource_id:
+            raise ProtocolError("resource_id_required_for_use")
+
+
+@dataclass(frozen=True)
+class Lease:
+    binding: PeerBinding
+    state: LeaseState = LeaseState.NEW
+    last_sequence: int = 0
+    seen_nonces: tuple[str, ...] = ()
+    finalized_resources: tuple[str, ...] = ()
+
+
+def apply_request(lease: Lease, request: Request, *,
+                  evidence_sealed: bool = False,
+                  all_writer_handles_closed: bool = False,
+                  job_terminated: bool = False,
+                  durable_release_recorded: bool = False) -> Lease:
+    """Apply a deterministic transition; it does not authenticate the peer."""
+    request.validate_shape()
+    lease.binding.validate()
+    if request.sequence != lease.last_sequence + 1:
+        raise ProtocolError("sequence_gap_or_replay")
+    if request.nonce in lease.seen_nonces:
+        raise ProtocolError("nonce_replay")
+    if (request.grant_id, request.execution_id, request.policy_epoch) != (
+        lease.binding.grant_id, lease.binding.execution_id, lease.binding.policy_epoch
+    ):
+        raise ProtocolError("grant_execution_or_policy_epoch_mismatch")
+    if request.peer != lease.binding.w14:
+        raise ProtocolError("ipc_peer_binding_mismatch")
+
+    state = lease.state
+    resources = lease.finalized_resources
+    op = request.operation
+
+    if op == Operation.ACQUIRE and state == LeaseState.NEW:
+        state = LeaseState.ACTIVE
+    elif op == Operation.USE and state == LeaseState.ACTIVE:
+        if request.resource_id in resources:
+            raise ProtocolError("resource_already_finalized")
+    elif op == Operation.FINALIZE_BEGIN and state == LeaseState.ACTIVE:
+        state = LeaseState.FINALIZING
+    elif op == Operation.FINALIZE_COMMIT and state == LeaseState.FINALIZING:
+        if not request.resource_id:
+            raise ProtocolError("finalized_resource_id_required")
+        resources = resources + (request.resource_id,)
+        state = LeaseState.FINALIZED
+    elif op == Operation.REVOKE and state in (LeaseState.ACTIVE, LeaseState.FINALIZED):
+        state = LeaseState.REVOKING
+    elif op == Operation.RELEASE and state == LeaseState.REVOKING:
+        if not (evidence_sealed and all_writer_handles_closed and job_terminated
+                and durable_release_recorded):
+            raise ProtocolError("release_predicates_not_proven")
+        state = LeaseState.RELEASED
+    elif op == Operation.RECOVER:
+        # Recovery never infers release from PID absence or broker restart.
+        state = LeaseState.UNKNOWN
+    else:
+        raise ProtocolError("operation_not_allowed_in_state")
+
+    return replace(
+        lease, state=state, last_sequence=request.sequence,
+        seen_nonces=lease.seen_nonces + (request.nonce,),
+        finalized_resources=resources,
+    )
+
+
+def validate_operation_allowlist(operations: tuple[Operation, ...]) -> None:
+    if not operations or len(set(operations)) != len(operations):
+        raise ProtocolError("operation_allowlist_empty_or_duplicate")
+    if any(not isinstance(item, Operation) for item in operations):
+        raise ProtocolError("operation_allowlist_contains_unknown")
+    if Operation.RECOVER in operations and len(operations) != 1:
+        raise ProtocolError("recovery_must_be_isolated_operation")
