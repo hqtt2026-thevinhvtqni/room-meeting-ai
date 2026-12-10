@@ -221,3 +221,32 @@ def test_adapter_routes_finalize_and_revoke_through_receipt_bearing_transitions(
         "ACQUIRE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"
     ]
     assert store.verify_chain("lease-1")
+
+
+def test_adapter_refuses_not_committed_when_durable_binding_differs(tmp_path):
+    store = journal(tmp_path)
+    commit_validated_ipc_request(store, binding(), request())
+
+    wrong_binding = replace(binding(), snapshot_id="snapshot-other")
+    wrong_request = replace(request(Operation.USE, 2), snapshot_id="snapshot-other")
+    with pytest.raises(BrokerAdapterError, match="durable_lease_binding_mismatch"):
+        reconcile_validated_ipc_request(store, wrong_binding, wrong_request)
+
+    # The mismatched intent must not be misclassified as safe NOT_COMMITTED.
+    assert store.get("lease-1").sequence == 1
+    assert len(store.get_request_receipts("lease-1", generation=1)) == 1
+
+
+def test_adapter_refuses_reconciliation_when_durable_chain_is_corrupt(tmp_path):
+    import sqlite3
+
+    store = journal(tmp_path)
+    commit_validated_ipc_request(store, binding(), request())
+    with sqlite3.connect(store.path) as db:
+        db.execute(
+            "UPDATE lease_events SET payload_json='{}' "
+            "WHERE lease_id='lease-1' AND sequence=1"
+        )
+
+    with pytest.raises(BrokerAdapterError, match="durable_binding_unverified"):
+        reconcile_validated_ipc_request(store, binding(), request())
