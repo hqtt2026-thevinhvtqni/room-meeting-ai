@@ -844,3 +844,37 @@ def test_named_pipe_peer_numeric_claims_obey_windows_field_bounds(field, value, 
     )
     assert result.state is ProfileState.BLOCKED
     assert expected in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("process_id", 0x100000000, "broker_startup_process_id_invalid"),
+        ("process_creation_time", 0x10000000000000000, "broker_startup_process_creation_time_invalid"),
+    ],
+)
+def test_startup_process_identity_claims_obey_windows_field_bounds(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_broker_startup_token_claims
+
+    result = assess_broker_startup_token_claims(
+        valid_profile(), valid_startup_observation(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("process_id", 0x100000000, "scm_before_process_id_invalid"),
+        ("process_creation_time", 0x10000000000000000, "scm_before_process_creation_time_invalid"),
+    ],
+)
+def test_scm_process_identity_claims_obey_windows_field_bounds(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_scm_process_binding_claims
+
+    result = assess_scm_process_binding_claims(
+        valid_profile(), valid_scm_binding(**{field: value}), valid_startup_observation()
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
