@@ -1,0 +1,65 @@
+# WP-CO-05 / R-04 — Durable Lease Journal Semantic Transition Audit
+
+Date: 2026-12-10
+Task: 4 — Crash Recovery & Durable Lease Reconciliation
+Scope: `execution_host/r04_durable_lease_journal.py` and its regression suite
+Disposition: SOURCE CORRECTION COMMITTED; CI NOT YET VERIFIED
+
+## Finding TJ-01 — Event-chain verification did not enforce the lease state machine
+
+Severity: HIGH (recovery integrity)
+Status: CORRECTED IN SOURCE; CI PENDING
+
+### Evidence before correction
+
+The journal's `_chain_is_valid()` checked:
+- contiguous sequence numbers;
+- previous-hash linkage and event digest;
+- genesis structure;
+- generation progression for recovery fences;
+- final materialized head sequence, state, generation and hash.
+
+It did not require each non-genesis event's `(state_before, event_type, state_after)` tuple to be a legal transition. A stored event could therefore describe an impossible transition, have its unkeyed SHA-256 recomputed, and have the materialized head updated to match; the chain validator would accept the internally consistent but semantically invalid history.
+
+The same gap affected restart recovery because recovery relies on this validator before adding a recovery fence.
+
+### Correction
+
+- Promoted the legal event transition map to a shared class-level contract used by both `transition()` and chain verification.
+- Chain verification now validates every non-genesis event against the exact allowed state transition.
+- Recovery fences are accepted only from the defined nonterminal states (ACTIVE, FINALIZING, FINALIZED, REVOKING), must increment generation exactly once, and must end in UNKNOWN.
+- No automatic repair, release, resume, or redispatch was added.
+
+### Regression
+
+Added a test that:
+1. creates a valid lease and a valid USE event;
+2. changes the stored event to an impossible ACTIVE → RELEASED transition;
+3. recomputes the unkeyed event digest and updates the materialized head consistently;
+4. asserts `verify_chain()` rejects the history and `recover_after_restart()` fails closed.
+
+This test is specifically intended to prove semantic validation, not cryptographic authenticity.
+
+### Commits
+
+- Source: `f1e31bcac7fce91d5bdbcf02bbd9fae63d742d6e`
+- Regression: `914625fb07bfa93d3e6c338cb45c90879fa31e15`
+
+### Limits
+
+The journal remains a non-authoritative reference implementation. Unkeyed hashes do not provide authenticity or anti-rollback against an actor able to rewrite the database and recompute hashes. This correction validates the state-machine semantics of the stored event history; it does not establish OS identity, Broker IPC, Job Object state, handle ownership, LocalSystem behavior, or safe lease release.
+
+### Gate disposition
+
+- Source and test commits: PRESENT.
+- CI for the new head: NOT YET READ BACK; no PASS-CI claimed.
+- Native Windows 10 build 19045: NOT RUN.
+- Layer A: IN PROGRESS.
+- Layer B: BLOCKED.
+- Layer C: NOT RUN.
+- Trust Anchor: NOT SELECTED.
+- Privileged runner: INERT / EXIT 90.
+- W14 HTTP 503: CLOSED.
+- G1: CLOSED.
+- PR #100: OPEN / DRAFT / UNMERGED.
+- No PC, service, account, privilege, ACL, registry, TPM, key, root, deployment, merge or production configuration changed.
