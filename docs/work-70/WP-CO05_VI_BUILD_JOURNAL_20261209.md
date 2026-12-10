@@ -997,4 +997,18 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 
 [KÝ: VI | CODER / BUILD OWNER]
 
+
+## Task 4 — LocalService identity profile and pure contract (2026-12-10)
+
+- Continued after Owner approval A — LocalService + unique Service SID.
+- Added declarative profile: `docs/work-70/WP-CO-05_R04_LOCAL_SERVICE_BROKER_IDENTITY_PROFILE_V1_20261210.md`; commit `bbf6805712f1cf31253105cffe6596299141f54d`.
+- Added non-authoritative pure contract module: `execution_host/r04_broker_identity_contract.py`; test: `tests/test_r04_broker_identity_contract.py`. Initial implementation commit `2ffb17c8b8db09b70e941477a1ed07edf587740a`; tests commit `98c38533dcc27cec80b4059a8c5f41723c1a655e`; service SID parser correction `0876dd25e48de546ea2a707d760adbe264753384`.
+- The model checks declared LocalService base SID, unique service SID syntax, explicit service SID type, SYSTEM owner baseline, versioned DACL profile label, and W14/Worker separation invariants. It does not call Windows APIs, inspect SCM/token state, authenticate pipe peers, modify ACLs, or authorize work.
+- CI #398 on corrected module/test commit `0876dd25e48de546ea2a707d760adbe264753384`: Ubuntu job SUCCESS; Windows job SUCCESS. This is hosted R-04 regression only, not native LocalService token/ACL/pipe/Job acceptance on Win10 build 19045.
+- Service SID type remains unresolved pending Xu review; exact ACE masks/flags, owner-derived rights, service startup proof and OS-derived pipe peer authentication remain design blockers. Current LocalSystem runtime guards and ACL profiles are unchanged.
+- Trust Anchor NOT SELECTED; provisioning authority/custodian/verifier NOT ASSIGNED. Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No account/service provisioning, service configuration, privilege/ACL/DACL/registry changes, token or pipe operation, privileged runner, native acceptance, deployment or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
 [KÝ: XU | ARCHITECTURE REVIEW]
