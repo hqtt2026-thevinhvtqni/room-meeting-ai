@@ -45,15 +45,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/work70/test_r04_junit_gate.ps1
-      - name: Verify native acceptance runner wiring
+      - name: Verify privileged acceptance runner remains fail-closed
         if: runner.os == 'Windows'
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $runner = Get-Content -LiteralPath scripts/work70/run_r04_ancestor_acceptance.ps1 -Raw
-          if ($runner -notmatch '\$junitGateFile\s*=\s*Join-Path\s+\$RepoRoot\s+"scripts\\work70\\r04_junit_gate\.ps1"') { throw 'Runner JUnit validator path binding missing' }
-          if ($runner -notmatch 'Test-Path\s+-LiteralPath\s+\$junitGateFile\s+-PathType\s+Leaf') { throw 'Runner JUnit validator existence guard missing' }
-          if ($runner -notmatch '\.\s+\$junitGateFile') { throw 'Runner JUnit validator load missing' }
-          Write-Host 'PASS: runner JUnit validator wiring'
+        run: ./scripts/work70/test_r04_runner_fail_closed.ps1
       - name: Run R-04 hard-gate, snapshot, ACL, and handle-relative namespace tests
         run: python -m pytest -q tests/test_w14_r04_http_gate.py tests/test_w14_workspace_lease_contract.py tests/test_w14_r04_snapshot_materializer.py tests/test_w14_r04_windows_workspace_acl.py tests/test_w14_r04_windows_handle_namespace.py tests/test_w14_r04_windows_ancestor_walker.py tests/test_w14_r04_windows_ancestor_acceptance.py tests/test_w14_r04_runtime_manifest.py tests/test_w14_r04_evidence_writer.py tests/test_w14_r04_evidence_root.py
