@@ -119,3 +119,118 @@ def assess_broker_identity_profile(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
         blockers=tuple(blockers),
     )
+
+
+class TokenType(str, Enum):
+    PRIMARY = "PRIMARY"
+    IMPERSONATION = "IMPERSONATION"
+
+
+@dataclass(frozen=True)
+class TokenPrivilegeObservation:
+    """Untrusted claim copied from a future OS token query."""
+
+    name: str
+    enabled: bool
+
+
+@dataclass(frozen=True)
+class BrokerStartupTokenObservation:
+    """Synthetic token/process observation; never OS-authenticated by this module."""
+
+    service_name: str
+    token_user_sid: str
+    service_sid: str
+    service_sid_enabled: bool
+    service_sid_deny_only: bool
+    process_id: int
+    process_creation_time: int
+    image_file_id: str
+    session_id: int
+    token_type: TokenType
+    integrity_sid: str
+    token_groups_captured: bool
+    restricting_sids_captured: bool
+    privileges_captured: bool
+    privileges: tuple[TokenPrivilegeObservation, ...]
+
+
+@dataclass(frozen=True)
+class StartupIdentityAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+_INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\\Z")
+
+
+def assess_broker_startup_token_claims(
+    profile: BrokerIdentityProfile,
+    observation: BrokerStartupTokenObservation,
+) -> StartupIdentityAssessment:
+    """Compare synthetic claims to the selected profile; never authenticates them."""
+    blockers: list[str] = []
+
+    profile_assessment = assess_broker_identity_profile(profile)
+    if profile_assessment.state is ProfileState.BLOCKED:
+        blockers.extend(f"profile:{item}" for item in profile_assessment.blockers)
+
+    if not isinstance(observation, BrokerStartupTokenObservation):
+        raise IdentityContractError("broker_startup_observation_type_invalid")
+
+    if observation.service_name != profile.service_name:
+        blockers.append("broker_startup_service_name_mismatch")
+    if observation.token_user_sid != LOCAL_SERVICE_SID:
+        blockers.append("broker_startup_token_user_not_local_service")
+    if observation.service_sid != profile.service_sid:
+        blockers.append("broker_startup_service_sid_mismatch")
+    if type(observation.service_sid_enabled) is not bool or not observation.service_sid_enabled:
+        blockers.append("broker_startup_service_sid_not_enabled")
+    if type(observation.service_sid_deny_only) is not bool or observation.service_sid_deny_only:
+        blockers.append("broker_startup_service_sid_deny_only")
+    if type(observation.process_id) is not int or observation.process_id <= 0:
+        blockers.append("broker_startup_process_id_invalid")
+    if (type(observation.process_creation_time) is not int
+            or observation.process_creation_time <= 0):
+        blockers.append("broker_startup_process_creation_time_invalid")
+    if (not isinstance(observation.image_file_id, str)
+            or not observation.image_file_id.strip()
+            or len(observation.image_file_id) > _MAX_IMAGE_FILE_ID
+            or any(ord(char) < 32 or ord(char) == 127
+                   for char in observation.image_file_id)):
+        blockers.append("broker_startup_image_file_id_invalid")
+    if type(observation.session_id) is not int or observation.session_id != 0:
+        blockers.append("broker_startup_session_not_service_session")
+    if observation.token_type is not TokenType.PRIMARY:
+        blockers.append("broker_startup_token_not_primary")
+    if (not isinstance(observation.integrity_sid, str)
+            or _INTEGRITY_SID.fullmatch(observation.integrity_sid) is None):
+        blockers.append("broker_startup_integrity_sid_invalid")
+
+    for field_name in (
+        "token_groups_captured",
+        "restricting_sids_captured",
+        "privileges_captured",
+    ):
+        if type(getattr(observation, field_name)) is not bool or not getattr(observation, field_name):
+            blockers.append(f"broker_startup_{field_name}_missing")
+
+    if not isinstance(observation.privileges, tuple):
+        blockers.append("broker_startup_privileges_shape_invalid")
+    else:
+        names: list[str] = []
+        for item in observation.privileges:
+            if (not isinstance(item, TokenPrivilegeObservation)
+                    or not isinstance(item.name, str)
+                    or not item.name.strip()
+                    or type(item.enabled) is not bool):
+                blockers.append("broker_startup_privilege_entry_invalid")
+                continue
+            names.append(item.name)
+        if len(names) != len(set(names)):
+            blockers.append("broker_startup_duplicate_privilege")
+
+    return StartupIdentityAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(blockers),
+    )
