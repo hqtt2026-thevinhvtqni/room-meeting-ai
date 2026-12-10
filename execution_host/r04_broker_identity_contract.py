@@ -403,10 +403,10 @@ class NamedPipePeerClaim:
     token_authentication_id: str
     pipe_instance_id: str
     connected: bool
-    process_token_user_sid: str = ""
-    process_token_authentication_id: str = ""
     impersonation_succeeded: bool
     impersonation_reverted: bool
+    process_token_user_sid: str
+    process_token_authentication_id: str
 
 
 @dataclass(frozen=True)
