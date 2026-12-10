@@ -18,6 +18,19 @@ def test_create_is_durable_and_event_chain_verifies(tmp_path):
     assert journal.verify_chain("lease-1")
 
 
+@pytest.mark.parametrize("policy_epoch", [True, False, 1.0, "1", 0, -1])
+def test_create_rejects_bool_and_non_positive_or_non_integer_policy_epoch(
+    tmp_path, policy_epoch
+):
+    journal = make_journal(tmp_path)
+    with pytest.raises(ValueError, match="policy_epoch_invalid"):
+        journal.create("lease-invalid", "grant-1", "exec-1", policy_epoch,
+                       binding_fingerprint="sha256:binding")
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute("SELECT COUNT(*) FROM lease_heads").fetchone()[0] == 0
+        assert db.execute("SELECT COUNT(*) FROM lease_events").fetchone()[0] == 0
+
+
 def test_restart_fences_active_lease_to_unknown_and_never_releases(tmp_path):
     path = tmp_path / "leases.sqlite3"
     journal = SQLiteLeaseJournal(path)
@@ -49,6 +62,23 @@ def test_sequence_compare_and_swap_rejects_stale_writer(tmp_path):
     with pytest.raises(StaleLeaseError, match="lease_sequence_conflict"):
         journal.transition("lease-1", expected_sequence=1,
                            event_type="FINALIZE_STARTED", next_state="FINALIZING")
+
+
+@pytest.mark.parametrize("expected_sequence", [True, False, 1.0, "1", 0, -1])
+def test_transition_rejects_bool_and_non_positive_or_non_integer_expected_sequence(
+    tmp_path, expected_sequence
+):
+    journal = make_journal(tmp_path)
+    lease = journal.create("lease-1", "grant-1", "exec-1", 4,
+                           binding_fingerprint="sha256:binding")
+    with pytest.raises(ValueError, match="expected_sequence_invalid"):
+        journal.transition("lease-1", expected_sequence=expected_sequence,
+                           event_type="USE_COMMITTED", next_state="ACTIVE")
+    assert journal.get("lease-1") == lease
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
+        ).fetchone()[0] == 1
 
 
 def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path):
@@ -91,9 +121,7 @@ def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path)
     assert final.sequence == lease.sequence + 1
     assert first.verify_chain("lease-1")
     with sqlite3.connect(path) as db:
-        count = db.execute(
-            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
-        ).fetchone()[0]
+        count = db.execute("SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'").fetchone()[0]
     assert count == 2
 
 
@@ -136,7 +164,6 @@ def test_recovery_fails_closed_and_is_atomic_when_any_candidate_chain_is_corrupt
     with pytest.raises(JournalError, match="lease_event_chain_invalid"):
         journal.recover_after_restart("boot-corrupt")
 
-    # No candidate may be fenced when any candidate's durable history is invalid.
     assert journal.get("lease-1") == before["lease-1"]
     assert journal.get("lease-2") == before["lease-2"]
     with sqlite3.connect(journal.path) as db:
@@ -174,9 +201,7 @@ def test_transition_fails_closed_without_extending_corrupt_chain(tmp_path):
     after = journal.get("lease-1")
     assert after == lease
     with sqlite3.connect(journal.path) as db:
-        count = db.execute(
-            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
-        ).fetchone()[0]
+        count = db.execute("SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'").fetchone()[0]
     assert count == 1
     assert journal.verify_chain("lease-1") is False
 
