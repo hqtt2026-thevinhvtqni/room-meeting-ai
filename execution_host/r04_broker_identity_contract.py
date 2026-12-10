@@ -498,6 +498,7 @@ class PipeChannelState:
     last_sequence: int = 0
     is_open: bool = True
     accepted_requests: tuple[tuple[str, str, str], ...] = ()
+    retired_channel_nonce: str = ""
 
 
 @dataclass(frozen=True)
@@ -735,8 +736,16 @@ def assess_pipe_reconnect_claims(
             and type(replacement.connection_generation) is int
             and replacement.connection_generation <= previous.connection_generation):
         blockers.append("pipe_reconnect_generation_not_strictly_newer")
-    if previous.channel_nonce == replacement.channel_nonce:
+    if (not isinstance(previous.retired_channel_nonce, str)
+            or not previous.retired_channel_nonce.strip()
+            or len(previous.retired_channel_nonce) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127
+                   for ch in previous.retired_channel_nonce)):
+        blockers.append("pipe_reconnect_previous_nonce_not_retained")
+    elif previous.retired_channel_nonce == replacement.channel_nonce:
         blockers.append("pipe_reconnect_channel_nonce_reused")
+    if replacement.retired_channel_nonce != "":
+        blockers.append("pipe_reconnect_replacement_has_retired_nonce")
     if previous.pipe_instance_id == replacement.pipe_instance_id:
         blockers.append("pipe_reconnect_pipe_instance_reused")
     if previous.lease_generation != replacement.lease_generation:
@@ -881,6 +890,13 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
             or (channel.is_open and not channel.channel_nonce.strip())
             or (not channel.is_open and channel.channel_nonce != "")):
         raise IdentityContractError("pipe_channel_state_nonce_invalid")
+    if (not isinstance(channel.retired_channel_nonce, str)
+            or len(channel.retired_channel_nonce) > 256
+            or any(ord(char) < 32 or ord(char) == 127
+                   for char in channel.retired_channel_nonce)
+            or (channel.is_open and channel.retired_channel_nonce != "")
+            or (not channel.is_open and not channel.retired_channel_nonce.strip())):
+        raise IdentityContractError("pipe_channel_state_retired_nonce_invalid")
     history = channel.accepted_requests
     if not isinstance(history, tuple) or len(history) > 4096:
         raise IdentityContractError("pipe_channel_state_history_invalid")
@@ -902,4 +918,11 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
         seen_nonces.add(request_nonce)
     if len(history) != channel.last_sequence:
         raise IdentityContractError("pipe_channel_state_history_sequence_invalid")
-    return replace(channel, is_open=False, channel_nonce="")
+    return replace(
+        channel,
+        is_open=False,
+        retired_channel_nonce=(
+            channel.channel_nonce if channel.is_open else channel.retired_channel_nonce
+        ),
+        channel_nonce="",
+    )
