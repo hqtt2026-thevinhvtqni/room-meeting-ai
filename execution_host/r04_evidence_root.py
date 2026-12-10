@@ -47,18 +47,20 @@ class EvidenceRootIdentity:
 
 
 class VerifiedEvidenceRoot:
-    """Owns the pinned volume/ancestor chain until evidence finalization."""
+    """Owns the pinned ancestor chain and a separately authorized create handle."""
 
-    def __init__(self, chain: TrustedAncestorChain, identity: EvidenceRootIdentity):
+    def __init__(self, chain: TrustedAncestorChain, writer_handle: int, identity: EvidenceRootIdentity):
         self._chain = chain
+        self._writer_handle = writer_handle
         self.identity = identity
         self._closed = False
 
     @property
     def directory_handle(self) -> int:
+        """Handle opened with FILE_ADD_FILE against the verified leaf identity."""
         if self._closed:
             raise EvidenceRootError("evidence_root_lease_closed")
-        return int(self._chain.leaf_handle)
+        return int(self._writer_handle)
 
     @property
     def identities(self):
@@ -70,7 +72,17 @@ class VerifiedEvidenceRoot:
         if self._closed:
             return
         self._closed = True
-        self._chain.close()
+        errors = []
+        if self._writer_handle:
+            if not _native()[1].CloseHandle(wintypes.HANDLE(self._writer_handle)):
+                errors.append(f"writer_handle_close_failed_{ctypes.get_last_error()}")
+            self._writer_handle = 0
+        try:
+            self._chain.close()
+        except Exception as exc:
+            errors.append(str(exc))
+        if errors:
+            raise EvidenceRootError("evidence_root_close_failed:" + ";".join(errors))
 
     def __enter__(self):
         if self._closed:
@@ -195,6 +207,62 @@ def _verify_broker_write_access(handle, broker_token: int) -> None:
             _native()[1].LocalFree(descriptor)
 
 
+def _open_evidence_writer_directory_handle(parent_handle, leaf_name: str) -> int:
+    """Open the already-verified leaf with FILE_ADD_FILE, relative to its pinned parent."""
+    ntdll, _ = _native()
+    class UnicodeString(ctypes.Structure):
+        _fields_ = [
+            ("Length", wintypes.USHORT),
+            ("MaximumLength", wintypes.USHORT),
+            ("Buffer", wintypes.LPWSTR),
+        ]
+    class ObjectAttributes(ctypes.Structure):
+        _fields_ = [
+            ("Length", wintypes.ULONG),
+            ("RootDirectory", wintypes.HANDLE),
+            ("ObjectName", ctypes.POINTER(UnicodeString)),
+            ("Attributes", wintypes.ULONG),
+            ("SecurityDescriptor", ctypes.c_void_p),
+            ("SecurityQualityOfService", ctypes.c_void_p),
+        ]
+    class IoStatusBlock(ctypes.Structure):
+        _fields_ = [("Status", ctypes.c_void_p), ("Information", ctypes.c_size_t)]
+
+    ntdll.NtCreateFile.argtypes = [
+        ctypes.POINTER(wintypes.HANDLE), wintypes.DWORD,
+        ctypes.POINTER(ObjectAttributes), ctypes.POINTER(IoStatusBlock),
+        ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG, wintypes.ULONG,
+        wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
+    ]
+    ntdll.NtCreateFile.restype = ctypes.c_long
+    ntdll.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
+    ntdll.RtlNtStatusToDosError.restype = wintypes.ULONG
+    name_buffer = ctypes.create_unicode_buffer(leaf_name)
+    name_bytes = len(leaf_name.encode("utf-16-le"))
+    name = UnicodeString(name_bytes, name_bytes + 2, ctypes.cast(name_buffer, wintypes.LPWSTR))
+    attributes = ObjectAttributes(
+        ctypes.sizeof(ObjectAttributes), wintypes.HANDLE(parent_handle),
+        ctypes.pointer(name), 0x40 | 0x1000, None, None,
+    )
+    io_status = IoStatusBlock()
+    opened = wintypes.HANDLE()
+    desired_access = (
+        0x00000002 | 0x00000020 | 0x00020000 | 0x00000080
+        | 0x00000001 | 0x00100000
+    )
+    status = ntdll.NtCreateFile(
+        ctypes.byref(opened), desired_access, ctypes.byref(attributes),
+        ctypes.byref(io_status), None, 0, 0x00000003, 1,
+        0x00000001 | 0x00200000 | 0x00000020, None, 0,
+    )
+    if status < 0:
+        error = int(ntdll.RtlNtStatusToDosError(status))
+        raise EvidenceRootError(f"evidence_root_writer_handle_open_failed_{error}")
+    if not opened.value:
+        raise EvidenceRootError("evidence_root_writer_handle_null")
+    return int(opened.value)
+
+
 def open_verified_evidence_root(
     evidence_root_path: str,
     *,
@@ -242,6 +310,7 @@ def open_verified_evidence_root(
     handles = [root]
     identities = []
     chain = None
+    writer_handle = 0
     try:
         volume, _ = _verify_directory_identity(root)
         _verify_no_write_access(
@@ -266,6 +335,14 @@ def open_verified_evidence_root(
             raise EvidenceRootError("evidence_root_volume_serial_mismatch")
         owner_sid, protected = _verify_leaf_security(handles[-1], expected_owner_sid)
         _verify_broker_write_access(handles[-1], broker_impersonation_token_handle)
+        # The ancestor walker deliberately opens read/traverse handles only.
+        # Re-open the exact leaf relative to its still-pinned parent with the
+        # minimum FILE_ADD_FILE right required by the exclusive evidence writer.
+        writer_handle = _open_evidence_writer_directory_handle(handles[-2], components[-1])
+        writer_volume, writer_file_id = _verify_directory_identity(writer_handle, volume)
+        if writer_volume != volume or writer_file_id != identities[-1].file_id:
+            raise EvidenceRootError("evidence_root_writer_handle_identity_mismatch")
+        _verify_leaf_security(writer_handle, expected_owner_sid)
         chain = TrustedAncestorChain(handles, identities)
         identity = EvidenceRootIdentity(
             volume_serial=volume,
@@ -273,8 +350,13 @@ def open_verified_evidence_root(
             owner_sid=owner_sid,
             dacl_protected=protected,
         )
-        return VerifiedEvidenceRoot(chain, identity)
+        return VerifiedEvidenceRoot(chain, writer_handle, identity)
     except Exception as exc:
+        if writer_handle:
+            try:
+                kernel.CloseHandle(wintypes.HANDLE(writer_handle))
+            except Exception:
+                pass
         for handle in reversed(handles):
             try:
                 kernel.CloseHandle(handle)
