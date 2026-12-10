@@ -288,9 +288,10 @@ class SQLiteLeaseJournal:
             db.execute("BEGIN IMMEDIATE")
             try:
                 rows = db.execute(
-                    "SELECT * FROM lease_heads WHERE state NOT IN ('RELEASED','UNKNOWN')"
+                    "SELECT * FROM lease_heads ORDER BY lease_id"
                 ).fetchall()
-                # Validate the complete candidate set before writing any recovery event.
+                # Validate every head, including already terminal/fenced rows, before
+                # deciding which nonterminal leases need a new recovery fence.
                 for row in rows:
                     events = db.execute(
                         "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
@@ -298,7 +299,11 @@ class SQLiteLeaseJournal:
                     ).fetchall()
                     if not self._chain_is_valid(events, head=row):
                         raise JournalError("lease_event_chain_invalid")
-                for row in rows:
+                candidates = [
+                    row for row in rows
+                    if row["state"] not in ("RELEASED", "UNKNOWN")
+                ]
+                for row in candidates:
                     seq = row["sequence"] + 1
                     generation = row["generation"] + 1
                     digest = self._append(
