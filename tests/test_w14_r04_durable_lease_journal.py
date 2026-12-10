@@ -111,6 +111,30 @@ def test_verify_chain_rejects_head_sequence_mismatch(tmp_path):
     assert journal.verify_chain("lease-1") is False
 
 
+def test_transition_fails_closed_without_extending_corrupt_chain(tmp_path):
+    journal = make_journal(tmp_path)
+    lease = journal.create("lease-1", "grant-1", "exec-1", 4,
+                           binding_fingerprint="sha256:binding")
+    with sqlite3.connect(journal.path) as db:
+        db.execute(
+            "UPDATE lease_events SET payload_json=? WHERE lease_id=? AND sequence=1",
+            ('{"tampered":true}', "lease-1"),
+        )
+
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.transition("lease-1", expected_sequence=lease.sequence,
+                           event_type="USE_COMMITTED", next_state="ACTIVE")
+
+    after = journal.get("lease-1")
+    assert after == lease
+    with sqlite3.connect(journal.path) as db:
+        count = db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE lease_id='lease-1'"
+        ).fetchone()[0]
+    assert count == 1
+    assert journal.verify_chain("lease-1") is False
+
+
 def test_missing_lease_is_not_reconstructed_from_event_guess(tmp_path):
     journal = make_journal(tmp_path)
     with pytest.raises(JournalError, match="lease_not_found"):
