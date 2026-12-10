@@ -496,3 +496,133 @@ def test_non_named_pipe_peer_claim_input_is_rejected():
         IdentityContractError, match="named_pipe_peer_claim_type_invalid"
     ):
         assess_named_pipe_peer_claims({})
+
+
+def valid_pipe_channel(**overrides):
+    from execution_host.r04_broker_identity_contract import PipeChannelState
+
+    values = {
+        "connection_generation": 7,
+        "channel_nonce": "broker-challenge-generation-7",
+        "lease_generation": 3,
+        "policy_epoch": 12,
+    }
+    values.update(overrides)
+    return PipeChannelState(**values)
+
+
+def valid_pipe_request(**overrides):
+    from execution_host.r04_broker_identity_contract import PipeRequestClaim
+
+    values = {
+        "connection_generation": 7,
+        "channel_nonce": "broker-challenge-generation-7",
+        "lease_generation": 3,
+        "policy_epoch": 12,
+        "sequence": 1,
+        "request_id": "request-001",
+        "request_nonce": "nonce-001",
+        "canonical_digest": "a" * 64,
+    }
+    values.update(overrides)
+    return PipeRequestClaim(**values)
+
+
+def test_pipe_channel_accepts_next_sequence_as_non_authoritative_claim():
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    result = assess_pipe_channel_request(valid_pipe_channel(), valid_pipe_request())
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.next_channel.last_sequence == 1
+    assert result.next_channel.accepted_requests == (("request-001", "nonce-001", "a" * 64),)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("connection_generation", 6, "pipe_stale_connection_generation"),
+        ("channel_nonce", "old-channel", "pipe_channel_nonce_mismatch"),
+        ("lease_generation", 2, "pipe_stale_lease_generation"),
+        ("policy_epoch", 11, "pipe_stale_policy_epoch"),
+        ("sequence", 2, "pipe_sequence_gap_or_replay"),
+        ("sequence", 0, "pipe_request_sequence_invalid"),
+        ("canonical_digest", "not-a-digest", "pipe_request_canonical_digest_invalid"),
+    ],
+)
+def test_pipe_channel_rejects_stale_or_malformed_request(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    result = assess_pipe_channel_request(
+        valid_pipe_channel(), valid_pipe_request(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+    assert result.next_channel is None
+
+
+def test_closed_pipe_channel_rejects_late_messages():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_channel_request,
+        close_pipe_channel,
+    )
+
+    closed = close_pipe_channel(valid_pipe_channel())
+    result = assess_pipe_channel_request(closed, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_connection_generation_closed" in result.blockers
+    assert closed.channel_nonce == ""
+
+
+def test_pipe_channel_duplicate_request_id_requires_durable_receipt_reconciliation():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    channel = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        last_sequence=1,
+        accepted_requests=(("request-001", "nonce-001", "a" * 64),),
+    )
+    same = valid_pipe_request(sequence=2)
+    result = assess_pipe_channel_request(channel, same)
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_request_id_replay_same_digest_requires_receipt" in result.blockers
+
+    conflict = valid_pipe_request(sequence=2, canonical_digest="b" * 64)
+    result = assess_pipe_channel_request(channel, conflict)
+    assert "pipe_request_id_replay_digest_conflict" in result.blockers
+
+
+def test_pipe_channel_duplicate_nonce_is_rejected():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    channel = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        last_sequence=1,
+        accepted_requests=(("request-old", "nonce-001", "a" * 64),),
+    )
+    result = assess_pipe_channel_request(
+        channel, valid_pipe_request(sequence=2, request_id="request-new")
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_request_nonce_replay" in result.blockers
+
+
+def test_pipe_channel_transition_is_pure_and_does_not_mutate_prior_state():
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    original = valid_pipe_channel()
+    result = assess_pipe_channel_request(original, valid_pipe_request())
+    assert original.last_sequence == 0
+    assert original.accepted_requests == ()
+    assert result.next_channel.last_sequence == 1
