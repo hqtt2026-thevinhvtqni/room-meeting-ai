@@ -830,3 +830,387 @@ W10 handoff cross-Work correction committed as `c059ae87fe4065c04616f7297d0cfb76
 This verifies W10's fail-closed scaffold and hosted Windows test-only containment after the W14 Sandbox/W1111 authority reconciliation. It does not implement or authorize production Worker execution.
 
 [KÝ: VI | CODER]
+
+
+## VI — W70 Task 4 / R-04 machine policy schema hardening (2026-12-10)
+
+PR #100 remains OPEN / DRAFT / UNMERGED. Current candidate HEAD before this journal update: `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+
+Schema-only implementation hardening:
+- Canonical Windows SID revision/range/length checks; reject oversized SID text before numeric conversion.
+- ASCII-only filesystem paths for schema v1; reserved device-name normalization includes spaces/dots before extension.
+- Signer key validity must cover policy validity; rotation identifiers unique and bounded.
+- Anti-rollback epoch floor cannot exceed policy epoch.
+- Runtime interpreter path and SHA-256 must match a file in the authenticated inventory.
+- JSON recursion/value failures map to fail-closed schema errors.
+
+Relevant source/test commits:
+- Source: `23c8d3a406cc140bc0889ea11da7de298848f58b`, `84088d6f4c3ba1720acb7e27c31558581fad3e05`.
+- Tests: `ebb993b47ba6f6acfa3f73da79c2d187acbf3dd7`, `19b2dfba83ba87e1f3639ce5e766611907e22fcd`, `09c9883a2b283e5f3d04dadd533952ef53cd1211`, `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+- Validator report update: `7194d9524447c49667b8b179d126980876f9454f`.
+
+CI run `48468626025` (run #206) was triggered for the schema source/test candidate; at inspection it was IN_PROGRESS. The run before the final schema edits completed Windows + Ubuntu SUCCESS, but does not substitute for testing the final HEAD.
+
+No trust anchors, signer algorithms, machine identity, production SIDs, roots, ACLs, service identities, or runtime bundle were selected. This change does not create a trusted policy capability or authorize execution. Native LocalSystem acceptance on Win10 build 19045 remains NOT RUN. Privileged acceptance runner remains inert; W14 HTTP hard gate remains 503; R-04 BLOCKED; G1 CLOSED.
+
+[KÝ: VI | CODER]
+
+
+## VI — R-04 schema hardening CI #206 verified (2026-12-10)
+
+Exact schema source/test candidate `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f` passed workflow run `48468626025` on both hosted Ubuntu and Windows Python 3.12.
+- Ubuntu: complete R-04 hard-gate, snapshot, ACL, handle-relative namespace, runtime manifest, machine-policy schema, evidence writer/root test command SUCCESS.
+- Windows: same complete test command SUCCESS; PowerShell parser, synthetic JUnit gate, and disabled privileged-runner fail-closed checks SUCCESS.
+- Hosted Windows is not LocalSystem; privileged native acceptance tests remain gated/skipped. This is not target Win10 build 19045 acceptance.
+- The report and journal commits after the tested SHA are documentation-only.
+
+Scoped result: schema implementation and hosted regressions PASS. Machine trust bootstrap and R-04 remain BLOCKED / NOT PASS. PR #100 remains DRAFT / UNMERGED; W14 hard gate HTTP 503; G1 CLOSED; privileged runner inert.
+
+[KÝ: VI | CODER]
+
+
+## VI — B2b.5I Trust Bootstrap Readiness Audit + deterministic parser hardening (2026-12-10)
+
+Completed source-only audit across machine policy, runtime manifest, ancestor walker, ACL, handle-relative namespace, evidence root/writer, runner and design contracts. Audit artifact:
+`docs/work-70/WP-CO-05_R04_TRUST_BOOTSTRAP_READINESS_AUDIT_20261210.md`.
+
+Key blockers confirmed:
+- No independently provisioned trust anchor, approved signer/algorithm, authenticated policy read, machine binding provider, protected anti-rollback store or revocation provider.
+- No OS-authenticated Broker/W14/Worker TokenUser/IPC/process provenance binding; AccessCheck is not role authentication.
+- Runtime manifest callback/allowlist are caller supplied; inventory verification remains path-based staging support with TOCTOU exposure.
+- Root/ACL primitives lack approved exact policy profiles and authenticated role tokens; raw HANDLEs remain exposed.
+- Evidence finalizer is a point-in-time receipt, not immutable evidence; raw descriptor bytes and HANDLEs remain caller supplied.
+- Privileged runner remains inert; target Win10 19045 native acceptance NOT RUN.
+
+Source-only fixes:
+1. Machine policy SID grammar now requires at least one sub-authority. Source `5eedd5b719450dc4a3bdbd08e106d2a1e7afc972`; regression test `73afdf0ff58807c48cc7d8463d98d424b4a5127b`.
+2. Runtime manifest parser rejects duplicate JSON keys, bool/non-integer schema version, non-ASCII paths and ambiguous reserved device names. Source `53761cd2361912bb81b5f21e6b0c3cee0b7dc6fc`; tests `0391a70394d986f1ece2629138fddc13079e9608`.
+
+Workflow #215 / run `48471736582` targets exact source/test HEAD `0391a70394d986f1ece2629138fddc13079e9608`. Ubuntu job SUCCESS; Windows job test steps SUCCESS and cleanup still IN_PROGRESS at journal time. Do not mark complete until the run and exact branch head are refreshed.
+
+Disposition: schema/runtime parser source changes pending final CI readback; bootstrap implementation NOT STARTED; native acceptance NOT RUN; runner inert; W14 HTTP 503; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+[KÝ: VI | CODER]
+
+
+### B2b.5I CI #215 final readback
+
+Run `48471736582` completed SUCCESS on exact source/test SHA `0391a70394d986f1ece2629138fddc13079e9608`:
+- Windows Python 3.12: full pytest command PASS; PowerShell parser, synthetic JUnit gate and disabled-runner fail-closed checks PASS.
+- Ubuntu Python 3.12: full pytest command PASS.
+- Native identity-gated tests remain skipped/not run; no LocalSystem or Win10 19045 claim.
+
+Audit report CI addendum commit: `31c035492e332433e50e2c810c76f02cb5bcd1bd`. This journal update is documentation-only. R-04 remains BLOCKED; G1 CLOSED; W14 HTTP 503; runner inert.
+
+[KÝ: VI | CODER]
+
+
+---
+
+## XU independent review — B2b.5J.1 Machine Trust Provisioning Specification v0.2 (2026-12-10)
+
+### Baseline and CI refresh
+- PR #100: OPEN / DRAFT / UNMERGED; base remains `work/wp-co05-r04-snapshot-materializer-20261209`.
+- Reviewed PR head before this documentation update: `59272fee94658199ce0e8b700857a079ed0e5a2e`.
+- B2b.5J spec blob: `7407ed54736c1fdaa4684654467d15a4b402c3bf`.
+- Workflow #221 / run `48475612718`: Ubuntu SUCCESS and Windows SUCCESS.
+- Windows executed PowerShell runner parser, synthetic JUnit gate, inert fail-closed runner test and R-04 regression suite. Ubuntu executed R-04 regression suite; PowerShell-specific steps were skipped.
+- This is hosted regression CI, not dedicated semantic validation of the Markdown spec and not native Win10 build 19045 acceptance.
+
+### Independent review artifact
+- Report: `docs/work-70/WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPEC_REVIEW_20261210.md`.
+- Review report commit: `62b1c70af92aa89573c5aa76efb7e09262ede6aa`.
+- Review disposition: v0.2 is directionally sound but **NOT PASS-DOCUMENTATION**; corrective v0.3 is required.
+
+### Findings
+1. **F-01 HIGH — compromised Broker adversary omitted.** v0.2 acknowledges that an authorized compromised Broker can invoke signing and produce false evidence, but the adversary table omits this class. Add explicit prevention/detection/residual boundaries and tests for purpose/run/state-bound signing misuse.
+2. **F-02 HIGH — Workspace Lease / Job Object lifecycle acceptance absent.** Add LEASE-01…LEASE-05 covering lease-before-Core-Claim/dispatch, zero dispatch on lease failure, retention until Job Object and descendants terminate, final verification before release, crash/UNKNOWN recovery, and stable correlation of Core Claim, W14, W10 Job and Lease IDs.
+3. **F-03 MEDIUM — trusted time / clock rollback underspecified.** Define trusted time source, wall versus monotonic time, skew/rollback/forward-jump behavior and fail-closed rules for policy expiry and revocation freshness.
+4. **F-04 MEDIUM — independent checkpoint outage semantics underspecified.** Define checkpoint request/ack identity, monotonic sequence, replay behavior, outage behavior, owner-approved grace (default none), and checkpoint-pending versus finalized state.
+5. **F-05 LOW — Layer A approval/review record.** Record owner approval separately from independent technical review, including reviewer role, commit, findings and disposition.
+
+### Cross-contract result
+- Machine Trust Policy Contract, token provenance audit and privileged runner trust design: broadly consistent; additions F-01/F-03/F-04 required.
+- Workspace Lease / Job Object: incomplete in v0.2; direct test IDs and traceability required.
+- Core Claim / UNKNOWN mapping: mostly consistent; add stable Lease/Job correlation.
+- Evidence finalization: correctly not represented as immutable from digest receipt alone; checkpoint outage semantics remain open.
+- Task 3 exclusions: consistent and bounded.
+
+### Current gates / non-actions
+- B2b.5J.1 review: COMPLETE.
+- B2b.5J v0.2: REVIEWED / CORRECTIVE REVISION REQUIRED; not PASS-DOCUMENTATION.
+- Trust Anchor: NOT SELECTED; Layer B BLOCKED.
+- Native Win10 build 19045 acceptance: NOT RUN.
+- Privileged runner: INERT / EXIT 90.
+- W14 R-04 HTTP 503: CLOSED; G1: CLOSED.
+- No source code, PC, account, service, privilege, ACL, registry, TPM, key, root, deployment or production state changed.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Review report and this journal update are documentation-only.
+
+Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review before Layer A can be considered complete.
+
+[KÝ: XU | ARCHITECTURE REVIEW]
+
+
+---
+
+## XU — B2b.5J.2 Corrective specification v0.3 (2026-12-10)
+
+### Artifact
+- Updated specification: `docs/work-70/WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPECIFICATION_20261210.md`.
+- v0.3 commit: `9e22ee465ee5ee80638bec860ea66cefadb7d9a2`.
+- Readback blob SHA: `d899fd648037bb84d92e4f5e3ea9ccb91522d60e`.
+- Parent review: `WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPEC_REVIEW_20261210.md`, review commit `62b1c70af92aa89573c5aa76efb7e09262ede6aa`.
+
+### Corrective changes incorporated
+1. F-01: added compromised Broker as an explicit adversary; clarified that a fully compromised authorized Broker cannot be assumed truthful; added EV-04 for signing requests bound to purpose, run, sequence, state and policy epoch. If the provider cannot enforce this independently of Broker application code, the result is residual risk / NOT PREVENTED, not PASS.
+2. F-02: added Workspace Lease / Job Object lifecycle ordering and LEASE-01…LEASE-06. Requirements cover acquire-before-Core-Claim, no dispatch without a valid lease, no release while Job/descendants remain, final evidence before release, crash/UNKNOWN handling and stable identity correlation.
+3. F-03: added P-10 and trusted-time/clock rollback requirements; time-dependent policy checks fail closed when trusted time cannot be established.
+4. F-04: defined external checkpoint acknowledgment and replay/sequence checks; no offline grace is assumed; required runs remain CHECKPOINT_PENDING until acknowledgment is verified.
+5. F-05: added separate owner approval and independent-review record requirements for Layer A.
+
+### Readback / review boundary
+- Readback confirmed the compromised-Broker row, P-10, LEASE-01…LEASE-06, EV-04, CHECKPOINT_PENDING and Layer A approval record are present.
+- Section structure is sequential: trust-time/checkpoint policy remains under Section 4; Lease lifecycle is under Section 6; traceability includes Workspace Lease / Job Object.
+- This is a documentation correction, not an implementation or security pass. No dedicated semantic CI was run for Markdown requirements. The latest hosted R-04 CI run `48475612718` passed on the prior documentation/source head `59272fee94658199ce0e8b700857a079ed0e5a2e`; do not attribute that run to v0.3.
+- v0.3 has not yet received a second independent reviewer or owner approval. Layer A remains IN PROGRESS.
+
+### Current gates / non-actions
+- Trust Anchor NOT SELECTED; P-01…P-10 remain owner-controlled and unprovisioned/unapproved as recorded.
+- Layer B BLOCKED; native Win10 build 19045 acceptance NOT RUN.
+- Privileged runner INERT / EXIT 90.
+- W14 R-04 HTTP 503 CLOSED; G1 CLOSED.
+- PR #100 OPEN / DRAFT / UNMERGED.
+- No source runtime, PC, account, service, privilege, ACL, registry, TPM, key, root, deployment or production state changed.
+
+
+## Task 4 — Owner identity A compatibility audit (2026-12-10)
+
+- Owner decision recorded: **A — LocalService + unique Service SID**. Decision is identity selection only; no Windows account/service provisioning, privilege or ACL change, native privileged execution, deployment, merge or gate transition is authorized.
+- Updated Task 4 identity decision matrix and PR #100 conversation. Decision commit: `864fb41ee87d9c709b365a733999547ac819ff65`.
+- Read-only compatibility audit: `WP-CO-05_R04_TASK4_LOCAL_SERVICE_SERVICE_SID_COMPATIBILITY_AUDIT_20261210.md`; report commit: `500412498c0ea4988198010e43a4e7650703af38`.
+- Finding: current `windows_workspace_acl.py` still requires TokenUser LocalSystem, and current SDDL profiles grant SYSTEM/Worker but no unique Broker service SID. Existing tests encode non-SYSTEM rejection. The pure IPC/bootstrap models do not perform OS-derived pipe peer authentication or service-token verification.
+- Additional unresolved design: exact service-SID positive rights, SYSTEM recovery rights, owner-derived rights, versioned DACL profile, actual service token startup validation, handle-relative namespace creation, native effective-access and Worker isolation evidence.
+- W10 session audit supports the reviewed headless Playwright path in a non-interactive context, but does not prove parity with the pinned Task 3 W10 acceptance source; arbitrary desktop/CUA remains a separate user-session agent.
+- Next: contract/profile and pure tests first; only then source changes. Native token/ACL/Job/IPC acceptance remains Layer C and requires the authorized Win10 build 19045 environment.
+- Trust Anchor NOT SELECTED; provisioning authority/custodian/verifier NOT ASSIGNED. Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No runtime source/test, account, service, privilege, ACL, registry, key, root, PC or deployment state changed. No privileged runner invoked.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — LocalService identity profile and pure contract (2026-12-10)
+
+- Continued after Owner approval A — LocalService + unique Service SID.
+- Added declarative profile: `docs/work-70/WP-CO-05_R04_LOCAL_SERVICE_BROKER_IDENTITY_PROFILE_V1_20261210.md`; commit `bbf6805712f1cf31253105cffe6596299141f54d`.
+- Added non-authoritative pure contract module: `execution_host/r04_broker_identity_contract.py`; test: `tests/test_r04_broker_identity_contract.py`. Initial implementation commit `2ffb17c8b8db09b70e941477a1ed07edf587740a`; tests commit `98c38533dcc27cec80b4059a8c5f41723c1a655e`; service SID parser correction `0876dd25e48de546ea2a707d760adbe264753384`.
+- The model checks declared LocalService base SID, unique service SID syntax, explicit service SID type, SYSTEM owner baseline, versioned DACL profile label, and W14/Worker separation invariants. It does not call Windows APIs, inspect SCM/token state, authenticate pipe peers, modify ACLs, or authorize work.
+- CI #398 on corrected module/test commit `0876dd25e48de546ea2a707d760adbe264753384`: Ubuntu job SUCCESS; Windows job SUCCESS. This is hosted R-04 regression only, not native LocalService token/ACL/pipe/Job acceptance on Win10 build 19045.
+- Service SID type remains unresolved pending Xu review; exact ACE masks/flags, owner-derived rights, service startup proof and OS-derived pipe peer authentication remain design blockers. Current LocalSystem runtime guards and ACL profiles are unchanged.
+- Trust Anchor NOT SELECTED; provisioning authority/custodian/verifier NOT ASSIGNED. Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No account/service provisioning, service configuration, privilege/ACL/DACL/registry changes, token or pipe operation, privileged runner, native acceptance, deployment or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+### Independent review handoff — identity profile v1
+- Prepared Xu review checklist: `docs/work-70/WP-CO-05_R04_TASK4_IDENTITY_PROFILE_INDEPENDENT_REVIEW_CHECKLIST_20261210.md`; commit `8474e2391f72bcbef4273c656abab5e1c7fb5fab`.
+- Review scope: service SID type; exact owner/DACL per object and handle rights; OS-derived service startup identity; named-pipe peer authentication; Session 0 / W10 Worker boundary.
+- Review has not yet been performed. Current LocalSystem guards remain unchanged until independent review and an accepted implementation plan.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — Broker startup token claim model (2026-12-10)
+
+- Added synthetic startup identity claim model to `execution_host/r04_broker_identity_contract.py`: compares declared service name, LocalService TokenUser SID, unique service SID, enabled/deny-only flags, PID, process creation time, image file identity, Session 0, primary token type, integrity SID shape, token-group/restricting-SID/privilege capture markers and typed unique privilege entries.
+- Added negative and positive shape tests to `tests/test_r04_broker_identity_contract.py`; wired this test module into the R-04 hosted regression workflow.
+- Two intermediate CI failures were detected and corrected before final PASS: missing bounded image-file-id constant (commit `d6de8d21fffc3dfd51b8aeda18e3c2455f121393`) and over-escaped integrity SID regex (commit `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`). Both corrections are included in the final tested head.
+- Final CI #407 / run `48534335118`, source/test/workflow head `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`: Ubuntu SUCCESS `429 passed, 10 skipped`; Windows SUCCESS `430 passed, 9 skipped`. Windows parse, synthetic JUnit and privileged-runner fail-closed checks succeeded.
+- Report: `docs/work-70/WP-CO-05_R04_TASK4_STARTUP_TOKEN_CLAIM_MODEL_20261210.md`; report commit `50715eb39658b29124bbab2cf199a0b810a004db`.
+- Model is deliberately non-authoritative: no SCM/Windows token/process API calls; capture flags and values are untrusted caller input, not evidence. Exact privilege policy and service SID type remain unresolved. No native Windows 10 build 19045 LocalService acceptance.
+- Next: typed token-group/restricting-SID claim shape and exact privilege-policy design; continue OS-derived pipe-peer design only after Xu review. Keep LocalSystem runtime guards and ACL profiles unchanged.
+- Trust Anchor NOT SELECTED; Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+- No account/service provisioning, service config, token/pipe API, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+### Typed TOKEN_GROUPS and restricting-SID arrays (Task 4 follow-up)
+- Replaced boolean token-group/restricting-SID capture markers and standalone service-SID flags with typed claim arrays in `BrokerStartupTokenObservation`: `TokenGroupObservation(sid, enabled, deny_only)`, explicit restricting-SID tuple, and typed privilege tuple. `None` means missing; empty tuple means captured-empty.
+- Fail-closed checks now require the selected unique service SID exactly once in TOKEN_GROUPS, enabled and not deny-only; group and restricting SIDs must be valid and unique; privilege entries must be typed and unique. This still validates claims only and does not prove the data came from Windows.
+- Tests added for missing/duplicate/disabled/deny-only service SID groups, malformed and duplicate token groups, malformed/duplicate restricting SIDs, and missing/duplicate/malformed privilege observations.
+- Workflow #412 / run `48534943668`, tested source/test head `8c062c9cbea3635591d7c46d2a2272d64a1dcb64`: Ubuntu SUCCESS `430 passed, 10 skipped`; Windows SUCCESS `431 passed, 9 skipped`.
+- Report updated: `docs/work-70/WP-CO-05_R04_TASK4_STARTUP_TOKEN_CLAIM_MODEL_20261210.md`; report commit `aa40847912df6e2f1789878d682c5e6f6a06a1c9`.
+- Remaining: exact privilege allowlist and service SID type still require Xu's independent review; process-to-SCM binding and native token acquisition are not implemented. No Windows service, token, ACL, privilege, pipe, or native runner operation.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+[KÝ: XU | ARCHITECTURE REVIEW]
+
+
+## Task 4 — Named Pipe connection lifecycle, replay and revocation contract (2026-12-10)
+
+- Added design artifact: `docs/work-70/WP-CO-05_R04_TASK4_PIPE_CONNECTION_LIFECYCLE_REPLAY_REVOCATION_20261210.md`.
+- Separated pipe-instance identity, Broker-issued connection generation, OS-derived peer process identity, token AuthenticationId, channel nonce, durable lease generation and per-channel request sequence.
+- Defined future native accept/bind order, mandatory impersonation cleanup, worker-thread quarantine on revert failure, independent replay fences, stale-generation rejection, disconnect/reconnect behavior, revocation triggers and durable UNKNOWN handling.
+- Explicitly prohibits caller-supplied PID/session/identity, client-asserted sequence/receipt recovery and blind redispatch after uncertain side effects.
+- This is design-only. No synthetic lifecycle implementation or native Windows API/provider was added in this step; no claim of actual pipe authentication or impersonation.
+- Owner option A remains approved. Service SID type, exact privilege allowlist, pipe DACL/ACE matrix, W14 role/session policy, trusted-time/revocation source and Trust Anchor remain unresolved and require Xu review.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 and G1 CLOSED. Native Windows 10 build 19045 acceptance NOT RUN. PR #100 remains OPEN / DRAFT / UNMERGED.
+- No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — synthetic pipe channel lifecycle and replay checks (2026-12-10)
+
+- Added `PipeChannelState`, `PipeRequestClaim`, `PipeLifecycleAssessment`, `assess_pipe_channel_request()` and `close_pipe_channel()` to `execution_host/r04_broker_identity_contract.py`.
+- Added tests to `tests/test_r04_broker_identity_contract.py` for next-sequence acceptance, stale connection generation, channel nonce mismatch, stale lease/policy generations, sequence gap/rollback, malformed digest, closed-channel late messages, duplicate request ID same-digest receipt-reconciliation requirement, digest conflict, request-nonce replay and immutable transition behavior.
+- The model blocks duplicate request IDs pending authoritative durable-receipt reconciliation; it does not return a prior result, infer side-effect success, or permit redispatch. State is caller-provided synthetic data and is not authenticated session state.
+- Source/test commits: `fe4d6da046215a1d7608ff9c3c7027ce4106d6bd`, `29fb542271341328a9c6088e1a5bef98ac03d6e9`; import correction commit: `79a4bf76a1def7e3b3be436cb7eca4b6f4dd5766`.
+- No local test execution is claimed. CI status for the latest head must be checked before claiming verification.
+- No native pipe API, impersonation, token/SCM access, service/account provisioning, privilege/ACL/DACL/registry change or native acceptance.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — SCM binding profile/token validation hardening (2026-12-10)
+
+- Source review found that `assess_scm_process_binding_claims()` compared SCM snapshots and token PID/creation-time claims but did not independently require a valid Broker identity profile or a startup-token claim assessment before returning `READY_FOR_REVIEW`.
+- Hardened the function to reject non-`BrokerIdentityProfile` input, include all profile blockers, and validate startup-token claims against that profile before evaluating SCM/process continuity.
+- Added regression tests for an invalid profile, startup-token service-name mismatch, and wrong profile input type.
+- Source commit: `030dd362208dc62cc536b22f223edfae66851022`; test commit: `021de17db865f3831642a3e2c6ad13237aefcb0e`.
+- Workflow run `48540265470`: Ubuntu job SUCCESS; Windows job still IN PROGRESS at journal time (dependency installation). No full cross-platform CI PASS claim until Windows completes.
+- This remains synthetic claim validation only. No SCM API, process handle, token API, named-pipe API or OS-derived provenance is implemented. No local tests are claimed.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+- No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / Pipe replay-state validation hardening
+
+**Vai trò:** VI — CODER / BUILD OWNER  
+**Phạm vi:** synthetic claim model only; no native Windows integration.
+
+### Evidence and actions
+- Rechecked hosted workflow run `48540265470`: Windows and Ubuntu jobs both completed SUCCESS. This is hosted CI evidence only; it does not establish LocalSystem execution or native Broker acceptance.
+- Reviewed `assess_pipe_channel_request()` and `close_pipe_channel()` for malformed replay-history and boundary-state handling.
+- Hardened pipe channel integer fields to strict bounded DWORD-like values and blocked sequence exhaustion.
+- Bounded accepted-request history to 4,096 entries; validated history tuple shape, request IDs/nonces, lowercase SHA-256 digest shape, and duplicate IDs/nonces before replay comparisons.
+- Added fail-closed capacity handling and validation of malformed numeric channel state during close.
+- Added regression tests for malformed history digest, duplicate history request ID, oversized generation, history capacity exhaustion, and malformed close-state numeric fields.
+- Source commit: `0fb0c86e5b6496e246284d70067be5533ca2c6e8`.
+- Test commit: `589541fd3914ddaa7439fcb8d090c97129e2a459`.
+- Workflow run `48541275503` was discovered for the test commit and is IN PROGRESS at journal time. No test result is claimed until job completion is checked.
+
+### Limits / gates
+- Pipe lifecycle model remains synthetic and non-authoritative. It does not authenticate an OS pipe, issue secure nonces, persist receipts, or dispatch side effects.
+- No LocalService account/service provisioning, Windows privilege/ACL/registry changes, native token or pipe API integration, privileged runner, native acceptance, deployment, merge, or G1 action was performed.
+- Owner-approved identity remains LocalService + unique Service SID (option A); Service SID type, privilege allowlist, Trust Anchor, W14 role/session policy, and other independent policy decisions remain unresolved.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+### CI closeout — pipe replay-state hardening
+- Workflow run `48541275503` completed SUCCESS on both Ubuntu and Windows hosted jobs.
+- Windows completed runner parsing, synthetic-fixture JUnit gate, privileged-runner fail-closed check, and R-04 regression step.
+- This is hosted CI only. It is not LocalSystem execution and does not establish native provisioning or acceptance.
+- PR #100 comment posted with source/test commits, test scope, and explicit limitations.
+- Gates unchanged: Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+
+---
+
+## 2026-12-10 — Task 4 / Pipe close-state integrity hardening
+
+**Vai trò:** VI — CODER / BUILD OWNER  
+**Phạm vi:** synthetic model validation only.
+
+### Source review and changes
+- Reviewed `assess_pipe_channel_request()` and `close_pipe_channel()` after replay-history hardening.
+- Found close-path validation was weaker than admission-path validation: it accepted malformed history entries, duplicate IDs/nonces, malformed digests, and a history length inconsistent with the recorded sequence.
+- Hardened `close_pipe_channel()` to validate channel nonce/open-state consistency, every history entry, bounded IDs/nonces, SHA-256 digest shape, uniqueness, and `len(history) <= last_sequence` before returning a closed immutable state.
+- Added tests for malformed digest history, history/sequence inconsistency, invalid open-channel nonce, and idempotent close of a valid closed channel.
+- Source commit: `68b6dd6a67722d259c0978fb585da5779818996d`.
+- Test commit: `040ac1d67e9045f528b9c28f4e1078c69e4effbf`.
+
+### CI status
+- At journal time, no workflow run was returned for test commit `040ac1d67e9045f528b9c28f4e1078c69e4effbf` on push or pull_request event. CI result is PENDING / NOT VERIFIED; no test pass is claimed.
+
+### Limits / gates
+- This remains a pure synthetic consistency model. It does not issue fresh cryptographic nonces, authenticate OS pipe identity, persist receipts, or perform side effects.
+- No Windows service/account/privilege/ACL/DACL/registry change, native API provider, provisioning, privileged runner, native acceptance, merge, deployment, or G1 action.
+- Owner identity choice A remains LocalService + unique Service SID. Service SID type, privilege allowlist, Trust Anchor, pipe endpoint/DACL and W14 client policy remain unresolved.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / privileged native runner fail-closed reconciliation
+
+**Vai trò:** VI — CODER / BUILD OWNER
+
+### Source audit
+- Re-fetched current PR #100 source for `scripts/work70/run_r04_ancestor_acceptance.ps1` and `scripts/work70/test_r04_runner_fail_closed.ps1`.
+- Corrected the historical finding: current runner is deliberately inert, accepts no caller parameters, performs no filesystem writes, launches no child process, emits BLOCKED and exits 90. The companion test asserts prohibited execution/caller-input tokens are absent and verifies exit 90 plus the diagnostic.
+- Therefore the earlier caller-controlled Python/evidence path is no longer executable in current branch source. This risk is mitigated by disabling the runner, **not** by implementing trusted interpreter provenance or a protected evidence-root policy.
+- Appended a reconciliation section to `WP-CO-05_R04_NATIVE_ACCEPTANCE_READINESS_20261210.md`, explicitly superseding stale statements about current runner accepting caller-supplied paths while preserving prior history.
+- Current hosted workflow run `48541707104` on code/test head `e3477564ad924aad2ab1e278450a8743f8b913c0`: Windows SUCCESS and Ubuntu SUCCESS. Windows completed PowerShell parse, synthetic JUnit fixtures, fail-closed runner assertion, and R-04 regression tests.
+- Readiness-document reconciliation commit: `a7a81a32558e7500d413a31524c6ea2212a53c36`.
+
+### Remaining blockers
+- Trusted interpreter provenance, dependency closure, and protected evidence-root/ancestor policy are NOT IMPLEMENTED. The runner must remain inert until these are independently reviewed and authorized.
+- Hosted CI does not execute LocalSystem runner or produce Win10 build 19045 native evidence.
+- Native acceptance: NOT RUN / BLOCKED. No privileged runner invocation, account/service/privilege/ACL/registry/key/TPM change, merge, deployment or G1 action.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / harden SCM, startup-token and Named Pipe claim validation
+
+**Vai trò:** VI — CODER / BUILD OWNER
+
+### READ / TRACE / ANALYZE
+Reviewed current `execution_host/r04_broker_identity_contract.py` and `tests/test_r04_broker_identity_contract.py` at PR #100 branch head before changes. Focus: Windows SID parsing, restricting SID shape, integrity SID bounds, process ID / creation-time numeric ranges, SCM snapshot consistency and Named Pipe peer claims.
+
+### BUILD / FIX
+1. Replaced permissive general SID regex-only validation with bounded Windows SID field validation:
+   - revision must be 1;
+   - identifier authority must fit 48 bits;
+   - one through fifteen subauthorities;
+   - each subauthority must fit unsigned DWORD;
+   - malformed/unhashable caller values return invalid rather than raising from a set conversion.
+2. Changed restricting-SID duplicate detection to deduplicate only already-validated string SIDs. A malformed list/object inside the tuple now fails closed with a blocker instead of an uncaught `TypeError`.
+3. Integrity SID claims now also pass the bounded general SID validator; malformed extra subauthorities and out-of-range values are blocked.
+4. Applied Windows field bounds to startup token, SCM snapshot and Named Pipe claims:
+   - PID: positive DWORD;
+   - Session ID: DWORD range (Broker startup still requires Session 0);
+   - process creation time: positive unsigned 64-bit FILETIME range.
+5. Added regression tests for invalid SID revision, excessive subauthorities, 48-bit authority overflow, DWORD subauthority overflow, unhashable restricting-SID claims, malformed integrity SIDs, oversized PID/session values and FILETIME overflow.
+
+### VERIFY
+- Source commit: `57f1b119b96b3c64ee2f8a0950eade2ca8b2f4bc` (SID bounds and safe restricting-SID validation).
+- Test commit: `db7dc2422c9fbf3e2900a9bdd1703eb7a1a58301`.
+- Additional pipe peer numeric-bound source/test commits: `b5c605e32ddab4210c9671ad1a08f4d1967b6915` and `3bcd732388f1e40ccd89c246fcd1b95e89741fc4`.
+- Startup/SCM process bounds source/test commits: `43feed88fbab9c8b216a2a6b6499583cb28707c7` and `0efbd454cbe9e06bc58c6614960bc44840de2752`.
+- Workflow run `48542659917` on test head `0efbd454cbe9e06bc58c6614960bc44840de2752`: Windows SUCCESS and Ubuntu SUCCESS. Windows PowerShell parse, synthetic JUnit gate fixtures, fail-closed privileged runner check and R-04 regression suite all completed SUCCESS. Ubuntu R-04 regression suite completed SUCCESS.
+- Hosted CI validates deterministic claims and regression logic only. It does not query actual Windows SCM, process/token handles, pipe PID/session, impersonation, or LocalService service identity.
+
+### LIMITATIONS / GATES
+- All assessments remain synthetic caller-supplied claims. `READY_FOR_REVIEW` is not OS authentication or authorization.
+- Native SCM/token/pipe provider remains NOT IMPLEMENTED. Process HANDLE pinning, PID reuse prevention, actual token provenance, Named Pipe peer authentication, impersonation/revert verification and image-to-mapped-process binding remain unproven.
+- Service SID type and exact privilege allowlist remain unresolved. Trust Anchor NOT SELECTED.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 CLOSED; G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No service/account/privilege/ACL/DACL/registry/key/TPM change, privileged runner invocation, native acceptance, merge or deployment.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]

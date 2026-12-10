@@ -1600,3 +1600,376 @@ Ket qua: sandbox_list Work 70 tra status ok; danh muc Sandbox co DOC-057 Work En
 - **Hard limitation:** the materializer does not establish protected parent ACLs, restricted token, race-free handle-relative traversal, immutable namespace, cryptographically verifiable broker attestation, retained execution lease, or W10 Job Object lifetime coupling. It MUST NOT authorize process launch. W14 `UnavailableWorkspaceLeaseProvider` and HTTP 503 hard gate remain in force.
 - **Status:** B1 HTTP fail-closed regression = PASS on hosted Ubuntu/Windows. B2 unsealed materializer = PARTIAL / candidate code tests PASS. R-04 enforcement = BLOCKED / NOT PASS. Windows 10 Pro build 19045 acceptance NOT RUN. B3/B4 NOT STARTED.
 - **Next:** design and implement the privileged Windows broker boundary (ACL + restricted execution token + protected parent namespace + handle/lease ownership), then integrate with W14/W10 Job Object and run mutation/race/fault acceptance on exact Windows 10 build 19045.
+
+
+## W70-LOG-20261209-R04-B2B — Windows Workspace Broker contract and evidence review
+
+- **Scope:** Task 4 / R-04 B2b continuation on isolated branch `work/wp-co05-r04-windows-broker-20261209`, based on PR #99 candidate head `735babf60e4588db8321e7a0590ae9d68131ab84`. No merge, deployment, service installation, privilege change, ACL change on the user's PC, or change to running services.
+- **Source review:** Re-read PR #99 `snapshot_materializer.py`, `workspace_lease.py`, W14 `server.py`, lease/materializer tests, and R-04 design. Confirmed the materializer is expressly unsealed staging only; W14 hard gate remains fail-closed before dispatch ledger claim and worker call.
+- **Design BUILD:** Added `docs/work-70/WP-CO-05_R04_WINDOWS_WORKSPACE_BROKER_IMPLEMENTATION_CONTRACT_20261209.md`. It specifies trust boundaries, named-pipe client authentication, protected snapshot namespace/ACL requirements, worker token checks, suspended Job Object launch, asymmetric broker attestation, lease recovery, crash semantics, and Windows 10 19045 acceptance. The document explicitly says broker implementation is NOT implemented and no service was installed.
+- **Job Object evidence review:** Win10 build 19045 local probes demonstrated nested Job assignment and KILL_ON_JOB_CLOSE behavior for a worker; a parent and child process handles both signaled after Job close. Correction: the earlier process-tree probe's `JOBOBJECT_BASIC_ACCOUNTING_INFORMATION` ctypes declaration used DWORD rather than SIZE_T for process counters on 64-bit Windows; `JOB_ACTIVE_PROCESSES=5` is therefore NOT VERIFIED and must not be cited. A corrected probe is required before claiming Job accounting or full descendant coverage.
+- **Status:** B2b.1 design contract RECORDED; Windows broker implementation NOT STARTED; ACL/restricted token/attestation/lease recovery NOT VERIFIED; B2 remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+- **Next:** implement and test native Windows ACL/protected namespace primitives in an isolated candidate; then restricted worker token, broker signing/verification, Job Object ownership and recovery. Do not start B3 until B2b Windows enforcement is implemented and accepted on Win10 build 19045.
+
+
+## W70-LOG-20261209-R04-B2B2 — Windows snapshot ACL primitive (partial)
+
+- **Scope:** Continue Task 4 / R-04 on isolated branch `work/wp-co05-r04-windows-broker-20261209`, PR #100. No merge, deployment, Windows service installation, local account/privilege/ACL change, or impact to running services.
+- **Source review:** Re-read PR #99 materializer and lease contract. Confirmed staging materializer remains unsealed and the W14 dispatch gate is still fail-closed.
+- **BUILD:** Added `execution_host/windows_workspace_acl.py`. It defines a narrowly scoped Windows-native ACL primitive that requires a LocalSystem caller, NTFS, an absolute non-reparse snapshot root, and a parent namespace already protected from untrusted writers. It applies a protected DACL to each enumerated tree entry, sets owner to SYSTEM, grants SYSTEM full control and the dedicated worker SID read/execute only, rejects reparse points and hard-linked files, then reads back owner, protected-DACL control bit, exact ACE count, SID, mask and inheritance flags.
+- **Tests:** Added cross-platform SDDL profile tests and Windows-only tests that parse generated SDDL through the native Windows security descriptor API and verify the primitive rejects a non-SYSTEM caller before touching a path. Workflow run `48356041297` on commit `d1719b8113c880e4b3c6eaf8536d361fc4261d2d` completed SUCCESS: Windows hosted runner `20 passed, 1 skipped`; Ubuntu `20 passed, 1 skipped`. A follow-up adds native SDDL parser and non-SYSTEM fail-closed probes; its CI run is pending at time of this entry.
+- **Explicit limitations:** This is NOT the complete broker and is not yet approved to seal an execution workspace. The helper uses path-based ACL APIs and relies on a pre-existing protected parent namespace and a quiescent SYSTEM-owned staging tree; it does not itself establish or verify the parent ACL or eliminate path replacement races. No real LocalSystem ACL-application test has run on the user's Win10 build 19045. Restricted token creation, privilege filtering, named-pipe authentication, cryptographic attestation, Job Object lease ownership/recovery, and W14/W10 integration remain unimplemented.
+- **Status:** B2b.2 ACL primitive = SOURCE ADDED / HOSTED CONTRACT TESTS PASS; actual ACL enforcement on Win10 19045 = NOT RUN; B2 remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. Do not remove the W14 HTTP 503 hard gate.
+
+
+### Đính chính triển khai ACL — 2026-12-09
+
+Bản ACL primitive được điều chỉnh: không còn cố gắng đổi owner bằng `SetNamedSecurityInfoW`. Broker phải tạo snapshot entries dưới LocalSystem để owner ban đầu là SYSTEM; primitive chỉ áp dụng DACL và đọc lại owner. Nếu owner không phải SYSTEM, bước xác minh thất bại và không được launch worker. Điều này tránh dựa vào quyền TAKE_OWNERSHIP/RESTORE không được kiểm soát trong helper. Kết quả kiểm tra CI trước đó áp dụng cho commit trước thay đổi; commit mới cần CI chạy lại. Giới hạn path-based API và yêu cầu parent namespace đã được bảo vệ vẫn giữ nguyên.
+
+
+### CI verification — Windows ACL primitive (2026-12-09)
+
+- **Tested source commit:** `2b4b9df7ca2dca5e122c5dfbc0dd8add727a2cb5`.
+- **Workflow:** `48356726856`, completed SUCCESS on Ubuntu and Windows.
+- **Windows hosted runner:** `23 passed, 1 skipped` (Python 3.12). This includes native SDDL parser validation and non-SYSTEM caller fail-closed behavior; it does not execute the LocalSystem ACL-application path.
+- **Ubuntu runner:** `21 passed, 3 skipped` (Python 3.12).
+- **Subsequent test-only wording commit:** `123d92181836932971a21dac11e70b04ad286036`; workflow `48356871649` also completed SUCCESS: Windows `23 passed, 1 skipped`; Ubuntu `21 passed, 3 skipped`.
+- **Interpretation:** hosted CI validates the ACL profile and native SDDL parsing, not effective worker access or actual ACL application on Win10 19045. Those remain NOT RUN. R-04 remains BLOCKED / NOT PASS.
+
+## W70-LOG-20261209-R04-B2B3 — ACL readback defect correction and CI
+
+- **Review finding:** A fresh source read found two defects in the ACL readback path: `_INHERIT_ONLY_FLAGS` was referenced but undefined, and the `GetAclInformation` information-class enum had been shadowed by a ctypes structure with the same name, causing the structure class rather than the numeric enum to be passed.
+- **BUILD correction:** Renamed the ctypes result structure and the `AclSizeInformation` enum constant independently; added `_expected_ace_inheritance_flags()` so expected flags match the generated SDDL (`OICI` = OBJECT_INHERIT + CONTAINER_INHERIT for directory ACEs; zero for file ACEs). The generated directory ACE applies to the directory itself and propagates to descendants; it is not INHERIT_ONLY.
+- **Tests:** Added parametrized tests for directory/file inheritance flags. Windows hosted CI run `48357952854` on commit `34d00ec5c091633f6a25fe3b033f970e9302f476`: Windows Python 3.12 = `25 passed, 1 skipped`; Ubuntu Python 3.12 = `23 passed, 3 skipped`. Windows log confirms the Windows-native SDDL parser tests ran; the LocalSystem ACL application path remains unexecuted.
+- **Interpretation:** This fixes and tests the ACL descriptor/readback contract, not actual NTFS ACL enforcement, parent namespace security, race-free traversal, restricted tokens, broker IPC, attestation, Job Object lease ownership, or recovery. The CI is hosted Windows, not the user's Win10 build 19045.
+- **Status:** ACL profile/readback contract tests = PASS on hosted CI; actual Win10 19045 LocalSystem enforcement = NOT RUN; B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+## W70-LOG-20261209-R04-B2B4 — Broker namespace and output DACL profiles
+
+- **BUILD:** Added two explicit SDDL profile builders to `execution_host/windows_workspace_acl.py`: (1) broker namespace DACL grants SYSTEM full control and the worker traverse/execute only (`GX`) without directory enumeration or writes; (2) separate output-root DACL grants SYSTEM full control and worker generic read/write/execute (`GRGWGX`) with inheritance, but does not grant DELETE, WRITE_DAC, or WRITE_OWNER.
+- **Tests:** Added exact profile assertions and Windows-native SDDL parser tests for both profiles. The first CI attempt (`48358514284`) failed during pytest collection because the parametrization decorator for the existing ACE-flags test was attached to the new namespace test. Corrected the decorator placement in commit `ae0a14f7462ce715bb254fce128c26c59cbaeb4b`.
+- **Verified CI:** Run `48358685162` on commit `ae0a14f7462ce715bb254fce128c26c59cbaeb4b`: Windows Python 3.12 `29 passed, 1 skipped`; Ubuntu Python 3.12 `25 passed, 5 skipped`.
+- **Limitations:** These are SDDL profile builders and parser/unit tests only. No atomic `CreateDirectoryW` provisioning, parent-chain/reparse verification, handle-based ACL readback, effective-access test, LocalSystem ACL application, or Win10 build 19045 acceptance has been implemented. The worker output profile is not proof that TEMP/cache variables or all writable paths are redirected. No local ACL/service/privilege changes.
+- **Status:** Namespace/output DACL profile source and hosted parser tests = PASS; namespace provisioning/enforcement = NOT IMPLEMENTED; B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+## W70-LOG-20261210-R04-B2B5 — Atomic broker child namespace provisioning
+
+- **BUILD:** Added `create_broker_directory()` in `execution_host/windows_workspace_acl.py`. It requires Windows + LocalSystem, absolute existing NTFS parent, safe single-component child name, opens parent with `FILE_FLAG_OPEN_REPARSE_POINT` and a restrictive share mode, verifies parent owner/protected DACL by handle using `GetSecurityInfo`, creates the child with a security descriptor supplied in `SECURITY_ATTRIBUTES` to `CreateDirectoryW`, then opens and verifies the child by handle. Profiles supported: broker namespace, separate output root, snapshot directory.
+- **Validation:** Added tests for traversal/ADS/ambiguous child names, accepted safe components, and fail-closed behavior on non-Windows/non-LocalSystem. The first Windows hosted CI run `48419105793` found 44 passed / 1 failed / 1 skipped; the failure was the test expecting `windows_only` on a real Windows runner that correctly rejected its non-LocalSystem identity with `broker_must_run_as_local_system`. Test corrected in commit `9293b282aabd73ef980db6252000ef2c3ea99f19`; CI for the corrected commit is pending at time of this journal entry.
+- **Safety interpretation:** The failed run did not enter the privileged creation path and did not modify any directory. No service, account, privilege, ACL, or local PC state was changed.
+- **Limitations:** Creates children only below a pre-provisioned trusted SYSTEM-owned parent. Does not provision initial service root or validate every ancestor component. Uses path-based `CreateDirectoryW` while holding and verifying the parent handle; it is not a handle-relative `NtCreateFile` implementation and does not claim full ancestor-chain race resistance. No LocalSystem ACL creation has been run on Win10 build 19045. Effective-access, reparse/rename race, ACL owner assignment, service bootstrap, restricted token, attestation, Job lease, and W14/W10 integration remain outstanding.
+- **Status:** B2b.3 source stage added; CI rerun pending; Win10 19045 LocalSystem acceptance NOT RUN. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+## W70-LOG-20261210-R04-B2B6 — B2b.3 hosted CI verification
+
+- **CI run:** `48419232569`, source/test commit `9293b282aabd73ef980db6252000ef2c3ea99f19`; Windows Python 3.12 = `45 passed, 1 skipped`; Ubuntu Python 3.12 = `41 passed, 5 skipped`. Both jobs completed SUCCESS.
+- **Failure correction:** Earlier run `48419105793` had `44 passed, 1 failed, 1 skipped` on Windows because the fail-closed test expected the non-Windows reason on a Windows runner. The test now branches by platform and verifies a non-LocalSystem Windows caller is rejected with `broker_must_run_as_local_system`; no security check was weakened.
+- **Scope of PASS:** CI verifies syntax/import, profile logic, child-name validation, and early fail-closed behavior. Hosted Windows runner is not LocalSystem, so the test deliberately exits before `CreateDirectoryW`; the privileged directory creation and handle ACL verification code path has NOT executed in CI.
+- **Provenance:** Later commits `091f3c6c9f43de2c24c14349318d9d93f3780917` (contract update) and `969a269a990e40e76f9ebfc49d61001f018bc615` (journal update) are documentation-only after tested source/test commit.
+- **Status:** B2b.3 source and hosted tests = PASS at scoped level; real LocalSystem ACL provisioning, Win10 19045 acceptance, ancestor-chain security, race testing, restricted token, attestation, Job lease and W14/W10 integration remain NOT VERIFIED. B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+## W70-LOG-20261210-R04-B2B7 — Independent review: namespace path-binding blocker
+
+- **Scope:** Task 4 / R-04 B2b, isolated PR #100 branch `work/wp-co05-r04-windows-broker-20261209`. Read back current `windows_workspace_acl.py`, its tests, implementation contract, PR metadata and prior CI evidence. No local PC changes, service installation, ACL/privilege/account changes, deployment, merge, or changes to running services.
+- **Review finding:** `create_broker_directory()` verifies a parent directory through an opened handle, but calls path-based `CreateDirectoryW(str(parent / child_name), ...)` to create the child. The held parent handle is not passed as the operation's root directory. The create call therefore resolves the path again and is not cryptographically or kernel-object-bound to the exact parent object whose ACL was checked. In addition, `FILE_FLAG_OPEN_REPARSE_POINT` on the final parent open does not establish no-reparse traversal for every ancestor component; earlier `Path.exists()` and volume queries are path-based as well.
+- **Security interpretation:** The restrictive share mode and held final-parent handle may constrain changes to that final directory object, but they do not establish full ancestor-chain/path-binding protection. The current helper must not be treated as a trusted root-provisioning primitive or used to claim race resistance.
+- **Decision:** Replace path-based child creation with handle-relative native creation: open the fixed NTFS volume root, walk each component using no-follow directory handles, verify each ancestor by handle (type, reparse state, volume/file identity, owner, DACL/effective access), retain handles, then create the child relative to the verified parent handle using `NtCreateFile` and an explicit security descriptor. Reopen/read back the child by handle. Reject unsupported namespaces and fail closed.
+- **Required tests:** adversarial ancestor rename/substitution, junction/symlink/reparse at every depth, concurrent replacement races, and proof that creation occurs under the exact held parent object or fails without side effects. Native structure layouts, flags, NTSTATUS handling and handle lifetime require independent review and real Windows execution.
+- **Status:** Source review = finding confirmed. B2b.3 path-based provisioning = NOT ACCEPTED as final security boundary; ancestor-chain/path binding = NOT VERIFIED. No source security claim upgraded. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+- **Next:** implement and test a dedicated handle-relative namespace primitive on the isolated branch before restricted token, attestation, lease, or B3 integration work.
+
+
+## W70-LOG-20261210-R04-B2B8 — Handle-relative child-create primitive (source stage)
+
+- **BUILD:** Added `execution_host/windows_handle_namespace.py` on isolated PR #100. It accepts a parent directory HANDLE rather than a path, validates a single child component, and calls native `NtCreateFile` with `OBJECT_ATTRIBUTES.RootDirectory` bound to that handle, `FILE_CREATE`, directory-only/open-reparse-point options, `OBJ_DONT_REPARSE`, and a caller-supplied security descriptor.
+- **Readback design:** The returned child handle is checked as a plain directory; volume serial is compared with the parent handle; owner, protected DACL, and exact ACE profile are checked through the existing handle-based ACL verifier using a mandatory expected SDDL. A handle-owning wrapper keeps the child handle available for the caller's lease lifecycle.
+- **Tests/workflow:** Added `tests/test_w14_r04_windows_handle_namespace.py` for safe/unsafe component names, native structure size/alignment, and non-Windows fail-closed behavior. Updated `.github/workflows/w14-r04-http-gate.yml` to include the new test file on Windows and Ubuntu.
+- **Commits:** Source `cd2795ff65e54cac3b115a164b0ff7f04f5af57a`; test `e2be7a2bc75badf83a5fba4e4d754eefee4d8a68`; source hardening `94c6e5c83f253071bcbaf0e07043b36b029d35f9`; workflow `7a9eb27000b4508a2a94d035323fc81f22fd7fda`.
+- **Evidence boundary:** No CI result has yet been observed for the workflow update. No LocalSystem execution, Win10 build 19045 native API test, ancestor-walk implementation, effective-access probe, or adversarial race test has run. This is a source-stage primitive, not a complete broker or proof of race-free ancestor-chain provisioning.
+- **Safety:** No local ACL/account/privilege/service/process changes; no deployment or merge. W14 HTTP 503 hard gate remains closed.
+- **Status:** B2b.4 low-level source = ADDED; hosted CI = PENDING; Win10 19045 native acceptance = NOT RUN; full ancestor-chain protection = NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
+
+
+### CI update — B2b.4 handle-relative namespace source stage
+
+- Workflow run `48420408573`, Ubuntu Python 3.12: SUCCESS, `58 passed, 5 skipped`.
+- Windows Python 3.12 job: IN_PROGRESS at the time of this append; result NOT YET VERIFIED.
+- Ubuntu result verifies cross-platform tests and fail-closed import behavior only. It does not execute Windows native `NtCreateFile`, ACL enforcement, LocalSystem provisioning, or Win10 19045 acceptance.
+- B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+### B2b.4 source hardening and latest CI state
+
+- Hardened `create_directory_relative()`: no caller-supplied security descriptor/expected SDDL; requires LocalSystem; validates worker SID; generates only fixed namespace/output/snapshot profiles; verifies the parent handle's exact broker namespace ACL; verifies child directory type, volume identity, owner and exact DACL through handles.
+- Corrected the Windows hosted-runner test to expect `broker_must_run_as_local_system` for a non-SYSTEM Windows runner, while non-Windows remains `windows_only`.
+- Latest source/test commit: `f858d783e44e217952e40b86d399b4863e44f298`; workflow run `48420649891`: Ubuntu Python 3.12 SUCCESS; Windows Python 3.12 IN_PROGRESS at append time.
+- This source still does not open/walk the complete ancestor chain. No native LocalSystem execution on Win10 19045 or adversarial race acceptance has occurred.
+- B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+### Final hosted CI result — B2b.4
+
+- Workflow run `48420649891`, tested source/test commit `f858d783e44e217952e40b86d399b4863e44f298`: Windows Python 3.12 SUCCESS, `62 passed, 1 skipped`; Ubuntu Python 3.12 SUCCESS, `58 passed, 5 skipped`.
+- The suite's Windows job exercises hosted Windows tests and the non-LocalSystem fail-closed path. It does not execute the privileged `NtCreateFile` creation path under LocalSystem and is not Win10 build 19045 acceptance.
+- No full ancestor-chain walker or adversarial ancestor replacement/reparse race acceptance is present.
+- Subsequent commits `f5a3c9e424caf0355a2c6e0da387889f8bd4186c` and `f86e601433f1b609b9b6253b2438276551e2162b` update documentation/journal only.
+- Status: scoped hosted CI PASS; privileged native execution NOT RUN; ancestor-chain protection NOT IMPLEMENTED; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate remains closed.
+
+
+## W70-LOG-20261210-R04-B2B9 — Trusted ancestor handle walker (source stage)
+
+- BUILD: Added execution_host/windows_ancestor_walker.py and tests/test_w14_r04_windows_ancestor_walker.py on isolated PR #100.
+- Path model: Accepts a fixed local-drive path only; rejects UNC/device namespaces, traversal, ADS, ambiguous separators, trailing dot/space and reserved DOS device names. Opens the NTFS volume root and walks each component with handle-relative NtCreateFile calls; no parent path is reconstructed for intermediate opens.
+- Handle pinning: Retains volume-root and ancestor directory handles in TrustedAncestorChain; opens with read/write sharing but without delete sharing so a new rename/delete handle is blocked while the chain is held, without globally denying ordinary ancestor writes.
+- Object checks: Each handle is checked for directory type, non-reparse status, same-volume identity and non-empty file ID. The final broker namespace directory must match the fixed SYSTEM-owned protected DACL profile.
+- Effective access: The walker calls native AccessCheck separately for each relevant directory mutation right against two distinct tokens: W14 and worker. Source hardening requires impersonation tokens at SecurityImpersonation or higher because AccessCheck does not accept a primary token for this operation. Token handles must come from authenticated broker-side process identities; caller-supplied handles/SIDs are not trusted.
+- CI: First parser/fail-closed test run 48422938738 completed SUCCESS: Windows 76 passed, 2 skipped; Ubuntu 73 passed, 5 skipped. That run predates the final change requiring explicit impersonation-token handles; latest source/test CI is pending and must be checked separately.
+- Known blockers: No privileged LocalSystem execution, no Win10 19045 acceptance, no real AccessCheck execution with broker-created impersonation tokens, no adversarial ancestor rename/reparse/race tests, and no proof of no-side-effect failure under concurrent mutation. Walker assumes the final broker namespace root already exists; it does not provision the initial service root.
+- Decision: Do not claim race resistance or R-04 PASS. Keep W14 HTTP 503 hard gate closed. No local PC ACL/account/privilege/service/process changes, no deployment, no merge.
+- Status: B2b.5 source ADDED; earlier scoped CI PASS; latest token hardening pending CI; native Win10 19045 acceptance NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS.
+
+
+### B2b.5 hosted CI update — explicit impersonation-token contract
+
+- Workflow run 48423189538 completed SUCCESS on source/test commit 31321aff130220937ffe5d37c4345191ff417ee0.
+- Windows Python 3.12: 76 passed, 2 skipped.
+- Ubuntu Python 3.12: 73 passed, 5 skipped.
+- The test suite validates parsing, input requirements and fail-closed/import paths. It does not create impersonation tokens, execute AccessCheck against real W14/worker tokens, open the NTFS volume root under LocalSystem, or perform the native ancestor walk.
+- The hosted Windows runner is Windows Server 2025 and is not the target Windows 10 Pro build 19045 LocalSystem environment.
+- Status correction: latest B2b.5 source/test hosted CI = PASS at stated scope. Native Win10 19045 acceptance and adversarial ancestor-race tests remain NOT RUN. R-04 remains BLOCKED / NOT PASS; G1 remains CLOSED.
+
+
+### B2b.5 AccessCheck API binding correction — 2026-12-10
+
+- Finding: The ancestor walk's effective-access checker initially imported the generic advapi loader. That loader did not declare the native GetSecurityInfo signature. On 64-bit Windows, ctypes default integer argument handling could truncate HANDLE/pointer values.
+- Fix: _verify_no_write_access() now uses the typed (kernel, advapi) API bundle from windows_workspace_acl._configure_namespace_apis(). It uses the configured kernel.LocalFree for the security descriptor and explicitly declares AccessCheck argument types, including POINTER(_GENERIC_MAPPING).
+- Tests added: primary token rejected; impersonation levels below SecurityImpersonation rejected; SecurityImpersonation accepted; mocked handle-security path verifies both W14 and worker tokens are checked against every forbidden namespace mutation right.
+- Intermediate test failure: run 48424306568 failed because the mock patched _configure_namespace_apis on the walker module rather than its defining ACL module. The test was corrected; this was a test harness wiring error.
+- CI: run 48424419272 completed SUCCESS: Windows Python 3.12 81 passed, 2 skipped; Ubuntu Python 3.12 78 passed, 5 skipped.
+- Evidence boundary: The mock verifies Python-level call wiring and both principals/rights, not native AccessCheck against real process tokens. No LocalSystem Win10 19045 native execution or ancestor substitution/reparse race acceptance has been performed.
+- Decision: Keep R-04 hard gate closed. No Task 4 closure, no B3, no local PC/service/ACL/privilege changes, no deployment or merge. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+### B2b.5 handle-lifetime and relative-open test extension — 2026-12-10
+
+- Added regression tests for TrustedAncestorChain lifetime: handles remain open until explicit close, close in reverse order, and close idempotently.
+- Added a native-call contract test verifying NtCreateFile receives the exact parent HANDLE as OBJECT_ATTRIBUTES.RootDirectory, a single relative child name, OBJ_DONT_REPARSE and FILE_OPEN_REPARSE_POINT.
+- Added identity tests rejecting reparse-point directory handles and volume-serial changes.
+- Latest hosted workflow run 48424828206 completed SUCCESS: Windows Python 3.12 85 passed, 2 skipped; Ubuntu Python 3.12 82 passed, 5 skipped.
+- Intermediate run 48424810199 failed because the new test module omitted the ctypes.wintypes import; corrected in the next commit and validated by run 48424828206.
+- Evidence boundary: these tests mock native calls. They verify API argument construction and handle-lifecycle logic, not a real privileged NTFS walk, real token access check, LocalSystem Win10 19045 execution, or adversarial concurrent ancestor replacement/reparse insertion.
+- Status: B2b.5 source and scoped hosted regression suite PASS; native acceptance and adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, local ACL/account/privilege changes, deployment or merge.
+
+
+### B2b.5 LocalSystem-only native acceptance harness — 2026-12-10
+
+- Added tests/test_w14_r04_windows_ancestor_acceptance.py and included it in the R-04 CI workflow.
+- The test module runs only on Windows under LocalSystem; other environments skip explicitly. It performs no UAC elevation, privilege adjustment, account provisioning, service installation, or machine ACL mutation.
+- In LocalSystem mode it creates a temporary test tree, applies the fixed SYSTEM-owned broker namespace DACL, creates two distinct impersonation tokens with a synthetic restricting worker SID, and exercises the native ancestor walker.
+- Rename-pin test attempts to rename an ancestor from another thread while the chain handles remain open. It requires ERROR_SHARING_VIOLATION while pinned and a successful rename after close.
+- Reparse test creates a directory symlink where permitted and requires fail-closed rejection by the walker.
+- The synthetic restricted tokens are only an acceptance fixture for native API behavior; they are not the eventual production W14/worker identity provisioning mechanism.
+- Hosted workflow run 48425503907 completed SUCCESS: Windows Server runner 85 passed, 4 skipped; Ubuntu 82 passed, 7 skipped. The LocalSystem-only tests were skipped on both hosted environments, so native behavior remains unexecuted.
+- **Required next acceptance:** run on Windows 10 Pro build 19045 as LocalSystem in an isolated acceptance environment; collect OS error codes and logs; then add ancestor substitution/reparse/concurrent mutation cases. No race-resistance claim before that.
+- Status: harness ADDED; hosted CI PASS at collection/skip-gate scope; Win10 19045 LocalSystem native run NOT RUN; adversarial race acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, account/ACL/privilege change, deployment or merge.
+
+
+### B2b.5 LocalSystem guard and distinct-principal acceptance hardening — 2026-12-10
+
+- Hardened _require_local_system(): non-Windows skips; Windows skips only after a positive non-LocalSystem identity result. Identity-query errors now fail the test and cannot silently suppress native acceptance.
+- Added tests proving identity-query errors are not converted to skips and only a positively identified non-SYSTEM Windows process is skipped.
+- Native test fixture now creates distinct W14 and worker impersonation tokens with separate restricting SIDs. W14 restricting SID is absent from the namespace DACL; worker restricting SID has traverse-only access. Both use DISABLE_MAX_PRIVILEGE and WRITE_RESTRICTED. This is a test fixture, not production identity provisioning.
+- Added native rename pinning coverage for both intermediate ancestor and broker leaf: rename attempts must return ERROR_SHARING_VIOLATION while all handles are held and succeed after chain close.
+- Corrected hosted CI run 48426675412 on PR head d94cef1e12b8ee8a69d2fc103d47d2e8ec3e7855: Windows 87 passed, 5 skipped; Ubuntu 84 passed, 8 skipped.
+- Intermediate failed runs are retained: 48426215013, 48426324738, 48426470359, and 48426597946. They exposed flaws in the cross-platform test harness itself (platform branch not forced, then patching the module instead of the imported probe). Corrected run above validates the revised test harness. No source security gate was relaxed.
+- Evidence boundary: hosted Windows is not LocalSystem. All native privileged acceptance cases remain skipped there. No native Win10 Pro 19045 execution, actual broker identity creation, or adversarial race result is claimed.
+- Status: harness guard and contract suite PASS; native LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. No B3, service install, ACL/account/privilege change, deployment or merge.
+
+
+### B2b.5 guarded Win10 LocalSystem acceptance runner — 2026-12-10
+
+- Added scripts/work70/run_r04_ancestor_acceptance.ps1.
+- Runner requires explicit repository root, Python executable, evidence directory, and expected commit. It checks Windows build 19045, current user SID S-1-5-18, clean Git worktree, exact HEAD commit, Python executable, and required source files before running the native acceptance module.
+- Outputs transcript, JUnit XML, and JSON metadata to the caller-specified evidence directory.
+- Runner never elevates, installs a service, creates a scheduled task, changes ACLs/accounts/privileges, or touches existing Core/W14/W10 processes.
+- Invocation is permitted only from an already-authorized isolated LocalSystem context. No mechanism to obtain LocalSystem was added.
+- Windows CI now parses the PowerShell script with the native PowerShell AST parser. This is syntax validation only, not execution under LocalSystem.
+- Status: runbook runner ADDED; native Win10 19045 LocalSystem acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED.
+
+
+### Acceptance runner PowerShell parser CI — 2026-12-10
+
+- Workflow run 48427266804 on commit 7451260011e11bdde69822af5a7e37a816e0367a completed SUCCESS.
+- Windows Python 3.12: PowerShell AST parser step SUCCESS; R-04 scoped suite 87 passed, 5 skipped.
+- Ubuntu Python 3.12: parser step SKIPPED by OS condition; R-04 scoped suite 84 passed, 8 skipped.
+- This validates PowerShell syntax on hosted Windows only. The script was not executed under LocalSystem; native Win10 19045 acceptance remains NOT RUN.
+- R-04 remains BLOCKED / NOT PASS; B2b IN PROGRESS; G1 CLOSED.
+
+
+### B2b.5 native acceptance coverage expansion — 2026-12-10
+
+- Added LocalSystem-only test for directory reparse substitution at each broker path depth: level0, level1, and broker leaf. Each case points the substituted component to a structurally valid target subtree and requires fail-closed rejection.
+- Added concurrent ancestor substitution test: eight attacker threads, 32 rename attempts each, while the trusted ancestor chain is pinned. All attempts must fail with ERROR_SHARING_VIOLATION; control rename must succeed after handles close.
+- Hosted CI run 48428213303 on source commit b0efdfa03a5874d428c9c68bd50a2fcb1bfe17da completed SUCCESS: Windows Server 87 passed, 7 skipped; Ubuntu 84 passed, 10 skipped.
+- The native tests are still skipped on hosted Windows because the runner is not LocalSystem. The added native operations have not executed on the target OS.
+- Scope boundary: no Win10 Pro build 19045 LocalSystem acceptance; no native reparse/rename/AccessCheck results; concurrency test is not a universal proof against all attacker or filesystem behaviors.
+- Status: source and hosted CI PASS; native acceptance NOT RUN; B2b IN PROGRESS; R-04 BLOCKED / NOT PASS; G1 CLOSED. B2b.6 and B3 remain gated.
+
+
+### B2b.5 reparse rejection assertion correction — 2026-12-10
+
+- Tightened the per-depth reparse test to accept only either explicit ancestor_is_reparse_point after opening the reparse object, or native ERROR_REPARSE_TAG_INVALID (4390) when OBJ_DONT_REPARSE rejects name parsing before returning a handle.
+- Generic errors, missing paths, and unrelated failures are not accepted as evidence of reparse rejection.
+- Corrected hosted CI run 48428523247 on commit 5084e98b77cf3b1d07b2171a7c1eea2ac239ee0c completed SUCCESS: Windows Server 87 passed, 7 skipped; Ubuntu 84 passed, 10 skipped.
+- Native LocalSystem tests remain skipped on hosted Windows. No Win10 19045 native outcome is claimed.
+
+## W70-LOG-20261210-R04-B2B5A — Broker identity and LocalSystem necessity audit
+
+- **READ / provenance:** Audited PR #100 at HEAD `e86ea0d1dcabbb9b6fb0ef660bb7c5284fb5b48c` (OPEN, DRAFT, UNMERGED). Reviewed `execution_host/windows_workspace_acl.py` (blob `9dbb5e09b4ca84af6a6c0b188031989c151923b7`), `execution_host/windows_handle_namespace.py` (blob `709041480124d33b46a972ad698827c75cf5c9d9`), `execution_host/windows_ancestor_walker.py` (blob `3d7b831b98aa008738ec00128e68aa1ae4b1b204`), `tests/test_w14_r04_windows_ancestor_acceptance.py` (blob `d12392fd4bbed76a314d98b64ea91ca90edf97d6`), and the guarded PowerShell runner.
+- **Hosted CI:** Workflow run `48428726709` on PR head `e86ea0d...` completed SUCCESS. Ubuntu and Windows jobs succeeded; Windows PowerShell AST parse succeeded and the scoped R-04 test step succeeded. This is hosted CI only; it does not execute the LocalSystem-only native acceptance cases.
+- **Finding 1 — LocalSystem is an implementation guard, not yet a demonstrated Windows API necessity:** `create_broker_directory()`, `protect_snapshot_tree()`, and `create_directory_relative()` explicitly reject a process whose primary token User SID is not `S-1-5-18`. The current profiles hard-code owner SYSTEM and grant SYSTEM full control. This proves that the current source/profile requires LocalSystem; it does not prove that Windows NTFS, handle-relative `NtCreateFile`, `AccessCheck`, or restricted-token APIs inherently require LocalSystem.
+- **Finding 2 — Contract/source mismatch:** The implementation contract describes a separately provisioned broker service identity and says SYSTEM plus the broker service SID receive the administrative rights needed. Current source has no broker service SID parameter/ACE and its exact-profile verifier accepts SYSTEM plus worker only. The implementation and contract therefore do not yet describe the same identity model.
+- **Finding 3 — Acceptance fixture is coupled to LocalSystem:** The native acceptance fixture creates a SYSTEM-owned namespace tree, applies a SYSTEM-owned DACL, and derives the synthetic W14/worker restricted impersonation tokens from the LocalSystem process token. Its LocalSystem guard is necessary for this fixture as written, but it does not compare a dedicated broker service identity or prove that such an identity cannot perform the operations.
+- **Finding 4 — Snapshot ACL path is not a final race-safe primitive:** `protect_snapshot_tree()` enumerates using `os.walk`, applies DACLs using path-based `SetNamedSecurityInfoW`, and verifies by path. Its own docstring requires a quiescent tree and warns it is unsafe against a hostile writer able to replace entries in the parent. This must remain staging/source-only until a handle-relative sealing implementation is designed and accepted.
+- **Finding 5 — Parent-handle access contract needs reconciliation:** `create_directory_relative()` creates a child relative to a supplied parent handle. The current ancestor walker opens directory handles with read/control/list/traverse/synchronize access, but does not request `FILE_ADD_SUBDIRECTORY`. If the walker leaf handle is intended to be passed directly to child creation, the handle's granted access is insufficient by construction. The integration must either open a distinct broker-only creation handle with the required right after validating the same object, or define and test another explicit handle-acquisition contract. This is a source-level finding; no native failure is claimed because this path has not run on the target OS.
+- **Decision:** Do not remove the LocalSystem guards as a shortcut and do not claim LocalSystem is an OS-level requirement. Keep the existing LocalSystem-only harness unchanged until an alternative identity profile is specified. The next design increment must compare (A) current LocalSystem-owned namespace and (B) a dedicated non-interactive broker service identity with explicit ownership/DACL, SYSTEM recovery access, W14/worker denial, and broker-only create/seal rights. It must specify service SID/User SID semantics, root provisioning, token provenance, handle rights, and recovery after service restart. Acceptance must execute native ACL creation, effective-access probes, handle-relative child creation, snapshot sealing, rename/reparse/race tests under the selected identity on Windows 10 build 19045.
+- **Status:** B2b.5A source audit = COMPLETE at source-review scope. Broker identity decision = OPEN. Native Win10 19045 acceptance = NOT RUN. B2b.6 = NOT STARTED. B3 = NOT STARTED. R-04 = BLOCKED / NOT PASS. W14 HTTP 503 hard gate remains CLOSED; G1 remains CLOSED. No local service/account/privilege/ACL changes, no deployment, no merge, and no main-branch update.
+
+## W70-LOG-20261210-R04-B2B5B — Windows least-privilege broker identity feasibility
+
+- **External API evidence (Microsoft Learn):**
+  - Restricted tokens can remove privileges and add restricting SIDs; Windows performs a normal SID access check and a restricting-SID access check, and both must allow the requested access. A restricted version of the caller's own primary token can be used with `CreateProcessAsUser` without `SeAssignPrimaryTokenPrivilege`: https://learn.microsoft.com/en-us/windows/win32/secauthz/restricted-tokens
+  - `CreateProcessWithTokenW` requires `SeImpersonatePrivilege`: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-createprocesswithtokenw
+  - Microsoft documents that LocalService has minimum local privileges and, by default, has `SeImpersonatePrivilege` enabled and `SeIncreaseQuotaPrivilege` disabled: https://learn.microsoft.com/en-us/windows/win32/services/localservice-account
+  - A service SID configured as `SERVICE_SID_TYPE_UNRESTRICTED` is added to the service token with the owner attribute; Microsoft explicitly describes service SIDs as a way to control access to service resources instead of relying on LocalSystem: https://learn.microsoft.com/en-us/windows/desktop/api/winsvc/ns-winsvc-service_sid_info
+- **Candidate for design review, not yet approved or implemented:** run the broker as LocalService with its unique service SID enabled (SERVICE_SID_TYPE_UNRESTRICTED); provision the broker root so the service SID is the owner and receives only the broker namespace rights required, while SYSTEM retains recovery/administrative access, W14 receives no mutation rights, and the worker receives only the per-profile rights. Derive a suspended worker primary token from the broker's own token with CreateRestrictedToken and a per-execution restricting SID; compare CreateProcessWithTokenW (SeImpersonate) against CreateProcessAsUser (restricted-own-token exception for SeAssignPrimaryToken, with quota privilege requirements separately verified). This is a plausible least-privilege alternative, not proof it works with the current code.
+- **Important caveats:** SERVICE_SID_TYPE_RESTRICTED is not selected for this candidate; its additional restricting-SID behavior must not accidentally grant the worker broker-level access. The current test fixture uses WRITE_RESTRICTED, so read access remains governed by the normal token access check; the worker's baseline read exposure under LocalService must be explicitly measured and accepted or further constrained. The broker's session model is also unresolved: a LocalService service runs in the service context, and any requirement for W10 to interact with the user's interactive desktop would change the launch/session design. No conclusion is made that LocalService is the final identity.
+- **Next design gate:** before modifying ACL profiles or removing LocalSystem guards, specify and test: service SID type and token contents; service SID ownership and root provisioning; broker-only child-create/seal rights; SYSTEM recovery; W14 and worker effective access; restricted-token read/write scope; process-creation privileges; suspended launch into Job Object; session/desktop requirements; and service crash/restart recovery.
+- **Status:** LocalSystem API necessity = NOT ESTABLISHED. LocalService + unique service SID = CANDIDATE ONLY. Source changes = NONE. Native Win10 19045 acceptance = NOT RUN. B2b.6 and B3 remain NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED. No local service/account/privilege/ACL changes, deployment, merge, or main-branch update.
+
+### B2b.5A audit precision correction — RootDirectory handle access
+
+- The preceding Finding 5 overstated the evidence when it said the ancestor-walker handle is insufficient for child creation "by construction". The source does show that the walker opens handles with read/control/list/traverse/synchronize rights and that the child-creation helper later passes a parent handle as OBJECT_ATTRIBUTES.RootDirectory. However, the public NtCreateFile contract documents RootDirectory as the directory handle used to resolve a relative ObjectName; it does not explicitly specify a mandatory access bit on the already-open RootDirectory handle.
+- Correct status: **parent-handle creation rights = UNVERIFIED / NATIVE TEST REQUIRED**, not a confirmed source defect. The broker must still define whether it reuses the walker leaf handle or opens a separate broker-only creation handle, and test actual relative child creation plus effective parent DACL rights on Windows 10 build 19045. No denial or success is claimed from source inspection alone.
+- Microsoft reference: https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntcreatefile
+
+
+## W70-LOG-20261210-R04-B2B5C — Broker identity design review
+
+- **READ / provenance:** Continued from PR #100 head `86b58fb4518f7f950bfc02c0334c2b8a5f4a0a3a` (OPEN, DRAFT, UNMERGED). Re-read the ACL, handle-relative namespace, ancestor walker, native acceptance fixture, contract, and prior B2b.5A/B identity findings.
+- **Source facts:** The three LocalSystem guards remain in `create_broker_directory()`, `protect_snapshot_tree()`, and `create_directory_relative()`. Namespace/output DACL builders still hard-code SYSTEM owner and SYSTEM full control; no broker service SID ACE is implemented. The walker checks W14 and worker for forbidden mutation rights, but a future service-SID broker profile still needs explicit positive-right checks for broker operations.
+- **Design review:** Added `docs/work-70/WP-CO-05_R04_BROKER_IDENTITY_DESIGN_REVIEW_20261210.md` at commit `104c8e38f4f012b8cb52f8c690d5237315812765`. It compares LocalSystem baseline with LocalService + unique service SID candidate; records owner/DACL/handle/token/process-creation requirements; and defines native Win10 19045 acceptance and go/no-go criteria.
+- **Key unresolved blocker:** W10 interactive desktop/session requirement is not yet specified. A Windows service runs in Session 0; if W10 requires desktop interaction, the design likely needs a Session-0 broker plus a separately authenticated per-user interactive agent. Do not assume LocalService can directly replace the current W10 process model.
+- **Decision:** No identity approved. Do not remove LocalSystem guards or alter SDDL/source until the session model and exact principal/rights matrix are resolved. LocalService + unique service SID remains candidate only; LocalSystem remains current source baseline, not a demonstrated OS-level necessity.
+- **Status:** B2b.5C design review artifact CREATED; identity decision OPEN. Native Win10 19045 acceptance NOT RUN. B2b.6/B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED. No local service/account/privilege/ACL changes, deployment, merge, or main update.
+
+
+## W70-LOG-20261210-R04-B2B6 — W10 session boundary and DACL/handle matrix
+
+- **READ / source evidence:** Reviewed W10 `agent_api.py` blob `44e16cf75af614b93146f86863beceaf445c35e6`, `browser_adapter.py` blob `8e176d07a0f83d0431e16aba221c6e83adc7fa63`, and `agent_runtime.py` blob `e8153c180afc571efc5fe3e2b2afdee3afc88d13` from the broker candidate branch.
+- **Finding:** W10 defaults `COMPUTER_AGENT_HEADLESS=0` and launches Playwright Chromium with `headless=False`. Its observed actions are browser-level Playwright operations. These files do not show Win32 desktop input, arbitrary desktop capture, UI Automation, or direct desktop APIs.
+- **Conclusion:** The source establishes a headed-browser default, but does not establish whether a visible browser in the user's interactive session is a hard product requirement. Headed Chromium in Session 0 is not equivalent to a browser visible in the logged-on user's session. Do not transfer broker privilege/token into the interactive session. Need an explicit mode decision: headless browser-only, headed browser visible to user, or arbitrary desktop/CUA. These modes require different process/session boundaries.
+- **Design artifact:** Added `docs/work-70/WP-CO-05_R04_BROKER_SESSION_DACL_HANDLE_MATRIX_20261210.md` in PR #100 branch, commit `398d056f1de91dd305a579f77ae96b0097de8715`. It proposes a Session-0 broker, separate unprivileged W10 user-session agent only if needed, conceptual owner/DACL matrix for broker root/snapshot/output/evidence/IPC, and a handle/Job Object/lease lifecycle contract. It is explicitly a design proposal, not approved for implementation.
+- **Identity:** LocalSystem remains the current source baseline, not proven to be a Windows API necessity. LocalService + unique service SID remains candidate only. No identity, service, ACL profile, or account change approved.
+- **Status:** B2b.6 session/DACL design = PARTIAL; session requirement unresolved pending product-mode decision and native Windows 10 build 19045 acceptance. B2b remains IN PROGRESS; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate CLOSED; G1 CLOSED. No local service/account/privilege/ACL changes, deployment, merge, or main update.
+
+
+## W70-LOG-20261210-R04-B2B5D — W10 session and desktop boundary audit
+
+- **READ / provenance:** Audited exact GitHub main snapshot `1c4ad62ffaeb9dd7b09da8fc160ea7f2534c39c4`; recorded exact blob SHAs in `docs/work-70/WP-CO-05_R04_W10_SESSION_DESKTOP_BOUNDARY_AUDIT_20261210.md` (commit `3ff7e17a12758f2baf8cfbca11a3d80e1214225c`). Reviewed W10 agent API, runtime, Playwright adapter, models, architecture, Safety Policy, Action Contract and Workflow Contract.
+- **Finding:** The reviewed W10 implementation is Playwright/Chromium browser automation: browser page locators, page.keyboard, page.mouse and page.screenshot. No native Win32 desktop input/UI Automation implementation was found in the reviewed files. The API binds to 127.0.0.1 and is not a Windows service contract. It does not establish runtime identity, session ID, integrity, service status or actual process tree.
+- **Important scope correction:** Current checked source supports browser-page control, not arbitrary native Windows desktop control. Therefore Session 0 is not inherently a blocker for the currently reviewed browser-only worker. If native desktop control is required later, treat it as a separate per-user interactive agent with authenticated IPC; do not grant it broker token or namespace authority.
+- **Provenance limitation:** This GitHub main snapshot is not proven identical to the W10 Task 3 pinned commit `3c7faa044b52e20776e3074497d2fa27f24d63ec` or current local W10 branch. No parity claim. Exact branch/commit reconciliation remains next.
+- **Decision:** B2b.5D source audit DONE within stated snapshot scope. LocalService + unique Service SID remains candidate only. No source/security/deployment changes. B2b.5 native acceptance NOT RUN; B2b.6/B3 NOT STARTED; R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+
+## W70-LOG-20261210-R04-B2B5E — Exact W10 Task 3 source reconciliation and DACL matrix correction
+
+- READ / exact provenance: Fetched the eight relevant W10 files at Task 3 pinned commit 3c7faa044b52e20776e3074497d2fa27f24d63ec. Exact implementation blobs: agent_api.py 15c418b9ade0e5efbd85f381a70b5149b31b8ba9 (448 lines); browser_adapter.py 9f2c847448f3c15f2cd972fb40ca0bef20e6260e (187 lines); agent_runtime.py 7283cf113b01b951b56a204fbbc177ef8b400523 (580 lines); models.py bd6fef4a3a301a4fa3ac7e4c9229a893fea1393d.
+- Comparison: At PR #100 head 394236b5ae23d723c61a31ffbaf27175675c0b39, the W10 files have different blobs: agent_api.py 44e16cf75af614b93146f86863beceaf445c35e6 (45 lines), browser_adapter.py 8e176d07a0f83d0431e16aba221c6e83adc7fa63 (125 lines), and agent_runtime.py e8153c180afc571efc5fe3e2b2afdee3afc88d13 (171 lines). The latter are the previously audited main/PR snapshot, NOT byte-identical to Task 3 source.
+- Reconciled finding: The exact Task 3 source independently confirms Playwright/Chromium browser-page automation, default headed launch (COMPUTER_AGENT_HEADLESS=0), and loopback HTTP API. page.keyboard, page.mouse, and page.screenshot are browser-page operations, not proof of native Windows desktop control. This supports the bounded browser-only conclusion, but not full behavioral parity, current local branch parity, or runtime session/token proof.
+- Correction: B2b.5D audit and the initial v0.1 matrix used main-snapshot blobs while describing them as the current W10 implementation; that wording was too broad. The exact Task 3 pinned source is now separately recorded. Updated the matrix to v0.2 with correct Task 3 blobs and explicit distinction from PR #100/main blobs.
+- Artifacts: Added docs/work-70/WP-CO-05_R04_W10_SOURCE_RECONCILIATION_20261210.md (commit dd924206fdbaeff09adca60a6f8161ce10483d55). Updated docs/work-70/WP-CO-05_R04_BROKER_SESSION_DACL_HANDLE_MATRIX_20261210.md (commit 9a41da4e7d185abf0ca11b184f45162970e0e5c5; v0.2, still design proposal only).
+- DACL disposition: SYSTEM remains the conservative owner candidate; Broker service SID receives only explicit minimum positive rights; W14 receives authenticated IPC only/no namespace mutation; Worker receives read/list/traverse/execute on sealed snapshot and write only under output/cache/temp; SYSTEM retains recovery. Numeric ACE masks, inheritance, owner semantics, effective rights, and cleanup/share modes remain UNAPPROVED pending native Win10 19045 tests.
+- Status: B2b.5E source reconciliation = DONE (GitHub source scope). Current local W10 branch/runtime identity = NOT VERIFIED. Native Win10 19045 LocalSystem acceptance = NOT RUN / BLOCKED. B2b.6 = NOT STARTED; B3 = NOT STARTED. R-04 = BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED. No local service/account/privilege/ACL changes, deployment, merge, or main update.
+
+## W70-LOG-20261210-R04-B2B5-NATIVE — Native Win10 acceptance readiness review
+
+- READ: Reviewed guarded runner scripts/work70/run_r04_ancestor_acceptance.ps1 (blob 0089fa7a3dd8ffb3d6fcbb5a85132ab3fe0579e4) and native test tests/test_w14_r04_windows_ancestor_acceptance.py (blob d12392fd4bbed76a314d98b64ea91ca90edf97d6).
+- Runner guards: Windows build 19045; current User SID S-1-5-18; exact Git root and expected HEAD; clean worktree; valid Python and test files. It performs no elevation, identity switch, service installation, account creation, or privilege adjustment. Guard failure is BLOCKED/exit 90.
+- Native test scope: temporary broker-leaf DACL fixture; synthetic restricted W14/worker impersonation tokens derived from the LocalSystem test process; held ancestor/leaf handle rename pinning; reparse rejection at broker path depths; concurrent ancestor substitution pressure; identity-query failure propagation. Temporary trees are cleaned in finally blocks.
+- Scope limit: these tests exercise the ancestor walker and handle pinning. They do not establish production broker identity, broker positive rights, complete DACL approval, full snapshot sealing, production restricted primary token, suspended process/Job Object lifecycle, lease recovery, or W14/W10 integration.
+- Added guarded execution readiness note docs/work-70/WP-CO-05_R04_NATIVE_ACCEPTANCE_READINESS_20261210.md (commit 51db6e8a414b25a14e4f53d9683028e9c41db68c). It contains the exact runner preconditions, an invocation template for an already-authorized LocalSystem process, evidence requirements, and explicit limitations.
+- Decision: Do not attempt to obtain SYSTEM by installing tools/services, creating scheduled tasks, changing account privileges, or modifying the primary PC. The prior PC evidence showed an ordinary Administrator/medium-integrity context, not SYSTEM; current identity must be re-queried only inside an independently authorized test context.
+- Status: Hosted CI run 48443255805 SUCCESS on source/docs commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b. Native Win10 19045 LocalSystem test NOT RUN. B2b.5 native acceptance BLOCKED pending authorized LocalSystem context and clean exact PR #100 checkout. B2b.6/B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED. No local ACL/service/account/privilege changes, deployment, merge, or main update.
+
+## W70-LOG-20261210-R04-NATIVE-GATE-HARDENING — Prevent false PASS from skipped native tests
+
+- FINDING: Reviewed scripts/work70/run_r04_ancestor_acceptance.ps1 at blob 0089fa7a3dd8ffb3d6fcbb5a85132ab3fe0579e4. Before hardening, runner marked PASS solely from pytest exit code 0. Pytest returns 0 when tests are skipped. The runner used WindowsIdentity.GetCurrent(), which can represent a thread impersonation identity, while the native test helper _current_user_is_system() checks the process primary token via OpenProcessToken(GetCurrentProcess()). This mismatch could allow a thread identity to pass the runner guard while native tests skip on the process token; without JUnit skip enforcement, the run could be falsely recorded PASS.
+- FIX: Updated scripts/work70/run_r04_ancestor_acceptance.ps1. It now queries the process primary-token User SID through OpenProcessToken/GetTokenInformation, records the identity source, and requires SID S-1-5-18. Thread identity is diagnostic only. After pytest exit 0, it parses JUnit and requires each of the five named native test cases exactly once with no skipped/failure/error node. Missing JUnit or any failed gate becomes BLOCKED with exit 90. Catch now explicitly resets exit code to 90 so a post-pytest evidence error cannot leak a zero exit status. Add-Type helper is guarded for repeated calls in the same PowerShell session.
+- Commits: runner fix 84ff7e06cefd320dcb08c7dadabb99048d213c68; idempotence follow-up f0d253a67e7672856f3906170b9d76c8b44b93bd; readiness/runbook update 331933f757dc9eebf25055454397bf05e6943205.
+- Validation: source reviewed after edits. No PowerShell runtime is available in this environment, and no workflow run has yet been returned for these commits. Therefore PowerShell syntax/runtime validation and Windows native acceptance are NOT VERIFIED. Do not claim CI PASS.
+- Decision: This hardening is required before native acceptance can be trusted. The five native tests must actually execute; a symlink/reparse fixture skip blocks the full gate rather than silently passing.
+- Status: B2b.5 native acceptance remains NOT RUN / BLOCKED pending an already-authorized LocalSystem process on Win10 build 19045 and a clean exact PR #100 checkout. B2b.6/B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED. No account, service, privilege, ACL, deployment, merge, or main-branch changes.
+
+## W70-LOG-20261210-R04-NATIVE-GATE-PIN — Pin acceptance checkout to hardened runner source
+
+- Pinned the acceptance runner/test checkout to immutable commit f0d253a67e7672856f3906170b9d76c8b44b93bd, which includes the process-primary-token guard, JUnit enforcement for all five native test cases, fail-closed catch exit, and repeat-call-safe type declaration. The readiness note invocation no longer points to the pre-hardening 5f7c246 commit.
+- Updated readiness document commit 0a9f53049bca5cef55c66a95e2596748e1380632. PR #100 current head is advanced by documentation only; acceptance should use the pinned code commit f0d253a for deterministic source provenance unless a later source/test commit is explicitly selected and re-reviewed.
+- No PowerShell runtime/Windows 10 LocalSystem environment was available in this work session. No CI run has been returned for the hardened runner commits. Script syntax/runtime remains UNVERIFIED; native acceptance NOT RUN.
+- Gate remains BLOCKED until a clean checkout at the pinned commit is run under process primary-token SID S-1-5-18 on Windows build 19045 and all five native cases pass without skips. R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+
+## W70-LOG-20261210-R04-NATIVE-GATE-CI-RESULT — Hosted CI after runner hardening
+
+- Workflow run 48444849116 on PR #100 head 12278c53ceeacb279893b59fc9d32bf7831e027c completed SUCCESS. Jobs: Ubuntu 148805670288 SUCCESS; Windows 148805670780 SUCCESS.
+- Windows job executed PowerShell AST parse for scripts/work70/run_r04_ancestor_acceptance.ps1 successfully, then test suite: 87 passed, 7 skipped in 4.50s. Ubuntu job: 84 passed, 10 skipped in 0.80s.
+- Critical scope: hosted runners are not LocalSystem. The five native LocalSystem test cases are skipped in hosted jobs; therefore this CI does NOT execute the hardened runner end-to-end and does NOT constitute native Win10 19045 LocalSystem acceptance. CI verifies PowerShell syntax parse plus general regression tests only.
+- Cross-check: five required test names configured in runner exactly match five native test functions in tests/test_w14_r04_windows_ancestor_acceptance.py. This is a static source consistency check, not execution proof.
+- PR #100 remains OPEN / DRAFT / UNMERGED at head 12278c53ceeacb279893b59fc9d32bf7831e027c. No native acceptance evidence artifact exists yet.
+- Status unchanged: runner source hardening + hosted parser/regression CI PASS; native Win10 19045 / process primary-token SYSTEM acceptance NOT RUN / BLOCKED. B2b.6 and B3 NOT STARTED. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+
+## W70-LOG-20261210-R04-JUNIT-GATE-TEST — deterministic test for anti-false-PASS gate
+
+- Finding: prior hosted CI parsed the native acceptance runner but did not execute its post-pytest JUnit enforcement. This left a meaningful anti-false-PASS logic gap untested.
+- Change: extracted the required-case JUnit validator into `scripts/work70/r04_junit_gate.ps1`; native runner calls the shared validator. Added `scripts/work70/test_r04_junit_gate.ps1` with eight synthetic scenarios: all-pass acceptance; missing case; duplicate case; skipped case; failure; error; malformed XML; missing JUnit file.
+- CI workflow runs the fixture test on Windows hosted runner. Workflow run `48446104797`: Windows SUCCESS, Ubuntu SUCCESS. Windows fixture log explicitly reports all eight assertions PASS; Windows pytest 87 passed / 7 skipped; Ubuntu pytest 84 passed / 10 skipped.
+- The native runner's security guards remain intact: Win10 build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, and required files. No bypass flag or elevation path added.
+- Scope: this is source-level/hosted validation of JUnit gate behavior, not native LocalSystem acceptance. The five native OS tests still skip on hosted runners.
+- PR #100 head `a721e55ba8edec88dcaccca1634047159680330f` was OPEN / DRAFT / UNMERGED at verification. Readiness document updated separately.
+- Status: JUnit gate source regression PASS; native B2b.5 Win10 19045 LocalSystem remains NOT RUN / BLOCKED. B2b.6/B3 not started. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+## W70-LOG-20261210-R04-RUNNER-JUNIT-WIRING — native runner integration defect repaired
+
+- Source review found `$junitGateFile` was dot-sourced after pytest but had no assignment or preflight existence check. Existing parser + isolated helper tests had not detected this integration defect; a real native run would have failed at the post-pytest JUnit step.
+- Fixed native runner to bind `$junitGateFile` to `RepoRoot/scripts/work70/r04_junit_gate.ps1` and require the file to exist before native test execution. Added regression assertions for assignment, existence guard and dot-source call.
+- Workflow `48446901302` on code head `025cab7aa3585200198e16e3a84d40c685116604`: Windows SUCCESS; Ubuntu SUCCESS. Windows log: runner wiring PASS; PowerShell parser PASS; all eight synthetic JUnit scenarios PASS; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- This is hosted source/regression evidence only. LocalSystem-only native tests remain skipped on hosted runners; no Windows 10 build 19045 / process primary-token S-1-5-18 acceptance evidence exists.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 BLOCKED / NOT RUN; B2b.6 and B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
+## W70-LOG-20261210-R04-ACCEPTANCE-PIN-UPDATE — refresh exact native source pin
+
+- Native acceptance runbook was refreshed after runner/JUnit wiring fix. The exact code checkout to use for any future authorized native attempt is `025cab7aa3585200198e16e3a84d40c685116604` (contains runner path binding, existence guard, helper call, and CI wiring assertions).
+- Do not use the superseded pin `f0d253a67e7672856f3906170b9d76c8b44b93bd`; it predates the JUnit validator integration.
+- Documentation-only commits after the code pin update readiness/journal but do not change native runner/test source. PR #100 remains OPEN / DRAFT / UNMERGED; latest head is expected to advance with these records.
+- Native acceptance remains NOT RUN / BLOCKED until an already-authorized Win10 19045 process primary token SID S-1-5-18 is available. No identity elevation, service installation, privilege adjustment, or PC deployment is authorized.
+## W70-LOG-20261210-R04-SEVEN-CASE-JUNIT-GATE — complete acceptance inventory enforced
+
+- Audit counted seven test functions in `tests/test_w14_r04_windows_ancestor_acceptance.py`: two identity-guard tests and five LocalSystem native tests. Previous JUnit gate required only the five native tests, leaving a narrow false-acceptance path if an identity-guard case were unexpectedly skipped while pytest returned zero.
+- Updated JUnit gate to require exactly seven total testcases, all seven exact test names once each, and no skipped/failure/error nodes. Runner list reconciled to the exact seven test function names. Unexpected extra testcase entries are rejected.
+- Synthetic fixture suite now covers nine cases: all pass, missing, duplicate, extra, skipped, failure, error, malformed XML, missing JUnit. First CI attempt found a test-fixture expectation mismatch; fixture corrected and final run repeated.
+- Final workflow `48447843635` on code commit `1e41a6549b075a648fea7f72741ec138f96cc137`: Windows SUCCESS and Ubuntu SUCCESS. Windows: nine synthetic cases PASS, runner wiring PASS, PowerShell parser PASS, pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- The seven-case gate and runner are source/hosted-CI validated only. Five LocalSystem native tests remain skipped on hosted Windows; no Win10 build 19045 process-primary-token S-1-5-18 evidence. Native B2b.5 remains BLOCKED / NOT RUN.
+- Runbook ExpectedCommit refreshed to `1e41a6549b075a648fea7f72741ec138f96cc137`. PR #100 remains OPEN / DRAFT / UNMERGED; R-04 BLOCKED / NOT PASS; B2b.6/B3 not started; HTTP 503 hard gate and G1 CLOSED.
+## W70-LOG-20261210-R04-PRIVILEGED-RUNNER-INPUT-TRUST — native execution blocked
+
+- Rechecked PR #100 current head `523007d4349dda8183daf1d36344364fe401e85b` and workflow `48448051294`: Windows and Ubuntu SUCCESS. Windows logs explicitly show runner/JUnit wiring PASS, all nine synthetic JUnit scenarios PASS, PowerShell parser PASS, pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped. This is hosted source validation only.
+- Source audit of `scripts/work70/run_r04_ancestor_acceptance.ps1` identified a privileged-input trust gap: caller-supplied `-PythonExe` is executed directly under the current process after only a file-exists check. No interpreter hash, signature/publisher, installation provenance, or dependency environment is authenticated. If invoked as LocalSystem, this allows arbitrary supplied interpreter/import code to execute with SYSTEM privileges.
+- The runner also creates caller-supplied `-EvidenceDir` with `New-Item -Force` and writes transcript/JSON/JUnit there without proving the directory/ancestor chain is protected against untrusted replacement or reparse traversal.
+- This is a source-level security finding, not evidence of exploitation. Readiness document now changes to NOT READY and explicitly blocks LocalSystem invocation pending an approved interpreter/runtime trust policy and protected evidence-directory policy, with regression tests and hosted CI.
+- Do not run native acceptance even if LocalSystem context becomes available until this is resolved. Do not create SYSTEM context, install services/tasks, change privileges/ACLs on the main PC, or weaken existing guards.
+- Native B2b.5 remains BLOCKED / NOT RUN; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
+## W70-LOG-20261210-R04-TRUST-BOUNDARY-DESIGN — runner privileged inputs
+
+- Confirmed the current native acceptance runner accepts caller-supplied PythonExe and executes it directly after a file-exists check; it does not authenticate interpreter hash/signature/provenance or the dependency environment. Under LocalSystem this is an arbitrary-code execution boundary.
+- Confirmed the runner accepts caller-supplied EvidenceDir, creates it with New-Item -Force and writes privileged transcript/metadata/JUnit without proving trusted ancestor ownership/DACL or reparse-safe path identity.
+- Created design record docs/work-70/WP-CO-05_R04_PRIVILEGED_ACCEPTANCE_RUNTIME_TRUST_DESIGN_20261210.md at commit 766ce4d8d255bc1f430454b0dd41b66f71f689cf. It defines signed runtime manifest, pinned trust anchor, file hashes/ACL/reparse checks, isolated Python launch, pre-provisioned protected evidence root, handle pinning, fail-before-child-process tests, and implementation gates.
+- No signer thumbprint, signing key, runtime package, fixed machine path or evidence root is approved. No placeholder trust anchor was introduced.
+- Current runner remains unchanged and MUST NOT be invoked under LocalSystem. Runtime/evidence trust implementation is not started; this turn is design + source audit only.
+- Latest observed PR #100 code head before documentation commit was 3d236a6fbbe7b59ec6930b6b700b687d04848fd3. Workflow 48448419623 completed Windows SUCCESS and Ubuntu SUCCESS; this is hosted source validation only, not native acceptance.
+- Native B2b.5 remains BLOCKED / NOT RUN; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
