@@ -1019,4 +1019,19 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 
 [KÝ: VI | CODER / BUILD OWNER]
 
+
+## Task 4 — Broker startup token claim model (2026-12-10)
+
+- Added synthetic startup identity claim model to `execution_host/r04_broker_identity_contract.py`: compares declared service name, LocalService TokenUser SID, unique service SID, enabled/deny-only flags, PID, process creation time, image file identity, Session 0, primary token type, integrity SID shape, token-group/restricting-SID/privilege capture markers and typed unique privilege entries.
+- Added negative and positive shape tests to `tests/test_r04_broker_identity_contract.py`; wired this test module into the R-04 hosted regression workflow.
+- Two intermediate CI failures were detected and corrected before final PASS: missing bounded image-file-id constant (commit `d6de8d21fffc3dfd51b8aeda18e3c2455f121393`) and over-escaped integrity SID regex (commit `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`). Both corrections are included in the final tested head.
+- Final CI #407 / run `48534335118`, source/test/workflow head `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`: Ubuntu SUCCESS `429 passed, 10 skipped`; Windows SUCCESS `430 passed, 9 skipped`. Windows parse, synthetic JUnit and privileged-runner fail-closed checks succeeded.
+- Report: `docs/work-70/WP-CO-05_R04_TASK4_STARTUP_TOKEN_CLAIM_MODEL_20261210.md`; report commit `50715eb39658b29124bbab2cf199a0b810a004db`.
+- Model is deliberately non-authoritative: no SCM/Windows token/process API calls; capture flags and values are untrusted caller input, not evidence. Exact privilege policy and service SID type remain unresolved. No native Windows 10 build 19045 LocalService acceptance.
+- Next: typed token-group/restricting-SID claim shape and exact privilege-policy design; continue OS-derived pipe-peer design only after Xu review. Keep LocalSystem runtime guards and ACL profiles unchanged.
+- Trust Anchor NOT SELECTED; Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+- No account/service provisioning, service config, token/pipe API, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
 [KÝ: XU | ARCHITECTURE REVIEW]
