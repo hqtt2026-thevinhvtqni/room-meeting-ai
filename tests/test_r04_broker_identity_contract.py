@@ -1199,3 +1199,41 @@ def test_reconnected_request_receipt_identity_mismatch_is_blocked():
     assert result.state is ProfileState.BLOCKED
     assert result.disposition == "HOLD_UNKNOWN_NO_REDISPATCH"
     assert "pipe_durable_receipt_digest_mismatch" in result.blockers
+
+
+def test_close_pipe_channel_retains_retired_nonce_for_reconnect_fence():
+    from execution_host.r04_broker_identity_contract import close_pipe_channel
+
+    original = valid_pipe_channel()
+    closed = close_pipe_channel(original)
+    assert closed.channel_nonce == ""
+    assert closed.retired_channel_nonce == original.channel_nonce
+    assert close_pipe_channel(closed) == closed
+
+
+def test_active_pipe_channel_rejects_retired_nonce():
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    result = assess_pipe_channel_request(
+        valid_pipe_channel(retired_channel_nonce="retired-challenge"),
+        valid_pipe_request(),
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_channel_retired_nonce_present_on_open_channel" in result.blockers
+
+
+def test_reconnect_nonce_reuse_is_compared_with_retired_prior_nonce():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_reconnect_claims,
+        close_pipe_channel,
+    )
+
+    previous = close_pipe_channel(valid_pipe_channel())
+    replacement = valid_pipe_channel(
+        connection_generation=8,
+        channel_nonce=previous.retired_channel_nonce,
+        pipe_instance_id="pipe-instance-generation-43",
+    )
+    result = assess_pipe_reconnect_claims(previous, replacement)
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_reconnect_channel_nonce_reused" in result.blockers
