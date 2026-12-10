@@ -68,8 +68,9 @@ def test_process_identity_rejects_bool_and_non_integer_numeric_fields(field, val
 
 @pytest.mark.parametrize("field,value", [
     ("policy_epoch", True), ("policy_epoch", 7.0),
+    ("lease_generation", False), ("lease_generation", 3.0),
 ])
-def test_peer_binding_rejects_bool_and_float_policy_epoch(field, value):
+def test_peer_binding_rejects_bool_and_float_epoch_or_generation(field, value):
     binding, _ = identities()
     with pytest.raises(ProtocolError, match="policy_epoch_invalid"):
         replace(binding, **{field: value}).validate()
