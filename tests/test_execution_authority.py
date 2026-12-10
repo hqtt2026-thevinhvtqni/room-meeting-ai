@@ -86,8 +86,31 @@ def test_grant_source_binding_is_snapshotted_at_issuance(tmp_path):
     authority, credential, _ = make_authority(tmp_path)
     grant = authority.issue_grant(authority.authenticate(credential), "W28", "pytest_run")
     authority._work_policies["W28"]["source_sha256"] = "c" * 64
+    authority._work_policies["W28"]["execution_workspace"] = str(tmp_path / "replacement-workspace")
     validated = authority.validate_grant_token(grant["grant_id"], grant["grant_token"])
     assert validated["source_sha256"] == "a" * 64
+    assert validated["execution_workspace"] == str(tmp_path / "work" / "workspace")
+
+
+def test_legacy_grant_without_issuance_binding_fails_closed(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    authority, _, _ = make_authority(tmp_path)
+    now = datetime.now(timezone.utc)
+    token = "legacy-grant-token-value"
+    authority.store.append("GRANT_ISSUED", {
+        "grant_id": "GRANT-LEGACY",
+        "work_id": "W28",
+        "identity": "mcp-8020",
+        "purpose": "pytest_run",
+        "max_timeout_seconds": 60,
+        "issued_at": now.isoformat(),
+        "expires_at": (now + timedelta(minutes=2)).isoformat(),
+        "token_sha256": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+        "status": "active",
+    })
+    with pytest.raises(PermissionError, match="execution_grant_policy_binding_missing"):
+        authority.validate_grant_token("GRANT-LEGACY", token)
 
 
 def test_run_record_rejects_source_hash_mismatch_and_audits_without_recording(tmp_path):
