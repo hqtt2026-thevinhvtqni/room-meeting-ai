@@ -29,6 +29,7 @@ from execution_host.windows_ancestor_walker import (
     _open_child_relative,
     _verify_directory_identity,
     _verify_no_write_access,
+    _require_impersonation_token,
     parse_broker_root_path,
 )
 
@@ -147,6 +148,7 @@ def _verify_broker_write_access(handle, broker_token: int) -> None:
         ctypes.POINTER(wintypes.BOOL),
     ]
     advapi.AccessCheck.restype = wintypes.BOOL
+    _require_impersonation_token(advapi, broker_token)
     owner = ctypes.c_void_p()
     dacl = ctypes.c_void_p()
     descriptor = ctypes.c_void_p()
@@ -215,6 +217,11 @@ def open_verified_evidence_root(
     chain = None
     try:
         volume, _ = _verify_directory_identity(root)
+        _verify_no_write_access(
+            root,
+            (w14_impersonation_token_handle, worker_impersonation_token_handle),
+            "volume_root",
+        )
         for component in components:
             child = _open_child_relative(handles[-1], component)
             handles.append(child)
