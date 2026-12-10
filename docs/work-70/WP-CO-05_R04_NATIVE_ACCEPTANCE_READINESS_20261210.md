@@ -1,6 +1,6 @@
 # WP-CO-05 R-04 — Native Win10 Ancestor Acceptance Readiness
 
-Status: READY FOR CONTROLLED EXECUTION; EXECUTION BLOCKED ON AUTHORIZED LOCALSYSTEM CONTEXT
+Status: NOT READY — EXECUTION BLOCKED ON RUNNER TRUST REVIEW AND AUTHORIZED LOCALSYSTEM CONTEXT
 Date: 2026-12-10
 PR #100 acceptance source commit (includes hardened runner): 1e41a6549b075a648fea7f72741ec138f96cc137
 OS target: Windows 10 Pro 22H2, build 19045
@@ -51,7 +51,7 @@ Retain all three runner outputs:
 - JSON metadata containing OS/build, identity name/SID, exact Git commit, clean-worktree result, Python version and runner result;
 - JUnit XML with test counts, skips, failures and errors.
 
-A valid native PASS requires build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, pytest exit code 0, and all five required native test cases present exactly once with no skip, failure, or error in JUnit XML. The runner fails closed if JUnit is missing, a required native test is absent, or any required native test is skipped. In particular, inability to create a symlink/reparse fixture means the reparse acceptance remains BLOCKED, not PASS. Record actual Windows error codes for rename/reparse outcomes. The runner's PASS result is therefore stronger than pytest exit code alone.
+A valid native PASS requires build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, pytest exit code 0, and all seven required acceptance test cases present exactly once with no skip, failure, or error in JUnit XML. The runner fails closed if JUnit is missing, a required native test is absent, or any required native test is skipped. In particular, inability to create a symlink/reparse fixture means the reparse acceptance remains BLOCKED, not PASS. Record actual Windows error codes for rename/reparse outcomes. The runner's PASS result is therefore stronger than pytest exit code alone.
 
 ## 5. Scope limitations
 
@@ -79,7 +79,7 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - PR #100 head is `be69a73d16f3b2b0fad9ae0d23c79e95154ff252` (OPEN / DRAFT / UNMERGED).
 - Workflow `48444849116` ran on prior code head `12278c53ceeacb279893b59fc9d32bf7831e027c`: Windows PowerShell AST parse SUCCESS; Windows test suite 87 passed / 7 skipped; Ubuntu 84 passed / 10 skipped. The five LocalSystem-only native tests were skipped on both hosted platforms.
 - The hosted workflow does NOT invoke `run_r04_ancestor_acceptance.ps1`; it parses the script, tests the JUnit helper and runner wiring, then runs pytest directly. Consequently the runner's process-primary-token guard, exact-commit/clean-tree guards, and metadata PASS/BLOCKED transitions have not been executed end-to-end in CI.
-- The five configured required test names were statically cross-checked against the five native test function names. This only proves name consistency.
+- The seven configured required test names were statically cross-checked against the seven acceptance test function names. This only proves name consistency.
 - Closed on 2026-12-10: deterministic Windows-hosted fixtures now exercise the shared JUnit gate for all-pass, missing, duplicate, skipped, failure, error, malformed XML, and missing file. A separate CI assertion verifies the native runner binds, preflights, and dot-sources that exact helper. See workflow 48446901302. This closes the JUnit logic/wiring test gap, but not end-to-end execution of the native runner under LocalSystem.
 - No workflow run was returned for the documentation-only head `be69a73...`; the previous successful run remains attached to code head `12278c53...`. Do not attribute that run to the later documentation commit.
 - Native Win10 19045 LocalSystem execution remains NOT RUN. B2b.6/B3 remain not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
@@ -108,3 +108,12 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - Final workflow `48447843635` on code commit `1e41a6549b075a648fea7f72741ec138f96cc137`: Windows SUCCESS, Ubuntu SUCCESS. Windows: runner wiring PASS; all nine synthetic scenarios PASS; PowerShell parser PASS; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
 - Hosted Windows is not LocalSystem and the five native OS tests still skip. The two identity-guard tests execute in hosted CI, but this is not native Win10 19045 acceptance. No native pass is claimed.
 - This exact code commit supersedes the previous native acceptance pin. Any future authorized run must use `1e41a6549b075a648fea7f72741ec138f96cc137` as ExpectedCommit.
+## 7. Security stop identified before privileged execution — 2026-12-10
+
+Source review of the current runner found that the LocalSystem process accepts caller-supplied `-PythonExe` and executes it directly (`& $PythonExe -m pytest`) after only checking that the path exists. The runner does not authenticate the interpreter binary, its publisher/signature, hash, installation provenance, or the Python environment/dependency set. Therefore the current runner can execute an arbitrary supplied interpreter and its import/dependency code as LocalSystem. The clean Git worktree and pinned source commit do not authenticate this external executable.
+
+The runner also accepts caller-supplied `-EvidenceDir` and creates it with `New-Item -Force` before validating the complete execution context; it does not establish that the output directory and its ancestor path are protected from untrusted replacement/reparse traversal. Transcript, JSON metadata, and JUnit output are written by the privileged process.
+
+**Disposition:** do not invoke this runner from a LocalSystem context yet. This is a source-level privilege-boundary finding, not proof of exploitation. Before native acceptance, define and implement a trusted runtime policy (approved interpreter provenance/hash/signature plus controlled dependency environment) and a protected evidence-directory policy (pre-provisioned trusted directory, no unsafe reparse/ancestor path, explicit ACL/ownership expectations). Add regression tests for rejection of unapproved runtime and unsafe evidence paths, then hosted CI validation. Do not solve this by weakening the SYSTEM/build/commit/clean-tree guards or by creating a new SYSTEM context.
+
+Until that work is completed, native B2b.5 remains BLOCKED even if an authorized LocalSystem process becomes available. B2b.6/B3 remain prohibited.
