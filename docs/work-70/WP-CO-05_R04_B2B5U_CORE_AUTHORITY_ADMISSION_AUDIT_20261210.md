@@ -178,3 +178,22 @@ A further legacy-Grant regression test was then added at PR #101 current head 43
 PR #100 latest head after B2b.5V, B2b.5W documents and Build Journal update: 7cff558b860f28acc3223e0d932acfd9346fbf03, OPEN / DRAFT / UNMERGED.
 
 This CI update does not establish native Windows 10 build 19045 acceptance or R-04 Broker admission. The latter still requires a separately reviewed Core verifier and binding to R-04 lease, machine, snapshot, workspace and Job Object identities.
+
+
+## 12. Latest PR #101 head CI — legacy Grant fail-closed test verified (2026-12-11)
+
+The latest PR #101 head 431187f0a61ee8c886ad648aba55e3755e78c87d completed Pull Request workflow run #159 / 48647144423 with conclusion SUCCESS:
+- Core authority + Host authority + Core HTTP tests: 22 passed, 1 warning.
+- W12 canonical Host tests: 6 passed.
+- W13 Core-grant bridge, Host integration and WEE/W13/W12 E2E tests: 14 passed, 1 warning.
+- 42 passed across the three pytest invocations.
+- The added legacy-Grant test confirms that a grant lacking issuance-time Work binding fails closed rather than resolving from the current policy.
+
+The workflow log contains a post-job cache warning; GitHub reports the job and workflow as SUCCESS and all three pytest invocations completed with the counts above.
+
+Updated source-hash disposition:
+- PR #101 head 431187f...: scoped hosted CI PASS for immutable issuance-time binding, mismatch rejection/audit, matching-hash recording, policy-drift resistance and legacy-grant fail-closed behavior.
+- PR #101 remains OPEN / DRAFT / UNMERGED, stacked on PR #48.
+- PR #48 remains OPEN / DRAFT / UNMERGED; no merge/deployment occurred.
+- R-04 Broker admission remains NOT IMPLEMENTED / BLOCKED; no Core source has been imported into PR #100.
+- Native Windows 10 build 19045 acceptance remains NOT RUN.
