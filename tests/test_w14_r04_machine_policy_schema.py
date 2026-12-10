@@ -193,3 +193,45 @@ def test_rejects_noncanonical_or_out_of_range_sids():
     doc["roles"]["broker"]["sid"] = "S-1-05-21-100-200-300-1"
     with pytest.raises(MachinePolicySchemaError, match="policy_broker_sid_invalid"):
         validate_machine_policy_shape(_raw(doc))
+
+
+@pytest.mark.parametrize("bad_component", [
+    "bad*name", "bad?name", 'bad"name', "bad<name", "bad>name", "bad|name",
+    "CON.txt", "con .txt", "trailing.", "trailing ", ".hidden",
+    " space-leading", "a" * 129,
+])
+def test_rejects_native_walker_invalid_root_and_interpreter_components(bad_component):
+    from execution_host.r04_machine_policy_schema import _absolute_local_path
+
+    with pytest.raises(MachinePolicySchemaError):
+        _absolute_local_path(f"D:\\synthetic\\{bad_component}", "path_invalid")
+
+
+def test_schema_accepted_policy_paths_are_accepted_by_native_walker_parser():
+    from execution_host.windows_ancestor_walker import parse_broker_root_path
+
+    doc = _policy()
+    validate_machine_policy_shape(_raw(doc))
+    for path in (
+        doc["roots"]["runtime_root"],
+        doc["roots"]["broker_namespace_root"],
+        doc["roots"]["evidence_root"],
+        doc["runtime"]["interpreter_path"],
+        *doc["execution"]["output_roots"],
+    ):
+        parse_broker_root_path(path)
+
+
+@pytest.mark.parametrize("path_field", ["runtime_root", "broker_namespace_root", "evidence_root"])
+def test_rejects_schema_native_grammar_mismatch_for_protected_roots(path_field):
+    doc = _policy()
+    doc["roots"][path_field] = r"D:\synthetic\bad?component"
+    with pytest.raises(MachinePolicySchemaError, match=f"policy_{path_field}_invalid"):
+        validate_machine_policy_shape(_raw(doc))
+
+
+def test_rejects_schema_native_grammar_mismatch_for_output_root():
+    doc = _policy()
+    doc["execution"]["output_roots"] = [r"D:\synthetic\bad|component"]
+    with pytest.raises(MachinePolicySchemaError, match="policy_output_root_invalid"):
+        validate_machine_policy_shape(_raw(doc))
