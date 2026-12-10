@@ -99,6 +99,10 @@ def _timestamp(value: Any, code: str) -> datetime:
 
 def _sid(value: Any, code: str) -> str:
     text = _text(value, code, pattern=_SID)
+    # A Windows SID has a bounded binary representation; cap text before int()
+    # conversion to avoid oversized numeric components and parser exceptions.
+    if len(text) > 185:
+        raise MachinePolicySchemaError(code)
     parts = text.split("-")
     numbers = [int(part) for part in parts[1:]]
     # Windows SID layout: revision byte, 48-bit identifier authority,
@@ -128,7 +132,11 @@ def _absolute_local_path(value: Any, code: str) -> str:
     reserved = {"CON", "PRN", "AUX", "NUL"}
     reserved.update(f"{p}{n}" for p in ("COM", "LPT") for n in range(1, 10))
     parts = path[3:].split("\\")
-    if any(part.endswith((".", " ")) or part.split(".", 1)[0].upper() in reserved for part in parts):
+    if any(
+        part.endswith((".", " "))
+        or part.split(".", 1)[0].rstrip(" .").upper() in reserved
+        for part in parts
+    ):
         raise MachinePolicySchemaError(code)
     return path
 
@@ -167,7 +175,7 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         doc = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs_no_duplicates)
     except MachinePolicySchemaError:
         raise
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
         raise MachinePolicySchemaError("policy_json_invalid") from exc
 
     doc = _object(doc, _TOP, "policy_top_level_schema_invalid")
