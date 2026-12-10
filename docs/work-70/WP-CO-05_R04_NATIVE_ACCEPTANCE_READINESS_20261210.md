@@ -51,7 +51,7 @@ Retain all three runner outputs:
 - JSON metadata containing OS/build, identity name/SID, exact Git commit, clean-worktree result, Python version and runner result;
 - JUnit XML with test counts, skips, failures and errors.
 
-A valid native PASS requires build 19045, SID S-1-5-18, exact expected commit, clean worktree, pytest exit code 0, and zero unexpected skips/failures. A skip due a fixture capability (for example symlink creation unavailable) must be reviewed; it is not automatically equivalent to full PASS. Record actual Windows error codes for rename/reparse outcomes.
+A valid native PASS requires build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, pytest exit code 0, and all five required native test cases present exactly once with no skip, failure, or error in JUnit XML. The runner fails closed if JUnit is missing, a required native test is absent, or any required native test is skipped. In particular, inability to create a symlink/reparse fixture means the reparse acceptance remains BLOCKED, not PASS. Record actual Windows error codes for rename/reparse outcomes. The runner's PASS result is therefore stronger than pytest exit code alone.
 
 ## 5. Scope limitations
 
@@ -69,6 +69,7 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 
 - Hosted CI run 48443255805 on commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b: SUCCESS. Hosted CI is not native LocalSystem acceptance.
 - Native Win10 build 19045 / LocalSystem execution: NOT RUN.
+- Runner hardening: process primary-token SID is now queried independently of thread impersonation; JUnit is inspected and PASS requires all five native test cases to execute without skip/failure/error. A pytest zero exit alone is insufficient.
 - Current known PC evidence from the prior session identified an ordinary Administrator/medium-integrity process, not S-1-5-18. This is historical evidence only; current session identity must be queried in the authorized test context.
 - B2b.5 native acceptance: BLOCKED pending an already-authorized isolated LocalSystem context and exact clean PR #100 checkout.
 - R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED.
