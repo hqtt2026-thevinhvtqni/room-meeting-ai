@@ -63,6 +63,8 @@ class PeerBinding:
     channel_nonce: str
 
     def validate(self) -> None:
+        if not isinstance(self.broker, ProcessIdentity) or not isinstance(self.w14, ProcessIdentity):
+            raise ProtocolError("peer_process_identity_invalid")
         self.broker.validate()
         self.w14.validate()
         if self.broker == self.w14:
@@ -100,6 +102,8 @@ class Request:
                             ("grant_id", self.grant_id), ("execution_id", self.execution_id)):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
+        if not isinstance(self.peer, ProcessIdentity):
+            raise ProtocolError("request_peer_identity_invalid")
         self.peer.validate()
         if self.operation in (Operation.USE, Operation.FINALIZE_COMMIT):
             if not isinstance(self.resource_id, str) or not self.resource_id.strip():
@@ -126,7 +130,8 @@ def apply_request(lease: Lease, request: Request, *,
     if not isinstance(lease, Lease) or not isinstance(lease.binding, PeerBinding):
         raise ProtocolError("lease_binding_invalid")
     lease.binding.validate()
-    if (type(lease.last_sequence) is not int or lease.last_sequence < 0
+    if (not isinstance(lease.state, LeaseState)
+            or type(lease.last_sequence) is not int or lease.last_sequence < 0
             or not isinstance(lease.seen_nonces, tuple)
             or not isinstance(lease.seen_request_ids, tuple)):
         raise ProtocolError("lease_state_shape_invalid")
