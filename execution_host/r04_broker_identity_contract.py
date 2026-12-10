@@ -783,7 +783,7 @@ class DurableReceiptClaim:
     lease_generation: int
     policy_epoch: int
     receipt_id: str = ""
-    outcome_digest: str = ""
+    receipt_digest: str = ""
 
 
 @dataclass(frozen=True)
@@ -820,7 +820,7 @@ def assess_reconnected_request_receipt(
             blockers.append(f"pipe_durable_receipt_{name}_invalid")
     for name, value in (
         ("canonical_digest", receipt.canonical_digest),
-        ("outcome_digest", receipt.outcome_digest),
+        ("receipt_digest", receipt.receipt_digest),
     ):
         if value and (not isinstance(value, str)
                       or re.fullmatch(r"[0-9a-f]{64}", value) is None):
@@ -848,13 +848,13 @@ def assess_reconnected_request_receipt(
                 or len(receipt.receipt_id) > 256
                 or any(ord(ch) < 32 or ord(ch) == 127 for ch in receipt.receipt_id)):
             blockers.append("pipe_durable_receipt_id_missing_or_invalid")
-        if re.fullmatch(r"[0-9a-f]{64}", receipt.outcome_digest) is None:
-            blockers.append("pipe_durable_receipt_outcome_digest_missing_or_invalid")
+        if re.fullmatch(r"[0-9a-f]{64}", receipt.receipt_digest) is None:
+            blockers.append("pipe_durable_receipt_receipt_digest_missing_or_invalid")
         if not blockers:
             return DurableReceiptAssessment(
                 state=ProfileState.READY_FOR_REVIEW,
                 blockers=(),
-                disposition="REPLAY_COMMITTED_RECEIPT_NO_REDISPATCH",
+                disposition="REPLAY_COMMITTED_REQUEST_RECEIPT_NO_REDISPATCH",
             )
 
     if receipt.status is not DurableReceiptStatus.COMMITTED and not blockers:
