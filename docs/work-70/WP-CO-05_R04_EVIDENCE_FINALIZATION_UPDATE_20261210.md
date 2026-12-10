@@ -10,7 +10,7 @@ Updated `execution_host/r04_evidence_root.py`:
 - `expected_volume_serial` is now mandatory and must be a positive integer; no implicit "any volume" mode remains.
 - The volume filesystem is queried and must be NTFS.
 - Every opened path component below the volume root must be SYSTEM-owned with a present protected DACL, in addition to existing no-follow handle traversal, volume/file identity checks and W14/worker no-write checks.
-- The broker token must pass the existing impersonation-token type/level validation and effective add-file/add-subdirectory access checks.
+- The broker token must pass the existing impersonation-token type/level validation and effective add-file/add-subdirectory access checks; it is also denied FILE_WRITE_EA, FILE_DELETE_CHILD, FILE_WRITE_ATTRIBUTES, DELETE, WRITE_DAC and WRITE_OWNER.
 - Invalid root paths are normalized to the public `EvidenceRootError` contract.
 
 Code commits:
@@ -18,6 +18,8 @@ Code commits:
 - NTFS, mandatory volume identity and protected ancestor owner/DACL: `f85df2037d083fe13e77ea668b9b1345c618774b`
 - updated tests with mandatory volume identity: `0023ea50d035d9f8d392c1b7e72e34b9ab15e8a5`
 - corrected token guard test inputs: `fcb0f034e7e61a6f9754d216cfadb58a991347ed`
+
+A further source hardening commit, `c052cea99a1748796136a1d306e6307d3f2113c5`, added explicit negative AccessCheck assertions for excessive Broker namespace rights and makes the root lease wrapper irreversibly closed even if handle cleanup reports an error. This change awaits its own CI run.
 
 ## Evidence file finalization
 
