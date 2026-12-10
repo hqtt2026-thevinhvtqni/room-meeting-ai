@@ -296,3 +296,129 @@ def test_non_observation_input_is_rejected():
         IdentityContractError, match="broker_startup_observation_type_invalid"
     ):
         assess_broker_startup_token_claims(valid_profile(), {"token_user_sid": LOCAL_SERVICE_SID})
+
+
+def valid_scm_binding(**before_overrides):
+    from execution_host.r04_broker_identity_contract import (
+        ScmProcessBindingObservation,
+        ScmProcessSnapshot,
+    )
+
+    before = {
+        "service_name": "RoomHopWorkspaceBroker",
+        "service_state": "RUNNING",
+        "process_id": 4321,
+        "process_creation_time": 987654321,
+        "configuration_fingerprint": "sha256:service-config-generation-1",
+        "process_alive": True,
+    }
+    before.update(before_overrides)
+    after = dict(before)
+    return ScmProcessBindingObservation(
+        before=ScmProcessSnapshot(**before),
+        after=ScmProcessSnapshot(**after),
+    )
+
+
+def test_stable_scm_process_claims_are_only_ready_for_review():
+    from execution_host.r04_broker_identity_contract import (
+        ScmProcessBindingAssessment,
+        assess_scm_process_binding_claims,
+    )
+
+    result = assess_scm_process_binding_claims(
+        valid_profile(), valid_scm_binding(), valid_startup_observation()
+    )
+    assert isinstance(result, ScmProcessBindingAssessment)
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.blockers == ()
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("service_state", "STOPPED", "scm_before_service_not_running"),
+        ("process_id", 0, "scm_before_process_id_invalid"),
+        ("process_creation_time", 0, "scm_before_process_creation_time_invalid"),
+        ("configuration_fingerprint", "", "scm_before_configuration_fingerprint_invalid"),
+        ("process_alive", False, "scm_before_process_not_confirmed_alive"),
+    ],
+)
+def test_invalid_initial_scm_process_claims_fail_closed(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_scm_process_binding_claims
+
+    result = assess_scm_process_binding_claims(
+        valid_profile(), valid_scm_binding(**{field: value}), valid_startup_observation()
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("after_field", "after_value", "expected"),
+    [
+        ("process_id", 4322, "scm_process_id_changed_during_observation"),
+        ("process_creation_time", 987654322, "scm_process_creation_time_changed_during_observation"),
+        ("configuration_fingerprint", "sha256:service-config-generation-2",
+         "scm_service_configuration_changed_during_observation"),
+        ("service_state", "STOPPED", "scm_after_service_not_running"),
+        ("process_alive", False, "scm_after_process_not_confirmed_alive"),
+    ],
+)
+def test_scm_restart_or_configuration_race_fails_closed(after_field, after_value, expected):
+    from execution_host.r04_broker_identity_contract import (
+        ScmProcessBindingObservation,
+        ScmProcessSnapshot,
+        assess_scm_process_binding_claims,
+    )
+
+    base = {
+        "service_name": "RoomHopWorkspaceBroker",
+        "service_state": "RUNNING",
+        "process_id": 4321,
+        "process_creation_time": 987654321,
+        "configuration_fingerprint": "sha256:service-config-generation-1",
+        "process_alive": True,
+    }
+    after = dict(base)
+    after[after_field] = after_value
+    observation = ScmProcessBindingObservation(
+        before=ScmProcessSnapshot(**base), after=ScmProcessSnapshot(**after)
+    )
+    result = assess_scm_process_binding_claims(
+        valid_profile(), observation, valid_startup_observation()
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("process_id", 9999, "scm_token_process_id_mismatch"),
+        ("process_creation_time", 123, "scm_token_process_creation_time_mismatch"),
+    ],
+)
+def test_scm_binding_must_match_startup_token_process_claims(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_scm_process_binding_claims
+
+    token = valid_startup_observation(**{field: value})
+    result = assess_scm_process_binding_claims(
+        valid_profile(), valid_scm_binding(), token
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+def test_non_scm_binding_input_is_rejected():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        assess_scm_process_binding_claims,
+    )
+
+    with pytest.raises(
+        IdentityContractError, match="scm_process_binding_observation_type_invalid"
+    ):
+        assess_scm_process_binding_claims(
+            valid_profile(), {}, valid_startup_observation()
+        )
