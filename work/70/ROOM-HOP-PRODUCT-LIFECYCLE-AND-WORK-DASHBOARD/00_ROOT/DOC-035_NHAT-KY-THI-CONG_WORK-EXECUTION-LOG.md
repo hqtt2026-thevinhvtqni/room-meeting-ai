@@ -1948,3 +1948,11 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Do not use the superseded pin `f0d253a67e7672856f3906170b9d76c8b44b93bd`; it predates the JUnit validator integration.
 - Documentation-only commits after the code pin update readiness/journal but do not change native runner/test source. PR #100 remains OPEN / DRAFT / UNMERGED; latest head is expected to advance with these records.
 - Native acceptance remains NOT RUN / BLOCKED until an already-authorized Win10 19045 process primary token SID S-1-5-18 is available. No identity elevation, service installation, privilege adjustment, or PC deployment is authorized.
+## W70-LOG-20261210-R04-SEVEN-CASE-JUNIT-GATE — complete acceptance inventory enforced
+
+- Audit counted seven test functions in `tests/test_w14_r04_windows_ancestor_acceptance.py`: two identity-guard tests and five LocalSystem native tests. Previous JUnit gate required only the five native tests, leaving a narrow false-acceptance path if an identity-guard case were unexpectedly skipped while pytest returned zero.
+- Updated JUnit gate to require exactly seven total testcases, all seven exact test names once each, and no skipped/failure/error nodes. Runner list reconciled to the exact seven test function names. Unexpected extra testcase entries are rejected.
+- Synthetic fixture suite now covers nine cases: all pass, missing, duplicate, extra, skipped, failure, error, malformed XML, missing JUnit. First CI attempt found a test-fixture expectation mismatch; fixture corrected and final run repeated.
+- Final workflow `48447843635` on code commit `1e41a6549b075a648fea7f72741ec138f96cc137`: Windows SUCCESS and Ubuntu SUCCESS. Windows: nine synthetic cases PASS, runner wiring PASS, PowerShell parser PASS, pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- The seven-case gate and runner are source/hosted-CI validated only. Five LocalSystem native tests remain skipped on hosted Windows; no Win10 build 19045 process-primary-token S-1-5-18 evidence. Native B2b.5 remains BLOCKED / NOT RUN.
+- Runbook ExpectedCommit refreshed to `1e41a6549b075a648fea7f72741ec138f96cc137`. PR #100 remains OPEN / DRAFT / UNMERGED; R-04 BLOCKED / NOT PASS; B2b.6/B3 not started; HTTP 503 hard gate and G1 CLOSED.
