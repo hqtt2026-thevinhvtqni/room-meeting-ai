@@ -1,0 +1,38 @@
+function Assert-R04NativeJUnitEvidence {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$JUnitPath,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RequiredTestNames
+    )
+
+    if (-not (Test-Path -LiteralPath $JUnitPath -PathType Leaf)) {
+        throw "BLOCKED: pytest returned zero but JUnit evidence is missing"
+    }
+
+    try {
+        [xml]$junit = Get-Content -LiteralPath $JUnitPath -Raw
+    }
+    catch {
+        throw "BLOCKED: JUnit evidence is not valid XML: $($_.Exception.Message)"
+    }
+
+    $allCases = @($junit.SelectNodes("//testcase"))
+    foreach ($testName in $RequiredTestNames) {
+        $matches = @($allCases | Where-Object { $_.GetAttribute("name") -eq $testName })
+        if ($matches.Count -ne 1) {
+            throw "BLOCKED: expected exactly one native test case '$testName'; observed $($matches.Count)"
+        }
+
+        $case = $matches[0]
+        if ($case.SelectSingleNode("./skipped")) {
+            throw "BLOCKED: required native test was skipped: $testName"
+        }
+        if ($case.SelectSingleNode("./failure") -or $case.SelectSingleNode("./error")) {
+            throw "BLOCKED: required native test did not pass: $testName"
+        }
+    }
+
+    return $true
+}
