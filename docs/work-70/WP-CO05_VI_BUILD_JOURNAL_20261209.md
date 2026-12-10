@@ -1149,3 +1149,26 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
 
 **KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / privileged native runner fail-closed reconciliation
+
+**Vai trò:** VI — CODER / BUILD OWNER
+
+### Source audit
+- Re-fetched current PR #100 source for `scripts/work70/run_r04_ancestor_acceptance.ps1` and `scripts/work70/test_r04_runner_fail_closed.ps1`.
+- Corrected the historical finding: current runner is deliberately inert, accepts no caller parameters, performs no filesystem writes, launches no child process, emits BLOCKED and exits 90. The companion test asserts prohibited execution/caller-input tokens are absent and verifies exit 90 plus the diagnostic.
+- Therefore the earlier caller-controlled Python/evidence path is no longer executable in current branch source. This risk is mitigated by disabling the runner, **not** by implementing trusted interpreter provenance or a protected evidence-root policy.
+- Appended a reconciliation section to `WP-CO-05_R04_NATIVE_ACCEPTANCE_READINESS_20261210.md`, explicitly superseding stale statements about current runner accepting caller-supplied paths while preserving prior history.
+- Current hosted workflow run `48541707104` on code/test head `e3477564ad924aad2ab1e278450a8743f8b913c0`: Windows SUCCESS and Ubuntu SUCCESS. Windows completed PowerShell parse, synthetic JUnit fixtures, fail-closed runner assertion, and R-04 regression tests.
+- Readiness-document reconciliation commit: `a7a81a32558e7500d413a31524c6ea2212a53c36`.
+
+### Remaining blockers
+- Trusted interpreter provenance, dependency closure, and protected evidence-root/ancestor policy are NOT IMPLEMENTED. The runner must remain inert until these are independently reviewed and authorized.
+- Hosted CI does not execute LocalSystem runner or produce Win10 build 19045 native evidence.
+- Native acceptance: NOT RUN / BLOCKED. No privileged runner invocation, account/service/privilege/ACL/registry/key/TPM change, merge, deployment or G1 action.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
