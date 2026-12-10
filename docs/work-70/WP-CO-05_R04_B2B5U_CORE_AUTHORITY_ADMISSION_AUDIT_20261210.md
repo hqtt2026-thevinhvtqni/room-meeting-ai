@@ -119,3 +119,39 @@ PR #48: OPEN / UNMERGED, head `c70eb2b82f54a000a81263dc519078ddf105f075`. The so
 - Protected execution: DENY / NOT RELEASED.
 
 [KÝ: XU | COORDINATOR]
+
+
+## 10. Correction — separate W13/W12 Core-grant execution path found in PR #48 (2026-12-11)
+
+A broader changed-file inventory and source trace of PR #48 found a newer W13/W12 execution-host candidate stack under the numbered directories. The earlier Section 4 statement was too broad because it inspected the legacy root-level execution_host/wee_bridge.py and execution_host/host.py without accounting for this separate candidate path.
+
+Additional exact source evidence at PR #48 head c70eb2b82f54a000a81263dc519078ddf105f075:
+- 13/EXECUTION-HOST-INFRASTRUCTURE/04_CODE/execution_host/wee_bridge.py, blob 712170a82cdd8a3b910fe4cadca6f13b91f129a9.
+- 13/EXECUTION-HOST-INFRASTRUCTURE/04_CODE/execution_host/server.py, blob b0d8308121a63332e1f0dcbff15e6f0da9c273e0.
+- 13/EXECUTION-HOST-INFRASTRUCTURE/04_CODE/execution_host/host.py, blob 78a5620364c1e5da1e33033b5f1035509e2d0398.
+- 13/EXECUTION-HOST-INFRASTRUCTURE/05_TEST/test_core_wee_w13_w12_e2e.py, blob 42e8e86002f62aac02fba8da244cecec6d1c29c3.
+- 13/EXECUTION-HOST-INFRASTRUCTURE/05_TEST/test_wee_8031_bridge.py, blob e5e15c85a08ce5ee7bfc30f2775175b4bda8db27.
+- Core source remains core/execution_authority.py, blob 163b126178b67c6e0a3f68ba33eaf7b9e6d91503.
+
+Corrected findings:
+1. The newer WEE bridge obtains a short-lived Core grant using its configured service credential, validates the returned Grant ID/Work ID/purpose, and sends the bearer Grant to the execution host. It does not forward caller-provided workspace paths or the caller's authorized boolean as authority.
+2. The newer W13/W12 Host server requires the Grant bearer token, calls Core online through CoreAuthorityClient before execution, uses Core-returned canonical Work paths and source hash, hashes the actual workspace before execution, and records the run back to Core.
+3. The PR #48 candidate includes bridge tests for Core denial/no Host call and an end-to-end test that exercises a real Core FastAPI TestClient with a localhost Host HTTP server. These are candidate source/test evidence, not proof that this stack is the mounted production W14 runtime or deployed Core route.
+4. The legacy root-level execution_host/wee_bridge.py and execution_host/host.py remain separate older paths and must not be conflated with the newer 13/ W13/W12 stack.
+5. The source-hash defect in Core record_run() remains confirmed and independent: the grant issuance event does not snapshot the Work source binding; validate_grant_token() resolves source_sha256 from the current in-memory Work policy; record_run() validates only hash syntax and appends a caller-supplied mismatch. The existing test still issues source hash "a"*64, submits "b"*64, and expects HTTP 200.
+
+Updated integration disposition:
+- PR #48 contains a candidate WEE → Core Grant → W13/W12 Host online validation path and local integration tests.
+- That path is not yet proven to be the active/mounted W14 runtime, is not integrated into PR #100, and has not been accepted as the R-04 Broker admission boundary.
+- Core grant-bound source hash remains BLOCKED until the issuance-time binding is immutable, mismatches are rejected and audited, and policy drift is covered by regression tests.
+- The separate R-04 Broker still needs its own reviewed Core verifier and mapping from Grant claims to durable PeerBinding/lease/snapshot/Job identity. The candidate W13/W12 tests do not prove those R-04 bindings.
+
+A separate stacked draft PR #101 was opened from PR #48's exact head to isolate the source-hash correction:
+- Branch: work/w1111-core-grant-source-pin-fix-20261211.
+- PR #101: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/101.
+- PR #101 base: work/w1111-core-execution-authority-v1-2.
+- Source change snapshots Work binding fields, including source_sha256, in GRANT_ISSUED; validation reads the issuance-time snapshot and fails closed for legacy grants missing it; record_run compares the submitted digest with the grant-bound digest; mismatch appends RUN_REJECTED and does not append RUN_RECORDED.
+- Tests cover issuance-time binding stability, direct mismatch rejection/audit, HTTP 403 on mismatch, and successful matching-hash recording.
+- PR #101 is OPEN / DRAFT / UNMERGED. Its CI result has not yet been confirmed. No merge or deployment.
+
+This correction narrows the earlier integration-gap statement; it does not remove the source-hash blocker or establish production runtime integration.
