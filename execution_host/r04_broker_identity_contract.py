@@ -269,3 +269,88 @@ def assess_broker_startup_token_claims(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
         blockers=tuple(blockers),
     )
+
+
+@dataclass(frozen=True)
+class ScmProcessSnapshot:
+    """Untrusted SCM/process snapshot claim captured at one observation point."""
+
+    service_name: str
+    service_state: str
+    process_id: int
+    process_creation_time: int
+    configuration_fingerprint: str
+    process_alive: bool
+
+
+@dataclass(frozen=True)
+class ScmProcessBindingObservation:
+    """Synthetic before/after SCM snapshots; no OS provenance is implied."""
+
+    before: ScmProcessSnapshot
+    after: ScmProcessSnapshot
+
+
+@dataclass(frozen=True)
+class ScmProcessBindingAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+def assess_scm_process_binding_claims(
+    profile: BrokerIdentityProfile,
+    observation: ScmProcessBindingObservation,
+    token_observation: BrokerStartupTokenObservation,
+) -> ScmProcessBindingAssessment:
+    """Check claimed SCM/process continuity and token PID/time consistency.
+
+    This function cannot query SCM, pin a process HANDLE, prevent PID reuse,
+    inspect process liveness, or authenticate a token. READY_FOR_REVIEW means
+    only that caller-supplied snapshots are internally consistent.
+    """
+    if not isinstance(observation, ScmProcessBindingObservation):
+        raise IdentityContractError("scm_process_binding_observation_type_invalid")
+    if not isinstance(observation.before, ScmProcessSnapshot) or not isinstance(
+        observation.after, ScmProcessSnapshot
+    ):
+        raise IdentityContractError("scm_process_snapshot_type_invalid")
+    if not isinstance(token_observation, BrokerStartupTokenObservation):
+        raise IdentityContractError("broker_startup_observation_type_invalid")
+
+    blockers: list[str] = []
+    before = observation.before
+    after = observation.after
+    for label, snapshot in (("before", before), ("after", after)):
+        if snapshot.service_name != profile.service_name:
+            blockers.append(f"scm_{label}_service_name_mismatch")
+        if snapshot.service_state != "RUNNING":
+            blockers.append(f"scm_{label}_service_not_running")
+        if type(snapshot.process_id) is not int or snapshot.process_id <= 0:
+            blockers.append(f"scm_{label}_process_id_invalid")
+        if (type(snapshot.process_creation_time) is not int
+                or snapshot.process_creation_time <= 0):
+            blockers.append(f"scm_{label}_process_creation_time_invalid")
+        if (not isinstance(snapshot.configuration_fingerprint, str)
+                or not snapshot.configuration_fingerprint.strip()
+                or len(snapshot.configuration_fingerprint) > 512
+                or any(ord(char) < 32 or ord(char) == 127
+                       for char in snapshot.configuration_fingerprint)):
+            blockers.append(f"scm_{label}_configuration_fingerprint_invalid")
+        if type(snapshot.process_alive) is not bool or snapshot.process_alive is not True:
+            blockers.append(f"scm_{label}_process_not_confirmed_alive")
+
+    if before.process_id != after.process_id:
+        blockers.append("scm_process_id_changed_during_observation")
+    if before.process_creation_time != after.process_creation_time:
+        blockers.append("scm_process_creation_time_changed_during_observation")
+    if before.configuration_fingerprint != after.configuration_fingerprint:
+        blockers.append("scm_service_configuration_changed_during_observation")
+    if token_observation.process_id != after.process_id:
+        blockers.append("scm_token_process_id_mismatch")
+    if token_observation.process_creation_time != after.process_creation_time:
+        blockers.append("scm_token_process_creation_time_mismatch")
+
+    return ScmProcessBindingAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(blockers),
+    )
