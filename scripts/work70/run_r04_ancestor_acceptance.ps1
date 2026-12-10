@@ -160,7 +160,12 @@ public static class R04ProcessTokenProbe {
 
     $testFile = Join-Path $RepoRoot "tests\test_w14_r04_windows_ancestor_acceptance.py"
     $walkerFile = Join-Path $RepoRoot "execution_host\windows_ancestor_walker.py"
-    if (-not (Test-Path -LiteralPath $testFile -PathType Leaf) -or -not (Test-Path -LiteralPath $walkerFile -PathType Leaf)) {
+    $junitGateFile = Join-Path $RepoRoot "scripts\work70\r04_junit_gate.ps1"
+    if (
+        -not (Test-Path -LiteralPath $testFile -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $walkerFile -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $junitGateFile -PathType Leaf)
+    ) {
         throw "REJECTED: required R-04 acceptance source files are missing"
     }
 
