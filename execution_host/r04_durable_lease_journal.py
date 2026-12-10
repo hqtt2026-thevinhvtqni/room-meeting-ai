@@ -697,6 +697,36 @@ class SQLiteLeaseJournal:
             raise JournalError("lease_not_found")
         return LeaseRecord(**dict(row))
 
+    def get_binding_fingerprint(self, lease_id: str) -> str:
+        """Return the genesis binding fingerprint only after full-chain verification."""
+        with closing(self._connect()) as db:
+            head = db.execute(
+                "SELECT * FROM lease_heads WHERE lease_id=?", (lease_id,)
+            ).fetchone()
+            if head is None:
+                raise JournalError("lease_not_found")
+            events = db.execute(
+                "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                (lease_id,),
+            ).fetchall()
+            receipts = db.execute(
+                "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+        if not self._chain_is_valid(events, head=head, receipts=receipts):
+            raise JournalError("lease_event_chain_invalid")
+        if not events or events[0]["event_type"] != "ACQUIRE_COMMITTED":
+            raise JournalError("lease_genesis_event_invalid")
+        try:
+            payload = json.loads(events[0]["payload_json"])
+        except (TypeError, ValueError) as exc:
+            raise JournalError("lease_genesis_payload_invalid") from exc
+        fingerprint = payload.get("binding_fingerprint")
+        if (not isinstance(fingerprint, str)
+                or re.fullmatch(r"sha256:[0-9a-f]{64}", fingerprint) is None):
+            raise JournalError("lease_genesis_binding_fingerprint_invalid")
+        return fingerprint
+
     def verify_chain(self, lease_id: str) -> bool:
         with closing(self._connect()) as db:
             head = db.execute(
