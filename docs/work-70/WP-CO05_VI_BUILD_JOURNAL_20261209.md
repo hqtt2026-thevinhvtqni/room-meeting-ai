@@ -1060,3 +1060,16 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - No service/account provisioning, service configuration, token/pipe API, impersonation, privilege/ACL/DACL/registry change, privileged runner, deployment, merge or gate transition.
 
 [KÝ: VI | CODER / BUILD OWNER]
+
+
+## Task 4 — synthetic pipe channel lifecycle and replay checks (2026-12-10)
+
+- Added `PipeChannelState`, `PipeRequestClaim`, `PipeLifecycleAssessment`, `assess_pipe_channel_request()` and `close_pipe_channel()` to `execution_host/r04_broker_identity_contract.py`.
+- Added tests to `tests/test_r04_broker_identity_contract.py` for next-sequence acceptance, stale connection generation, channel nonce mismatch, stale lease/policy generations, sequence gap/rollback, malformed digest, closed-channel late messages, duplicate request ID same-digest receipt-reconciliation requirement, digest conflict, request-nonce replay and immutable transition behavior.
+- The model blocks duplicate request IDs pending authoritative durable-receipt reconciliation; it does not return a prior result, infer side-effect success, or permit redispatch. State is caller-provided synthetic data and is not authenticated session state.
+- Source/test commits: `fe4d6da046215a1d7608ff9c3c7027ce4106d6bd`, `29fb542271341328a9c6088e1a5bef98ac03d6e9`; import correction commit: `79a4bf76a1def7e3b3be436cb7eca4b6f4dd5766`.
+- No local test execution is claimed. CI status for the latest head must be checked before claiming verification.
+- No native pipe API, impersonation, token/SCM access, service/account provisioning, privilege/ACL/DACL/registry change or native acceptance.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 and G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+[KÝ: VI | CODER / BUILD OWNER]
