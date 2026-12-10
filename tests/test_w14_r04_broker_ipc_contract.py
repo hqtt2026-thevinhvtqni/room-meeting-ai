@@ -260,7 +260,7 @@ def test_contract_has_no_handle_or_authority_issuer_surface():
         ("channel_nonce", "c" * 257, "channel_nonce_required"),
         ("job_identity", "j" * 257, "job_identity_required"),
         ("resource_id", "x" * 513, "resource_id_invalid"),
-        ("request_id", "bad\\nrequest", "request_id_required"),
+        ("request_id", "bad\nrequest", "request_id_required"),
     ],
 )
 def test_request_rejects_oversized_or_control_character_text(field, value, error):
