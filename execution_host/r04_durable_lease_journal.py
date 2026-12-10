@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import hashlib
 from contextlib import closing
 import json
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -69,6 +70,25 @@ class SQLiteLeaseJournal:
     );
     CREATE INDEX IF NOT EXISTS lease_events_generation
       ON lease_events(lease_id, generation);
+    CREATE TABLE IF NOT EXISTS request_receipts (
+      lease_id TEXT NOT NULL,
+      generation INTEGER NOT NULL CHECK(generation > 0),
+      sequence INTEGER NOT NULL CHECK(sequence > 0),
+      request_id TEXT NOT NULL,
+      nonce TEXT NOT NULL,
+      operation TEXT NOT NULL,
+      binding_fingerprint TEXT NOT NULL,
+      request_digest TEXT NOT NULL,
+      result_state TEXT NOT NULL,
+      event_hash TEXT NOT NULL,
+      PRIMARY KEY(lease_id, generation, sequence),
+      UNIQUE(lease_id, generation, request_id),
+      UNIQUE(lease_id, generation, nonce),
+      FOREIGN KEY(lease_id, sequence)
+        REFERENCES lease_events(lease_id, sequence)
+    );
+    CREATE INDEX IF NOT EXISTS request_receipts_identity
+      ON request_receipts(lease_id, generation, request_id, nonce);
     """
 
     _ALLOWED_TRANSITIONS = {
@@ -186,7 +206,11 @@ class SQLiteLeaseJournal:
                     "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                     (lease_id,),
                 ).fetchall()
-                if not self._chain_is_valid(events, head=row):
+                receipts = db.execute(
+                    "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                    (lease_id,),
+                ).fetchall()
+                if not self._chain_is_valid(events, head=row, receipts=receipts):
                     raise JournalError("lease_event_chain_invalid")
                 required = self._ALLOWED_TRANSITIONS.get((row["state"], event_type))
                 if required is None or required != next_state:
@@ -213,7 +237,8 @@ class SQLiteLeaseJournal:
 
     @classmethod
     def _chain_is_valid(cls, events: list[sqlite3.Row], *,
-                        head: sqlite3.Row) -> bool:
+                        head: sqlite3.Row,
+                        receipts: list[sqlite3.Row] | tuple[sqlite3.Row, ...] = ()) -> bool:
         if not events:
             return False
 
@@ -247,6 +272,8 @@ class SQLiteLeaseJournal:
         previous_state = "NEW"
         previous_generation = 1
         expected_sequence = 1
+        receipt_by_sequence = {item["sequence"]: item for item in receipts}
+        matched_receipt_sequences: set[int] = set()
         for row in events:
             try:
                 parsed_payload = json.loads(row["payload_json"])
@@ -267,6 +294,37 @@ class SQLiteLeaseJournal:
                     or row["state_before"] != previous_state
                     or event_digest != row["event_hash"]):
                 return False
+
+            receipt_data = parsed_payload.get("_request_receipt")
+            stored_receipt = receipt_by_sequence.get(row["sequence"])
+            if receipt_data is None:
+                if stored_receipt is not None:
+                    return False
+            else:
+                expected_receipt_fields = {
+                    "request_id", "nonce", "operation", "binding_fingerprint",
+                    "request_digest",
+                }
+                if (not isinstance(receipt_data, dict)
+                        or set(receipt_data) != expected_receipt_fields
+                        or stored_receipt is None):
+                    return False
+                expected_values = {
+                    "lease_id": row["lease_id"],
+                    "generation": row["generation"],
+                    "sequence": row["sequence"],
+                    "request_id": receipt_data.get("request_id"),
+                    "nonce": receipt_data.get("nonce"),
+                    "operation": receipt_data.get("operation"),
+                    "binding_fingerprint": receipt_data.get("binding_fingerprint"),
+                    "request_digest": receipt_data.get("request_digest"),
+                    "result_state": row["state_after"],
+                    "event_hash": row["event_hash"],
+                }
+                if any(stored_receipt[key] != value
+                       for key, value in expected_values.items()):
+                    return False
+                matched_receipt_sequences.add(row["sequence"])
 
             if expected_sequence == 1:
                 if row["generation"] != 1:
@@ -289,6 +347,9 @@ class SQLiteLeaseJournal:
             previous_state = row["state_after"]
             previous_generation = row["generation"]
             expected_sequence += 1
+
+        if matched_receipt_sequences != set(receipt_by_sequence):
+            return False
 
         return (
             expected_sequence - 1 == head["sequence"]
@@ -315,7 +376,11 @@ class SQLiteLeaseJournal:
                         "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                         (row["lease_id"],),
                     ).fetchall()
-                    if not self._chain_is_valid(events, head=row):
+                    receipts = db.execute(
+                        "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                        (row["lease_id"],),
+                    ).fetchall()
+                    if not self._chain_is_valid(events, head=row, receipts=receipts):
                         raise JournalError("lease_event_chain_invalid")
                 candidates = [
                     row for row in rows
@@ -344,6 +409,134 @@ class SQLiteLeaseJournal:
                 raise
         return [self.get(item) for item in recovered]
 
+    def commit_request(self, lease_id: str, *, expected_sequence: int,
+                       generation: int, request_id: str, nonce: str,
+                       operation: str, binding_fingerprint: str,
+                       request_digest: str) -> LeaseRecord:
+        """Atomically append one lifecycle event and its durable request receipt.
+
+        This is a reference persistence primitive only. It does not authenticate
+        the caller, authorize the operation, or dispatch a worker.
+        """
+        expected_sequence = self._require_positive_int(
+            expected_sequence, "expected_sequence_invalid"
+        )
+        generation = self._require_positive_int(generation, "lease_generation_invalid")
+        for name, value in (("request_id", request_id), ("nonce", nonce),
+                            ("operation", operation)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name}_required")
+        for name, value in (("binding_fingerprint", binding_fingerprint),
+                            ("request_digest", request_digest)):
+            if not isinstance(value, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", value) is None:
+                raise ValueError(f"{name}_invalid")
+
+        transitions = {
+            "USE": ("USE_COMMITTED", "ACTIVE"),
+            "FINALIZE_BEGIN": ("FINALIZE_STARTED", "FINALIZING"),
+            "FINALIZE_COMMIT": ("FINALIZE_COMMITTED", "FINALIZED"),
+            "REVOKE": ("REVOKE_STARTED", "REVOKING"),
+        }
+        selected = transitions.get(operation)
+        if selected is None:
+            raise JournalError("request_operation_not_supported")
+        event_type, next_state = selected
+
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                head = db.execute(
+                    "SELECT * FROM lease_heads WHERE lease_id=?", (lease_id,)
+                ).fetchone()
+                if head is None:
+                    raise JournalError("lease_not_found")
+                if head["sequence"] != expected_sequence:
+                    raise StaleLeaseError("lease_sequence_conflict")
+                if head["generation"] != generation:
+                    raise StaleLeaseError("lease_generation_conflict")
+                events = db.execute(
+                    "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                    (lease_id,),
+                ).fetchall()
+                receipts = db.execute(
+                    "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                    (lease_id,),
+                ).fetchall()
+                if not self._chain_is_valid(events, head=head, receipts=receipts):
+                    raise JournalError("lease_event_chain_invalid")
+                genesis = json.loads(events[0]["payload_json"])
+                if genesis.get("binding_fingerprint") != binding_fingerprint:
+                    raise JournalError("request_binding_fingerprint_mismatch")
+                required = self._ALLOWED_TRANSITIONS.get((head["state"], event_type))
+                if required is None or required != next_state:
+                    raise JournalError("transition_not_allowed")
+
+                receipt_payload = {
+                    "request_id": request_id,
+                    "nonce": nonce,
+                    "operation": operation,
+                    "binding_fingerprint": binding_fingerprint,
+                    "request_digest": request_digest,
+                }
+                sequence = expected_sequence + 1
+                digest = self._append(
+                    db, lease_id=lease_id, sequence=sequence,
+                    generation=generation, event_type=event_type,
+                    before=head["state"], after=next_state,
+                    payload={"_request_receipt": receipt_payload},
+                    previous_hash=head["last_event_hash"],
+                )
+                db.execute(
+                    """INSERT INTO request_receipts
+                    (lease_id,generation,sequence,request_id,nonce,operation,
+                     binding_fingerprint,request_digest,result_state,event_hash)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (lease_id, generation, sequence, request_id, nonce, operation,
+                     binding_fingerprint, request_digest, next_state, digest),
+                )
+                cursor = db.execute(
+                    """UPDATE lease_heads SET state=?,sequence=?,last_event_hash=?
+                    WHERE lease_id=? AND sequence=? AND generation=?""",
+                    (next_state, sequence, digest, lease_id, expected_sequence, generation),
+                )
+                if cursor.rowcount != 1:
+                    raise StaleLeaseError("lease_compare_and_swap_failed")
+                db.commit()
+            except sqlite3.IntegrityError as exc:
+                db.rollback()
+                raise JournalError("request_receipt_replay_conflict") from exc
+            except Exception:
+                db.rollback()
+                raise
+        return self.get(lease_id)
+
+    def get_request_receipts(self, lease_id: str, *,
+                             generation: int) -> tuple[dict[str, Any], ...]:
+        """Return receipts only after the full lease event chain verifies."""
+        generation = self._require_positive_int(generation, "lease_generation_invalid")
+        with closing(self._connect()) as db:
+            head = db.execute(
+                "SELECT * FROM lease_heads WHERE lease_id=?", (lease_id,)
+            ).fetchone()
+            if head is None:
+                raise JournalError("lease_not_found")
+            events = db.execute(
+                "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                (lease_id,),
+            ).fetchall()
+            receipts = db.execute(
+                """SELECT * FROM request_receipts
+                WHERE lease_id=? AND generation=? ORDER BY sequence""",
+                (lease_id, generation),
+            ).fetchall()
+            all_receipts = db.execute(
+                "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+        if not self._chain_is_valid(events, head=head, receipts=all_receipts):
+            raise JournalError("lease_event_chain_invalid")
+        return tuple(dict(item) for item in receipts)
+
     def get(self, lease_id: str) -> LeaseRecord:
         with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM lease_heads WHERE lease_id=?",
@@ -364,4 +557,8 @@ class SQLiteLeaseJournal:
                 "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                 (lease_id,),
             ).fetchall()
-        return self._chain_is_valid(rows, head=head)
+            receipts = db.execute(
+                "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+        return self._chain_is_valid(rows, head=head, receipts=receipts)
