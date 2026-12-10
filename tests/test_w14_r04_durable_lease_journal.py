@@ -4,6 +4,9 @@ import pytest
 from execution_host.r04_durable_lease_journal import (
     JournalError, SQLiteLeaseJournal, StaleLeaseError,
 )
+from execution_host.r04_lease_binding_reconciliation import (
+    ReconcileOutcome, RequestIntent,
+)
 
 BINDING_FINGERPRINT = "sha256:" + "a" * 64
 REQUEST_DIGEST = "sha256:" + "b" * 64
@@ -32,6 +35,93 @@ def test_create_rejects_bool_and_non_positive_or_non_integer_policy_epoch(
     with sqlite3.connect(journal.path) as db:
         assert db.execute("SELECT COUNT(*) FROM lease_heads").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM lease_events").fetchone()[0] == 0
+
+
+def make_request_intent(**overrides):
+    values = {
+        "lease_id": "lease-1",
+        "lease_generation": 1,
+        "sequence": 2,
+        "request_id": "request-2",
+        "nonce": "nonce-2",
+        "operation": "USE",
+        "binding_fingerprint": BINDING_FINGERPRINT,
+        "request_digest": REQUEST_DIGEST,
+    }
+    values.update(overrides)
+    return RequestIntent(**values)
+
+
+def test_reconcile_request_returns_exact_persisted_result_after_lost_response(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
+    )
+
+    result = journal.reconcile_request(make_request_intent())
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.reason == "exact_committed_request_match"
+    assert result.record is not None
+    assert result.record.event_hash.startswith("sha256:")
+
+
+def test_reconcile_request_reports_not_committed_only_for_exact_preceding_head(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+
+    result = journal.reconcile_request(make_request_intent())
+    assert result.outcome == ReconcileOutcome.NOT_COMMITTED
+    assert result.reason == "verified_head_precedes_request"
+
+
+def test_reconcile_request_fails_unknown_when_event_chain_is_corrupt(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    with sqlite3.connect(journal.path) as db:
+        db.execute(
+            "UPDATE lease_events SET payload_json='{}' WHERE lease_id='lease-1' AND sequence=1"
+        )
+
+    result = journal.reconcile_request(make_request_intent())
+    assert result.outcome == ReconcileOutcome.UNKNOWN
+    assert result.reason == "durable_head_chain_not_verified"
+
+
+def test_reconcile_request_returns_historical_match_but_keeps_recovered_lease_fenced(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
+    )
+    journal.recover_after_restart("boot-after-commit")
+
+    result = journal.reconcile_request(make_request_intent())
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
+
+
+def test_reconcile_request_returns_unknown_when_head_advanced_without_matching_receipt(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="different-request", nonce="different-nonce", operation="USE",
+        binding_fingerprint=BINDING_FINGERPRINT, request_digest=REQUEST_DIGEST,
+    )
+
+    result = journal.reconcile_request(make_request_intent())
+    assert result.outcome == ReconcileOutcome.UNKNOWN
+    assert result.reason == "head_advanced_without_matching_record"
 
 
 def test_request_receipt_commits_atomically_and_survives_reopen(tmp_path):
