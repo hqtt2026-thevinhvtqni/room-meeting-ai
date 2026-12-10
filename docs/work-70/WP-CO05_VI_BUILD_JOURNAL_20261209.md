@@ -1011,4 +1011,12 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 
 [KÝ: VI | CODER / BUILD OWNER]
 
+
+### Independent review handoff — identity profile v1
+- Prepared Xu review checklist: `docs/work-70/WP-CO-05_R04_TASK4_IDENTITY_PROFILE_INDEPENDENT_REVIEW_CHECKLIST_20261210.md`; commit `8474e2391f72bcbef4273c656abab5e1c7fb5fab`.
+- Review scope: service SID type; exact owner/DACL per object and handle rights; OS-derived service startup identity; named-pipe peer authentication; Session 0 / W10 Worker boundary.
+- Review has not yet been performed. Current LocalSystem guards remain unchanged until independent review and an accepted implementation plan.
+
+[KÝ: VI | CODER / BUILD OWNER]
+
 [KÝ: XU | ARCHITECTURE REVIEW]
