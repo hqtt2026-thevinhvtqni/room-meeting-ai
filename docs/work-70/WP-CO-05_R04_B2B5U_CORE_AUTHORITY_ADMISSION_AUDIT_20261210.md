@@ -155,3 +155,26 @@ A separate stacked draft PR #101 was opened from PR #48's exact head to isolate 
 - PR #101 is OPEN / DRAFT / UNMERGED. Its CI result has not yet been confirmed. No merge or deployment.
 
 This correction narrows the earlier integration-gap statement; it does not remove the source-hash blocker or establish production runtime integration.
+
+
+## 11. CI update for isolated source-hash remediation (2026-12-11)
+
+The earlier Section 10 correction was written before CI completed. Updated evidence:
+- PR #101 tested commit dcda53c228c7b414d1fa164aeef87507d342c5bf.
+- Push run #156 / 48646860644: SUCCESS.
+- Pull-request run #157 / 48646890515: SUCCESS.
+- Core authority + Host authority + Core HTTP tests: 21 passed, 1 warning.
+- W12 canonical Host tests: 6 passed.
+- W13 Core-grant bridge, Host integration and WEE/W13/W12 E2E tests: 14 passed, 1 warning.
+- Total: 41 passed across the three pytest invocations per run.
+
+The tested commit includes the issuance-time Work binding snapshot, fail-closed Grant validation from the immutable issuance record, source-hash equality check, RUN_REJECTED audit event, direct mismatch test and HTTP 403 regression.
+
+A further legacy-Grant regression test was then added at PR #101 current head 431187f0a61ee8c886ad648aba55e3755e78c87d. No completed workflow for that latest head has yet been observed. Therefore:
+- The source-hash remediation at tested commit dcda53c... has scoped hosted CI PASS.
+- The additional legacy-Grant test at current head 431187f... remains NOT CI-VERIFIED.
+- PR #101 remains OPEN / DRAFT / UNMERGED; no merge or deployment.
+
+PR #100 latest head after B2b.5V, B2b.5W documents and Build Journal update: 7cff558b860f28acc3223e0d932acfd9346fbf03, OPEN / DRAFT / UNMERGED.
+
+This CI update does not establish native Windows 10 build 19045 acceptance or R-04 Broker admission. The latter still requires a separately reviewed Core verifier and binding to R-04 lease, machine, snapshot, workspace and Job Object identities.
