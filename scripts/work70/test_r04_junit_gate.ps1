@@ -60,10 +60,11 @@ try {
     Write-Host "PASS: all seven required acceptance cases accepted"
 
     $missingCases = @($required | Select-Object -Skip 1 | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
-    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="6">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
+    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="6">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly 7 acceptance test cases"
     Write-Host "PASS: missing required case blocked"
 
-    $duplicateCases = $passingCases + ('<testcase classname="native" name="' + $required[0] + '" />')
+    $duplicateCases = @($required | Select-Object -SkipLast 1 | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
+    $duplicateCases += '<testcase classname="native" name="' + $required[0] + '" />'
     Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="8">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
     Write-Host "PASS: duplicate required case blocked"
 
