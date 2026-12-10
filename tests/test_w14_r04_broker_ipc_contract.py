@@ -169,6 +169,8 @@ def test_recovery_enters_unknown_and_never_infers_release():
     lease = apply_request(Lease(binding), req(binding, peer, Operation.RECOVER, 1, "recover"))
     assert lease.state == LeaseState.UNKNOWN
     with pytest.raises(ProtocolError, match="operation_not_allowed_in_state"):
+        apply_request(lease, req(binding, peer, Operation.RECOVER, 2, "recover-again"))
+    with pytest.raises(ProtocolError, match="operation_not_allowed_in_state"):
         apply_request(lease, req(binding, peer, Operation.RELEASE, 2, "release"),
                       evidence_sealed=True, all_writer_handles_closed=True,
                       job_terminated=True, durable_release_recorded=True)
