@@ -83,3 +83,11 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - Additional test gap: no independent deterministic test currently exercises the runner's JUnit gate with synthetic fixtures (all five pass; one missing; duplicate; skipped; failure/error; malformed/missing XML). This is a worthwhile source-only hardening task before any native run, but it must not add a bypass flag or weaken the SYSTEM/Win10/commit/clean-tree guards.
 - No workflow run was returned for the documentation-only head `be69a73...`; the previous successful run remains attached to code head `12278c53...`. Do not attribute that run to the later documentation commit.
 - Native Win10 19045 LocalSystem execution remains NOT RUN. B2b.6/B3 remain not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
+## 2026-12-10 follow-up — JUnit gate isolated and exercised
+
+- The runner's post-pytest JUnit validation was extracted into `scripts/work70/r04_junit_gate.ps1` and the native runner now calls that same function after pytest exit 0. The runner still checks Win10 build 19045, process primary-token SID S-1-5-18, exact expected commit, clean worktree, and required source files before executing tests; no bypass flag was added.
+- Added `scripts/work70/test_r04_junit_gate.ps1`, a synthetic-fixture test for: all five required tests present and passing; one missing; duplicate; skipped; failure; error; malformed XML; and missing JUnit file.
+- Workflow now runs this deterministic PowerShell gate test on Windows hosted CI, in addition to parsing the native runner and running the R-04 pytest suite.
+- Workflow run `48446104797` on PR head `a721e55ba8edec88dcaccca1634047159680330f`: Windows job `148810029995` SUCCESS; Ubuntu job `148810030127` SUCCESS. Windows log confirms all eight fixture assertions passed; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- This closes the source-level test gap for the JUnit gate behavior. It does not execute the native LocalSystem acceptance runner; five native tests remain skipped on hosted runners. No Win10 19045 / process-primary-token SYSTEM evidence is produced.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 remains NOT RUN / BLOCKED; B2b.6 and B3 remain not started; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate and G1 CLOSED.
