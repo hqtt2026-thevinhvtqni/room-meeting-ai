@@ -1,5 +1,7 @@
 name: W14 R-04 HTTP Gate Regression
 
+# B2b.5T/U/V/W typed adapter, reconciliation and IPC-bound regressions are in the R-04 gate.
+
 on:
   push:
     branches:
