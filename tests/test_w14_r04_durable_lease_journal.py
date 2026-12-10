@@ -311,6 +311,24 @@ def test_concurrent_writers_with_same_sequence_have_exactly_one_winner(tmp_path)
     assert count == 2
 
 
+def test_request_lifecycle_event_cannot_bypass_receipt_api(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    before = journal.get("lease-1")
+    with pytest.raises(JournalError, match="request_receipt_required"):
+        journal.transition(
+            "lease-1", expected_sequence=1,
+            event_type="USE_COMMITTED", next_state="ACTIVE",
+        )
+    assert journal.get("lease-1") == before
+    assert journal.verify_chain("lease-1")
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM request_receipts WHERE lease_id='lease-1'"
+        ).fetchone()[0] == 0
+
+
 def test_illegal_state_transition_rolls_back_without_event(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
@@ -374,8 +392,12 @@ def test_chain_rejects_noncanonical_or_invalid_event_payload_even_if_rehashed(tm
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
                    binding_fingerprint=BINDING_FINGERPRINT)
-    journal.transition("lease-1", expected_sequence=1,
-                       event_type="USE_COMMITTED", next_state="ACTIVE")
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-invalid-json", nonce="nonce-invalid-json",
+        operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST,
+    )
 
     # Rehash an invalid JSON payload and align the materialized head. Hash validity
     # must not make malformed event data acceptable to recovery.
