@@ -91,3 +91,11 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - Workflow run `48446104797` on PR head `a721e55ba8edec88dcaccca1634047159680330f`: Windows job `148810029995` SUCCESS; Ubuntu job `148810030127` SUCCESS. Windows log confirms all eight fixture assertions passed; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
 - This closes the source-level test gap for the JUnit gate behavior. It does not execute the native LocalSystem acceptance runner; five native tests remain skipped on hosted runners. No Win10 19045 / process-primary-token SYSTEM evidence is produced.
 - PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 remains NOT RUN / BLOCKED; B2b.6 and B3 remain not started; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate and G1 CLOSED.
+## 2026-12-10 follow-up — native runner JUnit dependency wiring fix
+
+- Deeper source review found the runner dot-sourced `$junitGateFile` after pytest but did not define or preflight that path. The PowerShell parser and standalone JUnit fixture tests could pass while a real native run would fail at the post-pytest step.
+- Fixed `scripts/work70/run_r04_ancestor_acceptance.ps1` to bind `$junitGateFile` to `scripts/work70/r04_junit_gate.ps1` under the exact guarded RepoRoot and require that file to exist before Python/native tests start. No native guard was weakened.
+- Extended `scripts/work70/test_r04_junit_gate.ps1` and workflow to assert runner wiring: path binding, existence guard, and dot-source call.
+- Workflow run `48446901302` on PR head `025cab7aa3585200198e16e3a84d40c685116604`: Windows and Ubuntu jobs SUCCESS. Windows log explicitly confirms `PASS: native runner binds, checks, and loads the JUnit validator`; all eight synthetic JUnit scenarios PASS; PowerShell parser PASS; R-04 pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- This closes the discovered source wiring defect and adds a regression check. Hosted runners are not LocalSystem; the five native OS acceptance tests remain skipped. This is not Win10 19045 native acceptance and does not authorize B2b.6.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 remains NOT RUN / BLOCKED; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate and G1 CLOSED.
