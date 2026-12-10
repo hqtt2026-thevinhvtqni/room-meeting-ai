@@ -170,6 +170,15 @@ class SQLiteLeaseJournal:
                     raise JournalError("lease_not_found")
                 if row["sequence"] != expected_sequence:
                     raise StaleLeaseError("lease_sequence_conflict")
+                events = db.execute(
+                    "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                    (lease_id,),
+                ).fetchall()
+                if not self._chain_is_valid(
+                    events, last_event_hash=row["last_event_hash"],
+                    head_sequence=row["sequence"],
+                ):
+                    raise JournalError("lease_event_chain_invalid")
                 required = allowed.get((row["state"], event_type))
                 if required is None or required != next_state:
                     raise JournalError("transition_not_allowed")
