@@ -18,6 +18,8 @@ if ($runnerSource -notmatch '\.\s+\$junitGateFile') {
 Write-Host "PASS: native runner binds, checks, and loads the JUnit validator"
 
 $required = @(
+    "test_local_system_guard_does_not_hide_identity_api_failure",
+    "test_local_system_guard_skips_only_confirmed_non_system",
     "test_local_system_native_walk_and_ancestor_rename_pin",
     "test_local_system_native_walk_pins_each_named_ancestor_component",
     "test_local_system_native_walk_rejects_reparse_ancestor",
@@ -51,14 +53,14 @@ function Assert-GateBlocks {
 
 try {
     $passingCases = @($required | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
-    $validPath = Write-JUnitFixture -Name "all-pass.xml" -Xml ('<testsuite tests="5">' + $passingCases + '</testsuite>')
+    $validPath = Write-JUnitFixture -Name "all-pass.xml" -Xml ('<testsuite tests="7">' + $passingCases + '</testsuite>')
     if (-not (Assert-R04NativeJUnitEvidence -JUnitPath $validPath -RequiredTestNames $required)) {
         throw "TEST FAILURE: valid all-pass fixture was not accepted"
     }
-    Write-Host "PASS: all five required native cases accepted"
+    Write-Host "PASS: all seven required acceptance cases accepted"
 
     $missingCases = @($required | Select-Object -Skip 1 | ForEach-Object { '<testcase classname="native" name="' + $_ + '" />' }) -join ""
-    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="4">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
+    Assert-GateBlocks -Name "missing.xml" -Xml ('<testsuite tests="8">' + $missingCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
     Write-Host "PASS: missing required case blocked"
 
     $duplicateCases = $passingCases + ('<testcase classname="native" name="' + $required[0] + '" />')
@@ -69,21 +71,21 @@ try {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><skipped /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "skipped.xml" -Xml ('<testsuite tests="5" skipped="1">' + $skippedCases + '</testsuite>') -ExpectedMessage "required native test was skipped"
+    Assert-GateBlocks -Name "skipped.xml" -Xml ('<testsuite tests="7" skipped="1">' + $skippedCases + '</testsuite>') -ExpectedMessage "required native test was skipped"
     Write-Host "PASS: skipped required case blocked"
 
     $failureCases = @($required | ForEach-Object {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><failure message="expected failure" /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "failure.xml" -Xml ('<testsuite tests="5" failures="1">' + $failureCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
+    Assert-GateBlocks -Name "failure.xml" -Xml ('<testsuite tests="7" failures="1">' + $failureCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
     Write-Host "PASS: failed required case blocked"
 
     $errorCases = @($required | ForEach-Object {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><error message="expected error" /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "error.xml" -Xml ('<testsuite tests="5" errors="1">' + $errorCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
+    Assert-GateBlocks -Name "error.xml" -Xml ('<testsuite tests="7" errors="1">' + $errorCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
     Write-Host "PASS: errored required case blocked"
 
     $malformedPath = Write-JUnitFixture -Name "malformed.xml" -Xml "<testsuite><testcase>"
