@@ -898,3 +898,41 @@ def test_pipe_channel_rejects_history_ahead_of_sequence_watermark():
     assert result.state is ProfileState.BLOCKED
     assert "pipe_accepted_request_history_sequence_invalid" in result.blockers
     assert result.next_channel is None
+
+
+def test_pipe_channel_rejects_history_short_of_sequence_watermark():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    inconsistent = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        last_sequence=2,
+        accepted_requests=(("only-one-record", "nonce-one", "a" * 64),),
+    )
+    result = assess_pipe_channel_request(
+        inconsistent, valid_pipe_request(sequence=3, request_id="next-id", request_nonce="next-nonce")
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_accepted_request_history_sequence_invalid" in result.blockers
+    assert result.next_channel is None
+
+
+def test_close_pipe_channel_rejects_history_short_of_sequence_watermark():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        close_pipe_channel,
+    )
+
+    inconsistent = valid_pipe_channel(
+        last_sequence=2,
+        accepted_requests=(("only-one-record", "nonce-one", "a" * 64),),
+    )
+    with pytest.raises(
+        IdentityContractError, match="pipe_channel_state_history_sequence_invalid"
+    ):
+        close_pipe_channel(inconsistent)
