@@ -1122,3 +1122,30 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - This is hosted CI only. It is not LocalSystem execution and does not establish native provisioning or acceptance.
 - PR #100 comment posted with source/test commits, test scope, and explicit limitations.
 - Gates unchanged: Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+
+---
+
+## 2026-12-10 — Task 4 / Pipe close-state integrity hardening
+
+**Vai trò:** VI — CODER / BUILD OWNER  
+**Phạm vi:** synthetic model validation only.
+
+### Source review and changes
+- Reviewed `assess_pipe_channel_request()` and `close_pipe_channel()` after replay-history hardening.
+- Found close-path validation was weaker than admission-path validation: it accepted malformed history entries, duplicate IDs/nonces, malformed digests, and a history length inconsistent with the recorded sequence.
+- Hardened `close_pipe_channel()` to validate channel nonce/open-state consistency, every history entry, bounded IDs/nonces, SHA-256 digest shape, uniqueness, and `len(history) <= last_sequence` before returning a closed immutable state.
+- Added tests for malformed digest history, history/sequence inconsistency, invalid open-channel nonce, and idempotent close of a valid closed channel.
+- Source commit: `68b6dd6a67722d259c0978fb585da5779818996d`.
+- Test commit: `040ac1d67e9045f528b9c28f4e1078c69e4effbf`.
+
+### CI status
+- At journal time, no workflow run was returned for test commit `040ac1d67e9045f528b9c28f4e1078c69e4effbf` on push or pull_request event. CI result is PENDING / NOT VERIFIED; no test pass is claimed.
+
+### Limits / gates
+- This remains a pure synthetic consistency model. It does not issue fresh cryptographic nonces, authenticate OS pipe identity, persist receipts, or perform side effects.
+- No Windows service/account/privilege/ACL/DACL/registry change, native API provider, provisioning, privileged runner, native acceptance, merge, deployment, or G1 action.
+- Owner identity choice A remains LocalService + unique Service SID. Service SID type, privilege allowlist, Trust Anchor, pipe endpoint/DACL and W14 client policy remain unresolved.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
