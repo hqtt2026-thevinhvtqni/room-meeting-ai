@@ -1,7 +1,7 @@
 # WP-CO-05 R-04 — Broker IPC Contract & Capability Lifecycle Design (B2b.5M)
 
 Date: 2026-12-10  
-Status: PURE CONTRACT HARDENED / CI #287–#288 SUCCESS / LATEST RECOVERY GUARDS CI PENDING / NO IPC OR OS AUTHORITY  
+Status: PURE CONTRACT HARDENED / CI #284–#290 SUCCESS / NO IPC OR OS AUTHORITY  
 Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`  
 Predecessor: B2b.5L Trust Provider Boundary & Capability Security Review
 
@@ -109,11 +109,11 @@ No cryptographic suite, key, certificate, signer, machine identity or service ac
 
 ## 9. Verification and gate status
 
-CI runs #284 (`48488512463`), #285 (`48488543610`) and #286 (`48488571585`) completed SUCCESS on both Ubuntu and Windows. Run #286 recorded Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #287 (`48488629883`) passed with Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #288 (`48488646795`) passed with Ubuntu 247 passed / 10 skipped and Windows 248 passed / 9 skipped. These runs cover the numeric type, request-ID replay, release-predicate shape and state-shape guards committed through `3451cc413a9bbcc41ba9fe994b6d97e101d7733c`. CI #289 and #290 are running/queued for the final UNKNOWN-recovery and allowlist refinements.
+CI runs #284 (`48488512463`), #285 (`48488543610`) and #286 (`48488571585`) completed SUCCESS on both Ubuntu and Windows. Run #286 recorded Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #287 (`48488629883`) passed with Ubuntu 244 passed / 10 skipped and Windows 245 passed / 9 skipped. CI #288 (`48488646795`) passed with Ubuntu 247 passed / 10 skipped and Windows 248 passed / 9 skipped. These runs cover the numeric type, request-ID replay, release-predicate shape and state-shape guards committed through `3451cc413a9bbcc41ba9fe994b6d97e101d7733c`. CI #289 (`48488738270`) and #290 (`48488754887`) completed SUCCESS after the UNKNOWN-recovery and allowlist refinements. Run #289: Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped. Run #290: Ubuntu 247 passed / 10 skipped; Windows 248 passed / 9 skipped.
 
 - B2b.5L source audit: COMPLETE.
 - B2b.5M pure IPC/lifecycle contract: IMPLEMENTED.
-- B2b.5M hosted regression: CI #284–#288 SUCCESS on both hosted OS; latest refinements #289–#290 pending.
+- B2b.5M hosted regression: CI #284–#290 SUCCESS on both hosted OS; no native IPC acceptance.
 - Native IPC / HANDLE security: NOT RUN.
 - Layer A: IN PROGRESS.
 - Layer B: BLOCKED.
