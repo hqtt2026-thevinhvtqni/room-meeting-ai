@@ -479,6 +479,8 @@ def valid_named_pipe_peer_claim(**overrides):
         "token_session_id": 2,
         "token_authentication_id": "LUID:0x0000000000123456",
         "pipe_instance_id": "pipe-instance-generation-42",
+        "process_token_user_sid": "S-1-5-21-100-200-300-1001",
+        "process_token_authentication_id": "LUID:0x0000000000123456",
         "connected": True,
         "impersonation_succeeded": True,
         "impersonation_reverted": True,
@@ -951,3 +953,35 @@ def test_close_pipe_channel_requires_positive_generation_fields(field):
         IdentityContractError, match="pipe_channel_state_numeric_field_invalid"
     ):
         close_pipe_channel(valid_pipe_channel(**{field: 0}))
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        (
+            "process_token_user_sid",
+            "S-1-5-21-100-200-300-1002",
+            "named_pipe_process_impersonation_token_user_mismatch",
+        ),
+        (
+            "process_token_authentication_id",
+            "LUID:0x0000000000654321",
+            "named_pipe_process_impersonation_authentication_id_mismatch",
+        ),
+        (
+            "process_token_user_sid",
+            "malformed-sid",
+            "named_pipe_process_token_user_sid_invalid",
+        ),
+    ],
+)
+def test_named_pipe_impersonation_identity_must_match_process_primary_token(
+    field, value, expected
+):
+    from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
+
+    result = assess_named_pipe_peer_claims(
+        valid_named_pipe_peer_claim(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
