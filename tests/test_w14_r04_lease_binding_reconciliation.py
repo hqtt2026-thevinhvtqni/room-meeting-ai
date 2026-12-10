@@ -107,16 +107,6 @@ def test_exact_committed_request_match_returns_prior_result_without_dispatch():
     assert result.reason == "exact_committed_request_match"
 
 
-@pytest.mark.parametrize(
-    "field,value",
-    [
-        ("request_id", "other-request"),
-        ("nonce", "other-nonce"),
-        ("operation", "FINALIZE"),
-        ("binding_fingerprint", "sha256:" + "c" * 64),
-        ("request_digest", "sha256:" + "d" * 64),
-    ],
-)
 def test_exact_record_is_not_trusted_when_head_chain_is_unverified():
     result = reconcile(
         intent(), (committed(),), durable_head_sequence=2,
@@ -141,6 +131,16 @@ def test_historical_commit_can_be_matched_but_nonresumable_head_stays_fenced():
     assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("request_id", "other-request"),
+        ("nonce", "other-nonce"),
+        ("operation", "FINALIZE"),
+        ("binding_fingerprint", "sha256:" + "c" * 64),
+        ("request_digest", "sha256:" + "d" * 64),
+    ],
+)
 def test_same_sequence_with_different_request_is_conflict(field, value):
     record = replace(committed(), **{field: value})
     result = reconcile(intent(), (record,), durable_head_sequence=2)
