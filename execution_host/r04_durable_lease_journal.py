@@ -15,6 +15,13 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from execution_host.r04_lease_binding_reconciliation import (
+    CommittedRequest,
+    ReconciliationResult,
+    RequestIntent,
+    reconcile_committed_request,
+)
+
 
 class JournalError(RuntimeError):
     pass
@@ -556,6 +563,57 @@ class SQLiteLeaseJournal:
         if not self._chain_is_valid(events, head=head, receipts=all_receipts):
             raise JournalError("lease_event_chain_invalid")
         return tuple(dict(item) for item in receipts)
+
+    def reconcile_request(self, intent: RequestIntent) -> ReconciliationResult:
+        """Classify a lost response from verified SQLite head and durable receipts.
+
+        Read-only reference integration. UNKNOWN/NOT_COMMITTED never dispatches,
+        authorizes, retries, resumes, or releases a worker.
+        """
+        if not isinstance(intent, RequestIntent):
+            raise ValueError("request_intent_invalid")
+        intent.validate()
+        with closing(self._connect()) as db:
+            head = db.execute(
+                "SELECT * FROM lease_heads WHERE lease_id=?", (intent.lease_id,)
+            ).fetchone()
+            if head is None:
+                raise JournalError("lease_not_found")
+            events = db.execute(
+                "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                (intent.lease_id,),
+            ).fetchall()
+            receipts = db.execute(
+                "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                (intent.lease_id,),
+            ).fetchall()
+        verified = self._chain_is_valid(events, head=head, receipts=receipts)
+        records: tuple[CommittedRequest, ...] = ()
+        if verified:
+            records = tuple(
+                CommittedRequest(
+                    lease_id=row["lease_id"],
+                    lease_generation=row["generation"],
+                    sequence=row["sequence"],
+                    request_id=row["request_id"],
+                    nonce=row["nonce"],
+                    operation=row["operation"],
+                    binding_fingerprint=row["binding_fingerprint"],
+                    request_digest=row["request_digest"],
+                    result_state=row["result_state"],
+                    event_hash="sha256:" + row["event_hash"],
+                )
+                for row in receipts
+                if row["generation"] == intent.lease_generation
+            )
+        return reconcile_committed_request(
+            intent,
+            durable_head_sequence=head["sequence"],
+            durable_head_generation=head["generation"],
+            durable_head_state=head["state"],
+            head_chain_verified=verified,
+            records=records,
+        )
 
     def get(self, lease_id: str) -> LeaseRecord:
         with closing(self._connect()) as db:
