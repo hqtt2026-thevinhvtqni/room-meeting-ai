@@ -26,6 +26,7 @@ $metadata = [ordered]@{
     os_build = $null
     identity_name = $null
     identity_sid = $null
+    identity_source = $null
     repo_root = $null
     git_commit = $null
     git_worktree_clean = $null
@@ -53,26 +54,69 @@ try {
     Write-Host "===== R-04 NATIVE ANCESTOR ACCEPTANCE ====="
     Write-Host "Timestamp: $($metadata.started_at)"
 
+    Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class R04ProcessTokenProbe {
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr process, UInt32 access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool GetTokenInformation(IntPtr token, int infoClass, IntPtr info, UInt32 length, out UInt32 needed);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool ConvertSidToStringSid(IntPtr sid, out IntPtr stringSid);
+    public static string GetPrimaryUserSid() {
+        IntPtr token = IntPtr.Zero, buffer = IntPtr.Zero, stringSid = IntPtr.Zero;
+        try {
+            if (!OpenProcessToken(GetCurrentProcess(), 0x0008, out token))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "OpenProcessToken failed");
+            UInt32 needed;
+            GetTokenInformation(token, 1, IntPtr.Zero, 0, out needed);
+            if (needed == 0)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "GetTokenInformation size failed");
+            buffer = Marshal.AllocHGlobal((int)needed);
+            if (!GetTokenInformation(token, 1, buffer, needed, out needed))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "GetTokenInformation failed");
+            IntPtr sid = Marshal.ReadIntPtr(buffer);
+            if (!ConvertSidToStringSid(sid, out stringSid))
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "ConvertSidToStringSid failed");
+            return Marshal.PtrToStringUni(stringSid);
+        } finally {
+            if (stringSid != IntPtr.Zero) LocalFree(stringSid);
+            if (buffer != IntPtr.Zero) Marshal.FreeHGlobal(buffer);
+            if (token != IntPtr.Zero) CloseHandle(token);
+        }
+    }
+}
+"@ -ErrorAction Stop
+
     $os = Get-CimInstance Win32_OperatingSystem
-    $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    $threadIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+    $processSid = [R04ProcessTokenProbe]::GetPrimaryUserSid()
     $metadata.os_caption = $os.Caption
     $metadata.os_version = $os.Version
     $metadata.os_build = [string]$os.BuildNumber
-    $metadata.identity_name = $identity.Name
-    $metadata.identity_sid = $identity.User.Value
+    $metadata.identity_name = "Process primary token"
+    $metadata.identity_sid = $processSid
+    $metadata.identity_source = "OpenProcessToken(GetCurrentProcess())"
     $metadata.repo_root = $RepoRoot
 
     Write-Host "OS: $($os.Caption)"
     Write-Host "Version: $($os.Version)"
     Write-Host "Build: $($os.BuildNumber)"
-    Write-Host "Identity: $($identity.Name)"
-    Write-Host "SID: $($identity.User.Value)"
+    Write-Host "Thread identity (diagnostic only): $($threadIdentity.Name)"
+    Write-Host "Process primary token SID: $processSid"
 
     if ($os.BuildNumber -ne "19045") {
         throw "REJECTED: expected Windows 10 build 19045; observed $($os.BuildNumber)"
     }
-    if ($identity.User.Value -ne "S-1-5-18") {
-        throw "REJECTED: process must already be running as NT AUTHORITY\SYSTEM (S-1-5-18). No elevation or identity change is attempted."
+    if ($processSid -ne "S-1-5-18") {
+        throw "REJECTED: process primary token must be NT AUTHORITY\\SYSTEM (S-1-5-18). No elevation or identity change is attempted."
     }
 
     if (-not (Test-Path -LiteralPath $RepoRoot -PathType Container)) {
@@ -137,8 +181,33 @@ try {
     }
 
     if ($exitCode -eq 0) {
+        if (-not (Test-Path -LiteralPath $junitPath -PathType Leaf)) {
+            throw "BLOCKED: pytest returned zero but JUnit evidence is missing"
+        }
+        [xml]$junit = Get-Content -LiteralPath $junitPath -Raw
+        $requiredNativeTests = @(
+            "test_local_system_native_walk_and_ancestor_rename_pin",
+            "test_local_system_native_walk_pins_each_named_ancestor_component",
+            "test_local_system_native_walk_rejects_reparse_ancestor",
+            "test_local_system_native_walk_rejects_reparse_at_each_broker_depth",
+            "test_local_system_native_walk_resists_concurrent_ancestor_substitution"
+        )
+        $allCases = @($junit.SelectNodes("//testcase"))
+        foreach ($testName in $requiredNativeTests) {
+            $matches = @($allCases | Where-Object { $_.GetAttribute("name") -eq $testName })
+            if ($matches.Count -ne 1) {
+                throw "BLOCKED: expected exactly one native test case '$testName'; observed $($matches.Count)"
+            }
+            $case = $matches[0]
+            if ($case.SelectSingleNode("./skipped")) {
+                throw "BLOCKED: required native test was skipped: $testName"
+            }
+            if ($case.SelectSingleNode("./failure") -or $case.SelectSingleNode("./error")) {
+                throw "BLOCKED: required native test did not pass: $testName"
+            }
+        }
         $metadata.result = "PASS"
-        $metadata.reason = "pytest_exit_code_0"
+        $metadata.reason = "all_required_native_tests_executed_without_skip_or_failure"
     }
     else {
         $metadata.result = "FAIL"
@@ -146,6 +215,7 @@ try {
     }
 }
 catch {
+    $exitCode = 90
     $metadata.result = "BLOCKED"
     $metadata.reason = $_.Exception.Message
     Write-Error $_
