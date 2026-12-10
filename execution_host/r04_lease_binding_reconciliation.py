@@ -168,6 +168,9 @@ def reconcile_committed_request(
 
     if not head_chain_verified:
         return ReconciliationResult(ReconcileOutcome.UNKNOWN, "durable_head_chain_not_verified")
+    known_states = {"ACTIVE", "FINALIZING", "FINALIZED", "REVOKING", "RELEASED", "UNKNOWN"}
+    if durable_head_state not in known_states:
+        return ReconciliationResult(ReconcileOutcome.UNKNOWN, "durable_head_state_invalid")
 
     same_slot = [
         record for record in records
