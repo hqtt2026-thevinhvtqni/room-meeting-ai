@@ -2,7 +2,7 @@
 
 Status: READY FOR CONTROLLED EXECUTION; EXECUTION BLOCKED ON AUTHORIZED LOCALSYSTEM CONTEXT
 Date: 2026-12-10
-PR #100 acceptance source commit (includes hardened runner): 025cab7aa3585200198e16e3a84d40c685116604
+PR #100 acceptance source commit (includes hardened runner): 1e41a6549b075a648fea7f72741ec138f96cc137
 OS target: Windows 10 Pro 22H2, build 19045
 
 ## 1. Purpose and exact scope
@@ -37,7 +37,7 @@ Only after an already-authorized isolated LocalSystem process is available and a
 $RepoRoot = "<absolute path to clean PR #100 checkout>"
 $PythonExe = "<absolute path to that checkout's Python 3.12 executable>"
 $EvidenceDir = "<separate evidence output directory>"
-$ExpectedCommit = "025cab7aa3585200198e16e3a84d40c685116604"
+$ExpectedCommit = "1e41a6549b075a648fea7f72741ec138f96cc137"
 & "$RepoRoot\scripts\work70\run_r04_ancestor_acceptance.ps1" -RepoRoot $RepoRoot -PythonExe $PythonExe -EvidenceDir $EvidenceDir -ExpectedCommit $ExpectedCommit
 $LASTEXITCODE
 ~~~
@@ -96,6 +96,15 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - Deeper source review found the runner dot-sourced `$junitGateFile` after pytest but did not define or preflight that path. The PowerShell parser and standalone JUnit fixture tests could pass while a real native run would fail at the post-pytest step.
 - Fixed `scripts/work70/run_r04_ancestor_acceptance.ps1` to bind `$junitGateFile` to `scripts/work70/r04_junit_gate.ps1` under the exact guarded RepoRoot and require that file to exist before Python/native tests start. No native guard was weakened.
 - Extended `scripts/work70/test_r04_junit_gate.ps1` and workflow to assert runner wiring: path binding, existence guard, and dot-source call.
-- Workflow run `48446901302` on PR head `025cab7aa3585200198e16e3a84d40c685116604`: Windows and Ubuntu jobs SUCCESS. Windows log explicitly confirms `PASS: native runner binds, checks, and loads the JUnit validator`; all eight synthetic JUnit scenarios PASS; PowerShell parser PASS; R-04 pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- Workflow run `48446901302` on PR head `1e41a6549b075a648fea7f72741ec138f96cc137`: Windows and Ubuntu jobs SUCCESS. Windows log explicitly confirms `PASS: native runner binds, checks, and loads the JUnit validator`; all eight synthetic JUnit scenarios PASS; PowerShell parser PASS; R-04 pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
 - This closes the discovered source wiring defect and adds a regression check. Hosted runners are not LocalSystem; the five native OS acceptance tests remain skipped. This is not Win10 19045 native acceptance and does not authorize B2b.6.
 - PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 remains NOT RUN / BLOCKED; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; W14 HTTP 503 hard gate and G1 CLOSED.
+## 2026-12-10 follow-up — require the complete seven-test acceptance suite
+
+- Source inventory confirmed `tests/test_w14_r04_windows_ancestor_acceptance.py` contains seven tests: two LocalSystem identity-guard tests plus five Windows-native ancestor/reparse/race tests. Earlier JUnit gating required only the five native cases; an unexpected skip in either identity-guard test could therefore have escaped the JUnit gate if pytest itself returned zero.
+- Hardened the shared JUnit gate to require exactly seven total `<testcase>` nodes and each of the seven named acceptance tests exactly once, with no skip/failure/error. This also blocks unexpected extra test cases.
+- The native runner's required list now matches all seven test functions exactly. A source reconciliation confirmed the seven function names and seven required names are the same set.
+- Expanded synthetic JUnit tests to nine scenarios: all pass, missing case, duplicate case, unexpected extra case, skipped case, failed case, errored case, malformed XML, missing file. A first CI attempt exposed fixture expectation/count mismatch; corrected the fixtures and reran on final code head.
+- Final workflow `48447843635` on code commit `1e41a6549b075a648fea7f72741ec138f96cc137`: Windows SUCCESS, Ubuntu SUCCESS. Windows: runner wiring PASS; all nine synthetic scenarios PASS; PowerShell parser PASS; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- Hosted Windows is not LocalSystem and the five native OS tests still skip. The two identity-guard tests execute in hosted CI, but this is not native Win10 19045 acceptance. No native pass is claimed.
+- This exact code commit supersedes the previous native acceptance pin. Any future authorized run must use `1e41a6549b075a648fea7f72741ec138f96cc137` as ExpectedCommit.
