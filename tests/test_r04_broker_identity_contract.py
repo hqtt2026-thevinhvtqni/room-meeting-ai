@@ -550,6 +550,7 @@ def valid_pipe_channel(**overrides):
         "channel_nonce": "broker-challenge-generation-7",
         "lease_generation": 3,
         "policy_epoch": 12,
+        "pipe_instance_id": "pipe-instance-generation-42",
     }
     values.update(overrides)
     return PipeChannelState(**values)
@@ -628,6 +629,7 @@ def test_pipe_channel_duplicate_request_id_requires_durable_receipt_reconciliati
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         last_sequence=1,
         accepted_requests=(("request-001", "nonce-001", "a" * 64),),
     )
@@ -684,6 +686,7 @@ def test_pipe_channel_rejects_malformed_history_digest_and_duplicate_history():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         accepted_requests=(("old-id", "old-nonce", "not-a-digest"),),
     )
     result = assess_pipe_channel_request(malformed, valid_pipe_request())
@@ -894,6 +897,7 @@ def test_pipe_channel_rejects_history_ahead_of_sequence_watermark():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         last_sequence=0,
         accepted_requests=(("old-id", "old-nonce", "a" * 64),),
     )
@@ -914,6 +918,7 @@ def test_pipe_channel_rejects_history_short_of_sequence_watermark():
         channel_nonce="broker-challenge-generation-7",
         lease_generation=3,
         policy_epoch=12,
+        pipe_instance_id="pipe-instance-generation-42",
         last_sequence=2,
         accepted_requests=(("only-one-record", "nonce-one", "a" * 64),),
     )
@@ -986,4 +991,38 @@ def test_named_pipe_peer_process_must_be_alive():
 
     result = assess_named_pipe_peer_claims(valid_named_pipe_peer_claim(process_alive=False))
     assert result.state is ProfileState.BLOCKED
+    assert "named_pipe_peer_process_not_alive" in result.blockers
+
+
+def test_pipe_channel_peer_binding_requires_same_pipe_instance():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_channel_peer_binding,
+    )
+
+    matched = assess_pipe_channel_peer_binding(
+        valid_pipe_channel(), valid_named_pipe_peer_claim()
+    )
+    assert matched.state is ProfileState.READY_FOR_REVIEW
+    assert matched.blockers == ()
+
+    mismatched = assess_pipe_channel_peer_binding(
+        valid_pipe_channel(),
+        valid_named_pipe_peer_claim(pipe_instance_id="different-pipe-instance"),
+    )
+    assert mismatched.state is ProfileState.BLOCKED
+    assert "pipe_channel_peer_instance_mismatch" in mismatched.blockers
+
+
+def test_pipe_channel_peer_binding_rejects_closed_channel_and_dead_peer():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_channel_peer_binding,
+        close_pipe_channel,
+    )
+
+    closed = close_pipe_channel(valid_pipe_channel())
+    result = assess_pipe_channel_peer_binding(
+        closed, valid_named_pipe_peer_claim(process_alive=False)
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_connection_generation_closed" in result.blockers
     assert "named_pipe_peer_process_not_alive" in result.blockers
