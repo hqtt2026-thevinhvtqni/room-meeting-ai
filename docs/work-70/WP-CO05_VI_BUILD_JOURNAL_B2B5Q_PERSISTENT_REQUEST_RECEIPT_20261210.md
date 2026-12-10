@@ -169,3 +169,20 @@ Audit record: `docs/work-70/WP-CO-05_R04_B2B5U_CORE_AUTHORITY_ADMISSION_AUDIT_20
 PR #100 head `e00cfd623f24a23e75186e148aec803fc1448ff3`, CI #386 / run `48522972711`: SUCCESS — Ubuntu 394 passed / 10 skipped; Windows hosted 395 passed / 9 skipped; acceptance script parse, synthetic JUnit gate and privileged runner fail-closed checks SUCCESS. This CI validates PR #100 R-04 scoped tests only; it does not validate or repair PR #48.
 
 Decision: do not import or merge PR #48 Core source into PR #100. Keep Core Authority admission BLOCKED until source-hash pinning/comparison, Host grant enforcement, WEE bridge adaptation, mounted-route proof and independent review are complete. R-04 Core admission adapter is NOT IMPLEMENTED. No runtime endpoint, service credential or bearer token was accessed. No worker dispatch or deployment occurred. Native Win10 19045 LocalSystem acceptance remains NOT RUN.
+
+
+## Task 4 — WS/EV Threat Model baseline (2026-12-10)
+
+Recorded `docs/work-70/WP-CO-05_R04_THREAT_MODEL_WS_EV_20261210.md`, commit `fc5171f8c31af0350682a10c523cc80571ad5518`.
+
+Threat actors and boundaries:
+- Compromised Worker: arbitrary code under Worker token and write only to assigned output; must not mutate Snapshot/ancestors/ACLs/Evidence or obtain Broker handles/keys. Explicitly cannot guarantee semantic truth of its own execution result.
+- Compromised W14: may orchestrate and call Broker IPC, and influence pre-seal input; must not self-issue authority, mutate sealed data, sign evidence, or redispatch UNKNOWN. DoS remains possible.
+- Ordinary Windows user: must not read/write protected WS/EV. Effective access depends on ancestor inheritance, groups, privileges, owners, shares and handles; leaf DACL alone is insufficient.
+- Local Administrator: outside prevention boundary. Post-event detection is conditional on an independent trust anchor and monotonic/remote counter; local-only key/log/counter are replaceable or rollbackable.
+
+Identity decision is explicitly `BLOCKED / UNVERIFIED` for Broker, W14 and Worker. Existing LocalSystem source guards/test fixtures do not approve LocalSystem as a production identity; LocalService + service SID remains a candidate only. Broker implementation and W14 authenticated IPC/service identity are not proven; Worker token provisioning/native acceptance is not proven.
+
+WS/EV requirements WS-01..WS-04 and EV-01..EV-05 now trace to adversaries and native verification gates. No implementation PASS is claimed. ACL inheritance and actual account privileges require native Windows 10 build 19045 tests under each selected identity.
+
+No service/account/ACL/privilege/key/process changes, no deployment, no native acceptance. W14 HTTP 503 and G1 remain CLOSED; PR #100 remains OPEN/DRAFT/UNMERGED.
