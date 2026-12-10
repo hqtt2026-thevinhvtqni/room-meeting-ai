@@ -179,12 +179,12 @@ class SQLiteLeaseJournal:
                     before=row["state"], after=next_state,
                     payload=payload or {}, previous_hash=row["last_event_hash"],
                 )
-                db.execute(
+                cursor = db.execute(
                     """UPDATE lease_heads SET state=?,sequence=?,last_event_hash=?
                     WHERE lease_id=? AND sequence=?""",
                     (next_state, seq, digest, lease_id, expected_sequence),
                 )
-                if db.total_changes < 2:
+                if cursor.rowcount != 1:
                     raise StaleLeaseError("lease_compare_and_swap_failed")
                 db.commit()
             except Exception:
