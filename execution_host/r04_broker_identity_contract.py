@@ -591,7 +591,7 @@ def assess_pipe_channel_request(
             validated_history.append(item)
     if (not any(item == "pipe_accepted_request_history_invalid" for item in blockers)
             and type(channel.last_sequence) is int
-            and len(validated_history) > channel.last_sequence):
+            and len(validated_history) != channel.last_sequence):
         blockers.append("pipe_accepted_request_history_sequence_invalid")
 
     if not any(item == "pipe_accepted_request_history_invalid" for item in blockers):
@@ -669,6 +669,6 @@ def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
             raise IdentityContractError("pipe_channel_state_history_invalid")
         seen_ids.add(request_id)
         seen_nonces.add(request_nonce)
-    if len(history) > channel.last_sequence:
+    if len(history) != channel.last_sequence:
         raise IdentityContractError("pipe_channel_state_history_sequence_invalid")
     return replace(channel, is_open=False, channel_nonce="")
