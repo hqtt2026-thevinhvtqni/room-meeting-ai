@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from enum import Enum
-import re
 
 
 class ProtocolError(ValueError):
@@ -105,6 +104,8 @@ class Request:
         if not isinstance(self.peer, ProcessIdentity):
             raise ProtocolError("request_peer_identity_invalid")
         self.peer.validate()
+        if not isinstance(self.resource_id, str):
+            raise ProtocolError("resource_id_type_invalid")
         if self.operation in (Operation.USE, Operation.FINALIZE_COMMIT):
             if not isinstance(self.resource_id, str) or not self.resource_id.strip():
                 raise ProtocolError("resource_id_required_for_operation")
@@ -133,7 +134,11 @@ def apply_request(lease: Lease, request: Request, *,
     if (not isinstance(lease.state, LeaseState)
             or type(lease.last_sequence) is not int or lease.last_sequence < 0
             or not isinstance(lease.seen_nonces, tuple)
-            or not isinstance(lease.seen_request_ids, tuple)):
+            or not isinstance(lease.seen_request_ids, tuple)
+            or not isinstance(lease.finalized_resources, tuple)
+            or any(not isinstance(item, str) or not item.strip()
+                   for item in lease.seen_nonces + lease.seen_request_ids
+                   + lease.finalized_resources)):
         raise ProtocolError("lease_state_shape_invalid")
     if request.sequence != lease.last_sequence + 1:
         raise ProtocolError("sequence_gap_or_replay")
@@ -167,8 +172,13 @@ def apply_request(lease: Lease, request: Request, *,
     elif op == Operation.REVOKE and state in (LeaseState.ACTIVE, LeaseState.FINALIZED):
         state = LeaseState.REVOKING
     elif op == Operation.RELEASE and state == LeaseState.REVOKING:
-        if not (evidence_sealed and all_writer_handles_closed and job_terminated
-                and durable_release_recorded):
+        release_predicates = (
+            evidence_sealed, all_writer_handles_closed,
+            job_terminated, durable_release_recorded,
+        )
+        if any(type(value) is not bool for value in release_predicates):
+            raise ProtocolError("release_predicate_type_invalid")
+        if not all(release_predicates):
             raise ProtocolError("release_predicates_not_proven")
         state = LeaseState.RELEASED
     elif op == Operation.RECOVER and state != LeaseState.RELEASED:
