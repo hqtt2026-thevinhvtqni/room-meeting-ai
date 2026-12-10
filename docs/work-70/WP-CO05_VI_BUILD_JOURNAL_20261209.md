@@ -1172,3 +1172,45 @@ Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review 
 - Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN; Trust Anchor NOT SELECTED; W14 HTTP 503 CLOSED; G1 CLOSED; PR #100 OPEN / DRAFT / UNMERGED.
 
 **KÝ:** [KÝ: VI | CODER / BUILD OWNER]
+
+
+---
+
+## 2026-12-10 — Task 4 / harden SCM, startup-token and Named Pipe claim validation
+
+**Vai trò:** VI — CODER / BUILD OWNER
+
+### READ / TRACE / ANALYZE
+Reviewed current `execution_host/r04_broker_identity_contract.py` and `tests/test_r04_broker_identity_contract.py` at PR #100 branch head before changes. Focus: Windows SID parsing, restricting SID shape, integrity SID bounds, process ID / creation-time numeric ranges, SCM snapshot consistency and Named Pipe peer claims.
+
+### BUILD / FIX
+1. Replaced permissive general SID regex-only validation with bounded Windows SID field validation:
+   - revision must be 1;
+   - identifier authority must fit 48 bits;
+   - one through fifteen subauthorities;
+   - each subauthority must fit unsigned DWORD;
+   - malformed/unhashable caller values return invalid rather than raising from a set conversion.
+2. Changed restricting-SID duplicate detection to deduplicate only already-validated string SIDs. A malformed list/object inside the tuple now fails closed with a blocker instead of an uncaught `TypeError`.
+3. Integrity SID claims now also pass the bounded general SID validator; malformed extra subauthorities and out-of-range values are blocked.
+4. Applied Windows field bounds to startup token, SCM snapshot and Named Pipe claims:
+   - PID: positive DWORD;
+   - Session ID: DWORD range (Broker startup still requires Session 0);
+   - process creation time: positive unsigned 64-bit FILETIME range.
+5. Added regression tests for invalid SID revision, excessive subauthorities, 48-bit authority overflow, DWORD subauthority overflow, unhashable restricting-SID claims, malformed integrity SIDs, oversized PID/session values and FILETIME overflow.
+
+### VERIFY
+- Source commit: `57f1b119b96b3c64ee2f8a0950eade2ca8b2f4bc` (SID bounds and safe restricting-SID validation).
+- Test commit: `db7dc2422c9fbf3e2900a9bdd1703eb7a1a58301`.
+- Additional pipe peer numeric-bound source/test commits: `b5c605e32ddab4210c9671ad1a08f4d1967b6915` and `3bcd732388f1e40ccd89c246fcd1b95e89741fc4`.
+- Startup/SCM process bounds source/test commits: `43feed88fbab9c8b216a2a6b6499583cb28707c7` and `0efbd454cbe9e06bc58c6614960bc44840de2752`.
+- Workflow run `48542659917` on test head `0efbd454cbe9e06bc58c6614960bc44840de2752`: Windows SUCCESS and Ubuntu SUCCESS. Windows PowerShell parse, synthetic JUnit gate fixtures, fail-closed privileged runner check and R-04 regression suite all completed SUCCESS. Ubuntu R-04 regression suite completed SUCCESS.
+- Hosted CI validates deterministic claims and regression logic only. It does not query actual Windows SCM, process/token handles, pipe PID/session, impersonation, or LocalService service identity.
+
+### LIMITATIONS / GATES
+- All assessments remain synthetic caller-supplied claims. `READY_FOR_REVIEW` is not OS authentication or authorization.
+- Native SCM/token/pipe provider remains NOT IMPLEMENTED. Process HANDLE pinning, PID reuse prevention, actual token provenance, Named Pipe peer authentication, impersonation/revert verification and image-to-mapped-process binding remain unproven.
+- Service SID type and exact privilege allowlist remain unresolved. Trust Anchor NOT SELECTED.
+- Layer A IN PROGRESS; Layer B BLOCKED; Layer C NOT RUN. W14 HTTP 503 CLOSED; G1 CLOSED. PR #100 OPEN / DRAFT / UNMERGED.
+- No service/account/privilege/ACL/DACL/registry/key/TPM change, privileged runner invocation, native acceptance, merge or deployment.
+
+**KÝ:** [KÝ: VI | CODER / BUILD OWNER]
