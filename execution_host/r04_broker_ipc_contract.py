@@ -182,6 +182,7 @@ def apply_request(lease: Lease, request: Request, *,
         lease.binding.machine_enrollment_id, lease.binding.lease_id,
         lease.binding.lease_generation, lease.binding.snapshot_id,
         lease.binding.workspace_root_id, lease.binding.job_identity,
+        lease.binding.channel_nonce,
     ):
         raise ProtocolError("lease_machine_execution_binding_mismatch")
     if request.peer != lease.binding.w14:
