@@ -130,6 +130,53 @@ def test_receipt_row_tampering_or_deletion_invalidates_verified_chain(tmp_path):
         journal.get_request_receipts("lease-1", generation=1)
 
 
+def test_receipt_operation_must_match_durable_event_type_even_if_rehashed(tmp_path):
+    import json
+
+    journal = make_journal(tmp_path)
+    binding = "sha256:" + "a" * 64
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=binding)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="request-2", nonce="nonce-2", operation="USE",
+        binding_fingerprint=binding, request_digest="sha256:" + "b" * 64,
+    )
+
+    with sqlite3.connect(journal.path) as db:
+        row = db.execute(
+            "SELECT lease_id,sequence,generation,event_type,state_before,state_after,"
+            "payload_json,previous_hash FROM lease_events "
+            "WHERE lease_id='lease-1' AND sequence=2"
+        ).fetchone()
+        payload = json.loads(row[6])
+        payload["_request_receipt"]["operation"] = "FINALIZE_BEGIN"
+        payload_json = journal._canonical(payload)
+        body = {
+            "lease_id": row[0], "sequence": row[1], "generation": row[2],
+            "event_type": row[3], "state_before": row[4], "state_after": row[5],
+            "payload_json": payload_json, "previous_hash": row[7],
+        }
+        digest = journal._hash_event(body)
+        db.execute(
+            "UPDATE lease_events SET payload_json=?,event_hash=? "
+            "WHERE lease_id='lease-1' AND sequence=2",
+            (payload_json, digest),
+        )
+        db.execute(
+            "UPDATE request_receipts SET operation='FINALIZE_BEGIN',event_hash=? "
+            "WHERE lease_id='lease-1' AND sequence=2", (digest,),
+        )
+        db.execute(
+            "UPDATE lease_heads SET last_event_hash=? WHERE lease_id='lease-1'",
+            (digest,),
+        )
+
+    assert journal.verify_chain("lease-1") is False
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.get_request_receipts("lease-1", generation=1)
+
+
 def test_request_receipt_rejects_invalid_digest_and_generation_before_write(tmp_path):
     journal = make_journal(tmp_path)
     binding = "sha256:" + "a" * 64
