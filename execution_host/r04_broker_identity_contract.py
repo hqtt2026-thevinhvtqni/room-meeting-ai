@@ -403,6 +403,8 @@ class NamedPipePeerClaim:
     token_authentication_id: str
     pipe_instance_id: str
     connected: bool
+    process_token_user_sid: str = ""
+    process_token_authentication_id: str = ""
     impersonation_succeeded: bool
     impersonation_reverted: bool
 
@@ -462,13 +464,26 @@ def assess_named_pipe_peer_claims(
         blockers.append("named_pipe_process_image_id_invalid")
     if not _valid_general_sid(observation.token_user_sid):
         blockers.append("named_pipe_token_user_sid_invalid")
+    if not _valid_general_sid(observation.process_token_user_sid):
+        blockers.append("named_pipe_process_token_user_sid_invalid")
+    elif (isinstance(observation.token_user_sid, str)
+            and _valid_general_sid(observation.token_user_sid)
+            and observation.process_token_user_sid != observation.token_user_sid):
+        blockers.append("named_pipe_process_impersonation_token_user_mismatch")
     for name, value in (
         ("token_authentication_id", observation.token_authentication_id),
+        ("process_token_authentication_id", observation.process_token_authentication_id),
         ("pipe_instance_id", observation.pipe_instance_id),
     ):
         if (not isinstance(value, str) or not value.strip() or len(value) > 256
                 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             blockers.append(f"named_pipe_{name}_invalid")
+    if (isinstance(observation.token_authentication_id, str)
+            and isinstance(observation.process_token_authentication_id, str)
+            and observation.token_authentication_id.strip()
+            and observation.process_token_authentication_id.strip()
+            and observation.token_authentication_id != observation.process_token_authentication_id):
+        blockers.append("named_pipe_process_impersonation_authentication_id_mismatch")
 
     return NamedPipePeerAssessment(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
