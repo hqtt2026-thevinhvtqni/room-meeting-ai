@@ -7,6 +7,7 @@ load trust anchors, verify signatures, establish machine identity, mint tokens,
 open protected roots, create capabilities, or authorize execution.
 """
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -73,6 +74,12 @@ def _text(value: Any, code: str, *, pattern: re.Pattern[str] | None = None) -> s
     return value
 
 
+def _enum(value: Any, allowed: set[str], code: str) -> str:
+    if not isinstance(value, str) or value not in allowed:
+        raise MachinePolicySchemaError(code)
+    return value
+
+
 def _integer(value: Any, code: str, *, minimum: int = 0, maximum: int = 2**64 - 1) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
         raise MachinePolicySchemaError(code)
@@ -130,7 +137,7 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         raise MachinePolicySchemaError("policy_json_invalid") from exc
 
     doc = _object(doc, _TOP, "policy_top_level_schema_invalid")
-    if doc["schema_id"] != _SCHEMA_ID or doc["schema_version"] != _SCHEMA_VERSION:
+    if doc["schema_id"] != _SCHEMA_ID or isinstance(doc["schema_version"], bool) or doc["schema_version"] != _SCHEMA_VERSION:
         raise MachinePolicySchemaError("policy_schema_unsupported")
     policy_id = _text(doc["policy_id"], "policy_id_invalid", pattern=_ID)
     epoch = _integer(doc["policy_epoch"], "policy_epoch_invalid", minimum=1)
@@ -143,7 +150,8 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     machine = _object(doc["machine_binding"], {"machine_id", "machine_fingerprint"}, "policy_machine_binding_invalid")
     _text(machine["machine_id"], "policy_machine_id_invalid", pattern=_ID)
     _text(machine["machine_fingerprint"], "policy_machine_fingerprint_invalid", pattern=_SHA256)
-    if doc["canonicalization_profile"] not in _ALLOWED_CANON:
+    _enum(doc["canonicalization_profile"], _ALLOWED_CANON, "policy_canonicalization_unsupported")
+    if False:
         raise MachinePolicySchemaError("policy_canonicalization_unsupported")
 
     trust = _object(doc["trust"], {"trust_anchor_ref", "signer_key_id", "signature_algorithm", "key_not_before", "key_expires_at", "rotation_chain", "revocation_source", "max_revocation_age_seconds"}, "policy_trust_schema_invalid")
@@ -163,10 +171,8 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         _text(role["principal_type"], f"policy_{role_name}_principal_type_invalid", pattern=_ID)
         _sid(role["sid"], f"policy_{role_name}_sid_invalid")
         _unique_ids(role["service_sid_attributes"], f"policy_{role_name}_service_sid_attributes_invalid")
-        if role["expected_token_type"] not in _ALLOWED_TOKEN_TYPES:
-            raise MachinePolicySchemaError(f"policy_{role_name}_token_type_invalid")
-        if role["session_constraint"] not in _ALLOWED_SESSION_TYPES:
-            raise MachinePolicySchemaError(f"policy_{role_name}_session_constraint_invalid")
+        _enum(role["expected_token_type"], _ALLOWED_TOKEN_TYPES, f"policy_{role_name}_token_type_invalid")
+        _enum(role["session_constraint"], _ALLOWED_SESSION_TYPES, f"policy_{role_name}_session_constraint_invalid")
     if len({roles[name]["sid"] for name in ("broker", "w14", "worker")}) != 3:
         raise MachinePolicySchemaError("policy_role_sid_collision")
 
@@ -186,8 +192,7 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     roots = _object(doc["roots"], {"runtime_root", "broker_namespace_root", "evidence_root", "filesystem", "volume_serial", "volume_file_id"}, "policy_roots_schema_invalid")
     for key in ("runtime_root", "broker_namespace_root", "evidence_root"):
         _absolute_local_path(roots[key], f"policy_{key}_invalid")
-    if roots["filesystem"] not in _ALLOWED_FILESYSTEMS:
-        raise MachinePolicySchemaError("policy_filesystem_unsupported")
+    _enum(roots["filesystem"], _ALLOWED_FILESYSTEMS, "policy_filesystem_unsupported")
     _integer(roots["volume_serial"], "policy_volume_serial_invalid")
     _text(roots["volume_file_id"], "policy_volume_file_id_invalid", pattern=_HEX_ID)
 
@@ -210,14 +215,14 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
         aces = profile["aces"]
         if not isinstance(aces, list) or not aces:
             raise MachinePolicySchemaError("policy_acl_aces_invalid")
-        seen_aces: set[tuple[str, int, int, int]] = set()
+        seen_aces: set[tuple[str, int, int, str]] = set()
         for ace in aces:
             ace = _object(ace, {"sid", "mask", "flags", "ace_type"}, "policy_acl_ace_schema_invalid")
             sid = _sid(ace["sid"], "policy_acl_ace_sid_invalid")
             mask = _integer(ace["mask"], "policy_acl_ace_mask_invalid", minimum=1, maximum=2**32 - 1)
             flags = _integer(ace["flags"], "policy_acl_ace_flags_invalid", maximum=2**32 - 1)
             _text(ace["ace_type"], "policy_acl_ace_type_invalid", pattern=_ID)
-            marker = (sid, mask, flags, hash(ace["ace_type"]))
+            marker = (sid, mask, flags, ace["ace_type"])
             if marker in seen_aces:
                 raise MachinePolicySchemaError("policy_acl_ace_duplicate")
             seen_aces.add(marker)
@@ -273,7 +278,7 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     _integer(revocation["policy_epoch_floor"], "policy_epoch_floor_invalid", minimum=1)
     _text(revocation["signer_revocation_ref"], "policy_signer_revocation_ref_invalid", pattern=_ID)
     _integer(revocation["max_status_age_seconds"], "policy_revocation_status_age_invalid", minimum=1, maximum=31_536_000)
-    if revocation["unavailable_behavior"] not in _ALLOWED_REVOCATION_FAILURE or revocation["rollback_behavior"] != "fail-closed":
-        raise MachinePolicySchemaError("policy_revocation_behavior_invalid")
+    _enum(revocation["unavailable_behavior"], _ALLOWED_REVOCATION_FAILURE, "policy_revocation_behavior_invalid")
+    _enum(revocation["rollback_behavior"], {"fail-closed"}, "policy_revocation_behavior_invalid")
 
-    return MachinePolicyShape(policy_id=policy_id, policy_epoch=epoch, raw_sha256=__import__("hashlib").sha256(raw).hexdigest())
+    return MachinePolicyShape(policy_id=policy_id, policy_epoch=epoch, raw_sha256=hashlib.sha256(raw).hexdigest())
