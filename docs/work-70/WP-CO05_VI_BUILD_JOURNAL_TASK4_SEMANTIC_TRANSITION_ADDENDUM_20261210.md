@@ -33,3 +33,11 @@ CI for the new branch head has not yet been read back. No PASS-CI is claimed. Na
 - No PC, service, account, privilege, ACL, registry, TPM, key, root, deployment, merge or production configuration changed.
 
 [KÝ: XU | COORDINATOR]
+
+## Additional hardening — canonical event payloads
+
+A second source review found that event payload strings were hashed but not parsed/canonicalized during historical verification. The verifier now requires each payload to be a canonical JSON object and fails closed on malformed/noncanonical data or digest serialization errors.
+
+- Source commit: `e4695b93aced65b0b5e215b766bf09108e871687`
+- Regression commit: `37696e137336d23a421ead7d87ea5caceb4342c2`
+- CI for the resulting head: NOT YET READ BACK; no PASS-CI claimed.
