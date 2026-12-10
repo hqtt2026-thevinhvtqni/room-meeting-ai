@@ -124,3 +124,22 @@ def test_symlink_file_is_rejected(tmp_path):
     manifest = _verify(_manifest([_entry("python.exe", b"x")]))
     with pytest.raises(RuntimeManifestError, match="runtime_file_reparse_or_type_invalid"):
         verify_runtime_inventory(tmp_path, manifest)
+
+
+def test_rejects_duplicate_json_keys_after_signature_check():
+    raw = b'{"schema_version":1,"schema_version":1,"python_version":"3.12.9","files":[{"path":"python.exe","size":0,"sha256":"' + b"0" * 64 + b'"}]}'
+    with pytest.raises(RuntimeManifestError, match="manifest_duplicate_json_key"):
+        _verify(raw)
+
+
+def test_rejects_boolean_schema_version():
+    raw = b'{"schema_version":true,"python_version":"3.12.9","files":[{"path":"python.exe","size":0,"sha256":"' + b"0" * 64 + b'"}]}'
+    with pytest.raises(RuntimeManifestError, match="manifest_schema_version_unsupported"):
+        _verify(raw)
+
+
+@pytest.mark.parametrize("path", ["pýthon.exe", "CON .txt", "folder/LPT1 .dll"])
+def test_rejects_windows_ambiguous_manifest_paths(path):
+    raw = _manifest([{"path": path, "size": 0, "sha256": "0" * 64}])
+    with pytest.raises(RuntimeManifestError):
+        _verify(raw)
