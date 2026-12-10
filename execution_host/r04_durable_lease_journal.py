@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+from contextlib import closing
 import json
 import sqlite3
 from pathlib import Path
@@ -86,7 +87,7 @@ class SQLiteLeaseJournal:
 
     def _initialize(self) -> None:
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             mode = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
             if str(mode).lower() != "wal":
                 raise JournalError("wal_mode_unavailable")
@@ -127,7 +128,7 @@ class SQLiteLeaseJournal:
             raise ValueError("lease_binding_fields_required")
         if policy_epoch <= 0:
             raise ValueError("policy_epoch_invalid")
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 db.execute(
@@ -160,7 +161,7 @@ class SQLiteLeaseJournal:
             ("ACTIVE", "REVOKE_STARTED"): "REVOKING",
             ("FINALIZED", "REVOKE_STARTED"): "REVOKING",
         }
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 row = db.execute("SELECT * FROM lease_heads WHERE lease_id=?",
@@ -197,7 +198,7 @@ class SQLiteLeaseJournal:
         if not isinstance(recovery_id, str) or not recovery_id.strip():
             raise ValueError("recovery_id_required")
         recovered: list[str] = []
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
                 rows = db.execute(
@@ -227,7 +228,7 @@ class SQLiteLeaseJournal:
         return [self.get(item) for item in recovered]
 
     def get(self, lease_id: str) -> LeaseRecord:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute("SELECT * FROM lease_heads WHERE lease_id=?",
                              (lease_id,)).fetchone()
         if row is None:
@@ -235,7 +236,7 @@ class SQLiteLeaseJournal:
         return LeaseRecord(**dict(row))
 
     def verify_chain(self, lease_id: str) -> bool:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
                 (lease_id,),
