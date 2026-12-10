@@ -197,3 +197,27 @@ def test_adapter_reconciles_historical_receipt_but_restart_stays_fenced(tmp_path
     assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
     assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
     assert store.get("lease-1").state == "UNKNOWN"
+
+
+
+def test_adapter_routes_finalize_and_revoke_through_receipt_bearing_transitions(tmp_path):
+    store = journal(tmp_path)
+    commit_validated_ipc_request(store, binding(), request())
+
+    begin = request(Operation.FINALIZE_BEGIN, 2)
+    result = commit_validated_ipc_request(store, binding(), begin)
+    assert (result.state, result.sequence) == ("FINALIZING", 2)
+
+    commit = request(Operation.FINALIZE_COMMIT, 3, resource_id="resource-final")
+    result = commit_validated_ipc_request(store, binding(), commit)
+    assert (result.state, result.sequence) == ("FINALIZED", 3)
+
+    revoke = request(Operation.REVOKE, 4)
+    result = commit_validated_ipc_request(store, binding(), revoke)
+    assert (result.state, result.sequence) == ("REVOKING", 4)
+
+    receipts = store.get_request_receipts("lease-1", generation=1)
+    assert [item["operation"] for item in receipts] == [
+        "ACQUIRE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"
+    ]
+    assert store.verify_chain("lease-1")
