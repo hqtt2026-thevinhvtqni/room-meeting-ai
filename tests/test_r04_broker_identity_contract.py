@@ -1053,3 +1053,148 @@ def test_close_pipe_channel_rejects_invalid_pipe_instance_identity():
         IdentityContractError, match="pipe_channel_state_instance_id_invalid"
     ):
         close_pipe_channel(valid_pipe_channel(pipe_instance_id=""))
+
+
+def test_pipe_reconnect_requires_closed_prior_and_fresh_higher_generation():
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_reconnect_claims,
+        close_pipe_channel,
+    )
+
+    previous = close_pipe_channel(valid_pipe_channel())
+    replacement = valid_pipe_channel(
+        connection_generation=8,
+        channel_nonce="broker-challenge-generation-8",
+        pipe_instance_id="pipe-instance-generation-43",
+    )
+    result = assess_pipe_reconnect_claims(previous, replacement)
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.blockers == ()
+
+
+@pytest.mark.parametrize(
+    ("replacement_overrides", "expected"),
+    [
+        ({"connection_generation": 7}, "pipe_reconnect_generation_not_strictly_newer"),
+        ({"channel_nonce": "broker-challenge-generation-7"}, "pipe_reconnect_channel_nonce_reused"),
+        ({"pipe_instance_id": "pipe-instance-generation-42"}, "pipe_reconnect_pipe_instance_reused"),
+        ({"lease_generation": 4}, "pipe_reconnect_lease_generation_changed"),
+        ({"policy_epoch": 13}, "pipe_reconnect_policy_epoch_changed"),
+        ({"last_sequence": 1, "accepted_requests": (("old", "old-nonce", "a" * 64),)},
+         "pipe_reconnect_replacement_channel_not_fresh"),
+    ],
+)
+def test_pipe_reconnect_rejects_stale_or_reused_generation_state(
+    replacement_overrides, expected
+):
+    from execution_host.r04_broker_identity_contract import (
+        assess_pipe_reconnect_claims,
+        close_pipe_channel,
+    )
+
+    previous = close_pipe_channel(valid_pipe_channel())
+    replacement = valid_pipe_channel(
+        connection_generation=8,
+        channel_nonce="broker-challenge-generation-8",
+        pipe_instance_id="pipe-instance-generation-43",
+        **replacement_overrides,
+    )
+    result = assess_pipe_reconnect_claims(previous, replacement)
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+def test_pipe_reconnect_rejects_previous_generation_that_is_still_open():
+    from execution_host.r04_broker_identity_contract import assess_pipe_reconnect_claims
+
+    result = assess_pipe_reconnect_claims(
+        valid_pipe_channel(),
+        valid_pipe_channel(
+            connection_generation=8,
+            channel_nonce="broker-challenge-generation-8",
+            pipe_instance_id="pipe-instance-generation-43",
+        ),
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_reconnect_previous_generation_not_closed" in result.blockers
+
+
+def test_reconnected_request_matching_committed_receipt_is_replayed_without_dispatch():
+    from execution_host.r04_broker_identity_contract import (
+        DurableReceiptClaim,
+        DurableReceiptStatus,
+        assess_reconnected_request_receipt,
+    )
+
+    request = valid_pipe_request()
+    receipt = DurableReceiptClaim(
+        status=DurableReceiptStatus.COMMITTED,
+        request_id=request.request_id,
+        request_nonce=request.request_nonce,
+        canonical_digest=request.canonical_digest,
+        lease_generation=request.lease_generation,
+        policy_epoch=request.policy_epoch,
+        receipt_id="receipt-0001",
+        outcome_digest="b" * 64,
+    )
+    result = assess_reconnected_request_receipt(request, receipt)
+    assert result.state is ProfileState.READY_FOR_REVIEW
+    assert result.disposition == "REPLAY_COMMITTED_RECEIPT_NO_REDISPATCH"
+    assert result.blockers == ()
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("UNKNOWN", "pipe_durable_receipt_unknown_requires_reconciliation"),
+        ("NOT_FOUND", "pipe_durable_receipt_not_found_requires_reconciliation"),
+        ("IN_PROGRESS", "pipe_durable_receipt_in_progress_requires_reconciliation"),
+        ("CONFLICT", "pipe_durable_receipt_conflict_requires_reconciliation"),
+    ],
+)
+def test_reconnected_request_unknown_or_absent_receipt_never_allows_redispatch(
+    status, expected
+):
+    from execution_host.r04_broker_identity_contract import (
+        DurableReceiptClaim,
+        DurableReceiptStatus,
+        assess_reconnected_request_receipt,
+    )
+
+    request = valid_pipe_request()
+    receipt = DurableReceiptClaim(
+        status=DurableReceiptStatus(status),
+        request_id=request.request_id,
+        request_nonce=request.request_nonce,
+        canonical_digest=request.canonical_digest,
+        lease_generation=request.lease_generation,
+        policy_epoch=request.policy_epoch,
+    )
+    result = assess_reconnected_request_receipt(request, receipt)
+    assert result.state is ProfileState.BLOCKED
+    assert result.disposition == "HOLD_UNKNOWN_NO_REDISPATCH"
+    assert expected in result.blockers
+
+
+def test_reconnected_request_receipt_identity_mismatch_is_blocked():
+    from execution_host.r04_broker_identity_contract import (
+        DurableReceiptClaim,
+        DurableReceiptStatus,
+        assess_reconnected_request_receipt,
+    )
+
+    request = valid_pipe_request()
+    receipt = DurableReceiptClaim(
+        status=DurableReceiptStatus.COMMITTED,
+        request_id=request.request_id,
+        request_nonce=request.request_nonce,
+        canonical_digest="c" * 64,
+        lease_generation=request.lease_generation,
+        policy_epoch=request.policy_epoch,
+        receipt_id="receipt-0001",
+        outcome_digest="b" * 64,
+    )
+    result = assess_reconnected_request_receipt(request, receipt)
+    assert result.state is ProfileState.BLOCKED
+    assert result.disposition == "HOLD_UNKNOWN_NO_REDISPATCH"
+    assert "pipe_durable_receipt_digest_mismatch" in result.blockers
