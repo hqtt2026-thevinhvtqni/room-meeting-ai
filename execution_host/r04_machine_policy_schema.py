@@ -151,8 +151,6 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     _text(machine["machine_id"], "policy_machine_id_invalid", pattern=_ID)
     _text(machine["machine_fingerprint"], "policy_machine_fingerprint_invalid", pattern=_SHA256)
     _enum(doc["canonicalization_profile"], _ALLOWED_CANON, "policy_canonicalization_unsupported")
-    if False:
-        raise MachinePolicySchemaError("policy_canonicalization_unsupported")
 
     trust = _object(doc["trust"], {"trust_anchor_ref", "signer_key_id", "signature_algorithm", "key_not_before", "key_expires_at", "rotation_chain", "revocation_source", "max_revocation_age_seconds"}, "policy_trust_schema_invalid")
     for key in ("trust_anchor_ref", "signer_key_id", "signature_algorithm", "revocation_source"):
