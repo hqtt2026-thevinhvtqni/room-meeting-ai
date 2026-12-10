@@ -407,6 +407,7 @@ class NamedPipePeerClaim:
     impersonation_reverted: bool
     process_token_user_sid: str
     process_token_authentication_id: str
+    process_alive: bool
 
 
 @dataclass(frozen=True)
@@ -442,6 +443,8 @@ def assess_named_pipe_peer_claims(
 
     if (type(observation.connected) is not bool or observation.connected is not True):
         blockers.append("named_pipe_connection_not_confirmed")
+    if (type(observation.process_alive) is not bool or observation.process_alive is not True):
+        blockers.append("named_pipe_peer_process_not_alive")
     if (type(observation.impersonation_succeeded) is not bool
             or observation.impersonation_succeeded is not True):
         blockers.append("named_pipe_client_impersonation_not_confirmed")
@@ -466,10 +469,6 @@ def assess_named_pipe_peer_claims(
         blockers.append("named_pipe_token_user_sid_invalid")
     if not _valid_general_sid(observation.process_token_user_sid):
         blockers.append("named_pipe_process_token_user_sid_invalid")
-    elif (isinstance(observation.token_user_sid, str)
-            and _valid_general_sid(observation.token_user_sid)
-            and observation.process_token_user_sid != observation.token_user_sid):
-        blockers.append("named_pipe_process_impersonation_token_user_mismatch")
     for name, value in (
         ("token_authentication_id", observation.token_authentication_id),
         ("process_token_authentication_id", observation.process_token_authentication_id),
@@ -478,12 +477,9 @@ def assess_named_pipe_peer_claims(
         if (not isinstance(value, str) or not value.strip() or len(value) > 256
                 or any(ord(char) < 32 or ord(char) == 127 for char in value)):
             blockers.append(f"named_pipe_{name}_invalid")
-    if (isinstance(observation.token_authentication_id, str)
-            and isinstance(observation.process_token_authentication_id, str)
-            and observation.token_authentication_id.strip()
-            and observation.process_token_authentication_id.strip()
-            and observation.token_authentication_id != observation.process_token_authentication_id):
-        blockers.append("named_pipe_process_impersonation_authentication_id_mismatch")
+    # Equality between the process primary token and impersonation token is a
+    # W14 role/session policy decision, not a universal Windows invariant.
+    # Validate both claims independently; Xu must approve any cross-token relation.
 
     return NamedPipePeerAssessment(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
