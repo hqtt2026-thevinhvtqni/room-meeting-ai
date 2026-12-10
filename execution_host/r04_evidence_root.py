@@ -69,8 +69,8 @@ class VerifiedEvidenceRoot:
     def close(self):
         if self._closed:
             return
-        self._chain.close()
         self._closed = True
+        self._chain.close()
 
     def __enter__(self):
         if self._closed:
@@ -176,6 +176,20 @@ def _verify_broker_write_access(handle, broker_token: int) -> None:
                 raise EvidenceRootError(f"evidence_root_broker_access_check_failed_{ctypes.get_last_error()}")
             if not status.value:
                 raise EvidenceRootError(f"evidence_root_broker_write_access_missing_0x{right:08x}")
+        for right in (0x00000010, 0x00000040, 0x00000100, 0x00010000, 0x00040000, 0x00080000):
+            privilege_buffer = ctypes.create_string_buffer(1024)
+            privilege_length = wintypes.DWORD(ctypes.sizeof(privilege_buffer))
+            granted = wintypes.DWORD()
+            status = wintypes.BOOL()
+            ok = advapi.AccessCheck(
+                descriptor, broker_token, right, ctypes.byref(mapping),
+                privilege_buffer, ctypes.byref(privilege_length),
+                ctypes.byref(granted), ctypes.byref(status),
+            )
+            if not ok:
+                raise EvidenceRootError(f"evidence_root_broker_restriction_check_failed_{ctypes.get_last_error()}")
+            if status.value:
+                raise EvidenceRootError(f"evidence_root_broker_excessive_right_0x{right:08x}")
     finally:
         if descriptor.value:
             _native()[1].LocalFree(descriptor)
