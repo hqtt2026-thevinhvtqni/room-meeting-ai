@@ -354,3 +354,91 @@ def assess_scm_process_binding_claims(
         state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
         blockers=tuple(blockers),
     )
+
+
+@dataclass(frozen=True)
+class NamedPipePeerClaim:
+    """Synthetic peer/process/token/impersonation claims from a future pipe adapter."""
+
+    pipe_client_process_id: int
+    pipe_client_session_id: int
+    process_id: int
+    process_creation_time: int
+    process_session_id: int
+    process_image_file_id: str
+    token_user_sid: str
+    token_session_id: int
+    token_authentication_id: str
+    pipe_instance_id: str
+    connected: bool
+    impersonation_succeeded: bool
+    impersonation_reverted: bool
+
+
+@dataclass(frozen=True)
+class NamedPipePeerAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+def assess_named_pipe_peer_claims(
+    observation: NamedPipePeerClaim,
+) -> NamedPipePeerAssessment:
+    """Check consistency of synthetic pipe PID/session/process/token claims only.
+
+    This function does not call GetNamedPipeClientProcessId,
+    GetNamedPipeClientSessionId, OpenProcess, GetTokenInformation,
+    ImpersonateNamedPipeClient, or RevertToSelf. It cannot authenticate a peer.
+    """
+    if not isinstance(observation, NamedPipePeerClaim):
+        raise IdentityContractError("named_pipe_peer_claim_type_invalid")
+
+    blockers: list[str] = []
+    numeric_fields = (
+        ("pipe_client_process_id", observation.pipe_client_process_id, 1),
+        ("process_id", observation.process_id, 1),
+        ("process_creation_time", observation.process_creation_time, 1),
+        ("pipe_client_session_id", observation.pipe_client_session_id, 0),
+        ("process_session_id", observation.process_session_id, 0),
+        ("token_session_id", observation.token_session_id, 0),
+    )
+    for name, value, minimum in numeric_fields:
+        if type(value) is not int or value < minimum:
+            blockers.append(f"named_pipe_{name}_invalid")
+
+    if (type(observation.connected) is not bool or observation.connected is not True):
+        blockers.append("named_pipe_connection_not_confirmed")
+    if (type(observation.impersonation_succeeded) is not bool
+            or observation.impersonation_succeeded is not True):
+        blockers.append("named_pipe_client_impersonation_not_confirmed")
+    if (type(observation.impersonation_reverted) is not bool
+            or observation.impersonation_reverted is not True):
+        blockers.append("named_pipe_impersonation_revert_not_confirmed")
+
+    if observation.pipe_client_process_id != observation.process_id:
+        blockers.append("named_pipe_client_pid_process_mismatch")
+    if observation.pipe_client_session_id != observation.process_session_id:
+        blockers.append("named_pipe_client_session_process_mismatch")
+    if observation.process_session_id != observation.token_session_id:
+        blockers.append("named_pipe_process_token_session_mismatch")
+
+    if (not isinstance(observation.process_image_file_id, str)
+            or not observation.process_image_file_id.strip()
+            or len(observation.process_image_file_id) > _MAX_IMAGE_FILE_ID
+            or any(ord(char) < 32 or ord(char) == 127
+                   for char in observation.process_image_file_id)):
+        blockers.append("named_pipe_process_image_id_invalid")
+    if not _valid_general_sid(observation.token_user_sid):
+        blockers.append("named_pipe_token_user_sid_invalid")
+    for name, value in (
+        ("token_authentication_id", observation.token_authentication_id),
+        ("pipe_instance_id", observation.pipe_instance_id),
+    ):
+        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+            blockers.append(f"named_pipe_{name}_invalid")
+
+    return NamedPipePeerAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(blockers),
+    )
