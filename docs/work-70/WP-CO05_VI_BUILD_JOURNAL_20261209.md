@@ -949,3 +949,37 @@ Audit report CI addendum commit: `31c035492e332433e50e2c810c76f02cb5bcd1bd`. Thi
 Next bounded action: prepare v0.3 for F-01…F-04, then independently re-review before Layer A can be considered complete.
 
 [KÝ: XU | ARCHITECTURE REVIEW]
+
+
+---
+
+## XU — B2b.5J.2 Corrective specification v0.3 (2026-12-10)
+
+### Artifact
+- Updated specification: `docs/work-70/WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPECIFICATION_20261210.md`.
+- v0.3 commit: `9e22ee465ee5ee80638bec860ea66cefadb7d9a2`.
+- Readback blob SHA: `d899fd648037bb84d92e4f5e3ea9ccb91522d60e`.
+- Parent review: `WP-CO-05_R04_MACHINE_TRUST_PROVISIONING_SPEC_REVIEW_20261210.md`, review commit `62b1c70af92aa89573c5aa76efb7e09262ede6aa`.
+
+### Corrective changes incorporated
+1. F-01: added compromised Broker as an explicit adversary; clarified that a fully compromised authorized Broker cannot be assumed truthful; added EV-04 for signing requests bound to purpose, run, sequence, state and policy epoch. If the provider cannot enforce this independently of Broker application code, the result is residual risk / NOT PREVENTED, not PASS.
+2. F-02: added Workspace Lease / Job Object lifecycle ordering and LEASE-01…LEASE-06. Requirements cover acquire-before-Core-Claim, no dispatch without a valid lease, no release while Job/descendants remain, final evidence before release, crash/UNKNOWN handling and stable identity correlation.
+3. F-03: added P-10 and trusted-time/clock rollback requirements; time-dependent policy checks fail closed when trusted time cannot be established.
+4. F-04: defined external checkpoint acknowledgment and replay/sequence checks; no offline grace is assumed; required runs remain CHECKPOINT_PENDING until acknowledgment is verified.
+5. F-05: added separate owner approval and independent-review record requirements for Layer A.
+
+### Readback / review boundary
+- Readback confirmed the compromised-Broker row, P-10, LEASE-01…LEASE-06, EV-04, CHECKPOINT_PENDING and Layer A approval record are present.
+- Section structure is sequential: trust-time/checkpoint policy remains under Section 4; Lease lifecycle is under Section 6; traceability includes Workspace Lease / Job Object.
+- This is a documentation correction, not an implementation or security pass. No dedicated semantic CI was run for Markdown requirements. The latest hosted R-04 CI run `48475612718` passed on the prior documentation/source head `59272fee94658199ce0e8b700857a079ed0e5a2e`; do not attribute that run to v0.3.
+- v0.3 has not yet received a second independent reviewer or owner approval. Layer A remains IN PROGRESS.
+
+### Current gates / non-actions
+- Trust Anchor NOT SELECTED; P-01…P-10 remain owner-controlled and unprovisioned/unapproved as recorded.
+- Layer B BLOCKED; native Win10 build 19045 acceptance NOT RUN.
+- Privileged runner INERT / EXIT 90.
+- W14 R-04 HTTP 503 CLOSED; G1 CLOSED.
+- PR #100 OPEN / DRAFT / UNMERGED.
+- No source runtime, PC, account, service, privilege, ACL, registry, TPM, key, root, deployment or production state changed.
+
+[KÝ: XU | ARCHITECTURE REVIEW]
