@@ -62,3 +62,19 @@ Workflow `W14 R-04 HTTP Gate Regression`, run `48505280504`, head `4e312e4fa847d
 This head includes the receipt schema, atomic write/read APIs, event-type binding, generic-transition bypass guard and its bypass regression. It predates only the subsequent test-precision refinement `3f47e357a052d2ac8dc4f46aa4772f5aad6a9078` and documentation commit `9610d53bbb4ebff03e8e10bece6d2cfe4930f424`. The final test refinement itself has not yet been read back in CI.
 
 CI #339 is not Native Windows 10 build 19045 LocalSystem acceptance.
+
+## B2b.5R — SQLite-backed lost-response reconciliation
+
+Added `SQLiteLeaseJournal.reconcile_request(RequestIntent)` as a read-only bridge between the verified SQLite journal and the pure B2b.5P classifier. It reads the materialized head and receipt rows, verifies the full event/receipt chain, converts verified rows to `CommittedRequest`, and delegates classification. An invalid chain is passed as unverified and returns UNKNOWN. The method performs no dispatch, retry, authorization, resume or release.
+
+- Source commit: `0530eb21302e948ff8e5884e3350d2705d4600e5`
+- Integration regression commit: `6731e7eb9b5b4d048c6ccc4a650e055a9e55493a`
+- Additional fail-closed acquisition-gap regression: `6a02af11ad0aa83b22b568622ef2c7d6014611a9`
+
+Tests cover exact COMMITTED_MATCH, NOT_COMMITTED only when the verified head is exactly one sequence behind, corrupted chain -> UNKNOWN, historical match after restart fencing remains nonresumable, and current ACQUIRE without a durable request receipt -> UNKNOWN.
+
+### Explicit remaining gap: ACQUIRE receipt
+
+The existing `create()` writes the genesis `ACQUIRE_COMMITTED` event but does not receive or persist the original ACQUIRE request ID/nonce/digest. Therefore a lost ACQUIRE response cannot be reconciled to an exact receipt and correctly remains UNKNOWN. Do not infer NOT_COMMITTED or redispatch. A dedicated receipt-bearing creation transaction is a remaining follow-up before the request lifecycle can be considered complete.
+
+CI #339 / run `48505280504`: SUCCESS for the receipt-persistence and mandatory-receipt-path head `4e312e4fa847d9b5ea66ec5f6ec46a9bd8b48be3`: Ubuntu 307 passed / 10 skipped; Windows hosted 308 passed / 9 skipped. This run predates B2b.5R integration commits above. CI for the latest B2b.5R head is pending readback; no PASS-CI claim for the integration method.
