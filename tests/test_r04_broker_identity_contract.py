@@ -1338,3 +1338,13 @@ def test_pipe_reconnect_cannot_switch_lease_identity():
     result = assess_pipe_reconnect_claims(previous, replacement)
     assert result.state is ProfileState.BLOCKED
     assert "pipe_reconnect_lease_id_changed" in result.blockers
+
+
+def test_pipe_request_unhashable_operation_fails_closed_without_exception():
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    result = assess_pipe_channel_request(
+        valid_pipe_channel(), valid_pipe_request(operation=["USE"])
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_request_operation_invalid" in result.blockers
