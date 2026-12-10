@@ -98,11 +98,29 @@ def _timestamp(value: Any, code: str) -> datetime:
 
 
 def _sid(value: Any, code: str) -> str:
-    return _text(value, code, pattern=_SID)
+    text = _text(value, code, pattern=_SID)
+    parts = text.split("-")
+    numbers = [int(part) for part in parts[1:]]
+    # Windows SID layout: revision byte, 48-bit identifier authority,
+    # and one to fifteen 32-bit sub-authorities. Require canonical decimals.
+    if (
+        numbers[0] != 1
+        or str(numbers[0]) != parts[1]
+        or numbers[1] > (2**48 - 1)
+        or str(numbers[1]) != parts[2]
+        or any(number > (2**32 - 1) or str(number) != part
+               for number, part in zip(numbers[2:], parts[3:]))
+    ):
+        raise MachinePolicySchemaError(code)
+    return text
 
 
 def _absolute_local_path(value: Any, code: str) -> str:
     path = _text(value, code)
+    # Schema v1 restricts filesystem names to ASCII; Python casefold is not
+    # equivalent to Windows/NTFS ordinal path comparison.
+    if not path.isascii():
+        raise MachinePolicySchemaError(code)
     if not _DRIVE_ROOT.match(path) or path.startswith("\\\\") or ":" in path[2:]:
         raise MachinePolicySchemaError(code)
     if "/" in path or any(part in {"", ".", ".."} for part in path[3:].split("\\")):
@@ -175,7 +193,15 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     key_end = _timestamp(trust["key_expires_at"], "policy_key_expires_at_invalid")
     if key_start >= key_end:
         raise MachinePolicySchemaError("policy_key_validity_invalid")
-    if not isinstance(trust["rotation_chain"], list) or any(not isinstance(x, str) or not _ID.fullmatch(x) for x in trust["rotation_chain"]):
+    if not key_start <= issued < expires <= key_end:
+        raise MachinePolicySchemaError("policy_signer_validity_window_invalid")
+    rotation_chain = trust["rotation_chain"]
+    if (
+        not isinstance(rotation_chain, list)
+        or len(rotation_chain) > 16
+        or any(not isinstance(x, str) or not _ID.fullmatch(x) for x in rotation_chain)
+        or len({x.casefold() for x in rotation_chain}) != len(rotation_chain)
+    ):
         raise MachinePolicySchemaError("policy_rotation_chain_invalid")
     _integer(trust["max_revocation_age_seconds"], "policy_revocation_age_invalid", minimum=1, maximum=31_536_000)
 
@@ -262,9 +288,12 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     if not isinstance(runtime["files"], list) or not runtime["files"]:
         raise MachinePolicySchemaError("policy_runtime_files_invalid")
     runtime_paths: set[str] = set()
+    item_by_path: dict[str, str] = {}
     for item in runtime["files"]:
         item = _object(item, {"path", "size", "sha256"}, "policy_runtime_file_schema_invalid")
         path = _text(item["path"], "policy_runtime_file_path_invalid")
+        if not path.isascii():
+            raise MachinePolicySchemaError("policy_runtime_file_path_ambiguous")
         normalized_path = path.replace("\\", "/")
         parts = normalized_path.split("/")
         reserved = {"CON", "PRN", "AUX", "NUL"}
@@ -277,7 +306,13 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
             raise MachinePolicySchemaError("policy_runtime_file_duplicate")
         runtime_paths.add(normalized_path.casefold())
         _integer(item["size"], "policy_runtime_file_size_invalid")
-        _text(item["sha256"], "policy_runtime_file_sha256_invalid", pattern=_SHA256)
+        file_sha256 = _text(item["sha256"], "policy_runtime_file_sha256_invalid", pattern=_SHA256)
+        item_by_path[normalized_path.casefold()] = file_sha256
+
+    interpreter_relative = runtime["interpreter_path"][len(roots["runtime_root"]) + 1:]
+    interpreter_key = interpreter_relative.replace("\\", "/").casefold()
+    if item_by_path.get(interpreter_key) != runtime["interpreter_sha256"]:
+        raise MachinePolicySchemaError("policy_interpreter_inventory_binding_invalid")
 
     execution = _object(doc["execution"], {"operation_ids", "launch_flags", "job_object_limits", "timeout_seconds", "environment_allowlist", "output_roots"}, "policy_execution_schema_invalid")
     _unique_ids(execution["operation_ids"], "policy_operation_ids_invalid")
@@ -308,7 +343,9 @@ def validate_machine_policy_shape(raw: bytes) -> MachinePolicyShape:
     _integer(evidence["retention_days"], "policy_evidence_retention_invalid", minimum=1, maximum=36_500)
 
     revocation = _object(doc["revocation"], {"policy_epoch_floor", "signer_revocation_ref", "max_status_age_seconds", "unavailable_behavior", "rollback_behavior"}, "policy_revocation_schema_invalid")
-    _integer(revocation["policy_epoch_floor"], "policy_epoch_floor_invalid", minimum=1)
+    epoch_floor = _integer(revocation["policy_epoch_floor"], "policy_epoch_floor_invalid", minimum=1)
+    if epoch_floor > epoch:
+        raise MachinePolicySchemaError("policy_epoch_below_rollback_floor")
     _text(revocation["signer_revocation_ref"], "policy_signer_revocation_ref_invalid", pattern=_ID)
     _integer(revocation["max_status_age_seconds"], "policy_revocation_status_age_invalid", minimum=1, maximum=31_536_000)
     _enum(revocation["unavailable_behavior"], _ALLOWED_REVOCATION_FAILURE, "policy_revocation_behavior_invalid")
