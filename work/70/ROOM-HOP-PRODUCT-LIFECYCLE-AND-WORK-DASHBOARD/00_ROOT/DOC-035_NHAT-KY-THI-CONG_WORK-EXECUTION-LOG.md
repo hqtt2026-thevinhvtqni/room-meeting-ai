@@ -1964,3 +1964,12 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - This is a source-level security finding, not evidence of exploitation. Readiness document now changes to NOT READY and explicitly blocks LocalSystem invocation pending an approved interpreter/runtime trust policy and protected evidence-directory policy, with regression tests and hosted CI.
 - Do not run native acceptance even if LocalSystem context becomes available until this is resolved. Do not create SYSTEM context, install services/tasks, change privileges/ACLs on the main PC, or weaken existing guards.
 - Native B2b.5 remains BLOCKED / NOT RUN; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
+## W70-LOG-20261210-R04-TRUST-BOUNDARY-DESIGN — runner privileged inputs
+
+- Confirmed the current native acceptance runner accepts caller-supplied PythonExe and executes it directly after a file-exists check; it does not authenticate interpreter hash/signature/provenance or the dependency environment. Under LocalSystem this is an arbitrary-code execution boundary.
+- Confirmed the runner accepts caller-supplied EvidenceDir, creates it with New-Item -Force and writes privileged transcript/metadata/JUnit without proving trusted ancestor ownership/DACL or reparse-safe path identity.
+- Created design record docs/work-70/WP-CO-05_R04_PRIVILEGED_ACCEPTANCE_RUNTIME_TRUST_DESIGN_20261210.md at commit 766ce4d8d255bc1f430454b0dd41b66f71f689cf. It defines signed runtime manifest, pinned trust anchor, file hashes/ACL/reparse checks, isolated Python launch, pre-provisioned protected evidence root, handle pinning, fail-before-child-process tests, and implementation gates.
+- No signer thumbprint, signing key, runtime package, fixed machine path or evidence root is approved. No placeholder trust anchor was introduced.
+- Current runner remains unchanged and MUST NOT be invoked under LocalSystem. Runtime/evidence trust implementation is not started; this turn is design + source audit only.
+- Latest observed PR #100 code head before documentation commit was 3d236a6fbbe7b59ec6930b6b700b687d04848fd3. Workflow 48448419623 completed Windows SUCCESS and Ubuntu SUCCESS; this is hosted source validation only, not native acceptance.
+- Native B2b.5 remains BLOCKED / NOT RUN; B2b.6/B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
