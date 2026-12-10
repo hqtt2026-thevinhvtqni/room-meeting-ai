@@ -18,7 +18,9 @@ on:
       - "13/**"
       - ".github/workflows/core-execution-authority.yml"
   push:
-    branches: [work/w1111-core-execution-authority-v1-2]
+    branches:
+      - work/w1111-core-execution-authority-v1-2
+      - work/w1111-core-grant-source-pin-fix-20261211
   workflow_dispatch:
 
 permissions:
