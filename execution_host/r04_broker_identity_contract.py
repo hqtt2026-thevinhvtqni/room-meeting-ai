@@ -227,7 +227,8 @@ def assess_broker_startup_token_claims(
     if observation.token_type is not TokenType.PRIMARY:
         blockers.append("broker_startup_token_not_primary")
     if (not isinstance(observation.integrity_sid, str)
-            or _INTEGRITY_SID.fullmatch(observation.integrity_sid) is None):
+            or _INTEGRITY_SID.fullmatch(observation.integrity_sid) is None
+            or not _valid_general_sid(observation.integrity_sid)):
         blockers.append("broker_startup_integrity_sid_invalid")
 
     if observation.token_groups is None:
@@ -421,15 +422,15 @@ def assess_named_pipe_peer_claims(
 
     blockers: list[str] = []
     numeric_fields = (
-        ("pipe_client_process_id", observation.pipe_client_process_id, 1),
-        ("process_id", observation.process_id, 1),
-        ("process_creation_time", observation.process_creation_time, 1),
-        ("pipe_client_session_id", observation.pipe_client_session_id, 0),
-        ("process_session_id", observation.process_session_id, 0),
-        ("token_session_id", observation.token_session_id, 0),
+        ("pipe_client_process_id", observation.pipe_client_process_id, 1, _MAX_DWORD),
+        ("process_id", observation.process_id, 1, _MAX_DWORD),
+        ("process_creation_time", observation.process_creation_time, 1, (1 << 64) - 1),
+        ("pipe_client_session_id", observation.pipe_client_session_id, 0, _MAX_DWORD),
+        ("process_session_id", observation.process_session_id, 0, _MAX_DWORD),
+        ("token_session_id", observation.token_session_id, 0, _MAX_DWORD),
     )
-    for name, value, minimum in numeric_fields:
-        if type(value) is not int or value < minimum:
+    for name, value, minimum, maximum in numeric_fields:
+        if type(value) is not int or not minimum <= value <= maximum:
             blockers.append(f"named_pipe_{name}_invalid")
 
     if (type(observation.connected) is not bool or observation.connected is not True):
