@@ -1149,7 +1149,6 @@ def test_reconnected_request_matching_committed_receipt_is_replayed_without_disp
         request_id=request.request_id,
         request_nonce=request.request_nonce,
         canonical_digest=request.canonical_digest,
-        lease_generation=request.lease_generation,
         policy_epoch=request.policy_epoch,
         receipt_id="receipt-0001",
         receipt_digest="b" * 64,
@@ -1189,7 +1188,6 @@ def test_reconnected_request_unknown_or_absent_receipt_never_allows_redispatch(
         request_id=request.request_id,
         request_nonce=request.request_nonce,
         canonical_digest=request.canonical_digest,
-        lease_generation=request.lease_generation,
         policy_epoch=request.policy_epoch,
     )
     result = assess_reconnected_request_receipt(request, receipt)
@@ -1208,10 +1206,14 @@ def test_reconnected_request_receipt_identity_mismatch_is_blocked():
     request = valid_pipe_request()
     receipt = DurableReceiptClaim(
         status=DurableReceiptStatus.COMMITTED,
+        lease_id=request.lease_id,
+        lease_generation=request.lease_generation,
+        sequence=request.sequence,
+        operation=request.operation,
+        binding_fingerprint=request.binding_fingerprint,
         request_id=request.request_id,
         request_nonce=request.request_nonce,
         canonical_digest="c" * 64,
-        lease_generation=request.lease_generation,
         policy_epoch=request.policy_epoch,
         receipt_id="receipt-0001",
         receipt_digest="b" * 64,
