@@ -183,10 +183,7 @@ public static class R04ProcessTokenProbe {
     }
 
     if ($exitCode -eq 0) {
-        if (-not (Test-Path -LiteralPath $junitPath -PathType Leaf)) {
-            throw "BLOCKED: pytest returned zero but JUnit evidence is missing"
-        }
-        [xml]$junit = Get-Content -LiteralPath $junitPath -Raw
+        . $junitGateFile
         $requiredNativeTests = @(
             "test_local_system_native_walk_and_ancestor_rename_pin",
             "test_local_system_native_walk_pins_each_named_ancestor_component",
@@ -194,20 +191,7 @@ public static class R04ProcessTokenProbe {
             "test_local_system_native_walk_rejects_reparse_at_each_broker_depth",
             "test_local_system_native_walk_resists_concurrent_ancestor_substitution"
         )
-        $allCases = @($junit.SelectNodes("//testcase"))
-        foreach ($testName in $requiredNativeTests) {
-            $matches = @($allCases | Where-Object { $_.GetAttribute("name") -eq $testName })
-            if ($matches.Count -ne 1) {
-                throw "BLOCKED: expected exactly one native test case '$testName'; observed $($matches.Count)"
-            }
-            $case = $matches[0]
-            if ($case.SelectSingleNode("./skipped")) {
-                throw "BLOCKED: required native test was skipped: $testName"
-            }
-            if ($case.SelectSingleNode("./failure") -or $case.SelectSingleNode("./error")) {
-                throw "BLOCKED: required native test did not pass: $testName"
-            }
-        }
+        $null = Assert-R04NativeJUnitEvidence -JUnitPath $junitPath -RequiredTestNames $requiredNativeTests
         $metadata.result = "PASS"
         $metadata.reason = "all_required_native_tests_executed_without_skip_or_failure"
     }
