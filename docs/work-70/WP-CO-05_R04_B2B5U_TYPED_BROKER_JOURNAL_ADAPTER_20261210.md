@@ -122,3 +122,15 @@ A test fixture initially encoded the two literal characters backslash+n instead 
 Additional adapter lifecycle coverage for FINALIZE_BEGIN, FINALIZE_COMMIT and REVOKE was added in commit `5bd01c2458938699de7805b8f65c8ac4092b2786`; CI #371 / run `48520421587` completed SUCCESS on Ubuntu and Windows.
 
 The IPC bounds are defense-in-depth for typed objects only. The native Named Pipe server must still enforce a maximum frame size before allocating/parsing the request, authenticate the peer through OS APIs, and reject malformed/oversized wire payloads before constructing these dataclasses.
+
+
+## 9. B2b.5W CI readback — corrected bounded-text fixture
+
+CI #376 / run `48520910877`, head `323f0df531609b8527973af8de3d779ae992334a`: SUCCESS on both hosted runners.
+- Ubuntu Python 3.12: 392 passed / 10 skipped.
+- Windows hosted Python 3.12: 393 passed / 9 skipped.
+- Includes bounded IPC text validation, canonical digest, typed journal adapter, lost-response reconciliation, full R-04 regression selection, PowerShell acceptance gate parsing and fail-closed runner checks.
+
+The preceding #373 failure was caused by the test fixture encoding a literal backslash+n instead of a newline; the corrected fixture now exercises the intended control-character rejection. The source implementation rejects control characters as designed.
+
+This remains hosted CI, not native Windows 10 build 19045 LocalSystem acceptance.
