@@ -115,7 +115,7 @@ GetNamedPipeClientProcessId returns a PID association, not a complete authentica
 - Impersonate the connected Named Pipe client on the serving thread using the documented pipe impersonation API.
 - Open the thread impersonation token with TOKEN_QUERY; require that impersonation succeeded and that a token is present.
 - Query TokenUser, groups, restricted SIDs, privileges, integrity, session ID, token type and TokenStatistics/AuthenticationId as required by the W14 role policy.
-- Compare the impersonation token's user/session/logon identity with the expected W14 policy and with the process-token observations obtained from the retained client process HANDLE. Any unexplained mismatch is rejection.
+- Compare the impersonation token's user/session/logon identity with the expected W14 policy and with the process-token observations obtained from the retained client process HANDLE. In particular, compare TokenUser SID and TokenStatistics AuthenticationId across the impersonation token and process primary token; any unexplained mismatch is rejection.
 - Revert to self in a guaranteed finally/cleanup path on every success and failure branch. A failed revert poisons the serving thread: do not reuse it for another client; terminate or quarantine the worker thread according to the native server design.
 - Do not use a caller-supplied SID or a process token opened by PID as a substitute for authenticating the pipe's connected client token.
 
