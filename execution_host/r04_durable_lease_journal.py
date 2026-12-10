@@ -248,16 +248,24 @@ class SQLiteLeaseJournal:
         previous_generation = 1
         expected_sequence = 1
         for row in events:
-            body = {
-                "lease_id": row["lease_id"], "sequence": row["sequence"],
-                "generation": row["generation"], "event_type": row["event_type"],
-                "state_before": row["state_before"], "state_after": row["state_after"],
-                "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
-            }
+            try:
+                parsed_payload = json.loads(row["payload_json"])
+                if (not isinstance(parsed_payload, dict)
+                        or cls._canonical(parsed_payload) != row["payload_json"]):
+                    return False
+                body = {
+                    "lease_id": row["lease_id"], "sequence": row["sequence"],
+                    "generation": row["generation"], "event_type": row["event_type"],
+                    "state_before": row["state_before"], "state_after": row["state_after"],
+                    "payload_json": row["payload_json"], "previous_hash": row["previous_hash"],
+                }
+                event_digest = cls._hash_event(body)
+            except (TypeError, ValueError, UnicodeError):
+                return False
             if (row["sequence"] != expected_sequence
                     or row["previous_hash"] != previous_hash
                     or row["state_before"] != previous_state
-                    or cls._hash_event(body) != row["event_hash"]):
+                    or event_digest != row["event_hash"]):
                 return False
 
             if expected_sequence == 1:
