@@ -688,6 +688,172 @@ def assess_pipe_channel_request(
     )
 
 
+
+@dataclass(frozen=True)
+class PipeReconnectAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+def assess_pipe_reconnect_claims(
+    previous: PipeChannelState,
+    replacement: PipeChannelState,
+) -> PipeReconnectAssessment:
+    """Check synthetic reconnect fencing; does not mint Broker authority."""
+    if not isinstance(previous, PipeChannelState):
+        raise IdentityContractError("pipe_reconnect_previous_channel_type_invalid")
+    if not isinstance(replacement, PipeChannelState):
+        raise IdentityContractError("pipe_reconnect_replacement_channel_type_invalid")
+
+    blockers: list[str] = []
+    try:
+        close_pipe_channel(previous)
+    except IdentityContractError:
+        blockers.append("pipe_reconnect_previous_channel_malformed")
+    try:
+        close_pipe_channel(replacement)
+    except IdentityContractError:
+        blockers.append("pipe_reconnect_replacement_channel_malformed")
+
+    if previous.is_open is not False:
+        blockers.append("pipe_reconnect_previous_generation_not_closed")
+    if replacement.is_open is not True:
+        blockers.append("pipe_reconnect_replacement_generation_not_open")
+
+    for label, value in (
+        ("previous_connection_generation", previous.connection_generation),
+        ("replacement_connection_generation", replacement.connection_generation),
+        ("previous_lease_generation", previous.lease_generation),
+        ("replacement_lease_generation", replacement.lease_generation),
+        ("previous_policy_epoch", previous.policy_epoch),
+        ("replacement_policy_epoch", replacement.policy_epoch),
+    ):
+        if type(value) is not int or not 1 <= value <= _MAX_DWORD:
+            blockers.append(f"pipe_reconnect_{label}_invalid")
+
+    if (type(previous.connection_generation) is int
+            and type(replacement.connection_generation) is int
+            and replacement.connection_generation <= previous.connection_generation):
+        blockers.append("pipe_reconnect_generation_not_strictly_newer")
+    if previous.channel_nonce == replacement.channel_nonce:
+        blockers.append("pipe_reconnect_channel_nonce_reused")
+    if previous.pipe_instance_id == replacement.pipe_instance_id:
+        blockers.append("pipe_reconnect_pipe_instance_reused")
+    if previous.lease_generation != replacement.lease_generation:
+        blockers.append("pipe_reconnect_lease_generation_changed")
+    if previous.policy_epoch != replacement.policy_epoch:
+        blockers.append("pipe_reconnect_policy_epoch_changed")
+    if replacement.last_sequence != 0 or replacement.accepted_requests != ():
+        blockers.append("pipe_reconnect_replacement_channel_not_fresh")
+
+    return PipeReconnectAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(dict.fromkeys(blockers)),
+    )
+
+
+class DurableReceiptStatus(str, Enum):
+    COMMITTED = "COMMITTED"
+    IN_PROGRESS = "IN_PROGRESS"
+    UNKNOWN = "UNKNOWN"
+    NOT_FOUND = "NOT_FOUND"
+    CONFLICT = "CONFLICT"
+
+
+@dataclass(frozen=True)
+class DurableReceiptClaim:
+    """Untrusted projection of an authoritative durable receipt lookup."""
+    status: DurableReceiptStatus
+    request_id: str
+    request_nonce: str
+    canonical_digest: str
+    lease_generation: int
+    policy_epoch: int
+    receipt_id: str = ""
+    outcome_digest: str = ""
+
+
+@dataclass(frozen=True)
+class DurableReceiptAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+    disposition: str
+
+
+def assess_reconnected_request_receipt(
+    request: PipeRequestClaim,
+    receipt: DurableReceiptClaim,
+) -> DurableReceiptAssessment:
+    """Never dispatch from a reconnect based on absent or uncertain receipt data.
+
+    A matching COMMITTED claim permits receipt replay for review only; it never
+    authorizes redispatch. NOT_FOUND is deliberately not treated as proof that
+    a side effect never started.
+    """
+    if not isinstance(request, PipeRequestClaim):
+        raise IdentityContractError("pipe_receipt_request_type_invalid")
+    if not isinstance(receipt, DurableReceiptClaim):
+        raise IdentityContractError("pipe_durable_receipt_claim_type_invalid")
+
+    blockers: list[str] = []
+    if not isinstance(receipt.status, DurableReceiptStatus):
+        blockers.append("pipe_durable_receipt_status_invalid")
+    for name, value in (
+        ("request_id", receipt.request_id),
+        ("request_nonce", receipt.request_nonce),
+    ):
+        if (not isinstance(value, str) or not value.strip() or len(value) > 256
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in value)):
+            blockers.append(f"pipe_durable_receipt_{name}_invalid")
+    for name, value in (
+        ("canonical_digest", receipt.canonical_digest),
+        ("outcome_digest", receipt.outcome_digest),
+    ):
+        if value and (not isinstance(value, str)
+                      or re.fullmatch(r"[0-9a-f]{64}", value) is None):
+            blockers.append(f"pipe_durable_receipt_{name}_invalid")
+    if (type(receipt.lease_generation) is not int
+            or not 1 <= receipt.lease_generation <= _MAX_DWORD):
+        blockers.append("pipe_durable_receipt_lease_generation_invalid")
+    if (type(receipt.policy_epoch) is not int
+            or not 1 <= receipt.policy_epoch <= _MAX_DWORD):
+        blockers.append("pipe_durable_receipt_policy_epoch_invalid")
+
+    if receipt.request_id != request.request_id:
+        blockers.append("pipe_durable_receipt_request_id_mismatch")
+    if receipt.request_nonce != request.request_nonce:
+        blockers.append("pipe_durable_receipt_request_nonce_mismatch")
+    if receipt.canonical_digest != request.canonical_digest:
+        blockers.append("pipe_durable_receipt_digest_mismatch")
+    if receipt.lease_generation != request.lease_generation:
+        blockers.append("pipe_durable_receipt_lease_generation_mismatch")
+    if receipt.policy_epoch != request.policy_epoch:
+        blockers.append("pipe_durable_receipt_policy_epoch_mismatch")
+
+    if receipt.status is DurableReceiptStatus.COMMITTED:
+        if (not isinstance(receipt.receipt_id, str) or not receipt.receipt_id.strip()
+                or len(receipt.receipt_id) > 256
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in receipt.receipt_id)):
+            blockers.append("pipe_durable_receipt_id_missing_or_invalid")
+        if re.fullmatch(r"[0-9a-f]{64}", receipt.outcome_digest) is None:
+            blockers.append("pipe_durable_receipt_outcome_digest_missing_or_invalid")
+        if not blockers:
+            return DurableReceiptAssessment(
+                state=ProfileState.READY_FOR_REVIEW,
+                blockers=(),
+                disposition="REPLAY_COMMITTED_RECEIPT_NO_REDISPATCH",
+            )
+
+    if receipt.status is not DurableReceiptStatus.COMMITTED and not blockers:
+        blockers.append(f"pipe_durable_receipt_{receipt.status.value.lower()}_requires_reconciliation")
+
+    return DurableReceiptAssessment(
+        state=ProfileState.BLOCKED,
+        blockers=tuple(dict.fromkeys(blockers)),
+        disposition="HOLD_UNKNOWN_NO_REDISPATCH",
+    )
+
+
 def close_pipe_channel(channel: PipeChannelState) -> PipeChannelState:
     """Invalidate a channel generation without changing durable lease state."""
     if not isinstance(channel, PipeChannelState):
