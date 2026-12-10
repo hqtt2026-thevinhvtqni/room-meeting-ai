@@ -104,3 +104,14 @@ Tests verify:
 Important migration boundary: legacy `create()` still creates an unreceipted bootstrap event. It must not be used for Broker ACQUIRE. Reconciliation of such an unreceipted genesis returns UNKNOWN. The future Broker adapter must use `create_request()`.
 
 CI for the ACQUIRE receipt commits is pending readback. No PASS-CI claim yet.
+
+## Final CI readback — B2b.5S ACQUIRE receipt
+
+CI #351 / run `48506243397`, head `6919386d0df9458da1cee1f3aca99dd8e85cbebf`: SUCCESS on both hosted runners.
+- Ubuntu Python 3.12: 314 passed / 10 skipped.
+- Windows hosted Python 3.12: 315 passed / 9 skipped.
+- Windows PowerShell acceptance-script parse, synthetic JUnit gate, and privileged-runner fail-closed checks: SUCCESS.
+
+This head includes the ACQUIRE receipt implementation and tests (`55957c2e`, `edd51e04`) and the preceding B2b.5Q/B2b.5R changes. B2b.5Q receipt persistence, B2b.5R SQLite reconciliation and B2b.5S receipt-bearing ACQUIRE are now SOURCE + CI-VERIFIED within the named workflow.
+
+The Windows runner is hosted Windows, not the required Windows 10 build 19045 LocalSystem machine. Native acceptance remains NOT RUN.
