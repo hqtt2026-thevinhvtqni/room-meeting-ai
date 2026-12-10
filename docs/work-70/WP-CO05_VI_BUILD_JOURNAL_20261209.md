@@ -891,3 +891,15 @@ Workflow #215 / run `48471736582` targets exact source/test HEAD `0391a70394d986
 Disposition: schema/runtime parser source changes pending final CI readback; bootstrap implementation NOT STARTED; native acceptance NOT RUN; runner inert; W14 HTTP 503; R-04 BLOCKED / NOT PASS; G1 CLOSED.
 
 [KÝ: VI | CODER]
+
+
+### B2b.5I CI #215 final readback
+
+Run `48471736582` completed SUCCESS on exact source/test SHA `0391a70394d986f1ece2629138fddc13079e9608`:
+- Windows Python 3.12: full pytest command PASS; PowerShell parser, synthetic JUnit gate and disabled-runner fail-closed checks PASS.
+- Ubuntu Python 3.12: full pytest command PASS.
+- Native identity-gated tests remain skipped/not run; no LocalSystem or Win10 19045 claim.
+
+Audit report CI addendum commit: `31c035492e332433e50e2c810c76f02cb5bcd1bd`. This journal update is documentation-only. R-04 remains BLOCKED; G1 CLOSED; W14 HTTP 503; runner inert.
+
+[KÝ: VI | CODER]
