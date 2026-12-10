@@ -493,10 +493,52 @@ class PipeChannelState:
     connection_generation: int
     channel_nonce: str
     lease_generation: int
+    pipe_instance_id: str
     policy_epoch: int
     last_sequence: int = 0
     is_open: bool = True
     accepted_requests: tuple[tuple[str, str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class PipePeerBindingAssessment:
+    state: ProfileState
+    blockers: tuple[str, ...]
+
+
+def assess_pipe_channel_peer_binding(
+    channel: PipeChannelState,
+    peer: NamedPipePeerClaim,
+) -> PipePeerBindingAssessment:
+    """Cross-check synthetic channel and peer claims; no OS authentication occurs."""
+    if not isinstance(channel, PipeChannelState):
+        raise IdentityContractError("pipe_channel_state_type_invalid")
+    if not isinstance(peer, NamedPipePeerClaim):
+        raise IdentityContractError("named_pipe_peer_claim_type_invalid")
+
+    blockers: list[str] = []
+    if type(channel.is_open) is not bool or channel.is_open is not True:
+        blockers.append("pipe_connection_generation_closed")
+    if (type(channel.connection_generation) is not int
+            or not 1 <= channel.connection_generation <= _MAX_DWORD):
+        blockers.append("pipe_connection_generation_invalid")
+    if (not isinstance(channel.pipe_instance_id, str)
+            or not channel.pipe_instance_id.strip()
+            or len(channel.pipe_instance_id) > 256
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.pipe_instance_id)):
+        blockers.append("pipe_channel_instance_id_invalid")
+    peer_assessment = assess_named_pipe_peer_claims(peer)
+    blockers.extend(peer_assessment.blockers)
+    if (isinstance(channel.pipe_instance_id, str)
+            and isinstance(peer.pipe_instance_id, str)
+            and channel.pipe_instance_id.strip()
+            and peer.pipe_instance_id.strip()
+            and channel.pipe_instance_id != peer.pipe_instance_id):
+        blockers.append("pipe_channel_peer_instance_mismatch")
+    return PipePeerBindingAssessment(
+        state=ProfileState.BLOCKED if blockers else ProfileState.READY_FOR_REVIEW,
+        blockers=tuple(dict.fromkeys(blockers)),
+    )
 
 
 @dataclass(frozen=True)
