@@ -517,4 +517,33 @@ The Workspace Lease / Job Object family is now **LEASE-01…LEASE-14**. The Evid
 - external witness cryptographic checkpoint tests;
 - independent semantic-corroboration tests.
 
+| New ID | Coverage | Minimum evidence | Required environment |
+|---|---|---|---|
+| LEASE-07 | Suspended launch, assign exact Job, verify membership before resume | Process creation flags, Job identity/limits, membership result, worker-entry marker | Native Win10 19045 |
+| LEASE-08 | Breakaway, silent-breakaway and nested-job attempts | Job limit readback, attempted operation status, descendant membership/accounting | Native Win10 19045 |
+| LEASE-09 | KILL_ON_JOB_CLOSE and controlling Job handle protection | Job handle identity, limit flags, close/termination result, unauthorized close denial | Native Win10 19045 |
+| LEASE-10 | Witness outage around local evidence verification | State transition log, witness request/ack, lease state | CI state machine + external witness integration |
+| LEASE-11 | Core Complete failure after lease release | Core readback, UNKNOWN/IN_DOUBT state, no redispatch, same execution ID reconciliation | CI + Core/W14 integration |
+| LEASE-12 | Restart at each evidence/lease/Core boundary | Durable state snapshots, evidence references, recovery transcript | CI state machine + native restart |
+| LEASE-13 | Unauthorized Lease handle inheritance/duplication/transfer/close | Actual process/token identities, handle inheritance/duplication result, lease still held | Native Win10 19045 |
+| LEASE-14 | Broker crash, stale handle and PID reuse | Broker process creation identity, lease/Job durable state, fail-closed recovery | Native Win10 19045 |
+| EV-05 | Correctly signed false event presented to hash-only witness | Witness acknowledgment and explicit NOT DETECTED semantic outcome | External witness integration |
+| EV-06 | False event rejected by independent semantic corroborator | Independent Core and W10 facts, verifier decision, rejection transcript | External semantic verifier integration |
+
 No new ID is PASS merely because it is specified. Until its required environment and evidence exist, its status is NOT RUN or BLOCKED. Layer A remains IN PROGRESS pending independent review of this v0.4 text and owner approval. Layer B remains BLOCKED; Layer C remains NOT RUN; privileged runner remains inert; W14 HTTP 503 and G1 remain closed.
+
+### 14.6 Superseding status matrix
+
+| Area | Current status | Exit evidence still required |
+|---|---|---|
+| Layer A | IN PROGRESS | Independent review of exact v0.4 commit/blob and owner approval |
+| Layer B | BLOCKED | Approved/provisioned P-01…P-10 as applicable; integrated Broker controls and deterministic tests |
+| Layer C | NOT RUN | Separately authorized native Windows 10 build 19045 acceptance |
+| LEASE-07…LEASE-14 | SPECIFIED / NOT RUN | Native launch, Job Object, handle and recovery evidence |
+| EV-05…EV-06 | SPECIFIED / NOT RUN | External witness and independent semantic verifier evidence |
+| Trust Anchor | NOT SELECTED | Owner decision and independent provisioning record |
+| Privileged runner | INERT / EXIT 90 | Separate approved trust-bootstrap and runner security review |
+| W14 R-04 HTTP 503 | CLOSED | Independent gate review and separate authorization |
+| G1 | CLOSED | Separate G1 authorization and evidence review |
+
+
