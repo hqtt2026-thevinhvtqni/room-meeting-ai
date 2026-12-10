@@ -45,7 +45,9 @@ Separated the JUnit fixture tests from the former runner-wiring assertions. The 
 ## 4. CI
 
 - Workflow #185 / run `48458797616` failed on Windows because the legacy JUnit test script still required the old privileged runner to load the JUnit validator. Ubuntu passed. This was a stale test coupling, not a native Windows failure.
-- Workflow #186 / run `48458936705` was running at report creation after the test separation. Its final Windows result must be checked before this commit sequence is marked CI PASS.
+- Workflow #186 / run `48458936705` completed SUCCESS on Windows and Ubuntu after the test separation. Windows: 142 passed, 9 skipped; Ubuntu: 141 passed, 10 skipped. The fail-closed runner test passed, the synthetic JUnit cases passed, and the runner parser passed. The skipped tests remain the privileged native acceptance cases.
+
+CI status for the current runner containment/test separation: SUCCESS / run `48458936705`.
 
 ## 5. Required inputs before implementation can resume
 
