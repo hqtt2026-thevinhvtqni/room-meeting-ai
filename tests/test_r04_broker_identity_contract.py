@@ -773,3 +773,38 @@ def test_close_pipe_channel_is_idempotent_for_already_closed_valid_state():
 
     closed = close_pipe_channel(valid_pipe_channel())
     assert close_pipe_channel(closed) == closed
+
+
+def test_restricting_sid_validation_is_bounded_and_never_raises_on_unhashable_claims():
+    from execution_host.r04_broker_identity_contract import assess_broker_startup_token_claims
+
+    oversized_subauthority = valid_startup_observation(
+        restricting_sids=("S-1-5-4294967296",)
+    )
+    oversized_authority = valid_startup_observation(
+        restricting_sids=("S-1-281474976710656-1",)
+    )
+    unhashable_claim = valid_startup_observation(
+        restricting_sids=(["S-1-5-32-545"],)
+    )
+
+    for observation in (oversized_subauthority, oversized_authority, unhashable_claim):
+        result = assess_broker_startup_token_claims(valid_profile(), observation)
+        assert result.state is ProfileState.BLOCKED
+        assert "broker_startup_restricting_sid_invalid" in result.blockers
+
+
+def test_general_sid_validator_rejects_invalid_revision_and_too_many_subauthorities():
+    from execution_host.r04_broker_identity_contract import assess_broker_startup_token_claims
+
+    invalid_revision = valid_startup_observation(
+        restricting_sids=("S-2-5-32-545",)
+    )
+    too_many = valid_startup_observation(
+        restricting_sids=("S-1-5-" + "-".join(str(i) for i in range(16)),)
+    )
+
+    for observation in (invalid_revision, too_many):
+        result = assess_broker_startup_token_claims(valid_profile(), observation)
+        assert result.state is ProfileState.BLOCKED
+        assert "broker_startup_restricting_sid_invalid" in result.blockers
