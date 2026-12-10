@@ -830,3 +830,27 @@ W10 handoff cross-Work correction committed as `c059ae87fe4065c04616f7297d0cfb76
 This verifies W10's fail-closed scaffold and hosted Windows test-only containment after the W14 Sandbox/W1111 authority reconciliation. It does not implement or authorize production Worker execution.
 
 [KÝ: VI | CODER]
+
+
+## VI — W70 Task 4 / R-04 machine policy schema hardening (2026-12-10)
+
+PR #100 remains OPEN / DRAFT / UNMERGED. Current candidate HEAD before this journal update: `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+
+Schema-only implementation hardening:
+- Canonical Windows SID revision/range/length checks; reject oversized SID text before numeric conversion.
+- ASCII-only filesystem paths for schema v1; reserved device-name normalization includes spaces/dots before extension.
+- Signer key validity must cover policy validity; rotation identifiers unique and bounded.
+- Anti-rollback epoch floor cannot exceed policy epoch.
+- Runtime interpreter path and SHA-256 must match a file in the authenticated inventory.
+- JSON recursion/value failures map to fail-closed schema errors.
+
+Relevant source/test commits:
+- Source: `23c8d3a406cc140bc0889ea11da7de298848f58b`, `84088d6f4c3ba1720acb7e27c31558581fad3e05`.
+- Tests: `ebb993b47ba6f6acfa3f73da79c2d187acbf3dd7`, `19b2dfba83ba87e1f3639ce5e766611907e22fcd`, `09c9883a2b283e5f3d04dadd533952ef53cd1211`, `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`.
+- Validator report update: `7194d9524447c49667b8b179d126980876f9454f`.
+
+CI run `48468626025` (run #206) was triggered for the schema source/test candidate; at inspection it was IN_PROGRESS. The run before the final schema edits completed Windows + Ubuntu SUCCESS, but does not substitute for testing the final HEAD.
+
+No trust anchors, signer algorithms, machine identity, production SIDs, roots, ACLs, service identities, or runtime bundle were selected. This change does not create a trusted policy capability or authorize execution. Native LocalSystem acceptance on Win10 build 19045 remains NOT RUN. Privileged acceptance runner remains inert; W14 HTTP hard gate remains 503; R-04 BLOCKED; G1 CLOSED.
+
+[KÝ: VI | CODER]
