@@ -187,8 +187,8 @@ def open_verified_evidence_root(
     broker_impersonation_token_handle: int,
     w14_impersonation_token_handle: int,
     worker_impersonation_token_handle: int,
+    expected_volume_serial: int,
     expected_owner_sid: str = "S-1-5-18",
-    expected_volume_serial: int | None = None,
 ) -> VerifiedEvidenceRoot:
     """Pin and verify the evidence root; no path-based writes are performed."""
     if os.name != "nt":
@@ -204,11 +204,21 @@ def open_verified_evidence_root(
         raise EvidenceRootError("three_distinct_impersonation_tokens_required")
     if expected_owner_sid != "S-1-5-18":
         raise EvidenceRootError("only_system_owned_evidence_root_profile_supported")
+    if isinstance(expected_volume_serial, bool) or not isinstance(expected_volume_serial, int) or expected_volume_serial <= 0:
+        raise EvidenceRootError("trusted_expected_volume_serial_required")
     try:
         root_path, components = parse_broker_root_path(evidence_root_path)
     except AncestorWalkError as exc:
         raise EvidenceRootError(f"evidence_root_path_rejected:{exc}") from exc
     ntdll, kernel = _native()
+    filesystem_name = ctypes.create_unicode_buffer(64)
+    if not kernel.GetVolumeInformationW(
+        root_path, None, 0, None, None, None,
+        filesystem_name, len(filesystem_name),
+    ):
+        raise EvidenceRootError(f"evidence_volume_filesystem_query_failed_{ctypes.get_last_error()}")
+    if filesystem_name.value.upper() != "NTFS":
+        raise EvidenceRootError("evidence_volume_must_be_ntfs")
     root = kernel.CreateFileW(
         root_path, 0x00020000 | 0x0080 | 0x0001 | 0x0020 | 0x00100000,
         0x3, None, 3, 0x02000000 | 0x00200000, None,
@@ -232,12 +242,13 @@ def open_verified_evidence_root(
             identities.append(type("EvidenceAncestorIdentity", (), {
                 "component": component, "volume_serial": current_volume, "file_id": file_id
             })())
+            _verify_leaf_security(child, expected_owner_sid)
             _verify_no_write_access(
                 child,
                 (w14_impersonation_token_handle, worker_impersonation_token_handle),
                 component,
             )
-        if expected_volume_serial is not None and volume != expected_volume_serial:
+        if volume != expected_volume_serial:
             raise EvidenceRootError("evidence_root_volume_serial_mismatch")
         owner_sid, protected = _verify_leaf_security(handles[-1], expected_owner_sid)
         _verify_broker_write_access(handles[-1], broker_impersonation_token_handle)
