@@ -138,6 +138,32 @@ def test_broker_and_w14_cannot_share_process_identity():
         bad.validate()
 
 
+def test_release_predicates_must_be_actual_booleans():
+    binding, peer = identities()
+    lease = apply_request(Lease(binding), req(binding, peer, Operation.ACQUIRE, 1, "n1"))
+    lease = apply_request(lease, req(binding, peer, Operation.REVOKE, 2, "n2"))
+    with pytest.raises(ProtocolError, match="release_predicate_type_invalid"):
+        apply_request(
+            lease, req(binding, peer, Operation.RELEASE, 3, "n3"),
+            evidence_sealed="true", all_writer_handles_closed=True,
+            job_terminated=True, durable_release_recorded=True,
+        )
+
+
+def test_request_resource_id_must_be_string():
+    binding, peer = identities()
+    request = req(binding, peer, Operation.USE, 1, "n1", "resource")
+    with pytest.raises(ProtocolError, match="resource_id_type_invalid"):
+        replace(request, resource_id=123).validate_shape()
+
+
+def test_lease_state_and_replay_collections_must_have_valid_shape():
+    binding, peer = identities()
+    request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
+    with pytest.raises(ProtocolError, match="lease_state_shape_invalid"):
+        apply_request(replace(Lease(binding), last_sequence=True), request)
+
+
 def test_recovery_enters_unknown_and_never_infers_release():
     binding, peer = identities()
     lease = apply_request(Lease(binding), req(binding, peer, Operation.RECOVER, 1, "recover"))
