@@ -1935,3 +1935,10 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Scope: this is source-level/hosted validation of JUnit gate behavior, not native LocalSystem acceptance. The five native OS tests still skip on hosted runners.
 - PR #100 head `a721e55ba8edec88dcaccca1634047159680330f` was OPEN / DRAFT / UNMERGED at verification. Readiness document updated separately.
 - Status: JUnit gate source regression PASS; native B2b.5 Win10 19045 LocalSystem remains NOT RUN / BLOCKED. B2b.6/B3 not started. R-04 BLOCKED / NOT PASS; W14 HTTP 503 and G1 CLOSED.
+## W70-LOG-20261210-R04-RUNNER-JUNIT-WIRING — native runner integration defect repaired
+
+- Source review found `$junitGateFile` was dot-sourced after pytest but had no assignment or preflight existence check. Existing parser + isolated helper tests had not detected this integration defect; a real native run would have failed at the post-pytest JUnit step.
+- Fixed native runner to bind `$junitGateFile` to `RepoRoot/scripts/work70/r04_junit_gate.ps1` and require the file to exist before native test execution. Added regression assertions for assignment, existence guard and dot-source call.
+- Workflow `48446901302` on code head `025cab7aa3585200198e16e3a84d40c685116604`: Windows SUCCESS; Ubuntu SUCCESS. Windows log: runner wiring PASS; PowerShell parser PASS; all eight synthetic JUnit scenarios PASS; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
+- This is hosted source/regression evidence only. LocalSystem-only native tests remain skipped on hosted runners; no Windows 10 build 19045 / process primary-token S-1-5-18 acceptance evidence exists.
+- PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 BLOCKED / NOT RUN; B2b.6 and B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
