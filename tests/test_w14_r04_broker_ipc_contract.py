@@ -84,7 +84,7 @@ def test_peer_binding_rejects_bool_and_float_policy_epoch(field, value):
 def test_request_rejects_bool_and_float_sequence_or_epoch(field, value):
     binding, peer = identities()
     request = req(binding, peer, Operation.ACQUIRE, 1, "n1")
-    with pytest.raises(ProtocolError, match="sequence_or_epoch_invalid"):
+    with pytest.raises(ProtocolError, match="sequence_epoch_or_generation_invalid"):
         replace(request, **{field: value}).validate_shape()
 
 
