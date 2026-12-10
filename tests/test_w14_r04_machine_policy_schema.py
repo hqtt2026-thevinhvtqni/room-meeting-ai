@@ -107,6 +107,7 @@ def test_accepts_synthetic_shape_without_claiming_trust():
     lambda d: d["runtime"]["files"][0].update(sha256="e" * 64),
     lambda d: d["runtime"]["files"][0].update(path="pýthon.exe"),
     lambda d: d["roles"]["broker"].update(sid="S-2-5-18"),
+    lambda d: d["roles"]["broker"].update(sid="S-1-5"),
     lambda d: d["roles"]["broker"].update(sid="S-1-5-4294967296"),
     lambda d: d["roles"]["broker"].update(sid="S-1-5-" + "9" * 5000),
     lambda d: d["roots"].update(runtime_root=r"D:\sýnthétic\runtime"),
