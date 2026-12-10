@@ -799,9 +799,10 @@ def assess_reconnected_request_receipt(
 ) -> DurableReceiptAssessment:
     """Never dispatch from a reconnect based on absent or uncertain receipt data.
 
-    A matching COMMITTED claim permits receipt replay for review only; it never
-    authorizes redispatch. NOT_FOUND is deliberately not treated as proof that
-    a side effect never started.
+    A matching COMMITTED claim permits replay of the lease-lifecycle request
+    receipt for review only; it is not worker/side-effect outcome evidence and
+    never authorizes redispatch. NOT_FOUND is deliberately not treated as proof
+    that a side effect never started.
     """
     if not isinstance(request, PipeRequestClaim):
         raise IdentityContractError("pipe_receipt_request_type_invalid")
