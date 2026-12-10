@@ -1029,3 +1029,27 @@ def test_pipe_channel_peer_binding_rejects_closed_channel_and_dead_peer():
     assert result.state is ProfileState.BLOCKED
     assert "pipe_connection_generation_closed" in result.blockers
     assert "named_pipe_peer_process_not_alive" in result.blockers
+
+
+@pytest.mark.parametrize("pipe_instance_id", ["", "   ", "bad\\x00instance"])
+def test_pipe_channel_rejects_invalid_pipe_instance_identity(pipe_instance_id):
+    from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
+
+    result = assess_pipe_channel_request(
+        valid_pipe_channel(pipe_instance_id=pipe_instance_id), valid_pipe_request()
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_channel_instance_id_invalid" in result.blockers
+    assert result.next_channel is None
+
+
+def test_close_pipe_channel_rejects_invalid_pipe_instance_identity():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        close_pipe_channel,
+    )
+
+    with pytest.raises(
+        IdentityContractError, match="pipe_channel_state_instance_id_invalid"
+    ):
+        close_pipe_channel(valid_pipe_channel(pipe_instance_id=""))
