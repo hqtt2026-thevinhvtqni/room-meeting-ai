@@ -52,6 +52,48 @@ def make_request_intent(**overrides):
     return RequestIntent(**values)
 
 
+def test_create_request_persists_acquire_receipt_and_reconciles_lost_response(tmp_path):
+    journal = make_journal(tmp_path)
+    lease = journal.create_request(
+        "lease-1", "grant-1", "exec-1", 4,
+        binding_fingerprint=BINDING_FINGERPRINT,
+        request_id="acquire-request", nonce="acquire-nonce",
+        request_digest=REQUEST_DIGEST,
+    )
+    assert (lease.state, lease.sequence, lease.generation) == ("ACTIVE", 1, 1)
+    assert journal.verify_chain("lease-1")
+
+    receipts = journal.get_request_receipts("lease-1", generation=1)
+    assert len(receipts) == 1
+    assert receipts[0]["operation"] == "ACQUIRE"
+    assert receipts[0]["sequence"] == 1
+    result = journal.reconcile_request(make_request_intent(
+        sequence=1, request_id="acquire-request", nonce="acquire-nonce",
+        operation="ACQUIRE",
+    ))
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.record is not None
+    assert result.record.result_state == "ACTIVE"
+
+
+def test_create_request_receipt_survives_restart_fence_without_resuming_lease(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create_request(
+        "lease-1", "grant-1", "exec-1", 4,
+        binding_fingerprint=BINDING_FINGERPRINT,
+        request_id="acquire-request", nonce="acquire-nonce",
+        request_digest=REQUEST_DIGEST,
+    )
+    journal.recover_after_restart("boot-after-acquire")
+    result = journal.reconcile_request(make_request_intent(
+        sequence=1, request_id="acquire-request", nonce="acquire-nonce",
+        operation="ACQUIRE",
+    ))
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
+    assert journal.get("lease-1").state == "UNKNOWN"
+
+
 def test_reconcile_request_returns_exact_persisted_result_after_lost_response(tmp_path):
     journal = make_journal(tmp_path)
     journal.create("lease-1", "grant-1", "exec-1", 4,
