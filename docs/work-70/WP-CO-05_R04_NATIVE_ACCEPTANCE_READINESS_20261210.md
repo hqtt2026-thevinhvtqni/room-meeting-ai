@@ -2,7 +2,7 @@
 
 Status: READY FOR CONTROLLED EXECUTION; EXECUTION BLOCKED ON AUTHORIZED LOCALSYSTEM CONTEXT
 Date: 2026-12-10
-PR #100 source commit reviewed: 5f7c246fe5ee15a84b621f7647b6bfff6af1434b
+PR #100 acceptance source commit (includes hardened runner): f0d253a67e7672856f3906170b9d76c8b44b93bd
 OS target: Windows 10 Pro 22H2, build 19045
 
 ## 1. Purpose and exact scope
@@ -37,7 +37,7 @@ Only after an already-authorized isolated LocalSystem process is available and a
 $RepoRoot = "<absolute path to clean PR #100 checkout>"
 $PythonExe = "<absolute path to that checkout's Python 3.12 executable>"
 $EvidenceDir = "<separate evidence output directory>"
-$ExpectedCommit = "5f7c246fe5ee15a84b621f7647b6bfff6af1434b"
+$ExpectedCommit = "f0d253a67e7672856f3906170b9d76c8b44b93bd"
 & "$RepoRoot\scripts\work70\run_r04_ancestor_acceptance.ps1" -RepoRoot $RepoRoot -PythonExe $PythonExe -EvidenceDir $EvidenceDir -ExpectedCommit $ExpectedCommit
 $LASTEXITCODE
 ~~~
@@ -67,7 +67,7 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 
 ## 6. Current disposition
 
-- Hosted CI run 48443255805 on commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b: SUCCESS. Hosted CI is not native LocalSystem acceptance.
+- Hosted CI run 48443255805 on pre-hardening commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b: SUCCESS. It does not validate the later runner hardening and is not native LocalSystem acceptance.
 - Native Win10 build 19045 / LocalSystem execution: NOT RUN.
 - Runner hardening: process primary-token SID is now queried independently of thread impersonation; JUnit is inspected and PASS requires all five native test cases to execute without skip/failure/error. A pytest zero exit alone is insufficient.
 - Current known PC evidence from the prior session identified an ordinary Administrator/medium-integrity process, not S-1-5-18. This is historical evidence only; current session identity must be queried in the authorized test context.
