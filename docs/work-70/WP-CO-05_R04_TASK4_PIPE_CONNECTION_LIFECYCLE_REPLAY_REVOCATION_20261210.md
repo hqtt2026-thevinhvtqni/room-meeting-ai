@@ -77,7 +77,7 @@ The server must not advance in-memory sequence state before the request is durab
 
 On disconnect, pipe error, client process exit, Broker restart or failed peer revalidation:
 - mark the connection generation closed;
-- invalidate the channel nonce and all connection-scoped session references;
+- invalidate the active channel nonce and all connection-scoped session references, while retaining a non-authoritative retired-nonce tombstone in the Broker's generation history so immediate reconnect reuse can be rejected;
 - reject all late messages tagged with that generation;
 - close the pipe and temporary peer/token handles;
 - preserve durable lease state and receipts;
@@ -86,7 +86,7 @@ On disconnect, pipe error, client process exit, Broker restart or failed peer re
 
 A reconnect obtains a new generation and challenge and must re-authenticate the peer from OS state. It may resume only through an explicit recovery protocol that loads the durable lease/journal and reconciles the exact request digest and operation receipt. It must never continue from client-provided last-sequence or last-result claims.
 
-The deterministic reconnect fence must require: the prior channel is closed; the replacement connection generation is strictly greater; the pipe-instance identifier and channel nonce are both new; the lease generation and policy epoch remain equal to the currently authorized values (otherwise a separate re-authorization path is required); and the replacement channel starts with sequence zero and empty connection-local request history. This is a model invariant only; generation and nonce must be minted by the native Broker, not supplied by W14.
+The deterministic reconnect fence must require: the prior channel is closed and its retired channel nonce remains available as a replay-fence tombstone; the replacement connection generation is strictly greater; the pipe-instance identifier and channel nonce are both new relative to the retired generation; the lease generation and policy epoch remain equal to the currently authorized values (otherwise a separate re-authorization path is required); and the replacement channel starts with sequence zero and empty connection-local request history. This is a model invariant only; generation and nonce must be minted by the native Broker, not supplied by W14.
 
 Receipt reconciliation is separate from connection-local sequence history. A matching committed receipt may be replayed as a result only after exact request ID, request nonce, canonical digest, lease generation and policy epoch match. It must never cause redispatch. IN_PROGRESS, UNKNOWN, NOT_FOUND or CONFLICT all remain blocked for authoritative reconciliation; in particular, NOT_FOUND alone is not proof that an operation never started.
 
