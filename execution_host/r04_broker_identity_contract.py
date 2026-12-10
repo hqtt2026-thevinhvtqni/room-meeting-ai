@@ -528,6 +528,8 @@ def assess_pipe_channel_peer_binding(
             or len(channel.pipe_instance_id) > 256
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.pipe_instance_id)):
         blockers.append("pipe_channel_instance_id_invalid")
+    if channel.retired_channel_nonce != "":
+        blockers.append("pipe_channel_retired_nonce_present_on_open_channel")
     peer_assessment = assess_named_pipe_peer_claims(peer)
     blockers.extend(peer_assessment.blockers)
     if (isinstance(channel.pipe_instance_id, str)
@@ -601,6 +603,8 @@ def assess_pipe_channel_request(
             or len(channel.pipe_instance_id) > 256
             or any(ord(ch) < 32 or ord(ch) == 127 for ch in channel.pipe_instance_id)):
         blockers.append("pipe_channel_instance_id_invalid")
+    if channel.retired_channel_nonce != "":
+        blockers.append("pipe_channel_retired_nonce_present_on_open_channel")
     for name, value in (
         ("channel_nonce", channel.channel_nonce),
         ("request_channel_nonce", request.channel_nonce),
