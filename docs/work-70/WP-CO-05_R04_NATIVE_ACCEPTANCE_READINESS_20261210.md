@@ -73,3 +73,13 @@ Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of th
 - Current known PC evidence from the prior session identified an ordinary Administrator/medium-integrity process, not S-1-5-18. This is historical evidence only; current session identity must be queried in the authorized test context.
 - B2b.5 native acceptance: BLOCKED pending an already-authorized isolated LocalSystem context and exact clean PR #100 checkout.
 - R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED.
+
+## 2026-12-10 follow-up — acceptance runner validation boundary
+
+- PR #100 head is `be69a73d16f3b2b0fad9ae0d23c79e95154ff252` (OPEN / DRAFT / UNMERGED).
+- Workflow `48444849116` ran on prior code head `12278c53ceeacb279893b59fc9d32bf7831e027c`: Windows PowerShell AST parse SUCCESS; Windows test suite 87 passed / 7 skipped; Ubuntu 84 passed / 10 skipped. The five LocalSystem-only native tests were skipped on both hosted platforms.
+- The hosted workflow does NOT invoke `run_r04_ancestor_acceptance.ps1`; it parses the script and runs pytest directly. Consequently the runner's process-primary-token guard, exact-commit/clean-tree guards, JUnit parser, and metadata PASS/BLOCKED transitions have not been executed end-to-end in CI.
+- The five configured required test names were statically cross-checked against the five native test function names. This only proves name consistency.
+- Additional test gap: no independent deterministic test currently exercises the runner's JUnit gate with synthetic fixtures (all five pass; one missing; duplicate; skipped; failure/error; malformed/missing XML). This is a worthwhile source-only hardening task before any native run, but it must not add a bypass flag or weaken the SYSTEM/Win10/commit/clean-tree guards.
+- No workflow run was returned for the documentation-only head `be69a73...`; the previous successful run remains attached to code head `12278c53...`. Do not attribute that run to the later documentation commit.
+- Native Win10 19045 LocalSystem execution remains NOT RUN. B2b.6/B3 remain not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
