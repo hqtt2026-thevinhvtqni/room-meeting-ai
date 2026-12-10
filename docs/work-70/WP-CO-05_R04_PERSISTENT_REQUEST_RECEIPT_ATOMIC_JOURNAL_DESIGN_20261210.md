@@ -94,3 +94,24 @@ A missing or corrupted receipt row makes the chain unverifiable. The API returns
 - PR #100: OPEN / DRAFT / UNMERGED.
 
 No PC, service, account, privilege, ACL, registry, TPM, key, root, deployment, merge or production configuration changed.
+
+## 9. Receipt bypass closure
+
+A follow-up review found that the legacy generic `transition()` API could still append receipt-required lifecycle event types without a persistent receipt. This would make receipt enforcement optional if an adapter called the generic API.
+
+Correction:
+- `transition()` now rejects request lifecycle event types with `request_receipt_required` after verifying the current chain.
+- Request lifecycle events must use `commit_request()` so the event and receipt are committed atomically.
+- Existing lifecycle regression cases were migrated to the receipt API; a dedicated test proves the generic transition path cannot bypass receipt persistence.
+- Corrupt-chain tests still verify the chain first and fail closed before the receipt-required guard.
+
+Commits:
+- Guard: `c0246d95670c5516f4d2ea066a3af5c368924205`
+- Migrated regression tests: `862f7517ed7a29b89fe313ac27b955b6f806d39e`
+- Bypass regression: `a431f4d660cca2e9ebeb9597b17e7a056d95839a`
+
+## 10. CI evidence boundary
+
+CI #334 / run `48504951478` completed SUCCESS for the earlier receipt implementation head `88eaab17572380b61011b052547caf73e8931b5e`: Ubuntu `306 passed, 10 skipped`; Windows hosted `307 passed, 9 skipped`. This run predates the receipt-bypass guard and the migrated/bypass tests above. It is not CI verification of the latest source head.
+
+Latest code/test head after bypass closure: `a431f4d660cca2e9ebeb9597b17e7a056d95839a`. CI for that exact head: PENDING.
