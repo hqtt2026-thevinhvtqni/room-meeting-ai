@@ -71,6 +71,15 @@ class SQLiteLeaseJournal:
       ON lease_events(lease_id, generation);
     """
 
+    _ALLOWED_TRANSITIONS = {
+        ("ACTIVE", "USE_COMMITTED"): "ACTIVE",
+        ("ACTIVE", "FINALIZE_STARTED"): "FINALIZING",
+        ("FINALIZING", "FINALIZE_COMMITTED"): "FINALIZED",
+        ("ACTIVE", "REVOKE_STARTED"): "REVOKING",
+        ("FINALIZED", "REVOKE_STARTED"): "REVOKING",
+    }
+    _RECOVERY_FENCE_STATES = frozenset({"ACTIVE", "FINALIZING", "FINALIZED", "REVOKING"})
+
     def __init__(self, path: str | Path):
         self.path = str(path)
         if self.path == ":memory:":
@@ -164,13 +173,6 @@ class SQLiteLeaseJournal:
         expected_sequence = self._require_positive_int(
             expected_sequence, "expected_sequence_invalid"
         )
-        allowed = {
-            ("ACTIVE", "USE_COMMITTED"): "ACTIVE",
-            ("ACTIVE", "FINALIZE_STARTED"): "FINALIZING",
-            ("FINALIZING", "FINALIZE_COMMITTED"): "FINALIZED",
-            ("ACTIVE", "REVOKE_STARTED"): "REVOKING",
-            ("FINALIZED", "REVOKE_STARTED"): "REVOKING",
-        }
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             try:
@@ -186,7 +188,7 @@ class SQLiteLeaseJournal:
                 ).fetchall()
                 if not self._chain_is_valid(events, head=row):
                     raise JournalError("lease_event_chain_invalid")
-                required = allowed.get((row["state"], event_type))
+                required = self._ALLOWED_TRANSITIONS.get((row["state"], event_type))
                 if required is None or required != next_state:
                     raise JournalError("transition_not_allowed")
                 seq = row["sequence"] + 1
@@ -262,10 +264,18 @@ class SQLiteLeaseJournal:
                 if row["generation"] != 1:
                     return False
             elif row["event_type"] == "RECOVERY_FENCE":
-                if row["generation"] != previous_generation + 1 or row["state_after"] != "UNKNOWN":
+                if (previous_state not in cls._RECOVERY_FENCE_STATES
+                        or row["generation"] != previous_generation + 1
+                        or row["state_after"] != "UNKNOWN"):
                     return False
-            elif row["generation"] != previous_generation:
-                return False
+            else:
+                expected_state = cls._ALLOWED_TRANSITIONS.get(
+                    (previous_state, row["event_type"])
+                )
+                if (row["generation"] != previous_generation
+                        or expected_state is None
+                        or row["state_after"] != expected_state):
+                    return False
 
             previous_hash = row["event_hash"]
             previous_state = row["state_after"]
