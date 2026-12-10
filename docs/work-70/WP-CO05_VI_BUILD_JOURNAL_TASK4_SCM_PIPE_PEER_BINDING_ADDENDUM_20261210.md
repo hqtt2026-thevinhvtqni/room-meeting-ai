@@ -59,3 +59,16 @@ Files:
 The implementation remains synthetic caller-claim validation. It cannot pin a process HANDLE, query SCM, detect PID reuse, or authenticate token claims. The model is not a native provider and READY_FOR_REVIEW is not proof.
 
 Workflow run `48536931393` was observed running after the code/test commits; final job result must be read back before declaring hosted regression PASS. No native Windows 10 build 19045 test was run.
+
+
+## Follow-up implementation — Named Pipe peer claim consistency model
+
+Extended the pure identity contract with `NamedPipePeerClaim`, `NamedPipePeerAssessment`, and `assess_named_pipe_peer_claims()`. It checks consistency among pipe-reported PID/session, process PID/session, token session, positive process creation identity, explicit connection/impersonation/revert claims, image identity shape, token-user SID shape, AuthenticationId and pipe-instance identifier.
+
+Added fail-closed tests for PID/session mismatch, invalid process identity, disconnected pipe, failed impersonation, failed revert, invalid image ID/SID, missing AuthenticationId and missing pipe-instance ID.
+
+Source blob: `a7f5792285d88babb74a81ff41f762903a08bf71`
+Test blob: `3a6ecf802749bae0e995cda2cc38bf67b66402b0`
+Workflow run `48537255367` was QUEUED at the time of this journal update.
+
+This remains synthetic claim validation only. It does not query the pipe handle, inspect a real client token, pin the process, or authenticate W14. A successful assessment is not authorization or native evidence.
