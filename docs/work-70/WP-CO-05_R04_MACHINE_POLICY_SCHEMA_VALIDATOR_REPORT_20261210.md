@@ -104,3 +104,15 @@ Scope boundary:
 - No signer/key, machine binding, production SID, ACL profile, root, or runtime bundle has been selected.
 - No native privileged Windows test was performed by this change. Hosted Windows CI is not evidence of LocalSystem execution on target Win10 build 19045.
 - R-04 remains BLOCKED; W14 hard gate remains HTTP 503; G1 remains CLOSED; privileged runner remains inert.
+
+
+## Verification result — exact schema source/test candidate
+
+Run `48468626025` (workflow run #206) completed SUCCESS on exact code/test HEAD `2a8d175a9b8676d1478e1cf4351b2d6a9abda83f`:
+- Ubuntu Python 3.12: job SUCCESS; complete R-04 hard-gate/snapshot/ACL/handle-relative namespace test command SUCCESS.
+- Windows Python 3.12: job SUCCESS; PowerShell parser, synthetic JUnit gate, disabled privileged-runner fail-closed check, and complete R-04 test command SUCCESS.
+- Windows hosted runner is not LocalSystem. Privileged native acceptance tests remain gated/skipped; this run is not Win10 build 19045 native acceptance.
+
+The later commits `7194d9524447c49667b8b179d126980876f9454f` (report) and `210cd2d9e9dbb7ce7eeed7dda297f7d29d349dc2` (journal) are documentation-only; they do not change the tested schema source or tests.
+
+Disposition: schema implementation + scoped hosted regression = PASS for this candidate; machine trust bootstrap and R-04 = BLOCKED / NOT PASS.
