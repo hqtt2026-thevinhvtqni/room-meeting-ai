@@ -13,7 +13,7 @@ Extend the identity profile contract with a fail-closed shape check for the mini
 
 In `execution_host/r04_broker_identity_contract.py`:
 
-- `BrokerStartupTokenObservation`: declared service name, TokenUser SID, unique service SID, enabled/deny-only flags, PID, process creation time, image file identity, session ID, token type, integrity SID, and explicit capture markers for token groups, restricting SIDs and privileges.
+- `BrokerStartupTokenObservation`: declared service name, TokenUser SID, unique service SID, enabled/deny-only flags, PID, process creation time, image file identity, session ID, token type, integrity SID, typed TOKEN_GROUPS entries (SID + enabled + deny-only), explicit restricting-SID tuple (including a captured empty tuple), and typed privilege entries (including a captured empty tuple).
 - `TokenPrivilegeObservation`: privilege name and enabled state.
 - `assess_broker_startup_token_claims()`: compares the synthetic observation with the approved LocalService profile and returns BLOCKED or READY_FOR_REVIEW.
 
@@ -26,15 +26,17 @@ Fail-closed checks include:
 - service process session is 0;
 - token type is explicitly PRIMARY;
 - integrity SID has the mandatory-label SID shape;
-- token groups, restricting SIDs and privilege capture are explicitly marked complete;
-- privilege entries are typed and unique;
+- the unique service SID occurs exactly once in TOKEN_GROUPS, is enabled and is not deny-only;
+- TOKEN_GROUPS entries have valid unique SIDs and strict boolean attributes;
+- restricting SIDs are a typed tuple of valid unique SIDs (empty is distinct from missing);
+- privilege entries are a typed tuple with unique names and strict boolean enabled state (empty is distinct from missing);
 - the profile itself must already pass its own completeness assessment.
 
 ## 3. Security limitations
 
 Every field is ordinary Python input. The module does not call SCM, GetTokenInformation, QueryServiceConfig, OpenProcess, GetProcessTimes, QueryFullProcessImageName, GetSecurityInfo or any Windows API. It does not prove that the observation came from the running service, that the SID belongs to the configured service name, that the process image is trusted, or that privilege values are acceptable.
 
-The capture markers are completeness claims only; they are not a substitute for carrying and independently verifying the actual token group/restricting SID and privilege arrays. Exact allowed privilege policy remains unresolved. The service SID type (UNRESTRICTED vs RESTRICTED) remains unresolved pending Xu review; the model deliberately does not select it or infer its Windows semantics.
+The typed group/restricting-SID/privilege tuples are still caller-supplied claims, not authenticated token evidence. Exact allowed privilege policy remains unresolved. The service SID type (UNRESTRICTED vs RESTRICTED) remains unresolved pending Xu review; the model deliberately does not select it or infer its Windows semantics.
 
 The result READY_FOR_REVIEW is not an authorization, capability, native proof, Layer B PASS, or gate transition.
 
@@ -49,6 +51,8 @@ The result READY_FOR_REVIEW is not an authorization, capability, native proof, L
   - Windows PowerShell runner parse, synthetic JUnit gate checks and privileged-runner fail-closed checks also succeeded.
 
 These are hosted regression results. Hosted Windows is not the authorized Windows 10 build 19045 native acceptance environment and did not run a provisioned LocalService Broker, real token inspection, DACL/AccessCheck, named-pipe peer authentication, restricted Worker, or Job Object acceptance.
+
+A follow-up tightened the model to carry typed token-group and restricting-SID arrays instead of boolean capture markers. The service SID must appear exactly once as an enabled, non-deny-only group; group and restricting SIDs must be valid and unique. Workflow #412 / run `48534943668`, corrected source/test head `8c062c9cbea3635591d7c46d2a2272d64a1dcb64`: Ubuntu **430 passed, 10 skipped**; Windows **431 passed, 9 skipped**; both jobs SUCCESS.
 
 ## 5. Remaining gaps / next safe work
 
