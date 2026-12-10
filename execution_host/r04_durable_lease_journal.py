@@ -218,6 +218,8 @@ class SQLiteLeaseJournal:
                 ).fetchall()
                 if not self._chain_is_valid(events, head=row, receipts=receipts):
                     raise JournalError("lease_event_chain_invalid")
+                if event_type in self._REQUEST_EVENT_TYPES.values():
+                    raise JournalError("request_receipt_required")
                 required = self._ALLOWED_TRANSITIONS.get((row["state"], event_type))
                 if required is None or required != next_state:
                     raise JournalError("transition_not_allowed")
