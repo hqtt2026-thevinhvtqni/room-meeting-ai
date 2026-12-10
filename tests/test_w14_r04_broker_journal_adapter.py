@@ -108,7 +108,7 @@ def test_adapter_rejects_any_request_binding_mismatch_before_write(tmp_path, fie
     req = replace(request(), **{field: value})
     with pytest.raises(BrokerAdapterError, match="request_durable_binding_mismatch"):
         commit_validated_ipc_request(store, binding(), req)
-    with pytest.raises(ValueError, match="lease_not_found"):
+    with pytest.raises(RuntimeError, match="lease_not_found"):
         store.get("lease-1")
 
 
@@ -117,7 +117,7 @@ def test_adapter_rejects_unmatched_ipc_peer_before_write(tmp_path):
     req = replace(request(), peer=process(101, 1001, "other-image", "S-1-5-21-101"))
     with pytest.raises(BrokerAdapterError, match="request_peer_binding_mismatch"):
         commit_validated_ipc_request(store, binding(), req)
-    with pytest.raises(ValueError, match="lease_not_found"):
+    with pytest.raises(RuntimeError, match="lease_not_found"):
         store.get("lease-1")
 
 
@@ -125,7 +125,7 @@ def test_adapter_rejects_acquire_sequence_other_than_one(tmp_path):
     store = journal(tmp_path)
     with pytest.raises(BrokerAdapterError, match="acquire_sequence_must_be_one"):
         commit_validated_ipc_request(store, binding(), request(sequence=2))
-    with pytest.raises(ValueError, match="lease_not_found"):
+    with pytest.raises(RuntimeError, match="lease_not_found"):
         store.get("lease-1")
 
 
@@ -134,7 +134,7 @@ def test_adapter_does_not_route_release_or_recovery_through_request_commit(tmp_p
     store = journal(tmp_path)
     with pytest.raises(BrokerAdapterError, match="request_operation_not_supported"):
         commit_validated_ipc_request(store, binding(), request(operation))
-    with pytest.raises(ValueError, match="lease_not_found"):
+    with pytest.raises(RuntimeError, match="lease_not_found"):
         store.get("lease-1")
 
 
