@@ -1,6 +1,22 @@
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "r04_junit_gate.ps1")
 
+$runnerPath = Join-Path $PSScriptRoot "run_r04_ancestor_acceptance.ps1"
+if (-not (Test-Path -LiteralPath $runnerPath -PathType Leaf)) {
+    throw "TEST FAILURE: native acceptance runner is missing"
+}
+$runnerSource = Get-Content -LiteralPath $runnerPath -Raw
+if ($runnerSource -notmatch '\$junitGateFile\s*=\s*Join-Path\s+\$RepoRoot\s+"scripts\\work70\\r04_junit_gate\.ps1"') {
+    throw "TEST FAILURE: native runner does not bind the JUnit validator path"
+}
+if ($runnerSource -notmatch 'Test-Path\s+-LiteralPath\s+\$junitGateFile\s+-PathType\s+Leaf') {
+    throw "TEST FAILURE: native runner does not fail closed when the JUnit validator is missing"
+}
+if ($runnerSource -notmatch '\.\s+\$junitGateFile') {
+    throw "TEST FAILURE: native runner does not dot-source the guarded JUnit validator"
+}
+Write-Host "PASS: native runner binds, checks, and loads the JUnit validator"
+
 $required = @(
     "test_local_system_native_walk_and_ancestor_rename_pin",
     "test_local_system_native_walk_pins_each_named_ancestor_component",
