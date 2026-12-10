@@ -878,3 +878,23 @@ def test_scm_process_identity_claims_obey_windows_field_bounds(field, value, exp
     )
     assert result.state is ProfileState.BLOCKED
     assert expected in result.blockers
+
+
+def test_pipe_channel_rejects_history_ahead_of_sequence_watermark():
+    from execution_host.r04_broker_identity_contract import (
+        PipeChannelState,
+        assess_pipe_channel_request,
+    )
+
+    inconsistent = PipeChannelState(
+        connection_generation=7,
+        channel_nonce="broker-challenge-generation-7",
+        lease_generation=3,
+        policy_epoch=12,
+        last_sequence=0,
+        accepted_requests=(("old-id", "old-nonce", "a" * 64),),
+    )
+    result = assess_pipe_channel_request(inconsistent, valid_pipe_request())
+    assert result.state is ProfileState.BLOCKED
+    assert "pipe_accepted_request_history_sequence_invalid" in result.blockers
+    assert result.next_channel is None
