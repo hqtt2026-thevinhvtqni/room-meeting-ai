@@ -189,16 +189,18 @@ public static class R04ProcessTokenProbe {
 
     if ($exitCode -eq 0) {
         . $junitGateFile
-        $requiredNativeTests = @(
+        $requiredAcceptanceTests = @(
+            "test_local_system_guard_does_not_hide_identity_api_failure",
+            "test_local_system_guard_skips_only_confirmed_non_system",
             "test_local_system_native_walk_and_ancestor_rename_pin",
             "test_local_system_native_walk_pins_each_named_ancestor_component",
             "test_local_system_native_walk_rejects_reparse_ancestor",
             "test_local_system_native_walk_rejects_reparse_at_each_broker_depth",
             "test_local_system_native_walk_resists_concurrent_ancestor_substitution"
         )
-        $null = Assert-R04NativeJUnitEvidence -JUnitPath $junitPath -RequiredTestNames $requiredNativeTests
+        $null = Assert-R04NativeJUnitEvidence -JUnitPath $junitPath -RequiredTestNames $requiredAcceptanceTests
         $metadata.result = "PASS"
-        $metadata.reason = "all_required_native_tests_executed_without_skip_or_failure"
+        $metadata.reason = "all_required_acceptance_tests_executed_without_skip_or_failure"
     }
     else {
         $metadata.result = "FAIL"
