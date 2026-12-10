@@ -1,0 +1,76 @@
+# WP-CO-05 R-04 — Task 4 Broker Startup Token Claim Model
+
+Date: 2026-12-10
+Parent: PR #100 / `work/wp-co05-r04-windows-broker-20261209`
+Owner decision: A — LocalService + unique Service SID
+Status: **PURE MODEL + HOSTED REGRESSION PASS / NOT OS IDENTITY EVIDENCE**
+
+## 1. Objective
+
+Extend the identity profile contract with a fail-closed shape check for the minimum Broker startup token/process facts that a future native Windows adapter must collect. The purpose is to make missing, mismatched or malformed claims visible in tests before any privileged/native integration.
+
+## 2. Added contract
+
+In `execution_host/r04_broker_identity_contract.py`:
+
+- `BrokerStartupTokenObservation`: declared service name, TokenUser SID, unique service SID, enabled/deny-only flags, PID, process creation time, image file identity, session ID, token type, integrity SID, and explicit capture markers for token groups, restricting SIDs and privileges.
+- `TokenPrivilegeObservation`: privilege name and enabled state.
+- `assess_broker_startup_token_claims()`: compares the synthetic observation with the approved LocalService profile and returns BLOCKED or READY_FOR_REVIEW.
+
+Fail-closed checks include:
+- service name and service SID match the selected profile;
+- TokenUser equals LocalService SID;
+- unique service SID is present/enabled and not deny-only;
+- PID and process creation time are positive strict integers;
+- image file identity is non-empty, bounded and control-character-free;
+- service process session is 0;
+- token type is explicitly PRIMARY;
+- integrity SID has the mandatory-label SID shape;
+- token groups, restricting SIDs and privilege capture are explicitly marked complete;
+- privilege entries are typed and unique;
+- the profile itself must already pass its own completeness assessment.
+
+## 3. Security limitations
+
+Every field is ordinary Python input. The module does not call SCM, GetTokenInformation, QueryServiceConfig, OpenProcess, GetProcessTimes, QueryFullProcessImageName, GetSecurityInfo or any Windows API. It does not prove that the observation came from the running service, that the SID belongs to the configured service name, that the process image is trusted, or that privilege values are acceptable.
+
+The capture markers are completeness claims only; they are not a substitute for carrying and independently verifying the actual token group/restricting SID and privilege arrays. Exact allowed privilege policy remains unresolved. The service SID type (UNRESTRICTED vs RESTRICTED) remains unresolved pending Xu review; the model deliberately does not select it or infer its Windows semantics.
+
+The result READY_FOR_REVIEW is not an authorization, capability, native proof, Layer B PASS, or gate transition.
+
+## 4. Regression and correction history
+
+- Workflow #405 exposed a missing local size constant in the new model; corrected in commit `d6de8d21fffc3dfd51b8aeda18e3c2455f121393`.
+- Workflow #406 exposed an over-escaped integrity SID regex; corrected in commit `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`.
+- Final workflow #407 / run `48534335118`, on corrected source head `ea63dc350fdb8bae1377fd1b2291c6d93a64e35c`:
+  - Ubuntu Python 3.12: **429 passed, 10 skipped**.
+  - Windows Python 3.12: **430 passed, 9 skipped**.
+  - Both hosted jobs SUCCESS.
+  - Windows PowerShell runner parse, synthetic JUnit gate checks and privileged-runner fail-closed checks also succeeded.
+
+These are hosted regression results. Hosted Windows is not the authorized Windows 10 build 19045 native acceptance environment and did not run a provisioned LocalService Broker, real token inspection, DACL/AccessCheck, named-pipe peer authentication, restricted Worker, or Job Object acceptance.
+
+## 5. Remaining gaps / next safe work
+
+1. Replace boolean capture markers with typed token-group and restricting-SID observations and validate uniqueness/attributes without pretending the values are authenticated.
+2. Specify exact allowed/required privilege policy only after API requirements and Xu review.
+3. Define the SCM service-name-to-process binding and race-resistant PID + creation-time + image identity acquisition sequence.
+4. Keep service SID type unresolved until independent review compares UNRESTRICTED and RESTRICTED on the actual target build.
+5. Define the OS-derived Named Pipe peer authentication sequence separately; this startup model does not authenticate W14.
+6. Do not modify the LocalSystem guards, SDDL profiles, service configuration, account, privileges or ACLs before design review and an approved implementation plan.
+
+## 6. Gate status and non-actions
+
+- Identity option A: OWNER APPROVED.
+- Startup token claim model: PURE CONTRACT / HOSTED REGRESSION PASS.
+- Real SCM/token provider: NOT IMPLEMENTED.
+- Service SID type: UNRESOLVED.
+- Exact DACL/ACE and privilege policy: UNRESOLVED.
+- Trust Anchor: NOT SELECTED.
+- Layer A: IN PROGRESS; Layer B: BLOCKED; Layer C: NOT RUN.
+- W14 HTTP 503 and G1: CLOSED.
+- PR #100: OPEN / DRAFT / UNMERGED.
+
+No service/account provisioning, service configuration, token API, named-pipe API, privilege/ACL/DACL/registry change, privileged runner, native acceptance, deployment, merge or gate transition was performed.
+
+[KÝ: VI | CODER / BUILD OWNER]
