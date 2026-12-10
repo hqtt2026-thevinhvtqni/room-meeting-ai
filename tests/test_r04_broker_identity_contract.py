@@ -410,6 +410,47 @@ def test_scm_binding_must_match_startup_token_process_claims(field, value, expec
     assert expected in result.blockers
 
 
+def test_scm_binding_rejects_invalid_profile_before_comparing_claims():
+    from execution_host.r04_broker_identity_contract import (
+        BrokerIdentityProfile,
+        assess_scm_process_binding_claims,
+    )
+
+    invalid_profile = BrokerIdentityProfile(
+        service_name="RoomHopWorkspaceBroker",
+        service_sid="",
+        dacl_profile_version="",
+    )
+    result = assess_scm_process_binding_claims(
+        invalid_profile, valid_scm_binding(), valid_startup_observation()
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "profile:broker_unique_service_sid_missing_or_invalid" in result.blockers
+
+
+def test_scm_binding_rejects_startup_token_claims_that_do_not_match_profile():
+    from execution_host.r04_broker_identity_contract import assess_scm_process_binding_claims
+
+    token = valid_startup_observation(service_name="DifferentBroker")
+    result = assess_scm_process_binding_claims(
+        valid_profile(), valid_scm_binding(), token
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert "token:broker_startup_service_name_mismatch" in result.blockers
+
+
+def test_scm_binding_rejects_non_profile_input():
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        assess_scm_process_binding_claims,
+    )
+
+    with pytest.raises(IdentityContractError, match="broker_identity_profile_type_invalid"):
+        assess_scm_process_binding_claims(
+            None, valid_scm_binding(), valid_startup_observation()
+        )
+
+
 def test_non_scm_binding_input_is_rejected():
     from execution_host.r04_broker_identity_contract import (
         IdentityContractError,
