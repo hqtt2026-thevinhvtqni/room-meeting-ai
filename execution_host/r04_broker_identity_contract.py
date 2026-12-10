@@ -169,11 +169,27 @@ class StartupIdentityAssessment:
 
 
 _INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\Z")
-_GENERAL_SID = re.compile(r"S-1-[0-9]+(?:-[0-9]+){1,15}\Z")
+_GENERAL_SID = re.compile(r"S-([0-9]+)-([0-9]+)((?:-[0-9]+){1,15})\Z")
+_MAX_SID_AUTHORITY = (1 << 48) - 1
 
 
 def _valid_general_sid(value: object) -> bool:
-    return isinstance(value, str) and _GENERAL_SID.fullmatch(value) is not None
+    """Validate numeric Windows SID fields and bounds without throwing."""
+    if not isinstance(value, str):
+        return False
+    match = _GENERAL_SID.fullmatch(value)
+    if match is None:
+        return False
+    revision, authority, subauthorities = match.groups()
+    try:
+        if int(revision) != 1 or int(authority) > _MAX_SID_AUTHORITY:
+            return False
+        parts = subauthorities[1:].split("-")
+        return 1 <= len(parts) <= 15 and all(
+            0 <= int(part) <= _MAX_DWORD for part in parts
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 def assess_broker_startup_token_claims(
@@ -243,9 +259,13 @@ def assess_broker_startup_token_claims(
     elif not isinstance(observation.restricting_sids, tuple):
         blockers.append("broker_startup_restricting_sids_shape_invalid")
     else:
-        if any(not _valid_general_sid(sid) for sid in observation.restricting_sids):
-            blockers.append("broker_startup_restricting_sid_invalid")
-        if len(observation.restricting_sids) != len(set(observation.restricting_sids)):
+        valid_restricting_sids: list[str] = []
+        for sid in observation.restricting_sids:
+            if not _valid_general_sid(sid):
+                blockers.append("broker_startup_restricting_sid_invalid")
+                continue
+            valid_restricting_sids.append(sid)
+        if len(valid_restricting_sids) != len(set(valid_restricting_sids)):
             blockers.append("broker_startup_duplicate_restricting_sid")
 
     if observation.privileges is None:
