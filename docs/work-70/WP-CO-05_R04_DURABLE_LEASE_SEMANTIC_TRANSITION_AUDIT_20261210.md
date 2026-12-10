@@ -63,3 +63,24 @@ The journal remains a non-authoritative reference implementation. Unkeyed hashes
 - G1: CLOSED.
 - PR #100: OPEN / DRAFT / UNMERGED.
 - No PC, service, account, privilege, ACL, registry, TPM, key, root, deployment, merge or production configuration changed.
+
+## Additional finding TJ-02 — Event payload canonicalization was not checked
+
+Severity: MEDIUM (journal input integrity)
+Status: CORRECTED IN SOURCE; CI PENDING
+
+The chain verifier previously hashed the stored `payload_json` string but did not parse every non-genesis payload or require it to be a canonical JSON object. A malformed or noncanonical payload could be rehashed and accepted as part of an otherwise consistent history.
+
+Correction:
+- Every event payload must parse as a JSON object.
+- Its serialized form must exactly equal the journal's canonical sorted-key, compact JSON representation.
+- Parsing, serialization or digest errors fail verification rather than escaping as an unhandled exception.
+
+Regression:
+- Added a test that replaces a valid event payload with invalid JSON, recomputes the unkeyed event digest, updates the materialized head, and requires verification and restart recovery to fail closed.
+
+Commits:
+- Source: `e4695b93aced65b0b5e215b766bf09108e871687`
+- Regression: `37696e137336d23a421ead7d87ea5caceb4342c2`
+
+This remains a reference-journal consistency check, not cryptographic authenticity or anti-rollback.
