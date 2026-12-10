@@ -58,6 +58,8 @@ Test module includes:
 - non-fail-closed revocation behavior;
 - invalid UTF-8 and malformed JSON.
 
+The R-04 workflow was updated to include `tests/test_w14_r04_machine_policy_schema.py` in its pytest command. The workflow-file update is commit `b0d4864c1155af14be5029144f0acc59785d7f40`.
+
 Workflow run for the initial implementation: [run 48467407167](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467407167) completed SUCCESS on the initial implementation commit. Follow-up hardening commits were pushed afterward; final head run is [run 48467499145](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/48467499145), which was IN PROGRESS when this report was written. Do not treat the initial run as final-head verification.
 
 ## 5. Current gate status
