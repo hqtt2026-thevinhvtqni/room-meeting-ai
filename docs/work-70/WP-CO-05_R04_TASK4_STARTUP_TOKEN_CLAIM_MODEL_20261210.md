@@ -95,3 +95,21 @@ Source SHA: `7bd3231918abe72ea7e8cca9d0b1bb2f9abfae19`
 Test SHA: `365cebb1cdcba13b2ff4b87d7a0ee6ee079c36bd`
 Commit containing test update: `9b853206664362de55b4412191233824f60495ba`
 Hosted workflow run: `48536931393` — pending final Windows/Ubuntu result at journal time.
+
+
+## 2026-12-10 follow-up — Named Pipe peer claim consistency model
+
+Added `NamedPipePeerClaim`, `NamedPipePeerAssessment`, and `assess_named_pipe_peer_claims()` to the pure identity contract. The synthetic model checks:
+- pipe-reported client PID equals the process PID claim;
+- pipe client session, process session and token session agree;
+- positive strict process PID and creation time;
+- explicit connected, impersonation-succeeded and impersonation-reverted booleans;
+- bounded image-file identity, syntactically valid token user SID, token AuthenticationId and pipe-instance identifier.
+
+Negative tests cover PID mismatch, malformed process identity, session mismatch, disconnected pipe, failed impersonation, failed revert, missing image identity, malformed token SID, missing AuthenticationId and missing pipe instance identifier.
+
+The model does not call any Named Pipe or Windows token API. It cannot prove that the PID/session came from the connected pipe handle, cannot pin the process, cannot authenticate the impersonation token, and cannot establish that the executable is trusted. A successful result remains READY_FOR_REVIEW only. The W14 SID/role allowlist and image provenance policy remain unresolved.
+
+Source SHA: `a7f5792285d88babb74a81ff41f762903a08bf71`
+Test SHA: `3a6ecf802749bae0e995cda2cc38bf67b66402b0`
+Hosted workflow run: `48537255367` — queued at journal update time.
