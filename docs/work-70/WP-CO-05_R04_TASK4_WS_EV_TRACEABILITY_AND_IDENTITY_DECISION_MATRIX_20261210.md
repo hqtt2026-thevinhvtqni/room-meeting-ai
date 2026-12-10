@@ -185,4 +185,41 @@ Next sequence:
 lost-response reconciliation. This identity decision matrix is therefore
 recorded as a Task 4 WS/EV addendum, not mislabeled as B2b.5V.
 
+
+## 4A. Owner decision record — Broker identity
+
+**Decision status: OWNER APPROVED — OPTION A.**
+
+- Decision owner: Product Owner (Anh Vinh).
+- Decision: **A — LocalService + unique Service SID** for the Windows Workspace Broker.
+- Decision record: explicit Owner instruction in the W70 conversation on 2026-12-10; no additional conditions or notes supplied.
+- Option B (Virtual Service Account) and Option C (Dedicated Service User): NOT SELECTED.
+- Scope: architecture/identity selection only. This approval does **not** authorize account/service provisioning, service installation or reconfiguration, privilege assignment, ACL/DACL changes, registry changes, native privileged execution, deployment, merge, or gate transition.
+
+### Approved target identity — requirements to implement and verify
+
+1. Run the Broker under the built-in `NT AUTHORITY\\LOCAL SERVICE` account, with its **unique service SID** enabled for the exact Broker service name.
+2. Treat the shared LocalService base SID and the unique service SID as distinct principals. Resource ACLs must grant Broker-only rights to the unique service SID, not broadly to every LocalService process.
+3. Do not retain SYSTEM-only ownership or access assumptions by silently broadening permissions. Produce a versioned owner/DACL profile for the approved identity and prove exact owner, protected-DACL state, ACE SID/mask/flags, inheritance behavior and effective access on the target filesystem.
+4. Keep W14 and Worker authority separate. W14 remains a request client; Worker receives only execution-specific rights. Neither may inherit Broker namespace, signer, or evidence-finalization authority.
+5. Prove OS-derived Broker process identity and named-pipe peer authentication against the actual service token. Caller-supplied PID/SID claims or fixture tokens are not proof.
+6. Verify service SID type/attributes and actual token membership, TokenUser, TokenGroups/restricting SIDs, integrity level, enabled privileges, token type, session/logon SID, service configuration and restart behavior in the approved isolated native environment.
+7. Reassess Session 0 and W10 interactive-agent separation. This identity decision does not grant the Broker an interactive desktop or justify moving UI automation into the service process.
+
+### Ownership and gate
+
+- Product Owner: approves the identity choice (completed).
+- Designated Windows/service administrator: **NOT YET ASSIGNED**; must be named before provisioning.
+- Xu: technical comparison and independent review of the resulting identity/ACL design.
+- Vi: implement the approved design only within the existing PR branch and non-privileged scope; no host provisioning or privileged execution.
+- Native token/ACL measurements remain Layer C work and cannot be claimed until Broker implementation is accepted and the authorized Windows 10 build 19045 test environment is available.
+- Trust Anchor remains **NOT SELECTED**; provisioning authority, custodian and independent verifier remain **NOT ASSIGNED**. This decision does not unblock TM-EV-05 or Spec EV-02/EV-05/EV-06.
+- Layer A remains IN PROGRESS; Layer B remains BLOCKED pending the required design/provisioning authority and implementation evidence; Layer C remains NOT RUN.
+- PR #100 remains OPEN / DRAFT / UNMERGED. W14 HTTP 503 and G1 remain CLOSED.
+
+### Next permitted work
+
+Proceed with a non-privileged design/code audit for LocalService + unique Service SID compatibility: inventory current LocalSystem guards, service/IPC assumptions, owner/DACL builders, pipe peer authentication and test fixtures; produce a minimal-diff implementation plan and tests that do not provision accounts/services or alter host security. Any required Windows administrator action must be separately proposed for Owner approval before execution.
+
+
 [KÝ: VI | CODER / BUILD OWNER]
