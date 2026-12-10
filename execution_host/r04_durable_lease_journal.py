@@ -146,7 +146,8 @@ class SQLiteLeaseJournal:
                 digest = self._append(
                     db, lease_id=lease_id, sequence=1, generation=1,
                     event_type="ACQUIRE_COMMITTED", before="NEW", after="ACTIVE",
-                    payload={"binding_fingerprint": binding_fingerprint, "grant_id": grant_id,\n                             "execution_id": execution_id, "policy_epoch": policy_epoch},
+                    payload={"binding_fingerprint": binding_fingerprint, "grant_id": grant_id,
+                             "execution_id": execution_id, "policy_epoch": policy_epoch},
                     previous_hash="0" * 64,
                 )
                 db.execute("UPDATE lease_heads SET last_event_hash=? WHERE lease_id=?",
