@@ -187,7 +187,7 @@ def test_verify_chain_rejects_head_sequence_mismatch(tmp_path):
 @pytest.mark.parametrize(
     ("column", "tampered_value"),
     [
-        ("state", "FINALIZED"),
+        ("state", "UNKNOWN"),
         ("generation", 9),
         ("grant_id", "grant-forged"),
         ("execution_id", "execution-forged"),
@@ -210,6 +210,31 @@ def test_materialized_head_tampering_is_detected_against_genesis_and_tail(
     with pytest.raises(JournalError, match="lease_event_chain_invalid"):
         journal.transition("lease-1", expected_sequence=lease.sequence,
                            event_type="USE_COMMITTED", next_state="ACTIVE")
+
+
+def test_recovery_validates_already_unknown_heads_before_fencing_other_leases(tmp_path):
+    journal = make_journal(tmp_path)
+    active = journal.create("lease-active", "grant-1", "exec-1", 4,
+                            binding_fingerprint="sha256:binding-1")
+    fenced = journal.create("lease-unknown", "grant-2", "exec-2", 4,
+                            binding_fingerprint="sha256:binding-2")
+
+    # A corrupted head marked UNKNOWN must not be silently skipped by recovery.
+    with sqlite3.connect(journal.path) as db:
+        db.execute("UPDATE lease_heads SET state='UNKNOWN' WHERE lease_id=?",
+                   ("lease-unknown",))
+
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.recover_after_restart("boot-corrupt-head")
+
+    assert journal.get("lease-active") == active
+    assert journal.get("lease-unknown").state == "UNKNOWN"
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM lease_events WHERE event_type='RECOVERY_FENCE'"
+        ).fetchone()[0] == 0
+    assert journal.verify_chain("lease-active") is True
+    assert journal.verify_chain("lease-unknown") is False
 
 
 def test_transition_fails_closed_without_extending_corrupt_chain(tmp_path):
