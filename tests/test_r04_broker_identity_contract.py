@@ -808,3 +808,39 @@ def test_general_sid_validator_rejects_invalid_revision_and_too_many_subauthorit
         result = assess_broker_startup_token_claims(valid_profile(), observation)
         assert result.state is ProfileState.BLOCKED
         assert "broker_startup_restricting_sid_invalid" in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("integrity_sid", "S-1-16-4294967296", "broker_startup_integrity_sid_invalid"),
+        ("integrity_sid", "S-1-16-8192-1", "broker_startup_integrity_sid_invalid"),
+    ],
+)
+def test_integrity_sid_must_be_a_bounded_mandatory_label_sid(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_broker_startup_token_claims
+
+    result = assess_broker_startup_token_claims(
+        valid_profile(), valid_startup_observation(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("pipe_client_process_id", 0x100000000, "named_pipe_pipe_client_process_id_invalid"),
+        ("process_id", 0x100000000, "named_pipe_process_id_invalid"),
+        ("process_creation_time", 0x10000000000000000, "named_pipe_process_creation_time_invalid"),
+        ("token_session_id", 0x100000000, "named_pipe_token_session_id_invalid"),
+    ],
+)
+def test_named_pipe_peer_numeric_claims_obey_windows_field_bounds(field, value, expected):
+    from execution_host.r04_broker_identity_contract import assess_named_pipe_peer_claims
+
+    result = assess_named_pipe_peer_claims(
+        valid_named_pipe_peer_claim(**{field: value})
+    )
+    assert result.state is ProfileState.BLOCKED
+    assert expected in result.blockers
