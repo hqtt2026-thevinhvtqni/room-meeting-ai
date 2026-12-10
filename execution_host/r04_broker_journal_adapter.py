@@ -158,6 +158,12 @@ def reconcile_validated_ipc_request(
 
     _require_request_matches_binding(binding, request)
     fingerprint = durable_binding_from_peer(binding).fingerprint()
+    try:
+        persisted_fingerprint = journal.get_binding_fingerprint(request.lease_id)
+    except Exception as exc:
+        raise BrokerAdapterError("durable_binding_unverified") from exc
+    if persisted_fingerprint != fingerprint:
+        raise BrokerAdapterError("durable_lease_binding_mismatch")
     digest = canonical_request_digest(request)
     intent = RequestIntent(
         lease_id=request.lease_id,
