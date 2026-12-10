@@ -107,6 +107,7 @@ class SQLiteLeaseJournal:
     }
     _RECOVERY_FENCE_STATES = frozenset({"ACTIVE", "FINALIZING", "FINALIZED", "REVOKING"})
     _REQUEST_EVENT_TYPES = {
+        "ACQUIRE": "ACQUIRE_COMMITTED",
         "USE": "USE_COMMITTED",
         "FINALIZE_BEGIN": "FINALIZE_STARTED",
         "FINALIZE_COMMIT": "FINALIZE_COMMITTED",
@@ -169,6 +170,73 @@ class SQLiteLeaseJournal:
              body["payload_json"], previous_hash, digest),
         )
         return digest
+
+    def create_request(self, lease_id: str, grant_id: str, execution_id: str,
+                       policy_epoch: int, *, binding_fingerprint: str,
+                       request_id: str, nonce: str,
+                       request_digest: str) -> LeaseRecord:
+        """Atomically create an ACTIVE lease and persist its ACQUIRE receipt."""
+        for name, value in (
+            ("lease_id", lease_id), ("grant_id", grant_id),
+            ("execution_id", execution_id), ("request_id", request_id),
+            ("nonce", nonce),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name}_required")
+        policy_epoch = self._require_positive_int(policy_epoch, "policy_epoch_invalid")
+        for name, value in (("binding_fingerprint", binding_fingerprint),
+                            ("request_digest", request_digest)):
+            if not isinstance(value, str) or re.fullmatch(r"sha256:[0-9a-f]{64}", value) is None:
+                raise ValueError(f"{name}_invalid")
+
+        receipt_payload = {
+            "request_id": request_id,
+            "nonce": nonce,
+            "operation": "ACQUIRE",
+            "binding_fingerprint": binding_fingerprint,
+            "request_digest": request_digest,
+        }
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute(
+                    """INSERT INTO lease_heads
+                    VALUES(?,?,?,?,?,?,?,?)""",
+                    (lease_id, grant_id, execution_id, policy_epoch,
+                     "ACTIVE", 1, 1, ""),
+                )
+                genesis_payload = {
+                    "binding_fingerprint": binding_fingerprint,
+                    "grant_id": grant_id,
+                    "execution_id": execution_id,
+                    "policy_epoch": policy_epoch,
+                    "_request_receipt": receipt_payload,
+                }
+                digest = self._append(
+                    db, lease_id=lease_id, sequence=1, generation=1,
+                    event_type="ACQUIRE_COMMITTED", before="NEW", after="ACTIVE",
+                    payload=genesis_payload, previous_hash="0" * 64,
+                )
+                db.execute(
+                    """INSERT INTO request_receipts
+                    (lease_id,generation,sequence,request_id,nonce,operation,
+                     binding_fingerprint,request_digest,result_state,event_hash)
+                    VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                    (lease_id, 1, 1, request_id, nonce, "ACQUIRE",
+                     binding_fingerprint, request_digest, "ACTIVE", digest),
+                )
+                db.execute(
+                    "UPDATE lease_heads SET last_event_hash=? WHERE lease_id=?",
+                    (digest, lease_id),
+                )
+                db.commit()
+            except sqlite3.IntegrityError as exc:
+                db.rollback()
+                raise JournalError("lease_or_request_receipt_conflict") from exc
+            except Exception:
+                db.rollback()
+                raise
+        return self.get(lease_id)
 
     def create(self, lease_id: str, grant_id: str, execution_id: str,
                policy_epoch: int, *, binding_fingerprint: str) -> LeaseRecord:
@@ -277,8 +345,14 @@ class SQLiteLeaseJournal:
             "execution_id": head["execution_id"],
             "policy_epoch": head["policy_epoch"],
         }
-        if (not isinstance(genesis_payload, dict)
-                or genesis_payload != expected_binding
+        if not isinstance(genesis_payload, dict):
+            return False
+        genesis_binding = {
+            key: genesis_payload.get(key) for key in expected_binding
+        }
+        extra_genesis_fields = set(genesis_payload) - set(expected_binding)
+        if (genesis_binding != expected_binding
+                or extra_genesis_fields not in (set(), {"_request_receipt"})
                 or not isinstance(expected_binding["binding_fingerprint"], str)
                 or not expected_binding["binding_fingerprint"].strip()):
             return False
