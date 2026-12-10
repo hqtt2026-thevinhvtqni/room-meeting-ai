@@ -234,6 +234,13 @@ class ExecutionAuthority:
             "issued_at": _iso(issued),
             "expires_at": _iso(expires),
             "token_sha256": hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            # Snapshot the Work execution binding into the immutable grant event.
+            # A later policy/config change must not silently redefine this grant.
+            "work_name": policy["work_name"],
+            "workspace_root": policy["workspace_root"],
+            "execution_workspace": policy["execution_workspace"],
+            "evidence_root": policy["evidence_root"],
+            "source_sha256": policy["source_sha256"].lower(),
             "status": "active",
         })
         return {
@@ -271,6 +278,13 @@ class ExecutionAuthority:
             raise PermissionError("execution_grant_revoked")
         if _utcnow() >= datetime.fromisoformat(issued["expires_at"]):
             raise PermissionError("execution_grant_expired")
+        binding_keys = ("work_name", "workspace_root", "execution_workspace", "evidence_root", "source_sha256")
+        if any(not isinstance(issued.get(key), str) or not issued[key].strip() for key in binding_keys):
+            # Legacy grants without an issuance-time binding are not upgraded
+            # from today's mutable Work policy. They fail closed.
+            raise PermissionError("execution_grant_policy_binding_missing")
+        if not _SHA256.fullmatch(issued["source_sha256"]):
+            raise PermissionError("execution_grant_policy_binding_invalid")
         return {
             "grant_id": grant_id,
             "work_id": issued["work_id"],
@@ -280,9 +294,7 @@ class ExecutionAuthority:
             "issued_at": issued["issued_at"],
             "expires_at": issued["expires_at"],
             "status": "active",
-            **{k: self._work_policies[issued["work_id"]][k] for k in (
-                "work_name", "workspace_root", "execution_workspace", "evidence_root", "source_sha256"
-            )},
+            **{key: issued[key] for key in binding_keys},
         }
 
     def get_grant_status(self, grant_id: str) -> dict[str, Any]:
@@ -315,10 +327,23 @@ class ExecutionAuthority:
         output_refs: list[str], evidence_refs: list[str], handoff_ids: list[str],
     ) -> dict[str, Any]:
         # Revalidate the bearer grant immediately before the append side effect.
-        self.validate_grant_token(grant_id, grant_token)
-        issued, _ = self._grant_events(grant_id)
+        grant = self.validate_grant_token(grant_id, grant_token)
         if not isinstance(source_sha256, str) or not _SHA256.fullmatch(source_sha256):
             raise ValueError("invalid_source_sha256")
+        submitted_source = source_sha256.lower()
+        expected_source = grant["source_sha256"]
+        if not hmac.compare_digest(submitted_source, expected_source):
+            # Preserve the denied attempt without creating a successful run record.
+            # The bearer token is deliberately never included in this audit event.
+            self.store.append("RUN_REJECTED", {
+                "grant_id": grant_id,
+                "work_id": grant["work_id"],
+                "identity": grant["identity"],
+                "reason": "execution_source_hash_mismatch",
+                "expected_source_sha256": expected_source,
+                "submitted_source_sha256": submitted_source,
+            })
+            raise PermissionError("execution_source_hash_mismatch")
         if exit_status not in _ALLOWED_RUN_STATES:
             raise ValueError("invalid_exit_status")
         for name, values in (("output_refs", output_refs), ("evidence_refs", evidence_refs), ("handoff_ids", handoff_ids)):
@@ -326,9 +351,9 @@ class ExecutionAuthority:
                 raise ValueError("invalid_" + name)
         return self.store.append("RUN_RECORDED", {
             "grant_id": grant_id,
-            "work_id": issued["work_id"],
-            "identity": issued["identity"],
-            "source_sha256": source_sha256.lower(),
+            "work_id": grant["work_id"],
+            "identity": grant["identity"],
+            "source_sha256": submitted_source,
             "exit_status": exit_status,
             "output_refs": list(output_refs),
             "evidence_refs": list(evidence_refs),

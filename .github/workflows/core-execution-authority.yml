@@ -2,7 +2,7 @@ name: Core Execution Authority Contract V1.2
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, work/w1111-core-execution-authority-v1-2]
     paths:
       - "core/execution_authority.py"
       - "room_hop_mcp/adapter/execution_authority_http.py"
@@ -18,7 +18,9 @@ on:
       - "13/**"
       - ".github/workflows/core-execution-authority.yml"
   push:
-    branches: [work/w1111-core-execution-authority-v1-2]
+    branches:
+      - work/w1111-core-execution-authority-v1-2
+      - work/w1111-core-grant-source-pin-fix-20261211
   workflow_dispatch:
 
 permissions:
