@@ -64,8 +64,12 @@ try {
     Write-Host "PASS: missing required case blocked"
 
     $duplicateCases = $passingCases + ('<testcase classname="native" name="' + $required[0] + '" />')
-    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="8">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one native test case"
+    Assert-GateBlocks -Name "duplicate.xml" -Xml ('<testsuite tests="8">' + $duplicateCases + '</testsuite>') -ExpectedMessage "expected exactly one acceptance test case"
     Write-Host "PASS: duplicate required case blocked"
+
+    $unexpectedCases = $passingCases + '<testcase classname="native" name="unexpected_extra_case" />'
+    Assert-GateBlocks -Name "unexpected-extra.xml" -Xml ('<testsuite tests="8">' + $unexpectedCases + '</testsuite>') -ExpectedMessage "expected exactly 7 acceptance test cases"
+    Write-Host "PASS: unexpected extra case blocked"
 
     $skippedCases = @($required | ForEach-Object {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><skipped /></testcase>' }
@@ -85,7 +89,7 @@ try {
         if ($_ -eq $required[0]) { '<testcase classname="native" name="' + $_ + '"><error message="expected error" /></testcase>' }
         else { '<testcase classname="native" name="' + $_ + '" />' }
     }) -join ""
-    Assert-GateBlocks -Name "error.xml" -Xml ('<testsuite tests="7" errors="1">' + $errorCases + '</testsuite>') -ExpectedMessage "required native test did not pass"
+    Assert-GateBlocks -Name "error.xml" -Xml ('<testsuite tests="7" errors="1">' + $errorCases + '</testsuite>') -ExpectedMessage "required acceptance test did not pass"
     Write-Host "PASS: errored required case blocked"
 
     $malformedPath = Write-JUnitFixture -Name "malformed.xml" -Xml "<testsuite><testcase>"
