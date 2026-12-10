@@ -1942,3 +1942,9 @@ Bản ACL primitive được điều chỉnh: không còn cố gắng đổi own
 - Workflow `48446901302` on code head `025cab7aa3585200198e16e3a84d40c685116604`: Windows SUCCESS; Ubuntu SUCCESS. Windows log: runner wiring PASS; PowerShell parser PASS; all eight synthetic JUnit scenarios PASS; pytest 87 passed / 7 skipped. Ubuntu pytest 84 passed / 10 skipped.
 - This is hosted source/regression evidence only. LocalSystem-only native tests remain skipped on hosted runners; no Windows 10 build 19045 / process primary-token S-1-5-18 acceptance evidence exists.
 - PR #100 remains OPEN / DRAFT / UNMERGED. Native B2b.5 BLOCKED / NOT RUN; B2b.6 and B3 not started; R-04 BLOCKED / NOT PASS; HTTP 503 hard gate and G1 CLOSED.
+## W70-LOG-20261210-R04-ACCEPTANCE-PIN-UPDATE — refresh exact native source pin
+
+- Native acceptance runbook was refreshed after runner/JUnit wiring fix. The exact code checkout to use for any future authorized native attempt is `025cab7aa3585200198e16e3a84d40c685116604` (contains runner path binding, existence guard, helper call, and CI wiring assertions).
+- Do not use the superseded pin `f0d253a67e7672856f3906170b9d76c8b44b93bd`; it predates the JUnit validator integration.
+- Documentation-only commits after the code pin update readiness/journal but do not change native runner/test source. PR #100 remains OPEN / DRAFT / UNMERGED; latest head is expected to advance with these records.
+- Native acceptance remains NOT RUN / BLOCKED until an already-authorized Win10 19045 process primary token SID S-1-5-18 is available. No identity elevation, service installation, privilege adjustment, or PC deployment is authorized.
