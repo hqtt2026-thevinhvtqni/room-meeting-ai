@@ -57,7 +57,7 @@ def _policy():
             "bundle_id": "synthetic-runtime", "bundle_version": "v1",
             "interpreter_path": "D:\\synthetic\\runtime\\python.exe",
             "interpreter_sha256": "b" * 64, "manifest_sha256": "c" * 64,
-            "files": [{"path": "python.exe", "size": 10, "sha256": "d" * 64}],
+            "files": [{"path": "python.exe", "size": 10, "sha256": "b" * 64}],
             "dependency_ids": ["synthetic-dependency"],
         },
         "execution": {
@@ -101,6 +101,13 @@ def test_accepts_synthetic_shape_without_claiming_trust():
     lambda d: d["roles"]["worker"].update(sid=d["roles"]["w14"]["sid"]),
     lambda d: d["execution"]["job_object_limits"].update(kill_on_job_close=False),
     lambda d: d["revocation"].update(unavailable_behavior="accept-stale"),
+    lambda d: d["revocation"].update(policy_epoch_floor=8),
+    lambda d: d["trust"].update(key_expires_at="2026-12-09T00:00:00Z"),
+    lambda d: d["trust"].update(rotation_chain=["key-a", "KEY-A"]),
+    lambda d: d["runtime"]["files"][0].update(sha256="e" * 64),
+    lambda d: d["runtime"]["files"][0].update(path="pýthon.exe"),
+    lambda d: d["roles"]["broker"].update(sid="S-2-5-18"),
+    lambda d: d["roles"]["broker"].update(sid="S-1-5-4294967296"),
     lambda d: d["runtime"]["files"].append(copy.deepcopy(d["runtime"]["files"][0])),
 ])
 def test_rejects_invalid_or_ambiguous_policy_shape(mutation):
@@ -174,4 +181,11 @@ def test_rejects_interpreter_outside_authenticated_runtime_root():
     doc = _policy()
     doc["runtime"]["interpreter_path"] = "D:\\synthetic\\other\\python.exe"
     with pytest.raises(MachinePolicySchemaError, match="policy_interpreter_outside_runtime_root"):
+        validate_machine_policy_shape(_raw(doc))
+
+
+def test_rejects_noncanonical_or_out_of_range_sids():
+    doc = _policy()
+    doc["roles"]["broker"]["sid"] = "S-1-05-21-100-200-300-1"
+    with pytest.raises(MachinePolicySchemaError, match="policy_broker_sid_invalid"):
         validate_machine_policy_shape(_raw(doc))
