@@ -44,9 +44,12 @@ class ProcessIdentity:
     session_id: int
 
     def validate(self) -> None:
-        if self.pid <= 0 or self.creation_time <= 0 or self.session_id < 0:
+        if (type(self.pid) is not int or self.pid <= 0
+                or type(self.creation_time) is not int or self.creation_time <= 0
+                or type(self.session_id) is not int or self.session_id < 0):
             raise ProtocolError("process_identity_numeric_field_invalid")
-        if not self.image_file_id or not self.user_sid:
+        if (not isinstance(self.image_file_id, str) or not self.image_file_id.strip()
+                or not isinstance(self.user_sid, str) or not self.user_sid.strip()):
             raise ProtocolError("process_identity_binding_missing")
 
 
@@ -71,7 +74,7 @@ class PeerBinding:
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
-        if self.policy_epoch <= 0:
+        if type(self.policy_epoch) is not int or self.policy_epoch <= 0:
             raise ProtocolError("policy_epoch_invalid")
 
 
@@ -90,15 +93,17 @@ class Request:
     def validate_shape(self) -> None:
         if not isinstance(self.operation, Operation):
             raise ProtocolError("operation_invalid")
-        if self.sequence <= 0 or self.policy_epoch <= 0:
+        if (type(self.sequence) is not int or self.sequence <= 0
+                or type(self.policy_epoch) is not int or self.policy_epoch <= 0):
             raise ProtocolError("sequence_or_epoch_invalid")
         for name, value in (("request_id", self.request_id), ("nonce", self.nonce),
                             ("grant_id", self.grant_id), ("execution_id", self.execution_id)):
             if not isinstance(value, str) or not value.strip():
                 raise ProtocolError(f"{name}_required")
         self.peer.validate()
-        if self.operation == Operation.USE and not self.resource_id:
-            raise ProtocolError("resource_id_required_for_use")
+        if self.operation in (Operation.USE, Operation.FINALIZE_COMMIT):
+            if not isinstance(self.resource_id, str) or not self.resource_id.strip():
+                raise ProtocolError("resource_id_required_for_operation")
 
 
 @dataclass(frozen=True)
@@ -107,6 +112,7 @@ class Lease:
     state: LeaseState = LeaseState.NEW
     last_sequence: int = 0
     seen_nonces: tuple[str, ...] = ()
+    seen_request_ids: tuple[str, ...] = ()
     finalized_resources: tuple[str, ...] = ()
 
 
@@ -117,11 +123,19 @@ def apply_request(lease: Lease, request: Request, *,
                   durable_release_recorded: bool = False) -> Lease:
     """Apply a deterministic transition; it does not authenticate the peer."""
     request.validate_shape()
+    if not isinstance(lease, Lease) or not isinstance(lease.binding, PeerBinding):
+        raise ProtocolError("lease_binding_invalid")
     lease.binding.validate()
+    if (type(lease.last_sequence) is not int or lease.last_sequence < 0
+            or not isinstance(lease.seen_nonces, tuple)
+            or not isinstance(lease.seen_request_ids, tuple)):
+        raise ProtocolError("lease_state_shape_invalid")
     if request.sequence != lease.last_sequence + 1:
         raise ProtocolError("sequence_gap_or_replay")
     if request.nonce in lease.seen_nonces:
         raise ProtocolError("nonce_replay")
+    if request.request_id in lease.seen_request_ids:
+        raise ProtocolError("request_id_replay")
     if (request.grant_id, request.execution_id, request.policy_epoch) != (
         lease.binding.grant_id, lease.binding.execution_id, lease.binding.policy_epoch
     ):
@@ -141,8 +155,8 @@ def apply_request(lease: Lease, request: Request, *,
     elif op == Operation.FINALIZE_BEGIN and state == LeaseState.ACTIVE:
         state = LeaseState.FINALIZING
     elif op == Operation.FINALIZE_COMMIT and state == LeaseState.FINALIZING:
-        if not request.resource_id:
-            raise ProtocolError("finalized_resource_id_required")
+        if request.resource_id in resources:
+            raise ProtocolError("resource_already_finalized")
         resources = resources + (request.resource_id,)
         state = LeaseState.FINALIZED
     elif op == Operation.REVOKE and state in (LeaseState.ACTIVE, LeaseState.FINALIZED):
@@ -152,7 +166,7 @@ def apply_request(lease: Lease, request: Request, *,
                 and durable_release_recorded):
             raise ProtocolError("release_predicates_not_proven")
         state = LeaseState.RELEASED
-    elif op == Operation.RECOVER:
+    elif op == Operation.RECOVER and state != LeaseState.RELEASED:
         # Recovery never infers release from PID absence or broker restart.
         state = LeaseState.UNKNOWN
     else:
@@ -161,6 +175,7 @@ def apply_request(lease: Lease, request: Request, *,
     return replace(
         lease, state=state, last_sequence=request.sequence,
         seen_nonces=lease.seen_nonces + (request.nonce,),
+        seen_request_ids=lease.seen_request_ids + (request.request_id,),
         finalized_resources=resources,
     )
 
