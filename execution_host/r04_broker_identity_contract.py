@@ -308,6 +308,8 @@ def assess_scm_process_binding_claims(
     inspect process liveness, or authenticate a token. READY_FOR_REVIEW means
     only that caller-supplied snapshots are internally consistent.
     """
+    if not isinstance(profile, BrokerIdentityProfile):
+        raise IdentityContractError("broker_identity_profile_type_invalid")
     if not isinstance(observation, ScmProcessBindingObservation):
         raise IdentityContractError("scm_process_binding_observation_type_invalid")
     if not isinstance(observation.before, ScmProcessSnapshot) or not isinstance(
@@ -318,6 +320,10 @@ def assess_scm_process_binding_claims(
         raise IdentityContractError("broker_startup_observation_type_invalid")
 
     blockers: list[str] = []
+    profile_assessment = assess_broker_identity_profile(profile)
+    blockers.extend(f"profile:{item}" for item in profile_assessment.blockers)
+    token_assessment = assess_broker_startup_token_claims(profile, token_observation)
+    blockers.extend(f"token:{item}" for item in token_assessment.blockers)
     before = observation.before
     after = observation.after
     for label, snapshot in (("before", before), ("after", after)):
