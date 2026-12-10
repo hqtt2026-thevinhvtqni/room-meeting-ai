@@ -936,3 +936,18 @@ def test_close_pipe_channel_rejects_history_short_of_sequence_watermark():
         IdentityContractError, match="pipe_channel_state_history_sequence_invalid"
     ):
         close_pipe_channel(inconsistent)
+
+@pytest.mark.parametrize(
+    "field",
+    ["connection_generation", "lease_generation", "policy_epoch"],
+)
+def test_close_pipe_channel_requires_positive_generation_fields(field):
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        close_pipe_channel,
+    )
+
+    with pytest.raises(
+        IdentityContractError, match="pipe_channel_state_numeric_field_invalid"
+    ):
+        close_pipe_channel(valid_pipe_channel(**{field: 0}))
