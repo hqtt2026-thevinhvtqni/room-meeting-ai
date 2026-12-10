@@ -184,6 +184,34 @@ def test_verify_chain_rejects_head_sequence_mismatch(tmp_path):
     assert journal.verify_chain("lease-1") is False
 
 
+@pytest.mark.parametrize(
+    ("column", "tampered_value"),
+    [
+        ("state", "FINALIZED"),
+        ("generation", 9),
+        ("grant_id", "grant-forged"),
+        ("execution_id", "execution-forged"),
+        ("policy_epoch", 99),
+    ],
+)
+def test_materialized_head_tampering_is_detected_against_genesis_and_tail(
+    tmp_path, column, tampered_value
+):
+    journal = make_journal(tmp_path)
+    lease = journal.create("lease-1", "grant-1", "exec-1", 4,
+                           binding_fingerprint="sha256:binding")
+
+    # Column comes from a fixed test allowlist; no caller input reaches SQL.
+    with sqlite3.connect(journal.path) as db:
+        db.execute(f"UPDATE lease_heads SET {column}=? WHERE lease_id=?",
+                   (tampered_value, "lease-1"))
+
+    assert journal.verify_chain("lease-1") is False
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.transition("lease-1", expected_sequence=lease.sequence,
+                           event_type="USE_COMMITTED", next_state="ACTIVE")
+
+
 def test_transition_fails_closed_without_extending_corrupt_chain(tmp_path):
     journal = make_journal(tmp_path)
     lease = journal.create("lease-1", "grant-1", "exec-1", 4,
