@@ -7,6 +7,7 @@ from execution_host.r04_broker_ipc_contract import (
 )
 from execution_host.r04_broker_journal_adapter import (
     BrokerAdapterError, commit_validated_ipc_request,
+    reconcile_validated_ipc_request,
 )
 from execution_host.r04_canonical_request_digest import canonical_request_digest
 from execution_host.r04_durable_lease_journal import SQLiteLeaseJournal
@@ -145,3 +146,54 @@ def test_adapter_requires_exact_next_sequence_for_followup_request(tmp_path):
         commit_validated_ipc_request(store, binding(), request(Operation.USE, 3))
     assert store.get("lease-1").sequence == 1
     assert len(store.get_request_receipts("lease-1", generation=1)) == 1
+
+
+
+def test_adapter_reconciles_lost_acquire_response_without_second_commit(tmp_path):
+    from execution_host.r04_lease_binding_reconciliation import ReconcileOutcome
+
+    store = journal(tmp_path)
+    req = request()
+    commit_validated_ipc_request(store, binding(), req)
+    result = reconcile_validated_ipc_request(store, binding(), req)
+
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.record is not None
+    assert result.record.operation == "ACQUIRE"
+    assert result.record.request_digest == canonical_request_digest(req)
+    assert store.get("lease-1").sequence == 1
+    assert len(store.get_request_receipts("lease-1", generation=1)) == 1
+
+
+def test_adapter_reconciles_lost_use_response_and_detects_mutated_retry(tmp_path):
+    from execution_host.r04_lease_binding_reconciliation import ReconcileOutcome
+
+    store = journal(tmp_path)
+    commit_validated_ipc_request(store, binding(), request())
+    req = request(Operation.USE, 2)
+    commit_validated_ipc_request(store, binding(), req)
+
+    result = reconcile_validated_ipc_request(store, binding(), req)
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.record is not None
+    assert result.record.request_digest == canonical_request_digest(req)
+
+    mutated = replace(req, resource_id="different-resource")
+    conflict = reconcile_validated_ipc_request(store, binding(), mutated)
+    assert conflict.outcome == ReconcileOutcome.SEQUENCE_CONFLICT
+    assert store.get("lease-1").sequence == 2
+    assert len(store.get_request_receipts("lease-1", generation=1)) == 2
+
+
+def test_adapter_reconciles_historical_receipt_but_restart_stays_fenced(tmp_path):
+    from execution_host.r04_lease_binding_reconciliation import ReconcileOutcome
+
+    store = journal(tmp_path)
+    req = request()
+    commit_validated_ipc_request(store, binding(), req)
+    store.recover_after_restart("boot-after-acquire")
+
+    result = reconcile_validated_ipc_request(store, binding(), req)
+    assert result.outcome == ReconcileOutcome.COMMITTED_MATCH
+    assert result.reason == "exact_committed_request_match_lease_now_nonresumable"
+    assert store.get("lease-1").state == "UNKNOWN"
