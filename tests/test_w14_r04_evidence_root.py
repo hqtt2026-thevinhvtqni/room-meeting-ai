@@ -36,6 +36,7 @@ def test_rejects_missing_or_reused_token_handles_before_native_calls(monkeypatch
             broker_impersonation_token_handle=tokens[0],
             w14_impersonation_token_handle=tokens[1],
             worker_impersonation_token_handle=tokens[2],
+            expected_volume_serial=123456789,
         )
 
 
