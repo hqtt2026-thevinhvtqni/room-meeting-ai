@@ -1,0 +1,74 @@
+# WP-CO-05 R-04 — Native Win10 Ancestor Acceptance Readiness
+
+Status: READY FOR CONTROLLED EXECUTION; EXECUTION BLOCKED ON AUTHORIZED LOCALSYSTEM CONTEXT
+Date: 2026-12-10
+PR #100 source commit reviewed: 5f7c246fe5ee15a84b621f7647b6bfff6af1434b
+OS target: Windows 10 Pro 22H2, build 19045
+
+## 1. Purpose and exact scope
+
+The guarded runner scripts/work70/run_r04_ancestor_acceptance.ps1 invokes only tests/test_w14_r04_windows_ancestor_acceptance.py. It does not install a service, create an account, elevate, change privileges, or modify an existing service.
+
+The native test fixture creates temporary directories beneath the process temp directory, applies the test broker-namespace DACL to the temporary broker leaf, creates synthetic restricted W14/worker impersonation tokens from the LocalSystem test process token, and exercises:
+- held ancestor/leaf handles block rename while pinned and allow rename after close;
+- reparse-point rejection at each tested broker depth;
+- concurrent ancestor rename/substitution attempts while handles are pinned;
+- positive identity-query error propagation and confirmed non-SYSTEM skip behavior.
+
+The tests clean up their temporary trees. They do not intentionally alter the user's project folders or an installed service.
+
+## 2. Mandatory runner guards
+
+The runner requires all of the following before pytest:
+1. OS build exactly 19045.
+2. Current process User SID exactly S-1-5-18 (NT AUTHORITY\SYSTEM).
+3. RepoRoot is the exact Git root.
+4. HEAD exactly equals the supplied ExpectedCommit.
+5. Git worktree is clean.
+6. Python executable and required test/source files exist.
+
+If any guard fails, it writes BLOCKED metadata and exits 90. It does not attempt elevation or identity switching. A confirmed non-SYSTEM process is not allowed to run the native tests as if it were SYSTEM.
+
+## 3. Invocation template — do not run from an ordinary Administrator shell
+
+Only after an already-authorized isolated LocalSystem process is available and a clean checkout of the exact PR #100 commit is prepared:
+
+~~~powershell
+$RepoRoot = "<absolute path to clean PR #100 checkout>"
+$PythonExe = "<absolute path to that checkout's Python 3.12 executable>"
+$EvidenceDir = "<separate evidence output directory>"
+$ExpectedCommit = "5f7c246fe5ee15a84b621f7647b6bfff6af1434b"
+& "$RepoRoot\scripts\work70\run_r04_ancestor_acceptance.ps1" -RepoRoot $RepoRoot -PythonExe $PythonExe -EvidenceDir $EvidenceDir -ExpectedCommit $ExpectedCommit
+$LASTEXITCODE
+~~~
+
+The placeholders must be replaced only after the exact checkout and already-authorized execution identity are independently verified. Do not use the stale PR #99 acceptance checkout as if it were PR #100. Do not obtain SYSTEM by installing tools/services, creating scheduled tasks, changing account privileges, or modifying the primary PC as part of this task.
+
+## 4. Evidence required for a valid result
+
+Retain all three runner outputs:
+- timestamped transcript;
+- JSON metadata containing OS/build, identity name/SID, exact Git commit, clean-worktree result, Python version and runner result;
+- JUnit XML with test counts, skips, failures and errors.
+
+A valid native PASS requires build 19045, SID S-1-5-18, exact expected commit, clean worktree, pytest exit code 0, and zero unexpected skips/failures. A skip due a fixture capability (for example symlink creation unavailable) must be reviewed; it is not automatically equivalent to full PASS. Record actual Windows error codes for rename/reparse outcomes.
+
+## 5. Scope limitations
+
+Even a successful run proves only the native ancestor-walker/handle-pinning tests in this file. It does not prove:
+- production broker service identity or service SID provisioning;
+- broker positive effective access or a complete approved DACL matrix;
+- race-free snapshot materialization and sealing end-to-end;
+- restricted primary worker token creation/provenance in production;
+- suspended process creation, Job Object assignment/limits or descendant teardown;
+- lease persistence, broker crash/restart recovery or W14↔W10 integration.
+
+Those remain separate gates. Do not proceed to B2b.6 or B3 on the strength of this test alone.
+
+## 6. Current disposition
+
+- Hosted CI run 48443255805 on commit 5f7c246fe5ee15a84b621f7647b6bfff6af1434b: SUCCESS. Hosted CI is not native LocalSystem acceptance.
+- Native Win10 build 19045 / LocalSystem execution: NOT RUN.
+- Current known PC evidence from the prior session identified an ordinary Administrator/medium-integrity process, not S-1-5-18. This is historical evidence only; current session identity must be queried in the authorized test context.
+- B2b.5 native acceptance: BLOCKED pending an already-authorized isolated LocalSystem context and exact clean PR #100 checkout.
+- R-04 remains BLOCKED / NOT PASS; W14 HTTP 503 and G1 remain CLOSED.
