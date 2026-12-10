@@ -5,6 +5,8 @@ import pytest
 
 from execution_host.r04_evidence_root import (
     EvidenceRootError,
+    EvidenceRootIdentity,
+    VerifiedEvidenceRoot,
     open_verified_evidence_root,
 )
 
@@ -70,3 +72,36 @@ def test_rejects_noncanonical_path_before_native_open(monkeypatch):
     monkeypatch.setattr("execution_host.r04_evidence_root.os.name", "nt")
     with pytest.raises(EvidenceRootError):
         open_verified_evidence_root(r"D:\ROOM-HOP-EVIDENCE\..\escape", **_args())
+
+
+
+def test_verified_evidence_root_exposes_separate_writer_handle_and_closes_it(monkeypatch):
+    import execution_host.r04_evidence_root as module
+
+    events = []
+
+    class FakeKernel:
+        @staticmethod
+        def CloseHandle(handle):
+            events.append(("writer_close", int(handle.value)))
+            return 1
+
+    class FakeChain:
+        leaf_handle = 101
+        identities = ("pinned-ancestor",)
+
+        def close(self):
+            events.append(("chain_close", None))
+
+    monkeypatch.setattr(module, "_native", lambda: (None, FakeKernel()))
+    lease = VerifiedEvidenceRoot(
+        FakeChain(),
+        202,
+        EvidenceRootIdentity(123456789, b"evidence-leaf-id", "S-1-5-18", True),
+    )
+    assert lease.directory_handle == 202
+    assert lease.identities == ("pinned-ancestor",)
+    lease.close()
+    assert events == [("writer_close", 202), ("chain_close", None)]
+    with pytest.raises(EvidenceRootError, match="evidence_root_lease_closed"):
+        _ = lease.directory_handle
