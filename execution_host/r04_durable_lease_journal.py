@@ -332,7 +332,7 @@ class SQLiteLeaseJournal:
     def verify_chain(self, lease_id: str) -> bool:
         with closing(self._connect()) as db:
             head = db.execute(
-                "SELECT sequence,last_event_hash FROM lease_heads WHERE lease_id=?",
+                "SELECT * FROM lease_heads WHERE lease_id=?",
                 (lease_id,),
             ).fetchone()
             if head is None:
