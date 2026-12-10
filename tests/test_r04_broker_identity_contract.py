@@ -738,3 +738,38 @@ def test_close_pipe_channel_rejects_malformed_numeric_state():
         IdentityContractError, match="pipe_channel_state_numeric_field_invalid"
     ):
         close_pipe_channel(malformed)
+
+
+
+@pytest.mark.parametrize(
+    ("overrides", "message"),
+    [
+        (
+            {"accepted_requests": (("id", "nonce", "bad-digest"),)},
+            "pipe_channel_state_history_invalid",
+        ),
+        (
+            {"accepted_requests": (("id", "nonce", "a" * 64),), "last_sequence": 0},
+            "pipe_channel_state_history_sequence_invalid",
+        ),
+        (
+            {"channel_nonce": ""},
+            "pipe_channel_state_nonce_invalid",
+        ),
+    ],
+)
+def test_close_pipe_channel_rejects_inconsistent_state(overrides, message):
+    from execution_host.r04_broker_identity_contract import (
+        IdentityContractError,
+        close_pipe_channel,
+    )
+
+    with pytest.raises(IdentityContractError, match=message):
+        close_pipe_channel(valid_pipe_channel(**overrides))
+
+
+def test_close_pipe_channel_is_idempotent_for_already_closed_valid_state():
+    from execution_host.r04_broker_identity_contract import close_pipe_channel
+
+    closed = close_pipe_channel(valid_pipe_channel())
+    assert close_pipe_channel(closed) == closed
