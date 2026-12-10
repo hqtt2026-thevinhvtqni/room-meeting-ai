@@ -598,7 +598,8 @@ def assess_pipe_channel_request(
         blockers.append("pipe_request_lease_id_invalid")
     if request.lease_id != channel.lease_id:
         blockers.append("pipe_request_lease_id_mismatch")
-    if request.operation not in {"ACQUIRE", "USE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"}:
+    if (not isinstance(request.operation, str)
+            or request.operation not in {"ACQUIRE", "USE", "FINALIZE_BEGIN", "FINALIZE_COMMIT", "REVOKE"}):
         blockers.append("pipe_request_operation_invalid")
     if (not isinstance(request.binding_fingerprint, str)
             or re.fullmatch(r"sha256:[0-9a-f]{64}", request.binding_fingerprint) is None):
