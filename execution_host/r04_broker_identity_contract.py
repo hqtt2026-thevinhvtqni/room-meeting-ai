@@ -168,8 +168,8 @@ class StartupIdentityAssessment:
     blockers: tuple[str, ...]
 
 
-_INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\\Z")
-_GENERAL_SID = re.compile(r"S-1-[0-9]+(?:-[0-9]+){1,15}\\Z")
+_INTEGRITY_SID = re.compile(r"S-1-16-[0-9]{1,10}\Z")
+_GENERAL_SID = re.compile(r"S-1-[0-9]+(?:-[0-9]+){1,15}\Z")
 
 
 def _valid_general_sid(value: object) -> bool:
