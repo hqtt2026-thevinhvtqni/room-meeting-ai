@@ -58,6 +58,7 @@ _SERVICE_NAME = re.compile(r"[A-Za-z0-9_.-]{1,256}\Z")
 _SERVICE_SID = re.compile(r"S-1-5-80-(?:[0-9]{1,10}-){4}[0-9]{1,10}\Z")
 _PROFILE_VERSION = re.compile(r"R04-ACL-[A-Z0-9][A-Z0-9._-]{0,63}\Z")
 _MAX_DWORD = 0xFFFFFFFF
+_MAX_IMAGE_FILE_ID = 512
 
 
 def _valid_service_sid(value: str) -> bool:
