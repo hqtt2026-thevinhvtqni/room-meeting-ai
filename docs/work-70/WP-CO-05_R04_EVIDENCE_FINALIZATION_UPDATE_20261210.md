@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 Scope: evidence-root preflight hardening and handle-based evidence finalization.
-Status: SOURCE ADDED; HOSTED CI RUN #174 IN PROGRESS AT REPORT TIME; NATIVE WINDOWS ACCEPTANCE NOT RUN.
+Status: SOURCE ADDED; HOSTED CI #174 SUCCESS ON WINDOWS AND UBUNTU; NATIVE WINDOWS ACCEPTANCE NOT RUN.
 
 ## Evidence root hardening
 
@@ -33,7 +33,7 @@ Test commit: `3bc2f424891ff89c64a519e8a5915be0b3a6a251`.
 
 - Workflow #169 / run `48456690065` passed on Ubuntu and Windows after the API error normalization. This run predates the later mandatory-volume and file-finalization changes.
 - Workflow #170 / run `48456874154` failed because test callers had not yet been updated to pass the newly mandatory expected volume identity. Failure was test-call wiring; no relaxation to the mandatory identity check was made.
-- Workflow #174 / run `48457131057` was queued/starting for commit `fcb0f034e7e61a6f9754d216cfadb58a991347ed` at report time. This includes the updated root test callers. It does not yet include the subsequent finalization commits if the workflow snapshot preceded them; inspect the exact run head before claiming coverage.
+- Workflow #174 / run `48457131057` completed SUCCESS on both Windows and Ubuntu for commit `fcb0f034e7e61a6f9754d216cfadb58a991347ed`. Windows pytest: 141 passed, 9 skipped; Ubuntu pytest: 140 passed, 10 skipped. Windows also passed PowerShell parsing, runner/JUnit wiring and all nine synthetic JUnit gate scenarios. The test command included runtime manifest, evidence writer (including finalizer guard tests), and evidence root suites. LocalSystem-only native acceptance tests remained skipped; hosted Windows is not the target LocalSystem Win10 environment.
 
 ## Important limitations
 
@@ -49,7 +49,7 @@ Test commit: `3bc2f424891ff89c64a519e8a5915be0b3a6a251`.
 
 - Evidence root verifier: SOURCE HARDENED / NATIVE NOT VERIFIED.
 - Evidence writer/finalizer: SOURCE ADDED / NATIVE NOT VERIFIED.
-- CI #174: pending verification at report time.
+- CI #174: SUCCESS / 141 passed, 9 skipped Windows; 140 passed, 10 skipped Ubuntu.
 - Trusted machine policy and token provenance: BLOCKED.
 - Privileged runner integration: NOT STARTED.
 - R-04: BLOCKED / NOT PASS.
