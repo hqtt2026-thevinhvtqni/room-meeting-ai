@@ -54,6 +54,7 @@ try {
     Write-Host "===== R-04 NATIVE ANCESTOR ACCEPTANCE ====="
     Write-Host "Timestamp: $($metadata.started_at)"
 
+    if (-not ("R04ProcessTokenProbe" -as [type])) {
     Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
@@ -94,6 +95,7 @@ public static class R04ProcessTokenProbe {
     }
 }
 "@ -ErrorAction Stop
+    }
 
     $os = Get-CimInstance Win32_OperatingSystem
     $threadIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
