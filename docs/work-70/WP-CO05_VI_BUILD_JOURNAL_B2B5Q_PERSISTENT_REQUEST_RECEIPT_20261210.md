@@ -78,3 +78,13 @@ Tests cover exact COMMITTED_MATCH, NOT_COMMITTED only when the verified head is 
 The existing `create()` writes the genesis `ACQUIRE_COMMITTED` event but does not receive or persist the original ACQUIRE request ID/nonce/digest. Therefore a lost ACQUIRE response cannot be reconciled to an exact receipt and correctly remains UNKNOWN. Do not infer NOT_COMMITTED or redispatch. A dedicated receipt-bearing creation transaction is a remaining follow-up before the request lifecycle can be considered complete.
 
 CI #339 / run `48505280504`: SUCCESS for the receipt-persistence and mandatory-receipt-path head `4e312e4fa847d9b5ea66ec5f6ec46a9bd8b48be3`: Ubuntu 307 passed / 10 skipped; Windows hosted 308 passed / 9 skipped. This run predates B2b.5R integration commits above. CI for the latest B2b.5R head is pending readback; no PASS-CI claim for the integration method.
+
+## B2b.5R CI verification and failure correction
+
+- CI #343 / run `48505711422`: SUCCESS for the read-only SQLite reconciliation source commit.
+- CI #344 / run `48505751265`: FAILED on both hosted OS runners, 1 test failure. The source returned the correct `SEQUENCE_CONFLICT` because the first test fixture reused an occupied request sequence; the test incorrectly expected UNKNOWN.
+- Corrected the regression to model the actual missing ACQUIRE receipt at the genesis sequence, where the verified head has advanced without an exact request receipt. This preserves the conservative UNKNOWN expectation.
+- CI #345 / run `48505842397`, corrected test head `6a02af11ad0aa83b22b568622ef2c7d6014611a9`: SUCCESS on Ubuntu and Windows hosted runners. Ubuntu: 312 passed / 10 skipped. Windows: 313 passed / 9 skipped.
+- The failure and correction are both retained in the journal; #344 is not counted as PASS.
+
+The read-only SQLite reconciliation integration and its corrected tests are now CI-VERIFIED. Native Windows 10 build 19045 LocalSystem acceptance remains NOT RUN.
