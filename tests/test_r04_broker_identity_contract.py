@@ -1031,7 +1031,7 @@ def test_pipe_channel_peer_binding_rejects_closed_channel_and_dead_peer():
     assert "named_pipe_peer_process_not_alive" in result.blockers
 
 
-@pytest.mark.parametrize("pipe_instance_id", ["", "   ", "bad\\x00instance"])
+@pytest.mark.parametrize("pipe_instance_id", ["", "   ", "bad\x00instance"])
 def test_pipe_channel_rejects_invalid_pipe_instance_identity(pipe_instance_id):
     from execution_host.r04_broker_identity_contract import assess_pipe_channel_request
 
