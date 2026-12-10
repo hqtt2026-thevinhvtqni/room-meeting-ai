@@ -3,7 +3,7 @@
 - Owner: Xu coordination
 - Workstream: WP-CO-05, R-04, Task 4 — Durable Lease Binding / Retry Safety
 - Date-Time: 2026-12-10
-- Status: PURE SOURCE + TESTS IMPLEMENTED; CI #307–#310 SUCCESS; NEW RECONCILIATION REGRESSIONS PENDING
+- Status: PURE SOURCE + TESTS IMPLEMENTED; CI #312–#314 SUCCESS; NO PERSISTENCE OR DISPATCH
 
 ## Finding
 
@@ -47,8 +47,9 @@ Tests cover fingerprint stability and field sensitivity; bool/float rejection; e
 - CI #309 / `48490055414`: SUCCESS.
 - CI #310 / `48490119134`: SUCCESS; source tests passed.
 - CI #311 / `48490139930`: FAILED during collection because a parameterization decorator was attached to the wrong test; correction committed in `e071d88f8060c78023c15316401ca0db3d6b2f26`.
-- CI #312 / `48490223107`: pending readback at addendum creation.
-- CI #313 / `48490291124` and #314 / `48490306591`: pending readback at addendum creation.
+- CI #312 / `48490223107`: SUCCESS; Ubuntu 296 passed / 10 skipped; Windows 297 passed / 9 skipped.
+- CI #313 / `48490291124`: SUCCESS; Ubuntu 296 passed / 10 skipped; Windows 297 passed / 9 skipped.
+- CI #314 / `48490306591`: SUCCESS; Ubuntu 297 passed / 10 skipped; Windows 298 passed / 9 skipped.
 
 ## Limits
 
