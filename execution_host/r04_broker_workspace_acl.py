@@ -14,8 +14,8 @@ class BrokerWorkspaceAclError(ValueError):
     pass
 
 
-_BROKER_SERVICE_SID = re.compile(r"S-1-5-80-(?:[0-9]+-){4}[0-9]+\\Z")
-_APPCONTAINER_SID = re.compile(r"S-1-15-2-(?:[0-9]+-){6}[0-9]+\\Z")
+_BROKER_SERVICE_SID = re.compile(r"S-1-5-80-(?:[0-9]+-){4}[0-9]+$")
+_APPCONTAINER_SID = re.compile(r"S-1-15-2-(?:[0-9]+-){6}[0-9]+$")
 
 
 def validate_broker_service_sid(value: str) -> str:
