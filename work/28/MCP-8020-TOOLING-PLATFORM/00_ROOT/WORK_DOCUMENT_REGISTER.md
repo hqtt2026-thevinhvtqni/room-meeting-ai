@@ -72,3 +72,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261214-017` — `06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md` | F02 isolated remediation delta | Fixes BEGIN v3 undefined exception references; adds ABORT/FINALIZE recovery v3 that fails closed on parent-open errors; extends static source guards | CANDIDATES CREATED — NOT EXECUTED / NOT INTEGRATED |
 
 | `CO-W28-20261214-018` | `06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md` | 2026-12-14 | Co | Finds audit schema omission of grant/revocation/state-transition provenance and terminal ABORT replay authorization ambiguity | HIGH FINDING OPEN / DESIGN REVIEW REQUIRED |
+
+| CO-W28-20261214-019 | 03_ARCHITECTURE/CO_W28_F02_AUDIT_PROVENANCE_SCHEMA_V4_PROPOSAL_20261214.md | 2026-12-14 | Co | Proposed immutable audit provenance fields, transition binding, migration strategy and acceptance tests; pending Ka review and Xu/Vinh ABORT replay decision | DESIGN PROPOSAL — NOT APPROVED / NOT IMPLEMENTED / NOT TESTED |
+| CO-W28-20261214-020 | 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md | 2026-12-14 | Co | Static delta audit against Ka F02 Ledger API contract; records missing recovery API, replay audit omission and incomplete existing-schema validation | FINDINGS OPEN — NOT PATCHED / NOT TESTED |
