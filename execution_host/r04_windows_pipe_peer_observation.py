@@ -240,6 +240,16 @@ def observe_connected_pipe_client(pipe_handle) -> PipePeerObservation:
             raise PipePeerObservationError("revert_to_self_failed_process_terminated")
         if process_token:
             kernel.CloseHandle(process_token)
+        # The process handle remains pinned until after the final liveness check.
+        if int(kernel.WaitForSingleObject(process, 0)) != 0x00000102:
+            kernel.CloseHandle(process)
+            raise PipePeerObservationError("pipe_client_process_exited_during_observation")
+        final_pipe_pid = wintypes.ULONG()
+        if (not kernel.GetNamedPipeClientProcessId(
+                pipe_handle, ctypes.byref(final_pipe_pid))
+                or int(final_pipe_pid.value) != int(pid.value)):
+            kernel.CloseHandle(process)
+            raise PipePeerObservationError("pipe_client_pid_changed_after_impersonation")
         kernel.CloseHandle(process)
 
     if process_sid != peer_sid or process_session != peer_session:
