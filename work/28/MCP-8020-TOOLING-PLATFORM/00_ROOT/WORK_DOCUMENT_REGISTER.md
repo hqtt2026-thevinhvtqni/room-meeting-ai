@@ -39,3 +39,8 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `PL-W28-20261103-001` — `01_PLAN/WORK28_MASTER_EXECUTION_PLAN_V2.0.md` | Master plan governance addendum | 2026-11-26 ownership and P0 execution authority addendum | Updated 2026-11-26 — v2.1 |
 
 | `F01-W28-20261126-001` — `06_EVIDENCE/F01-W28-20261126-001_HANDLE_ANCHORED_FILESYSTEM_REMEDIATION_DESIGN.md` | P0 security remediation design | End-to-end handle-anchored filesystem requirements for Linux and Windows; includes lifecycle threat matrix and native adversarial tests | DESIGN BASELINE — NOT IMPLEMENTED / NOT RELEASE-APPROVED |
+
+
+| `CO-W28-20261213-001` — `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md` | Technical source reconciliation | Canonical GitHub/Sandbox/PR/catalog/workflow delta audit; identifies unsafe candidate merges and F01–F04 integration gaps | RECORDED — STATIC AUDIT ONLY |
+| `CO-W28-20261213-002` — `06_EVIDENCE/CO_W28_W10_WINDOWS_RUNTIME_VALIDATION_BOUNDARY_AND_TEST_MATRIX_20261213.md` | Runtime integration test boundary | Defines W10 as bounded Windows runtime test client/observer; 16-case matrix, authority boundary and evidence requirements | RECORDED — NOT EXECUTED / NOT CONNECTED |
+| `CO-W28-20261213-003` — `06_EVIDENCE/CO_W28_F02_CANDIDATE_DELTA_RECONCILIATION_20261213.md` | Candidate source delta reconciliation | Corrects stale F02 lock-fsync finding and records newer PREPARED-BEGIN recovery candidate without promoting static source to PASS | RECORDED — SANDBOX READBACK ONLY |
