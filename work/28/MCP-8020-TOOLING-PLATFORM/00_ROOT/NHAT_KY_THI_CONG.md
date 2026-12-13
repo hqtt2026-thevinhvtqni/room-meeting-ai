@@ -3608,3 +3608,16 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Confirmed v54 catalog/service has no four F04 upload tool registrations or lifecycle provider. Existing 8020 adapter remains quarantined and must not be activated.
 - Recorded detailed source baseline and build decision in `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md`.
 - Static audit only. No source implementation, test, CI run, Core call, MCP runtime call, binary upload, SHA-256 readback, PC service or deployment changed. No PASS claimed; Execution Gate remains CLOSED.
+
+
+## 2026-12-13 — JRN-W28-CO-W10-RUNTIME-VALIDATION-BOUNDARY-20261213
+
+- Read W10 API compatibility test plan, cross-work API inventory, upstream dependency recheck and W28 F04 binary upload handler contract from Sandbox.
+- Confirmed W10 materials provide a useful Windows test framework and API contract inventory, but do not establish a live W28 endpoint, W10↔W28 transport or live runtime identity. W10 local Bearer token is not a Core upload grant.
+- Defined W10 as a bounded runtime test client/observer only. Preserved W10 write/PowerShell restrictions; no direct Sandbox/repository/database mutation and no arbitrary shell path.
+- Added `06_EVIDENCE/CO_W28_W10_WINDOWS_RUNTIME_VALIDATION_BOUNDARY_AND_TEST_MATRIX_20261213.md` with 16 static/contract/negative/replay/concurrency/recovery/binary/provenance/cross-client cases and evidence requirements.
+- Explicitly prohibited testing against historical MCP :8020; future runtime tests require a separately deployed target with exact source/process/service identity, F01 dedicated root, F02 durable lifecycle, F03 Core upload authorization and F04 binary handler.
+- No W10 Computer Agent invocation was available from this session; no PC runtime test, compile, pytest, CI, Core call, MCP tools/list, upload, deployment or release was performed. This is a plan/evidence artifact only.
+- Status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED. No PASS claimed.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
