@@ -54,3 +54,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261214-006` — `06_EVIDENCE/CO_W28_F02_BEGIN_ORPHAN_REMEDIATION_DESIGN_20261214.md` | F02 remediation design | Exact create-then-verify failure analysis, fail-closed BEGIN correction and seven executable fault-injection acceptance tests | DESIGN RECORDED — SOURCE PATCH NOT APPLIED / TESTS NOT EXECUTED |
 
 | `CO-W28-20261214-007` — `06_EVIDENCE/CO_W28_F01_POSIX_ANCESTRY_LOCKROOT_AND_WINDOWS_GAP_AUDIT_20261214.md` | F01 security source audit | Identifies incomplete POSIX ancestor trust chain, caller-supplied lock-root provenance, identity-free unlink API and absent native Windows backend in Sandbox inventory | STATIC AUDIT — NOT PATCHED / NOT TESTED |
+
+| `CO-W28-20261214-008` — `06_EVIDENCE/CO_W28_F02_CLEANUP_CALLSITE_AND_TEST_EXECUTION_CAPABILITY_AUDIT_20261214.md` | F01/F02 cleanup callsite and test capability audit | Traces identity-checked and pathname cleanup callsites, records BEGIN orphan persistence, distinguishes static from behavioral tests, and confirms no connected test runner in this session | STATIC AUDIT — NOT PATCHED / NOT EXECUTED |
