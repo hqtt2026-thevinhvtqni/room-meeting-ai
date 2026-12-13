@@ -1,0 +1,35 @@
+name: Work70 Task4 Broker workspace ACL profiles
+
+on:
+  push:
+    branches:
+      - work/wp-co05-task4-broker-acl-profile-20261213
+  pull_request:
+    branches:
+      - work/wp-co05-task4-appcontainer-worker-20261213
+
+permissions:
+  contents: read
+
+jobs:
+  broker-acl:
+    name: Broker ACL profile (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: python -m pip install --upgrade pytest
+      - name: Compile ACL profile module
+        run: python -m compileall -q execution_host/r04_broker_workspace_acl.py
+      - name: Run ACL, AppContainer, pipe, Job and journal tests
+        run: python -m pytest -q tests/test_w14_r04_broker_workspace_acl.py tests/test_w14_r04_windows_appcontainer_worker.py tests/test_w14_r04_windows_pipe_peer_observation.py tests/test_w14_r04_windows_job_mechanics.py tests/test_w14_r04_durable_lease_journal.py
