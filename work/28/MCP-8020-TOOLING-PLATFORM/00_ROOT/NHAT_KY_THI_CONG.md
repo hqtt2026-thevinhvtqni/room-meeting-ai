@@ -3748,3 +3748,11 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Recorded evidence at 06_EVIDENCE/CO_W28_F02_CONSOLIDATED_REMEDIATION_WORK_PACKAGE_20261214.md.
 - No source patch, migration, compile, pytest, fault injection, crash/restart, Core live call, MCP service wiring or deployment performed. No PASS claimed.
 - F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-RECOVERY-V4-CANDIDATE-20261214
+- Re-read v3 recovery candidate and confirmed broad FileNotFoundError catches at Work-root and parent-open layers could be normalized to actual=None.
+- Created isolated Sandbox candidate v4. It separates Work and parent context entry from leaf inspection; only leaf-level os.stat ENOENT under the opened parent FD returns absence. Work/parent unavailable, permission/I/O errors, unbound object and identity mismatch do not terminalize the ledger intent.
+- Sandbox read-probe verified the candidate text and absence of the v3 broad outer FileNotFoundError-to-actual=None pattern. This is readback only.
+- Synced candidate and delta report to Co GitHub branch. No canonical implementation change, compile, pytest, fault injection, crash/race test, Core live call or service wiring was performed.
+- unlink_regular namespace-race dependency and F01 trust boundary remain open. BEGIN create-then-verify orphan remains unresolved; unbound entries quarantine and retain reservation.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
