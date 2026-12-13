@@ -210,7 +210,10 @@ def _verify_appcontainer_token(kernel, advapi, process, expected_sid: str,
             groups_head = ctypes.cast(
                 groups_buffer, ctypes.POINTER(_TOKEN_GROUPS_HEAD)
             ).contents
-            offset = ctypes.sizeof(wintypes.DWORD)
+            alignment = ctypes.alignment(_SID_AND_ATTRIBUTES)
+            offset = (
+                (ctypes.sizeof(wintypes.DWORD) + alignment - 1) // alignment
+            ) * alignment
             array_type = _SID_AND_ATTRIBUTES * groups_head.GroupCount
             groups = ctypes.cast(
                 ctypes.addressof(groups_buffer) + offset,
@@ -377,16 +380,18 @@ def create_suspended_appcontainer_worker(
             appcontainer_sid=app_sid, _userenv=userenv,
         )
     except Exception:
+        cleanup_verified = True
         if worker is not None:
             if not kernel.TerminateProcess(worker._process, 0xE102):
                 job.close()
-            kernel.WaitForSingleObject(worker._process, 5000)
+            cleanup_verified = (
+                int(kernel.WaitForSingleObject(worker._process, 5000)) == 0
+            )
             worker.close()
-        else:
-            # If a process was created but not wrapped, CreateProcessAsUserW
-            # returned handles only after success; the normal path wraps it.
-            pass
-        userenv.DeleteAppContainerProfile(profile_name)
+        if cleanup_verified:
+            userenv.DeleteAppContainerProfile(profile_name)
+        # If termination cannot be verified, preserve the AppContainer profile
+        # for later reconciliation instead of deleting its identity prematurely.
         raise
     finally:
         if restricted_token:
