@@ -3756,3 +3756,11 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Synced candidate and delta report to Co GitHub branch. No canonical implementation change, compile, pytest, fault injection, crash/race test, Core live call or service wiring was performed.
 - unlink_regular namespace-race dependency and F01 trust boundary remain open. BEGIN create-then-verify orphan remains unresolved; unbound entries quarantine and retain reservation.
 - F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-BEGIN-V3-RECOVERY-SAFE-CANDIDATE-20261214
+- Read BEGIN intent-first v2 candidate, PREPARED recovery v3 candidate, POSIX create_exclusive implementation, adapter parent creation and Ledger V2 abort transaction.
+- Confirmed create_exclusive creates the leaf before _verify_regular; on verification failure it closes the descriptor and returns no identity. BEGIN v2 then sees created_identity=None and aborts PREPARED, although a leaf may exist. The same handler can mistake missing Work/parent during cleanup for absence.
+- Created isolated BEGIN v3 candidate: on failure with no committed session, it performs no filesystem cleanup and no ledger abort; PREPARED + quota are preserved for fresh-authorized recovery. Matching committed session readback is returned; conflicts fail closed.
+- Updated recovery v4 to establish the fixed staging parent under an already opened Work handle before checking exact leaf ENOENT. Parent creation is not a substitute for F01 root trust.
+- Candidate and report synced to GitHub Co branch. No compile, pytest, fault injection, crash/race, Core live call or service wiring executed. Sandbox readback is not implementation/test proof.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
