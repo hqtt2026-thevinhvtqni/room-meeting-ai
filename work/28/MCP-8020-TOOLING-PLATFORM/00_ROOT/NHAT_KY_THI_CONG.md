@@ -3652,3 +3652,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No source patched, no compile/pytest/fault injection/crash test, no Core/MCP runtime call, no Windows test and no independent QA performed. F02 remains PARTIAL / NOT VERIFIED; Work28 ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-CANONICAL-F03-F04-GAP-AUDIT-20261213
+
+- Inspected canonical GitHub `core/`, W28 `04_CODE/` and `05_TEST/` inventories; searched canonical source for `sandbox.file.upload`, `finalize_permit`, `sandbox_upload` and `sandbox_upload_begin_v1`.
+- Found no dedicated Core upload capability/finalize permit implementation in the inspected canonical branch. Existing `mcp8020_core_authority_authorizer_v1.py` is explicitly execution identity/Work authorization and must not be reused as upload authority.
+- Found no upload lifecycle source module or four F04 tool implementations in canonical W28 source; Sandbox upload candidates remain outside canonical GitHub source and are not service-wired.
+- Recorded bounded inventory and implementation sequence in `06_EVIDENCE/CO_W28_CANONICAL_F03_F04_IMPLEMENTATION_GAP_20261213.md`.
+- This was repository inventory/code search only; no live Core call, MCP tools/list, W10 invocation, compile, pytest, CI or deployment was performed. F03/F04 remain BLOCKED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
