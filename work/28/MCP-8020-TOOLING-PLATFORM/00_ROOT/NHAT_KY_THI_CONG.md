@@ -3663,3 +3663,16 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - This was repository inventory/code search only; no live Core call, MCP tools/list, W10 invocation, compile, pytest, CI or deployment was performed. F03/F04 remain BLOCKED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+
+## 2026-12-14 — JRN-W28-CO-F02-BEGIN-ORPHAN-REMEDIATION-DESIGN-20261214
+
+- Re-read exact Sandbox source for POSIX `create_exclusive`, intent-first BEGIN and PREPARED recovery v3; rechecked canonical GitHub branch comparison (Co branch 14 ahead / 0 behind, base `34da531f6be368e24c09529a45b8d25636fe28e2`).
+- Confirmed the HIGH failure window: the staging directory entry may exist before descriptor verification throws; BEGIN then has no returned inode and currently aborts the PREPARED intent. Recovery only processes PREPARED rows.
+- Specified the minimal fail-closed correction: when created identity is unknown, retain PREPARED intent and reservation; fresh-authorized recovery must prove absence or quarantine an unbound object. When identity is known, cleanup only by exact inode and durable parent flush.
+- Added seven executable regression/fault-injection acceptance cases, including create-then-verify failure, pre-create failure, identity-recorded failure, authorization denial, idempotent recovery, inode replacement and quota/audit consistency.
+- Published `06_EVIDENCE/CO_W28_F02_BEGIN_ORPHAN_REMEDIATION_DESIGN_20261214.md` on the Co branch (commit `6ae37f262190e2dedf946f51a37ec0fd95744d99`) and registered it as `CO-W28-20261214-006`.
+- This is design/evidence only. No source patch, compile, pytest, fault injection, crash/restart test, Core/MCP runtime call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
