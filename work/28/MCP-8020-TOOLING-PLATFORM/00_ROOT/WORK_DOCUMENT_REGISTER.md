@@ -44,3 +44,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261213-001` — `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md` | Technical source reconciliation | Canonical GitHub/Sandbox/PR/catalog/workflow delta audit; identifies unsafe candidate merges and F01–F04 integration gaps | RECORDED — STATIC AUDIT ONLY |
 | `CO-W28-20261213-002` — `06_EVIDENCE/CO_W28_W10_WINDOWS_RUNTIME_VALIDATION_BOUNDARY_AND_TEST_MATRIX_20261213.md` | Runtime integration test boundary | Defines W10 as bounded Windows runtime test client/observer; 16-case matrix, authority boundary and evidence requirements | RECORDED — NOT EXECUTED / NOT CONNECTED |
 | `CO-W28-20261213-003` — `06_EVIDENCE/CO_W28_F02_CANDIDATE_DELTA_RECONCILIATION_20261213.md` | Candidate source delta reconciliation | Corrects stale F02 lock-fsync finding and records newer PREPARED-BEGIN recovery candidate without promoting static source to PASS | RECORDED — SANDBOX READBACK ONLY |
+
+
+| `CO-W28-20261213-004` — `06_EVIDENCE/CO_W28_F02_BEGIN_CREATE_FAILURE_ORPHAN_FINDING_20261213.md` | F02 high-severity source finding | Identifies create-then-verify failure path that can abort PREPARED intent while leaving unbound staging entry; specifies fail-closed recovery and fault-injection tests | OPEN — NOT PATCHED / NOT EXECUTED |
