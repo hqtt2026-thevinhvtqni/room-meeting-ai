@@ -3728,3 +3728,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - This is static source analysis and documentation only. No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-GITHUB-ACTIONS-EXACT-SHA-DISPATCH-CAPABILITY-20261214
+
+- Read the canonical and Co-branch `.github/workflows/work28-mcp-tooling.yml` definitions. Confirmed `workflow_dispatch` is configured; push is restricted to the canonical W28 branch and code/test/workflow paths; pull_request is path-filtered and excludes docs-only changes.
+- Confirmed workflow jobs fetch and test exact triggering SHA on Linux and Windows, build an immutable source archive, and keep deployed MCP→Core→Runtime E2E BLOCKED even when CI preconditions pass.
+- Queried GitHub Actions runs for Co journal SHA `ef690cda2522d3f4bbae7ee68a3b67f0d9ce1faa` with both `push` and `pull_request` events; both returned no runs.
+- Inspected connected GitHub tool capabilities: read operations and reruns of existing failed jobs are available, but no workflow-dispatch/create-run operation is exposed. Did not make artificial source/test changes or open a docs-only PR merely to trigger CI.
+- Published `06_EVIDENCE/CO_W28_GITHUB_ACTIONS_EXACT_SHA_DISPATCH_CAPABILITY_AUDIT_20261214.md` to Sandbox and Co branch (evidence commit `825706a59aceb1ac8ac3b6e9a6fff171e0e7610f`); registered as `CO-W28-20261214-011`.
+- No workflow was dispatched, no CI/pytest/compile result was produced, and no implementation/deployment was performed. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner
