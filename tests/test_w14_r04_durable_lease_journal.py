@@ -750,7 +750,7 @@ def test_dispatch_intent_is_restricted_to_use_and_rejects_bad_id_before_write(tm
             "lease-1", expected_sequence=1, generation=1,
             request_id="dispatch-request", nonce="dispatch-nonce",
             operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
-            request_digest=REQUEST_DIGEST, dispatch_id="bad\\x00id",
+            request_digest=REQUEST_DIGEST, dispatch_id="bad\x00id",
         )
     assert journal.get("lease-1") == before
     assert journal.verify_chain("lease-1")
