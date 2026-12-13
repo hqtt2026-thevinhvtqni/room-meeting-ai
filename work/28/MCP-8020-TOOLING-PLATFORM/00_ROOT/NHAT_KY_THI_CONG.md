@@ -3780,3 +3780,11 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Ledger V2 source-level transactions atomically combine chunk row/cursor/audit; published identity binding; COMPLETED/quota release/audit; ABORTED/quota release/audit. These are source observations, not runtime proof.
 - Recorded report: 06_EVIDENCE/CO_W28_F02_CHUNK_ABORT_FINALIZE_LIFECYCLE_AUDIT_20261214.md; registered CO-W28-20261214-016.
 - No source patch, compile, pytest, fault injection, crash/restart, multiprocess test, Core live call, MCP service wiring, CI or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-LIFECYCLE-REMEDIATION-CANDIDATES-20261214
+- Applied isolated Sandbox candidate correction to BEGIN v3: replaced undefined HandleBeginV2Error references with the defined HandleBeginV3Error class.
+- Created ABORT/FINALIZE recovery v3 from the V2 store candidate. Removed broad FileNotFoundError catches around staging-parent context entry. Parent-open failures now propagate; only exact leaf ENOENT from _identity under an opened parent FD is treated as absence. ABORTING/FINALIZING and quota remain pending on parent/I/O failure.
+- Extended static contract source file with checks for the BEGIN exception symbol and absence of broad FileNotFoundError catches in ABORT/FINALIZE recovery.
+- Wrote 06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md and registered CO-W28-20261214-017.
+- Sandbox writes returned status=ok. Readback, GitHub sync and exact content comparison are pending this journal entry.
+- No compile, pytest, fault injection, crash/restart, multiprocess test, Core live authorization, MCP wiring, CI, Windows test or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
