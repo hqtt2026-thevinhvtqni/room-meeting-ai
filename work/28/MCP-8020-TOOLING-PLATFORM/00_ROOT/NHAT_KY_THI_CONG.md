@@ -3640,3 +3640,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Registered the three Co delivery evidence records in `00_ROOT/WORK_DOCUMENT_REGISTER.md`: canonical source/candidate reconciliation; W10 Windows runtime validation boundary; F02 candidate delta reconciliation.
 - The register entries explicitly retain static/readback-only and not-executed dispositions; no approval or acceptance status was fabricated.
 - All changes are on Co delivery branch only; canonical branch remains unchanged pending reviewed PR.
+
+
+## 2026-12-13 — JRN-W28-CO-F02-BEGIN-CREATE-FAILURE-ORPHAN-20261213
+
+- Continued exact source readback of POSIX create_exclusive, BEGIN intent-first helper, PREPARED intent recovery v3, V2 ledger store and V2 lifecycle bridge.
+- Found HIGH lifecycle defect: POSIX create_exclusive may create the staging entry and then fail during descriptor verification; BEGIN receives no created_identity, and its outer exception path currently aborts the PREPARED intent without inspecting the persisted staging locator. The unbound file can then be excluded from PREPARED recovery and leave an orphan/accounting mismatch.
+- Required correction: keep the intent PREPARED when created_identity is unknown; only authorized recovery may inspect the deterministic locator. An unbound existing object must be quarantined, never unlinked by filename. Added seven regression/fault-injection requirements.
+- Reconciled the API-name delta: current V2 lifecycle bridge method names map to methods present on the V2 store candidate; prior legacy API concern applies only to older helpers. This is static source-level match, not semantic/executable proof.
+- Recorded finding in `06_EVIDENCE/CO_W28_F02_BEGIN_CREATE_FAILURE_ORPHAN_FINDING_20261213.md`.
+- No source patched, no compile/pytest/fault injection/crash test, no Core/MCP runtime call, no Windows test and no independent QA performed. F02 remains PARTIAL / NOT VERIFIED; Work28 ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
