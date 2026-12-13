@@ -702,3 +702,123 @@ def test_database_connection_is_closed_when_read_raises(tmp_path, monkeypatch):
         journal.get("missing")
 
     assert tracked.closed is True
+
+
+def test_dispatch_intent_commits_atomically_with_use_receipt_and_is_not_execution_proof(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+
+    result = journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="dispatch-request", nonce="dispatch-nonce",
+        operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST, dispatch_id="dispatch-1",
+    )
+
+    assert (result.state, result.sequence, result.generation) == ("ACTIVE", 2, 1)
+    assert journal.verify_chain("lease-1")
+    receipts = journal.get_request_receipts("lease-1", generation=1)
+    assert len(receipts) == 1
+    assert receipts[0]["request_id"] == "dispatch-request"
+    intent = journal.get_dispatch_intent("lease-1", "dispatch-1")
+    assert intent is not None
+    assert intent["state"] == "INTENT"
+    assert intent["event_hash"] == receipts[0]["event_hash"]
+    assert intent["recovery_disposition"] == "INTENT_ONLY_NOT_EXECUTION_PROOF"
+    with sqlite3.connect(journal.path) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM dispatch_outbox WHERE lease_id='lease-1'"
+        ).fetchone()[0] == 1
+
+
+def test_dispatch_intent_is_restricted_to_use_and_rejects_bad_id_before_write(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    before = journal.get("lease-1")
+
+    with pytest.raises(JournalError, match="dispatch_intent_requires_use_operation"):
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=1,
+            request_id="finalize-request", nonce="finalize-nonce",
+            operation="FINALIZE_BEGIN", binding_fingerprint=BINDING_FINGERPRINT,
+            request_digest=REQUEST_DIGEST, dispatch_id="dispatch-1",
+        )
+    with pytest.raises(ValueError, match="dispatch_id_invalid"):
+        journal.commit_request(
+            "lease-1", expected_sequence=1, generation=1,
+            request_id="dispatch-request", nonce="dispatch-nonce",
+            operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+            request_digest=REQUEST_DIGEST, dispatch_id="bad\\x00id",
+        )
+    assert journal.get("lease-1") == before
+    assert journal.verify_chain("lease-1")
+
+
+def test_only_one_dispatch_intent_is_allowed_per_lease_generation(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="dispatch-request-1", nonce="dispatch-nonce-1",
+        operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST, dispatch_id="dispatch-1",
+    )
+    before = journal.get("lease-1")
+
+    with pytest.raises(JournalError, match="request_receipt_replay_conflict"):
+        journal.commit_request(
+            "lease-1", expected_sequence=2, generation=1,
+            request_id="dispatch-request-2", nonce="dispatch-nonce-2",
+            operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+            request_digest=REQUEST_DIGEST, dispatch_id="dispatch-2",
+        )
+    assert journal.get("lease-1") == before
+    assert journal.verify_chain("lease-1")
+    assert journal.get_dispatch_intent("lease-1", "dispatch-1")["state"] == "INTENT"
+    assert journal.get_dispatch_intent("lease-1", "dispatch-2") is None
+
+
+def test_dispatch_outbox_tampering_invalidates_verified_chain(tmp_path):
+    journal = make_journal(tmp_path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="dispatch-request", nonce="dispatch-nonce",
+        operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST, dispatch_id="dispatch-1",
+    )
+    with sqlite3.connect(journal.path) as db:
+        db.execute(
+            "UPDATE dispatch_outbox SET dispatch_id='forged-dispatch' "
+            "WHERE lease_id='lease-1' AND generation=1"
+        )
+
+    assert journal.verify_chain("lease-1") is False
+    with pytest.raises(JournalError, match="lease_event_chain_invalid"):
+        journal.get_dispatch_intent("lease-1", "dispatch-1")
+
+
+def test_restart_fences_dispatch_intent_as_unknown_and_never_authorizes_redispatch(tmp_path):
+    path = tmp_path / "leases.sqlite3"
+    journal = SQLiteLeaseJournal(path)
+    journal.create("lease-1", "grant-1", "exec-1", 4,
+                   binding_fingerprint=BINDING_FINGERPRINT)
+    journal.commit_request(
+        "lease-1", expected_sequence=1, generation=1,
+        request_id="dispatch-request", nonce="dispatch-nonce",
+        operation="USE", binding_fingerprint=BINDING_FINGERPRINT,
+        request_digest=REQUEST_DIGEST, dispatch_id="dispatch-1",
+    )
+
+    restarted = SQLiteLeaseJournal(path)
+    recovered = restarted.recover_after_restart("broker-restart-2")
+    assert recovered[0].state == "UNKNOWN"
+    intent = restarted.get_dispatch_intent("lease-1", "dispatch-1")
+    assert intent is not None
+    assert intent["state"] == "INTENT"
+    assert intent["recovery_disposition"] == "UNKNOWN_NO_REDISPATCH"
+    assert restarted.verify_chain("lease-1")
