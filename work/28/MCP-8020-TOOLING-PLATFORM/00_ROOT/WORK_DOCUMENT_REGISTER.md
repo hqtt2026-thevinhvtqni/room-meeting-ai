@@ -39,3 +39,39 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `PL-W28-20261103-001` — `01_PLAN/WORK28_MASTER_EXECUTION_PLAN_V2.0.md` | Master plan governance addendum | 2026-11-26 ownership and P0 execution authority addendum | Updated 2026-11-26 — v2.1 |
 
 | `F01-W28-20261126-001` — `06_EVIDENCE/F01-W28-20261126-001_HANDLE_ANCHORED_FILESYSTEM_REMEDIATION_DESIGN.md` | P0 security remediation design | End-to-end handle-anchored filesystem requirements for Linux and Windows; includes lifecycle threat matrix and native adversarial tests | DESIGN BASELINE — NOT IMPLEMENTED / NOT RELEASE-APPROVED |
+
+
+| `CO-W28-20261213-001` — `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md` | Technical source reconciliation | Canonical GitHub/Sandbox/PR/catalog/workflow delta audit; identifies unsafe candidate merges and F01–F04 integration gaps | RECORDED — STATIC AUDIT ONLY |
+| `CO-W28-20261213-002` — `06_EVIDENCE/CO_W28_W10_WINDOWS_RUNTIME_VALIDATION_BOUNDARY_AND_TEST_MATRIX_20261213.md` | Runtime integration test boundary | Defines W10 as bounded Windows runtime test client/observer; 16-case matrix, authority boundary and evidence requirements | RECORDED — NOT EXECUTED / NOT CONNECTED |
+| `CO-W28-20261213-003` — `06_EVIDENCE/CO_W28_F02_CANDIDATE_DELTA_RECONCILIATION_20261213.md` | Candidate source delta reconciliation | Corrects stale F02 lock-fsync finding and records newer PREPARED-BEGIN recovery candidate without promoting static source to PASS | RECORDED — SANDBOX READBACK ONLY |
+
+
+| `CO-W28-20261213-004` — `06_EVIDENCE/CO_W28_F02_BEGIN_CREATE_FAILURE_ORPHAN_FINDING_20261213.md` | F02 high-severity source finding | Identifies create-then-verify failure path that can abort PREPARED intent while leaving unbound staging entry; specifies fail-closed recovery and fault-injection tests | OPEN — NOT PATCHED / NOT EXECUTED |
+
+
+| `CO-W28-20261213-005` — `06_EVIDENCE/CO_W28_CANONICAL_F03_F04_IMPLEMENTATION_GAP_20261213.md` | Canonical source inventory | Confirms bounded absence of dedicated Core upload authority and F04 binary tools from inspected canonical GitHub branch; defines safe build sequence | RECORDED — SOURCE INVENTORY ONLY |
+
+| `CO-W28-20261214-006` — `06_EVIDENCE/CO_W28_F02_BEGIN_ORPHAN_REMEDIATION_DESIGN_20261214.md` | F02 remediation design | Exact create-then-verify failure analysis, fail-closed BEGIN correction and seven executable fault-injection acceptance tests | DESIGN RECORDED — SOURCE PATCH NOT APPLIED / TESTS NOT EXECUTED |
+
+| `CO-W28-20261214-007` — `06_EVIDENCE/CO_W28_F01_POSIX_ANCESTRY_LOCKROOT_AND_WINDOWS_GAP_AUDIT_20261214.md` | F01 security source audit | Identifies incomplete POSIX ancestor trust chain, caller-supplied lock-root provenance, identity-free unlink API and absent native Windows backend in Sandbox inventory | STATIC AUDIT — NOT PATCHED / NOT TESTED |
+
+| `CO-W28-20261214-008` — `06_EVIDENCE/CO_W28_F02_CLEANUP_CALLSITE_AND_TEST_EXECUTION_CAPABILITY_AUDIT_20261214.md` | F01/F02 cleanup callsite and test capability audit | Traces identity-checked and pathname cleanup callsites, records BEGIN orphan persistence, distinguishes static from behavioral tests, and confirms no connected test runner in this session | STATIC AUDIT — NOT PATCHED / NOT EXECUTED |
+
+| `CO-W28-20261214-009` — `06_EVIDENCE/CO_W28_F02_PREPARED_RECOVERY_QUARANTINE_SEMANTICS_20261214.md` | F02 recovery semantics correction | Corrects v3 docstring overclaim: unbound staging file triggers quarantine-required exception, no actual quarantine; defines fail-closed BEGIN and quota semantics plus executable test gaps | STATIC AUDIT — NOT PATCHED / NOT EXECUTED |
+
+| `CO-W28-20261214-010` — `06_EVIDENCE/CO_W28_F02_RECOVERY_PARENT_UNAVAILABLE_FALSE_ABSENCE_20261214.md` | F02 recovery safety finding | Identifies broad FileNotFoundError handling that conflates unavailable Work/staging parent with confirmed missing leaf and may release PREPARED reservation without proving absence | HIGH — OPEN / NOT PATCHED / NOT TESTED |
+
+| `CO-W28-20261214-011` — `06_EVIDENCE/CO_W28_GITHUB_ACTIONS_EXACT_SHA_DISPATCH_CAPABILITY_AUDIT_20261214.md` | CI execution capability audit | Confirms workflow_dispatch and exact-SHA jobs are configured, but current connected GitHub interface cannot dispatch; no run exists for current Co SHA | CONFIGURATION READBACK — NOT DISPATCHED / NO CI RESULT |
+| CO-W28-20261214-012 | 06_EVIDENCE/CO_W28_F02_CONSOLIDATED_REMEDIATION_WORK_PACKAGE_20261214.md | 2026-12-14 | Co | Consolidated F02 remediation for BEGIN create-then-verify orphan and recovery parent-unavailable false absence; executable acceptance matrix | RECORDED / SOURCE READBACK / NO PATCH / NOT TESTED |
+| CO-W28-20261214-013 | 04_CODE/sandbox_upload_handle_begin_intent_recovery_v4_candidate.py; 06_EVIDENCE/CO_W28_F02_RECOVERY_V4_CANDIDATE_DELTA_20261214.md | 2026-12-14 | Co | Isolated F02 recovery v4 candidate separates Work/parent availability failures from exact leaf ENOENT; no compile/test/wiring | CANDIDATE CREATED / READBACK VERIFIED / NOT TESTED / NOT INTEGRATED |
+| CO-W28-20261214-014 | 04_CODE/sandbox_upload_handle_begin_v3_recovery_safe_candidate.py; 06_EVIDENCE/CO_W28_F02_BEGIN_V3_RECOVERY_SAFE_CANDIDATE_DELTA_20261214.md | 2026-12-14 | Co | Conservative BEGIN remediation preserves PREPARED + quota on ambiguous create/verify failure; delegates cleanup to authorized recovery | CANDIDATE CREATED / READBACK VERIFIED / NOT TESTED / NOT INTEGRATED |
+| CO-W28-20261214-015 | 05_TEST/test_sandbox_upload_begin_recovery_safe_v3_v4_static_contract.py | 2026-12-14 | Co | Static AST/source contract for BEGIN v3 and recovery v4 safety invariants; runtime tests remain mandatory | CREATED / NOT EXECUTED |
+
+| `CO-W28-20261214-016` — `06_EVIDENCE/CO_W28_F02_CHUNK_ABORT_FINALIZE_LIFECYCLE_AUDIT_20261214.md` | F02 lifecycle source audit | Identifies ABORT/FINALIZE recovery false-absence paths and undefined BEGIN v3 exception references; records CHUNK/durable-publish source observations and required executable tests | HIGH FINDINGS — OPEN / NOT PATCHED / NOT TESTED |
+
+| `CO-W28-20261214-017` — `06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md` | F02 isolated remediation delta | Fixes BEGIN v3 undefined exception references; adds ABORT/FINALIZE recovery v3 that fails closed on parent-open errors; extends static source guards | CANDIDATES CREATED — NOT EXECUTED / NOT INTEGRATED |
+
+| `CO-W28-20261214-018` | `06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md` | 2026-12-14 | Co | Finds audit schema omission of grant/revocation/state-transition provenance and terminal ABORT replay authorization ambiguity | HIGH FINDING OPEN / DESIGN REVIEW REQUIRED |
+
+| CO-W28-20261214-019 | 03_ARCHITECTURE/CO_W28_F02_AUDIT_PROVENANCE_SCHEMA_V4_PROPOSAL_20261214.md | 2026-12-14 | Co | Proposed immutable audit provenance fields, transition binding, migration strategy and acceptance tests; pending Ka review and Xu/Vinh ABORT replay decision | DESIGN PROPOSAL — NOT APPROVED / NOT IMPLEMENTED / NOT TESTED |
+| CO-W28-20261214-020 | 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md | 2026-12-14 | Co | Static delta audit against Ka F02 Ledger API contract; records missing recovery API, replay audit omission and incomplete existing-schema validation | FINDINGS OPEN — NOT PATCHED / NOT TESTED |

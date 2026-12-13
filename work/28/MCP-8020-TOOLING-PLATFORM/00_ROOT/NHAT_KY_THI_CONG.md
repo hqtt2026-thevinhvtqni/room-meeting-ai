@@ -3598,3 +3598,210 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Existing architecture and release controls remain: Core :8000 sole authority; MCP 8030 approved build lane; historical MCP 8020 quarantined/DO NOT USE; Runtime MCP must be a clean separate deployment; Execution Host :8031 remains bounded; no arbitrary shell or fail-open execution.
 - Canonical source remains GitHub branch `work/28-mcp-tooling-platform`; Sandbox is supporting evidence only. No PASS without executed evidence; deployment gates are not waived.
 - Current status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED pending actual acceptance evidence.
+
+
+## 2026-12-13 — JRN-W28-CO-TAKEOVER-BASELINE-RECONCILIATION-20261213
+- Created dedicated Co delivery branch `co/w28-end-to-end-delivery-20261213` from the updated canonical Work 28 branch after recording Vinh's direct authorization.
+- Reconciled GitHub canonical branch, Sandbox candidates, active PRs #85/#84/#78/#76/#75, v54 catalog/service composition and existing GitHub Actions workflow.
+- Found significant Sandbox↔GitHub source divergence: the newer F01–F04 contracts and V2 upload lifecycle candidates are present in Sandbox but absent from the canonical GitHub baseline. Sandbox also contains duplicate files, __pycache__ and desktop.ini artifacts; bulk copy is prohibited.
+- Found active upload PRs are candidates with explicit blockers; none is safe to merge wholesale. PR #85 includes pathname upload engine plus Linux primitive, but its own scope still marks F01 BLOCKED, F02 PARTIAL, F03/F04 BLOCKED. PR #78 is deeply diverged and does not close F01/F03/F04.
+- Confirmed v54 catalog/service has no four F04 upload tool registrations or lifecycle provider. Existing 8020 adapter remains quarantined and must not be activated.
+- Recorded detailed source baseline and build decision in `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md`.
+- Static audit only. No source implementation, test, CI run, Core call, MCP runtime call, binary upload, SHA-256 readback, PC service or deployment changed. No PASS claimed; Execution Gate remains CLOSED.
+
+
+## 2026-12-13 — JRN-W28-CO-W10-RUNTIME-VALIDATION-BOUNDARY-20261213
+
+- Read W10 API compatibility test plan, cross-work API inventory, upstream dependency recheck and W28 F04 binary upload handler contract from Sandbox.
+- Confirmed W10 materials provide a useful Windows test framework and API contract inventory, but do not establish a live W28 endpoint, W10↔W28 transport or live runtime identity. W10 local Bearer token is not a Core upload grant.
+- Defined W10 as a bounded runtime test client/observer only. Preserved W10 write/PowerShell restrictions; no direct Sandbox/repository/database mutation and no arbitrary shell path.
+- Added `06_EVIDENCE/CO_W28_W10_WINDOWS_RUNTIME_VALIDATION_BOUNDARY_AND_TEST_MATRIX_20261213.md` with 16 static/contract/negative/replay/concurrency/recovery/binary/provenance/cross-client cases and evidence requirements.
+- Explicitly prohibited testing against historical MCP :8020; future runtime tests require a separately deployed target with exact source/process/service identity, F01 dedicated root, F02 durable lifecycle, F03 Core upload authorization and F04 binary handler.
+- No W10 Computer Agent invocation was available from this session; no PC runtime test, compile, pytest, CI, Core call, MCP tools/list, upload, deployment or release was performed. This is a plan/evidence artifact only.
+- Status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED. No PASS claimed.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-F02-CANDIDATE-DELTA-RECONCILIATION-20261213
+
+- Re-read current Sandbox candidate source and tests against the 2026-12-08 F02 cross-module audit.
+- Corrected a stale finding: current `sandbox_upload_posix_adapter_v1.py` now contains O_EXCL lock-file creation, `fsync(lock_directory_fd)` before flock, no-follow entry stat and inode identity comparison. A static test asserts this order. This is SOURCE REMEDIATION PRESENT / EXECUTION NOT VERIFIED, not a runtime or crash-durability PASS.
+- Found a newer PREPARED-BEGIN recovery v3 candidate and static contract tests. It requires fresh recover_begin authorization, the same idempotency lock, exact recorded staging inode cleanup and quarantine of unbound staging entries. It remains separate/unintegrated and unexecuted.
+- Recorded the exact source delta and remaining blockers in `06_EVIDENCE/CO_W28_F02_CANDIDATE_DELTA_RECONCILIATION_20261213.md`.
+- F02 remains PARTIAL / NOT VERIFIED because complete V2 store/lifecycle compatibility, recovery wiring, crash/multiprocess tests and F01/F03/F04 dependencies remain open. No source was copied from Sandbox into canonical GitHub.
+- No compile, pytest, database migration, crash/power-loss test, multiprocess test, Core/MCP runtime call, Windows execution, deployment or independent QA was performed. No PASS claimed.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-DOCUMENT-REGISTER-UPDATE-20261213
+
+- Registered the three Co delivery evidence records in `00_ROOT/WORK_DOCUMENT_REGISTER.md`: canonical source/candidate reconciliation; W10 Windows runtime validation boundary; F02 candidate delta reconciliation.
+- The register entries explicitly retain static/readback-only and not-executed dispositions; no approval or acceptance status was fabricated.
+- All changes are on Co delivery branch only; canonical branch remains unchanged pending reviewed PR.
+
+
+## 2026-12-13 — JRN-W28-CO-F02-BEGIN-CREATE-FAILURE-ORPHAN-20261213
+
+- Continued exact source readback of POSIX create_exclusive, BEGIN intent-first helper, PREPARED intent recovery v3, V2 ledger store and V2 lifecycle bridge.
+- Found HIGH lifecycle defect: POSIX create_exclusive may create the staging entry and then fail during descriptor verification; BEGIN receives no created_identity, and its outer exception path currently aborts the PREPARED intent without inspecting the persisted staging locator. The unbound file can then be excluded from PREPARED recovery and leave an orphan/accounting mismatch.
+- Required correction: keep the intent PREPARED when created_identity is unknown; only authorized recovery may inspect the deterministic locator. An unbound existing object must be quarantined, never unlinked by filename. Added seven regression/fault-injection requirements.
+- Reconciled the API-name delta: current V2 lifecycle bridge method names map to methods present on the V2 store candidate; prior legacy API concern applies only to older helpers. This is static source-level match, not semantic/executable proof.
+- Recorded finding in `06_EVIDENCE/CO_W28_F02_BEGIN_CREATE_FAILURE_ORPHAN_FINDING_20261213.md`.
+- No source patched, no compile/pytest/fault injection/crash test, no Core/MCP runtime call, no Windows test and no independent QA performed. F02 remains PARTIAL / NOT VERIFIED; Work28 ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-CANONICAL-F03-F04-GAP-AUDIT-20261213
+
+- Inspected canonical GitHub `core/`, W28 `04_CODE/` and `05_TEST/` inventories; searched canonical source for `sandbox.file.upload`, `finalize_permit`, `sandbox_upload` and `sandbox_upload_begin_v1`.
+- Found no dedicated Core upload capability/finalize permit implementation in the inspected canonical branch. Existing `mcp8020_core_authority_authorizer_v1.py` is explicitly execution identity/Work authorization and must not be reused as upload authority.
+- Found no upload lifecycle source module or four F04 tool implementations in canonical W28 source; Sandbox upload candidates remain outside canonical GitHub source and are not service-wired.
+- Recorded bounded inventory and implementation sequence in `06_EVIDENCE/CO_W28_CANONICAL_F03_F04_IMPLEMENTATION_GAP_20261213.md`.
+- This was repository inventory/code search only; no live Core call, MCP tools/list, W10 invocation, compile, pytest, CI or deployment was performed. F03/F04 remain BLOCKED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+
+## 2026-12-14 — JRN-W28-CO-F02-BEGIN-ORPHAN-REMEDIATION-DESIGN-20261214
+
+- Re-read exact Sandbox source for POSIX `create_exclusive`, intent-first BEGIN and PREPARED recovery v3; rechecked canonical GitHub branch comparison (Co branch 14 ahead / 0 behind, base `34da531f6be368e24c09529a45b8d25636fe28e2`).
+- Confirmed the HIGH failure window: the staging directory entry may exist before descriptor verification throws; BEGIN then has no returned inode and currently aborts the PREPARED intent. Recovery only processes PREPARED rows.
+- Specified the minimal fail-closed correction: when created identity is unknown, retain PREPARED intent and reservation; fresh-authorized recovery must prove absence or quarantine an unbound object. When identity is known, cleanup only by exact inode and durable parent flush.
+- Added seven executable regression/fault-injection acceptance cases, including create-then-verify failure, pre-create failure, identity-recorded failure, authorization denial, idempotent recovery, inode replacement and quota/audit consistency.
+- Published `06_EVIDENCE/CO_W28_F02_BEGIN_ORPHAN_REMEDIATION_DESIGN_20261214.md` on the Co branch (commit `6ae37f262190e2dedf946f51a37ec0fd95744d99`) and registered it as `CO-W28-20261214-006`.
+- This is design/evidence only. No source patch, compile, pytest, fault injection, crash/restart test, Core/MCP runtime call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F01-ANCESTRY-LOCKROOT-AUDIT-20261214
+
+- Listed the Work 28 Sandbox inventory and read the POSIX filesystem backend, POSIX adapter, F01 remediation work package and dedicated-root provisioning specification.
+- Confirmed the POSIX prototype rejects symlink components while walking the configured root, but closes ancestor descriptors and validates only the final root owner/mode. It does not retain/prove the full ancestor trust chain or inspect named ACL/effective access under a deployment policy.
+- Confirmed `lock_upload` accepts a caller-supplied directory fd and checks only final directory owner/mode. Adapter construction does not establish that this is the separately provisioned lock root, distinct from content root and protected through its ancestry.
+- Found an identity-free `unlink_file(parent_fd, name)` API using stat-then-unlink; lifecycle callsites have not yet been proven to avoid this weaker operation. The adapter's exact-identity `unlink_regular` is safer but does not remove the weaker API exposure.
+- Sandbox inventory showed POSIX backend/adapter but no native Windows handle-relative upload backend. Windows upload remains disabled.
+- Published `06_EVIDENCE/CO_W28_F01_POSIX_ANCESTRY_LOCKROOT_AND_WINDOWS_GAP_AUDIT_20261214.md` (initial file commit `14555b15b292fa118503510d8aaee198e8542c0f`) and registered it as `CO-W28-20261214-007`.
+- No source patch, ACL inspection/change, root provisioning, compile, pytest, adversarial test, Core/MCP call, Windows run, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 remains PARTIAL / NOT VERIFIED; F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-CLEANUP-CALLSITE-TEST-CAPABILITY-20261214
+
+- Re-read the POSIX backend/adapter and the isolated BEGIN, PREPARED recovery, ABORT/recovery, CHUNK, durable-publish and legacy binary-upload candidate modules, plus the relevant BEGIN recovery and POSIX adapter tests.
+- Traced visible handle-based lifecycle cleanup callsites: reviewed BEGIN, PREPARED recovery, ABORT/recovery and FINALIZE/recovery candidates call `unlink_regular` with recorded identities. No call to identity-free `unlink_file` was found in the 12 isolated lifecycle/adapter modules reviewed; this is bounded source evidence, not a repository-wide or runtime proof.
+- Identified that `unlink_regular` uses stat/identity comparison followed by a separate unlink. It is not an atomic inode-conditioned unlink; safety depends on F01 proving the parent directory namespace cannot be concurrently modified by an untrusted principal. F01 has not established that trust chain.
+- Confirmed the older KA binary upload candidate still contains pathname-based `staging.unlink()` / `Path(...).unlink()` cleanup and must remain unpromoted.
+- Reconfirmed F02 BEGIN create-then-verify orphan path: if backend creates the entry and fd verification fails before returning identity, BEGIN's outer handler can abort PREPARED while leaving an unbound entry. PREPARED recovery v3 then cannot recover the ABORTED intent.
+- Classified tests: PREPARED recovery v3 contract test is static string/order checking; POSIX adapter test file contains behavioral unit tests but was not executed. Connected 8030 inventory has no Python/shell/pytest/test-run action; the similarly named runner exists only as a Sandbox source file, not as an available connected tool.
+- Published `06_EVIDENCE/CO_W28_F02_CLEANUP_CALLSITE_AND_TEST_EXECUTION_CAPABILITY_AUDIT_20261214.md` to Sandbox and Co branch; GitHub commit: `b3704f2c44cd1b0b099d784dbdb3438ee0bf1b3c`; registered as `CO-W28-20261214-008`.
+- No source patch, compile, pytest, fault injection, crash/restart, concurrency/adversarial test, live Core/MCP call, Windows test, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-PREPARED-RECOVERY-QUARANTINE-SEMANTICS-20261214
+
+- Re-read the complete PREPARED-BEGIN recovery v3 source, BEGIN intent-first candidate, V2 ledger transaction methods, POSIX adapter and the static contract test.
+- Corrected an overstatement in the v3 module docstring and prior interpretation: an unbound staging entry does not get moved to quarantine. The code raises `PreparedBeginQuarantineRequired`; no quarantine namespace, no-replace move, fsync, identity receipt or ledger quarantine state exists. The file and PREPARED reservation remain in place. This is fail-closed signaling only, not implemented quarantine.
+- Confirmed BEGIN's `created_identity is None` branch currently aborts PREPARED. Since POSIX create happens before FD verification and identity return, the branch cannot distinguish pre-create failure from create-then-verify failure. Required safe behavior is to retain PREPARED until fresh-authorized recovery proves the locator absent or performs separately approved quarantine/identity cleanup. This can temporarily retain quota and requires recovery monitoring; no silent expiry/release while a file may remain.
+- Read V2 store methods: PREPARED reservation, staging identity binding, session commit requiring recorded identity, and ABORTED/quota release are transactionally grouped in their respective SQLite operations. Source readback is not execution or crash-durability proof.
+- Listed 10 executable fault-injection/recovery cases, including actual quarantine crash/idempotency, authorization denial, quota release, replacement mismatch and create-then-verify failure.
+- Published `06_EVIDENCE/CO_W28_F02_PREPARED_RECOVERY_QUARANTINE_SEMANTICS_20261214.md` to Sandbox and Co branch; GitHub commit `dc9fccb6f076d7bbdcdf61695ff2b0f480c5233a`; registered as `CO-W28-20261214-009`.
+- No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review occurred. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-RECOVERY-PARENT-UNAVAILABLE-FALSE-ABSENCE-20261214
+
+- Re-read the exact Sandbox PREPARED recovery v3 candidate, POSIX adapter and F02 BEGIN recovery contract.
+- Found a HIGH source-level defect: broad `FileNotFoundError` catches around both `adapter.work(...)` and `work.parent(...)` set `actual = None`; the routine can then call `abort_begin_intent` even though it did not open the trusted staging parent and confirm the exact leaf is absent.
+- Distinguished confirmed leaf ENOENT under an opened parent from Work-root/parent unavailability. Only the former proves absence; the latter must retain PREPARED and quota and fail closed.
+- Specified a narrow correction and seven executable tests covering Work unavailable, parent unavailable, leaf absent, permission/I/O failure, recorded identity, retry and authorization-before-filesystem ordering.
+- Published `06_EVIDENCE/CO_W28_F02_RECOVERY_PARENT_UNAVAILABLE_FALSE_ABSENCE_20261214.md` to Sandbox and Co branch; GitHub evidence commit: `f9657c7a8d0882c2200e880ca32b43135a9ed489`; registered as `CO-W28-20261214-010`.
+- This is static source analysis and documentation only. No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-GITHUB-ACTIONS-EXACT-SHA-DISPATCH-CAPABILITY-20261214
+
+- Read the canonical and Co-branch `.github/workflows/work28-mcp-tooling.yml` definitions. Confirmed `workflow_dispatch` is configured; push is restricted to the canonical W28 branch and code/test/workflow paths; pull_request is path-filtered and excludes docs-only changes.
+- Confirmed workflow jobs fetch and test exact triggering SHA on Linux and Windows, build an immutable source archive, and keep deployed MCP→Core→Runtime E2E BLOCKED even when CI preconditions pass.
+- Queried GitHub Actions runs for Co journal SHA `ef690cda2522d3f4bbae7ee68a3b67f0d9ce1faa` with both `push` and `pull_request` events; both returned no runs.
+- Inspected connected GitHub tool capabilities: read operations and reruns of existing failed jobs are available, but no workflow-dispatch/create-run operation is exposed. Did not make artificial source/test changes or open a docs-only PR merely to trigger CI.
+- Published `06_EVIDENCE/CO_W28_GITHUB_ACTIONS_EXACT_SHA_DISPATCH_CAPABILITY_AUDIT_20261214.md` to Sandbox and Co branch (evidence commit `825706a59aceb1ac8ac3b6e9a6fff171e0e7610f`); registered as `CO-W28-20261214-011`.
+- No workflow was dispatched, no CI/pytest/compile result was produced, and no implementation/deployment was performed. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner
+
+## 2026-12-14 — JRN-W28-CO-F02-CONSOLIDATED-REMEDIATION-20261214
+- Re-read the isolated F02 PREPARED-BEGIN recovery candidate, V2 ledger store candidate, POSIX adapter and both F02 design contracts through Sandbox read-probe.
+- Confirmed two HIGH source-level defects: (1) create-then-verify failure can leave an unbound staging entry while the caller aborts PREPARED intent; (2) recovery catches FileNotFoundError at Work-root and parent-open layers and can mistake unavailable namespace for absent leaf, then release quota.
+- Wrote consolidated remediation protocol and 14 executable acceptance cases (7 BEGIN failure cases + 7 Work/parent false-absence cases), with explicit typed outcomes and no-release invariants.
+- Recorded evidence at 06_EVIDENCE/CO_W28_F02_CONSOLIDATED_REMEDIATION_WORK_PACKAGE_20261214.md.
+- No source patch, migration, compile, pytest, fault injection, crash/restart, Core live call, MCP service wiring or deployment performed. No PASS claimed.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-RECOVERY-V4-CANDIDATE-20261214
+- Re-read v3 recovery candidate and confirmed broad FileNotFoundError catches at Work-root and parent-open layers could be normalized to actual=None.
+- Created isolated Sandbox candidate v4. It separates Work and parent context entry from leaf inspection; only leaf-level os.stat ENOENT under the opened parent FD returns absence. Work/parent unavailable, permission/I/O errors, unbound object and identity mismatch do not terminalize the ledger intent.
+- Sandbox read-probe verified the candidate text and absence of the v3 broad outer FileNotFoundError-to-actual=None pattern. This is readback only.
+- Synced candidate and delta report to Co GitHub branch. No canonical implementation change, compile, pytest, fault injection, crash/race test, Core live call or service wiring was performed.
+- unlink_regular namespace-race dependency and F01 trust boundary remain open. BEGIN create-then-verify orphan remains unresolved; unbound entries quarantine and retain reservation.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-BEGIN-V3-RECOVERY-SAFE-CANDIDATE-20261214
+- Read BEGIN intent-first v2 candidate, PREPARED recovery v3 candidate, POSIX create_exclusive implementation, adapter parent creation and Ledger V2 abort transaction.
+- Confirmed create_exclusive creates the leaf before _verify_regular; on verification failure it closes the descriptor and returns no identity. BEGIN v2 then sees created_identity=None and aborts PREPARED, although a leaf may exist. The same handler can mistake missing Work/parent during cleanup for absence.
+- Created isolated BEGIN v3 candidate: on failure with no committed session, it performs no filesystem cleanup and no ledger abort; PREPARED + quota are preserved for fresh-authorized recovery. Matching committed session readback is returned; conflicts fail closed.
+- Updated recovery v4 to establish the fixed staging parent under an already opened Work handle before checking exact leaf ENOENT. Parent creation is not a substitute for F01 root trust.
+- Candidate and report synced to GitHub Co branch. No compile, pytest, fault injection, crash/race, Core live call or service wiring executed. Sandbox readback is not implementation/test proof.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-STATIC-CONTRACT-V3-V4-20261214
+- Added static AST/source contract test for BEGIN v3 and recovery v4: intent reservation order, no cleanup/abort in BEGIN exception handlers, explicit Work/parent unavailable outcomes, authorization-before-FS and exact leaf-relative inspection.
+- Test is a source guard only. It has not been executed and cannot establish filesystem or SQLite runtime correctness.
+- Candidate source, test and reports synchronized to Co GitHub branch; Sandbox/GitHub exact content readback still pending this journal entry.
+- F02 remains PARTIAL / NOT VERIFIED; no pytest, fault injection, crash/restart, multiprocess or runtime E2E PASS. F01/F03/F04 remain blocked; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-CHUNK-ABORT-FINALIZE-LIFECYCLE-AUDIT-20261214
+- Read the CHUNK V1/V2, ABORT/recovery V1/V2, durable publish primitive/adapter, Ledger V2 lifecycle bridge and Ledger V2 store candidates through Sandbox read-probe.
+- CHUNK V2 source sequence is conservative: shared upload lock, fresh authorization, geometry and inode checks, data flush before ledger cursor commit, replay byte verification. It remains unexecuted and depends on F01 lock-root/namespace trust and crash-safe ledger behavior.
+- Found HIGH ABORT recovery issue: broad FileNotFoundError catch around staging-parent context entry and leaf inspection can treat unavailable parent as absence, then persist ABORTED/release quota.
+- Found HIGH FINALIZE recovery issue: broad FileNotFoundError catch around staging-parent open/inspection/unlink can treat unavailable parent as completed cleanup, then persist COMPLETED/release quota.
+- Found BEGIN v3 candidate defect: class defines HandleBeginV3Error but references undefined HandleBeginV2Error across validation/error branches; runtime error paths can raise NameError. No compile or tests were run.
+- Ledger V2 source-level transactions atomically combine chunk row/cursor/audit; published identity binding; COMPLETED/quota release/audit; ABORTED/quota release/audit. These are source observations, not runtime proof.
+- Recorded report: 06_EVIDENCE/CO_W28_F02_CHUNK_ABORT_FINALIZE_LIFECYCLE_AUDIT_20261214.md; registered CO-W28-20261214-016.
+- No source patch, compile, pytest, fault injection, crash/restart, multiprocess test, Core live call, MCP service wiring, CI or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-LIFECYCLE-REMEDIATION-CANDIDATES-20261214
+- Applied isolated Sandbox candidate correction to BEGIN v3: replaced undefined HandleBeginV2Error references with the defined HandleBeginV3Error class.
+- Created ABORT/FINALIZE recovery v3 from the V2 store candidate. Removed broad FileNotFoundError catches around staging-parent context entry. Parent-open failures now propagate; only exact leaf ENOENT from _identity under an opened parent FD is treated as absence. ABORTING/FINALIZING and quota remain pending on parent/I/O failure.
+- Extended static contract source file with checks for the BEGIN exception symbol and absence of broad FileNotFoundError catches in ABORT/FINALIZE recovery.
+- Wrote 06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md and registered CO-W28-20261214-017.
+- Sandbox writes returned status=ok. Readback, GitHub sync and exact content comparison are pending this journal entry.
+- No compile, pytest, fault injection, crash/restart, multiprocess test, Core live authorization, MCP wiring, CI, Windows test or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-LEDGER-AUDIT-PROVENANCE-REVIEW-20261214
+- Compared Ledger V2 schema and _audit call sites with Ka's F02 canonical Ledger API contract and Vi's transaction safety addendum.
+- Found F02-HIGH-AUDIT-01: audit table and _audit omit grant_id, revocation_epoch, old_state, new_state and dedicated reason_code required by the contract. Exact grant/revocation epoch and state transition cannot be reconstructed from immutable audit rows alone.
+- Found F02-OBS-IDEMPOTENCY-01: abort_handle_upload_v2 returns upload-specific ABORTED status before fresh authorize_abort. F03 must decide terminal replay semantics; conservative default is authorize before returning state.
+- Confirmed at source level only: SQLite store configures WAL during schema initialization, synchronous=FULL per connection, foreign keys, busy timeout and BEGIN IMMEDIATE transactions. Runtime durability is untested.
+- Created 06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md and registered CO-W28-20261214-018.
+- No schema/migration change, compile, pytest, SQLite runtime, fault injection, Core authorization, MCP wiring, CI or deployment. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+
+## 2026-12-14 — Co — F02 audit provenance schema-v4 proposal and Ledger V2 contract delta audit
+- Created 03_ARCHITECTURE/CO_W28_F02_AUDIT_PROVENANCE_SCHEMA_V4_PROPOSAL_20261214.md; proposed immutable grant/revocation/state-transition audit tuple, bounded reason codes, migration guardrails and acceptance tests. Pending Ka review; no migration or implementation.
+- Created 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md; recorded missing required record_recovery API, unaudited idempotent published-identity replay and incomplete existing-schema compatibility validation.
+- Also flagged caller-provided unbounded event string in transition_nonterminal for normalization under the audit event taxonomy.
+- Sandbox readback verified for report, register and journal. GitHub delivery branch received both new documents and register/journal entries; commits 9836d225af0f012d7947db296c7047b1421bc6c0 and f52c3ab05092b98109af8a0327afd8ad843b2380 contain the two documents.
+- No source/schema/database changed; no migration, compile, pytest, fault injection, runtime, Core authorization, MCP wiring, CI, deployment or release.
+- Status: F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; Execution Gate CLOSED; Work 28 ACTIVE / INTEGRATION BLOCKED / NOT RELEASED.
