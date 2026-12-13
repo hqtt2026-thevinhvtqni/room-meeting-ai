@@ -3788,3 +3788,11 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Wrote 06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md and registered CO-W28-20261214-017.
 - Sandbox writes returned status=ok. Readback, GitHub sync and exact content comparison are pending this journal entry.
 - No compile, pytest, fault injection, crash/restart, multiprocess test, Core live authorization, MCP wiring, CI, Windows test or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-LEDGER-AUDIT-PROVENANCE-REVIEW-20261214
+- Compared Ledger V2 schema and _audit call sites with Ka's F02 canonical Ledger API contract and Vi's transaction safety addendum.
+- Found F02-HIGH-AUDIT-01: audit table and _audit omit grant_id, revocation_epoch, old_state, new_state and dedicated reason_code required by the contract. Exact grant/revocation epoch and state transition cannot be reconstructed from immutable audit rows alone.
+- Found F02-OBS-IDEMPOTENCY-01: abort_handle_upload_v2 returns upload-specific ABORTED status before fresh authorize_abort. F03 must decide terminal replay semantics; conservative default is authorize before returning state.
+- Confirmed at source level only: SQLite store configures WAL during schema initialization, synchronous=FULL per connection, foreign keys, busy timeout and BEGIN IMMEDIATE transactions. Runtime durability is untested.
+- Created 06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md and registered CO-W28-20261214-018.
+- No schema/migration change, compile, pytest, SQLite runtime, fault injection, Core authorization, MCP wiring, CI or deployment. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
