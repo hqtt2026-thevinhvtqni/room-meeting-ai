@@ -3796,3 +3796,12 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Confirmed at source level only: SQLite store configures WAL during schema initialization, synchronous=FULL per connection, foreign keys, busy timeout and BEGIN IMMEDIATE transactions. Runtime durability is untested.
 - Created 06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md and registered CO-W28-20261214-018.
 - No schema/migration change, compile, pytest, SQLite runtime, fault injection, Core authorization, MCP wiring, CI or deployment. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+
+## 2026-12-14 — Co — F02 audit provenance schema-v4 proposal and Ledger V2 contract delta audit
+- Created 03_ARCHITECTURE/CO_W28_F02_AUDIT_PROVENANCE_SCHEMA_V4_PROPOSAL_20261214.md; proposed immutable grant/revocation/state-transition audit tuple, bounded reason codes, migration guardrails and acceptance tests. Pending Ka review; no migration or implementation.
+- Created 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md; recorded missing required record_recovery API, unaudited idempotent published-identity replay and incomplete existing-schema compatibility validation.
+- Also flagged caller-provided unbounded event string in transition_nonterminal for normalization under the audit event taxonomy.
+- Sandbox readback verified for report, register and journal. GitHub delivery branch received both new documents and register/journal entries; commits 9836d225af0f012d7947db296c7047b1421bc6c0 and f52c3ab05092b98109af8a0327afd8ad843b2380 contain the two documents.
+- No source/schema/database changed; no migration, compile, pytest, fault injection, runtime, Core authorization, MCP wiring, CI, deployment or release.
+- Status: F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; Execution Gate CLOSED; Work 28 ACTIVE / INTEGRATION BLOCKED / NOT RELEASED.
