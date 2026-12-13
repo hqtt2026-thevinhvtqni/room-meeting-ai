@@ -3676,3 +3676,16 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - This is design/evidence only. No source patch, compile, pytest, fault injection, crash/restart test, Core/MCP runtime call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F01-ANCESTRY-LOCKROOT-AUDIT-20261214
+
+- Listed the Work 28 Sandbox inventory and read the POSIX filesystem backend, POSIX adapter, F01 remediation work package and dedicated-root provisioning specification.
+- Confirmed the POSIX prototype rejects symlink components while walking the configured root, but closes ancestor descriptors and validates only the final root owner/mode. It does not retain/prove the full ancestor trust chain or inspect named ACL/effective access under a deployment policy.
+- Confirmed `lock_upload` accepts a caller-supplied directory fd and checks only final directory owner/mode. Adapter construction does not establish that this is the separately provisioned lock root, distinct from content root and protected through its ancestry.
+- Found an identity-free `unlink_file(parent_fd, name)` API using stat-then-unlink; lifecycle callsites have not yet been proven to avoid this weaker operation. The adapter's exact-identity `unlink_regular` is safer but does not remove the weaker API exposure.
+- Sandbox inventory showed POSIX backend/adapter but no native Windows handle-relative upload backend. Windows upload remains disabled.
+- Published `06_EVIDENCE/CO_W28_F01_POSIX_ANCESTRY_LOCKROOT_AND_WINDOWS_GAP_AUDIT_20261214.md` (initial file commit `14555b15b292fa118503510d8aaee198e8542c0f`) and registered it as `CO-W28-20261214-007`.
+- No source patch, ACL inspection/change, root provisioning, compile, pytest, adversarial test, Core/MCP call, Windows run, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 remains PARTIAL / NOT VERIFIED; F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
