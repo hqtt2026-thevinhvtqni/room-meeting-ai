@@ -3589,3 +3589,12 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 **Next action:** start the implementation candidate from the latest canonical HEAD, not the diverged PR branch. Implement and test a unified handle-anchored backend across the complete lifecycle; retain the parent-swap regression and require exact-SHA native Linux/Windows results before independent QA/security review.
 
 **Signed:** Ka — Delegated Work 28 Operational Owner / Remediation Lead
+
+
+## 2026-12-13 — JRN-W28-VINH-DIRECT-CO-OWNERSHIP-20261213
+- Vinh directly authorized Co to take end-to-end technical ownership of Work 28 through implementation, integration, automated tests, GitHub synchronization, E2E, deployment preparation and usable release.
+- This authorization supersedes the prior Co-exclusion clause and Ka-dispatch-only implementation model for the active delivery period; historical governance is preserved.
+- Co is Technical Delivery Owner / Lead Implementer; Ka remains independent architecture/security reviewer; An remains independent QA; Vi is optional support coordinated by Co; Xu has no standing execution dependency.
+- Existing architecture and release controls remain: Core :8000 sole authority; MCP 8030 approved build lane; historical MCP 8020 quarantined/DO NOT USE; Runtime MCP must be a clean separate deployment; Execution Host :8031 remains bounded; no arbitrary shell or fail-open execution.
+- Canonical source remains GitHub branch `work/28-mcp-tooling-platform`; Sandbox is supporting evidence only. No PASS without executed evidence; deployment gates are not waived.
+- Current status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED pending actual acceptance evidence.
