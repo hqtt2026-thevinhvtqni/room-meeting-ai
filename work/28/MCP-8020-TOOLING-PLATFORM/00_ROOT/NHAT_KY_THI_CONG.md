@@ -3764,3 +3764,9 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Updated recovery v4 to establish the fixed staging parent under an already opened Work handle before checking exact leaf ENOENT. Parent creation is not a substitute for F01 root trust.
 - Candidate and report synced to GitHub Co branch. No compile, pytest, fault injection, crash/race, Core live call or service wiring executed. Sandbox readback is not implementation/test proof.
 - F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-STATIC-CONTRACT-V3-V4-20261214
+- Added static AST/source contract test for BEGIN v3 and recovery v4: intent reservation order, no cleanup/abort in BEGIN exception handlers, explicit Work/parent unavailable outcomes, authorization-before-FS and exact leaf-relative inspection.
+- Test is a source guard only. It has not been executed and cannot establish filesystem or SQLite runtime correctness.
+- Candidate source, test and reports synchronized to Co GitHub branch; Sandbox/GitHub exact content readback still pending this journal entry.
+- F02 remains PARTIAL / NOT VERIFIED; no pytest, fault injection, crash/restart, multiprocess or runtime E2E PASS. F01/F03/F04 remain blocked; Execution Gate CLOSED.
