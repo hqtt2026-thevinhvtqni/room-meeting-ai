@@ -59,3 +59,29 @@ Co remains excluded from Work 28. This active role map supersedes conflicting hi
 Work 28 remains NOT RELEASED until all required contracts, tool registration, security boundaries, Linux and Windows tests, Core-authorized end-to-end execution, independent review, evidence traceability, deployment/rollback and operational handoff are verified. The execution gate remains CLOSED until the release criteria are met and Vinh's approval is recorded where required.
 
 **No document write, source edit, unit test, or CI run alone constitutes product acceptance.**
+
+
+## Governance amendment — 2026-12-13 (Vinh direct authorization to Co)
+
+Vinh explicitly authorizes Co to take end-to-end technical ownership and execution responsibility for Work 28: architecture reconciliation, implementation, integration, automated testing, GitHub synchronization, E2E verification, deployment preparation, operational documentation and delivery through a usable release. This direct authorization supersedes the prior clause excluding Co and the prior Ka-dispatch-only implementation model for the active delivery period. Historical role tables and records remain preserved.
+
+| AI | Current W28 role under this authorization | Accountability |
+|---|---|---|
+| Co | End-to-end Technical Delivery Owner / Lead Implementer | Directly owns technical execution, source changes, integration, test automation, CI, release preparation, rollback and operational handoff. May make routine technical decisions within W28 without asking Vinh each time. |
+| Ka | Independent architecture/security reviewer | Reviews security boundaries and material implementation changes independently; does not block routine implementation by absence. |
+| An | Independent QA / verification | Independently reproduces acceptance tests and records PASS/BLOCKED; does not certify unrun tests. |
+| Vi | Optional implementation support | May contribute only where explicitly coordinated by Co; no conflicting parallel candidate or duplicate implementation. |
+| Xu | No standing W28 execution assignment | Architecture input only if requested; no dependency on Xu for routine delivery. |
+
+Vinh remains the final authority for product acceptance and any decision that changes ROOM-HOP-wide authority or policy. Co is authorized to implement and prepare deployment within the existing approved architecture, but this does not waive security, test, provenance, rollback or service-identity gates.
+
+Non-negotiable boundaries remain:
+- Core :8000 is the sole authorization/application authority; no parallel authority or execution-grant reuse as upload authority.
+- MCP Build/Verification :8030 remains the approved build lane.
+- Historical MCP :8020 remains quarantined / DO NOT USE. Never probe, restart, activate, modify or route traffic to it. Runtime MCP must be a separate clean deployment with a new service identity and proven source/process identity.
+- Execution Host :8031 remains the approved execution boundary; no arbitrary shell, direct DB/Workspace access, fail-open path or fake handler.
+- Sandbox is supporting evidence, not canonical source. GitHub branch `work/28-mcp-tooling-platform` remains the canonical source. Reconcile HEAD and file SHA before every write; preserve concurrent work and historical PRs.
+- No PASS without executed, reproducible evidence. CI, Sandbox readback and runtime E2E are separate evidence classes.
+- No production activation until required Linux/Windows, authorization, transport, security, independent QA, rollback and operational checks are actually satisfied. If a required action needs access to Vinh's PC or a live service unavailable to Co, report the exact blocker and provide the smallest executable handoff; never imply deployment occurred.
+
+**Status at authorization:** ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED. This amendment changes delivery ownership, not the evidence standard or release status.
