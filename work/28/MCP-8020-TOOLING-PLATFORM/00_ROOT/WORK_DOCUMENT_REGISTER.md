@@ -52,3 +52,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261213-005` — `06_EVIDENCE/CO_W28_CANONICAL_F03_F04_IMPLEMENTATION_GAP_20261213.md` | Canonical source inventory | Confirms bounded absence of dedicated Core upload authority and F04 binary tools from inspected canonical GitHub branch; defines safe build sequence | RECORDED — SOURCE INVENTORY ONLY |
 
 | `CO-W28-20261214-006` — `06_EVIDENCE/CO_W28_F02_BEGIN_ORPHAN_REMEDIATION_DESIGN_20261214.md` | F02 remediation design | Exact create-then-verify failure analysis, fail-closed BEGIN correction and seven executable fault-injection acceptance tests | DESIGN RECORDED — SOURCE PATCH NOT APPLIED / TESTS NOT EXECUTED |
+
+| `CO-W28-20261214-007` — `06_EVIDENCE/CO_W28_F01_POSIX_ANCESTRY_LOCKROOT_AND_WINDOWS_GAP_AUDIT_20261214.md` | F01 security source audit | Identifies incomplete POSIX ancestor trust chain, caller-supplied lock-root provenance, identity-free unlink API and absent native Windows backend in Sandbox inventory | STATIC AUDIT — NOT PATCHED / NOT TESTED |
