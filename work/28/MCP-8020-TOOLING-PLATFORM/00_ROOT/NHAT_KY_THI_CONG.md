@@ -3598,3 +3598,13 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Existing architecture and release controls remain: Core :8000 sole authority; MCP 8030 approved build lane; historical MCP 8020 quarantined/DO NOT USE; Runtime MCP must be a clean separate deployment; Execution Host :8031 remains bounded; no arbitrary shell or fail-open execution.
 - Canonical source remains GitHub branch `work/28-mcp-tooling-platform`; Sandbox is supporting evidence only. No PASS without executed evidence; deployment gates are not waived.
 - Current status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED pending actual acceptance evidence.
+
+
+## 2026-12-13 — JRN-W28-CO-TAKEOVER-BASELINE-RECONCILIATION-20261213
+- Created dedicated Co delivery branch `co/w28-end-to-end-delivery-20261213` from the updated canonical Work 28 branch after recording Vinh's direct authorization.
+- Reconciled GitHub canonical branch, Sandbox candidates, active PRs #85/#84/#78/#76/#75, v54 catalog/service composition and existing GitHub Actions workflow.
+- Found significant Sandbox↔GitHub source divergence: the newer F01–F04 contracts and V2 upload lifecycle candidates are present in Sandbox but absent from the canonical GitHub baseline. Sandbox also contains duplicate files, __pycache__ and desktop.ini artifacts; bulk copy is prohibited.
+- Found active upload PRs are candidates with explicit blockers; none is safe to merge wholesale. PR #85 includes pathname upload engine plus Linux primitive, but its own scope still marks F01 BLOCKED, F02 PARTIAL, F03/F04 BLOCKED. PR #78 is deeply diverged and does not close F01/F03/F04.
+- Confirmed v54 catalog/service has no four F04 upload tool registrations or lifecycle provider. Existing 8020 adapter remains quarantined and must not be activated.
+- Recorded detailed source baseline and build decision in `06_EVIDENCE/CO_W28_CANONICAL_SOURCE_AND_CANDIDATE_RECONCILIATION_20261213.md`.
+- Static audit only. No source implementation, test, CI run, Core call, MCP runtime call, binary upload, SHA-256 readback, PC service or deployment changed. No PASS claimed; Execution Gate remains CLOSED.
