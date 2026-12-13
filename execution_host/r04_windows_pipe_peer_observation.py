@@ -85,6 +85,8 @@ def _apis():
     kernel.QueryFullProcessImageNameW.restype = wintypes.BOOL
     kernel.GetCurrentThread.argtypes = []
     kernel.GetCurrentThread.restype = wintypes.HANDLE
+    kernel.GetCurrentProcess.argtypes = []
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     kernel.CloseHandle.restype = wintypes.BOOL
     kernel.LocalFree.argtypes = [ctypes.c_void_p]
