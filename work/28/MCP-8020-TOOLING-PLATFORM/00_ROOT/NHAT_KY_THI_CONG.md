@@ -3703,3 +3703,16 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No source patch, compile, pytest, fault injection, crash/restart, concurrency/adversarial test, live Core/MCP call, Windows test, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-PREPARED-RECOVERY-QUARANTINE-SEMANTICS-20261214
+
+- Re-read the complete PREPARED-BEGIN recovery v3 source, BEGIN intent-first candidate, V2 ledger transaction methods, POSIX adapter and the static contract test.
+- Corrected an overstatement in the v3 module docstring and prior interpretation: an unbound staging entry does not get moved to quarantine. The code raises `PreparedBeginQuarantineRequired`; no quarantine namespace, no-replace move, fsync, identity receipt or ledger quarantine state exists. The file and PREPARED reservation remain in place. This is fail-closed signaling only, not implemented quarantine.
+- Confirmed BEGIN's `created_identity is None` branch currently aborts PREPARED. Since POSIX create happens before FD verification and identity return, the branch cannot distinguish pre-create failure from create-then-verify failure. Required safe behavior is to retain PREPARED until fresh-authorized recovery proves the locator absent or performs separately approved quarantine/identity cleanup. This can temporarily retain quota and requires recovery monitoring; no silent expiry/release while a file may remain.
+- Read V2 store methods: PREPARED reservation, staging identity binding, session commit requiring recorded identity, and ABORTED/quota release are transactionally grouped in their respective SQLite operations. Source readback is not execution or crash-durability proof.
+- Listed 10 executable fault-injection/recovery cases, including actual quarantine crash/idempotency, authorization denial, quota release, replacement mismatch and create-then-verify failure.
+- Published `06_EVIDENCE/CO_W28_F02_PREPARED_RECOVERY_QUARANTINE_SEMANTICS_20261214.md` to Sandbox and Co branch; GitHub commit `dc9fccb6f076d7bbdcdf61695ff2b0f480c5233a`; registered as `CO-W28-20261214-009`.
+- No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review occurred. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
