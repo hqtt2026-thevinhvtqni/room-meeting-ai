@@ -70,3 +70,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261214-016` — `06_EVIDENCE/CO_W28_F02_CHUNK_ABORT_FINALIZE_LIFECYCLE_AUDIT_20261214.md` | F02 lifecycle source audit | Identifies ABORT/FINALIZE recovery false-absence paths and undefined BEGIN v3 exception references; records CHUNK/durable-publish source observations and required executable tests | HIGH FINDINGS — OPEN / NOT PATCHED / NOT TESTED |
 
 | `CO-W28-20261214-017` — `06_EVIDENCE/CO_W28_F02_LIFECYCLE_REMEDIATION_CANDIDATES_20261214.md` | F02 isolated remediation delta | Fixes BEGIN v3 undefined exception references; adds ABORT/FINALIZE recovery v3 that fails closed on parent-open errors; extends static source guards | CANDIDATES CREATED — NOT EXECUTED / NOT INTEGRATED |
+
+| `CO-W28-20261214-018` | `06_EVIDENCE/CO_W28_F02_LEDGER_AUDIT_PROVENANCE_REVIEW_20261214.md` | 2026-12-14 | Co | Finds audit schema omission of grant/revocation/state-transition provenance and terminal ABORT replay authorization ambiguity | HIGH FINDING OPEN / DESIGN REVIEW REQUIRED |
