@@ -47,3 +47,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | `CO-W28-20261213-004` — `06_EVIDENCE/CO_W28_F02_BEGIN_CREATE_FAILURE_ORPHAN_FINDING_20261213.md` | F02 high-severity source finding | Identifies create-then-verify failure path that can abort PREPARED intent while leaving unbound staging entry; specifies fail-closed recovery and fault-injection tests | OPEN — NOT PATCHED / NOT EXECUTED |
+
+
+| `CO-W28-20261213-005` — `06_EVIDENCE/CO_W28_CANONICAL_F03_F04_IMPLEMENTATION_GAP_20261213.md` | Canonical source inventory | Confirms bounded absence of dedicated Core upload authority and F04 binary tools from inspected canonical GitHub branch; defines safe build sequence | RECORDED — SOURCE INVENTORY ONLY |
