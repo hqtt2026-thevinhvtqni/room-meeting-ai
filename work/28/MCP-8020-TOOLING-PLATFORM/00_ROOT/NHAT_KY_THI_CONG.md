@@ -3633,3 +3633,10 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No compile, pytest, database migration, crash/power-loss test, multiprocess test, Core/MCP runtime call, Windows execution, deployment or independent QA was performed. No PASS claimed.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-DOCUMENT-REGISTER-UPDATE-20261213
+
+- Registered the three Co delivery evidence records in `00_ROOT/WORK_DOCUMENT_REGISTER.md`: canonical source/candidate reconciliation; W10 Windows runtime validation boundary; F02 candidate delta reconciliation.
+- The register entries explicitly retain static/readback-only and not-executed dispositions; no approval or acceptance status was fabricated.
+- All changes are on Co delivery branch only; canonical branch remains unchanged pending reviewed PR.
