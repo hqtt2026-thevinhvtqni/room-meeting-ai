@@ -60,3 +60,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | `CO-W28-20261214-009` — `06_EVIDENCE/CO_W28_F02_PREPARED_RECOVERY_QUARANTINE_SEMANTICS_20261214.md` | F02 recovery semantics correction | Corrects v3 docstring overclaim: unbound staging file triggers quarantine-required exception, no actual quarantine; defines fail-closed BEGIN and quota semantics plus executable test gaps | STATIC AUDIT — NOT PATCHED / NOT EXECUTED |
 
 | `CO-W28-20261214-010` — `06_EVIDENCE/CO_W28_F02_RECOVERY_PARENT_UNAVAILABLE_FALSE_ABSENCE_20261214.md` | F02 recovery safety finding | Identifies broad FileNotFoundError handling that conflates unavailable Work/staging parent with confirmed missing leaf and may release PREPARED reservation without proving absence | HIGH — OPEN / NOT PATCHED / NOT TESTED |
+
+| `CO-W28-20261214-011` — `06_EVIDENCE/CO_W28_GITHUB_ACTIONS_EXACT_SHA_DISPATCH_CAPABILITY_AUDIT_20261214.md` | CI execution capability audit | Confirms workflow_dispatch and exact-SHA jobs are configured, but current connected GitHub interface cannot dispatch; no run exists for current Co SHA | CONFIGURATION READBACK — NOT DISPATCHED / NO CI RESULT |
