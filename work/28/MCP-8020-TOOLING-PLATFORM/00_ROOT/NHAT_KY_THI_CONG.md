@@ -3740,3 +3740,11 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No workflow was dispatched, no CI/pytest/compile result was produced, and no implementation/deployment was performed. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner
+
+## 2026-12-14 — JRN-W28-CO-F02-CONSOLIDATED-REMEDIATION-20261214
+- Re-read the isolated F02 PREPARED-BEGIN recovery candidate, V2 ledger store candidate, POSIX adapter and both F02 design contracts through Sandbox read-probe.
+- Confirmed two HIGH source-level defects: (1) create-then-verify failure can leave an unbound staging entry while the caller aborts PREPARED intent; (2) recovery catches FileNotFoundError at Work-root and parent-open layers and can mistake unavailable namespace for absent leaf, then release quota.
+- Wrote consolidated remediation protocol and 14 executable acceptance cases (7 BEGIN failure cases + 7 Work/parent false-absence cases), with explicit typed outcomes and no-release invariants.
+- Recorded evidence at 06_EVIDENCE/CO_W28_F02_CONSOLIDATED_REMEDIATION_WORK_PACKAGE_20261214.md.
+- No source patch, migration, compile, pytest, fault injection, crash/restart, Core live call, MCP service wiring or deployment performed. No PASS claimed.
+- F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
