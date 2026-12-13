@@ -82,3 +82,37 @@ def test_recovery_v4_authorizes_before_opening_work_and_establishes_parent():
     assert "os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)" in source
     assert "work.unlink_regular(parent_fd, leaf, recorded)" in source
     assert "work.flush_directory(parent_fd)" in source
+
+
+ABORT_RECOVERY = ROOT / "sandbox_upload_handle_abort_recovery_v3_store_candidate.py"
+
+
+def test_begin_v3_uses_only_its_defined_exception_class():
+    source = BEGIN.read_text(encoding="utf-8")
+    assert "HandleBeginV2Error" not in source
+    assert "class HandleBeginV3Error" in source
+    tree = ast.parse(source)
+    raised = [
+        node.exc.func.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)
+        and isinstance(node.exc.func, ast.Name)
+    ]
+    assert raised
+    assert set(raised) == {"HandleBeginV3Error"}
+
+
+def test_abort_and_finalize_recovery_do_not_swallow_parent_open_enoent():
+    source = ABORT_RECOVERY.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    for name in ("recover_aborting_handle_upload_v2", "recover_finalizing_handle_upload_v2"):
+        fn = _function(tree, name)
+        broad = [
+            node for node in ast.walk(fn)
+            if isinstance(node, ast.ExceptHandler)
+            and isinstance(node.type, ast.Name)
+            and node.type.id == "FileNotFoundError"
+        ]
+        assert not broad
+    assert source.count("work.parent(sp, create=False)") >= 3
+    assert "_identity(src, sl)" in source
