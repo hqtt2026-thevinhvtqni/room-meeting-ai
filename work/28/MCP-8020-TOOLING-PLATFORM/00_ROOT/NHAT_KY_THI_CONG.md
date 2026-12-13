@@ -3689,3 +3689,17 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No source patch, ACL inspection/change, root provisioning, compile, pytest, adversarial test, Core/MCP call, Windows run, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 remains PARTIAL / NOT VERIFIED; F03/F04 remain BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-CLEANUP-CALLSITE-TEST-CAPABILITY-20261214
+
+- Re-read the POSIX backend/adapter and the isolated BEGIN, PREPARED recovery, ABORT/recovery, CHUNK, durable-publish and legacy binary-upload candidate modules, plus the relevant BEGIN recovery and POSIX adapter tests.
+- Traced visible handle-based lifecycle cleanup callsites: reviewed BEGIN, PREPARED recovery, ABORT/recovery and FINALIZE/recovery candidates call `unlink_regular` with recorded identities. No call to identity-free `unlink_file` was found in the 12 isolated lifecycle/adapter modules reviewed; this is bounded source evidence, not a repository-wide or runtime proof.
+- Identified that `unlink_regular` uses stat/identity comparison followed by a separate unlink. It is not an atomic inode-conditioned unlink; safety depends on F01 proving the parent directory namespace cannot be concurrently modified by an untrusted principal. F01 has not established that trust chain.
+- Confirmed the older KA binary upload candidate still contains pathname-based `staging.unlink()` / `Path(...).unlink()` cleanup and must remain unpromoted.
+- Reconfirmed F02 BEGIN create-then-verify orphan path: if backend creates the entry and fd verification fails before returning identity, BEGIN's outer handler can abort PREPARED while leaving an unbound entry. PREPARED recovery v3 then cannot recover the ABORTED intent.
+- Classified tests: PREPARED recovery v3 contract test is static string/order checking; POSIX adapter test file contains behavioral unit tests but was not executed. Connected 8030 inventory has no Python/shell/pytest/test-run action; the similarly named runner exists only as a Sandbox source file, not as an available connected tool.
+- Published `06_EVIDENCE/CO_W28_F02_CLEANUP_CALLSITE_AND_TEST_EXECUTION_CAPABILITY_AUDIT_20261214.md` to Sandbox and Co branch; GitHub commit: `b3704f2c44cd1b0b099d784dbdb3438ee0bf1b3c`; registered as `CO-W28-20261214-008`.
+- No source patch, compile, pytest, fault injection, crash/restart, concurrency/adversarial test, live Core/MCP call, Windows test, CI, deployment or independent review occurred. F01 remains BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
