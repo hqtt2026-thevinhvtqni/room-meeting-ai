@@ -3621,3 +3621,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Status remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED. No PASS claimed.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-13 — JRN-W28-CO-F02-CANDIDATE-DELTA-RECONCILIATION-20261213
+
+- Re-read current Sandbox candidate source and tests against the 2026-12-08 F02 cross-module audit.
+- Corrected a stale finding: current `sandbox_upload_posix_adapter_v1.py` now contains O_EXCL lock-file creation, `fsync(lock_directory_fd)` before flock, no-follow entry stat and inode identity comparison. A static test asserts this order. This is SOURCE REMEDIATION PRESENT / EXECUTION NOT VERIFIED, not a runtime or crash-durability PASS.
+- Found a newer PREPARED-BEGIN recovery v3 candidate and static contract tests. It requires fresh recover_begin authorization, the same idempotency lock, exact recorded staging inode cleanup and quarantine of unbound staging entries. It remains separate/unintegrated and unexecuted.
+- Recorded the exact source delta and remaining blockers in `06_EVIDENCE/CO_W28_F02_CANDIDATE_DELTA_RECONCILIATION_20261213.md`.
+- F02 remains PARTIAL / NOT VERIFIED because complete V2 store/lifecycle compatibility, recovery wiring, crash/multiprocess tests and F01/F03/F04 dependencies remain open. No source was copied from Sandbox into canonical GitHub.
+- No compile, pytest, database migration, crash/power-loss test, multiprocess test, Core/MCP runtime call, Windows execution, deployment or independent QA was performed. No PASS claimed.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
