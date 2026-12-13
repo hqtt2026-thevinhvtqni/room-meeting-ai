@@ -3770,3 +3770,13 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Test is a source guard only. It has not been executed and cannot establish filesystem or SQLite runtime correctness.
 - Candidate source, test and reports synchronized to Co GitHub branch; Sandbox/GitHub exact content readback still pending this journal entry.
 - F02 remains PARTIAL / NOT VERIFIED; no pytest, fault injection, crash/restart, multiprocess or runtime E2E PASS. F01/F03/F04 remain blocked; Execution Gate CLOSED.
+
+## 2026-12-14 — JRN-W28-CO-F02-CHUNK-ABORT-FINALIZE-LIFECYCLE-AUDIT-20261214
+- Read the CHUNK V1/V2, ABORT/recovery V1/V2, durable publish primitive/adapter, Ledger V2 lifecycle bridge and Ledger V2 store candidates through Sandbox read-probe.
+- CHUNK V2 source sequence is conservative: shared upload lock, fresh authorization, geometry and inode checks, data flush before ledger cursor commit, replay byte verification. It remains unexecuted and depends on F01 lock-root/namespace trust and crash-safe ledger behavior.
+- Found HIGH ABORT recovery issue: broad FileNotFoundError catch around staging-parent context entry and leaf inspection can treat unavailable parent as absence, then persist ABORTED/release quota.
+- Found HIGH FINALIZE recovery issue: broad FileNotFoundError catch around staging-parent open/inspection/unlink can treat unavailable parent as completed cleanup, then persist COMPLETED/release quota.
+- Found BEGIN v3 candidate defect: class defines HandleBeginV3Error but references undefined HandleBeginV2Error across validation/error branches; runtime error paths can raise NameError. No compile or tests were run.
+- Ledger V2 source-level transactions atomically combine chunk row/cursor/audit; published identity binding; COMPLETED/quota release/audit; ABORTED/quota release/audit. These are source observations, not runtime proof.
+- Recorded report: 06_EVIDENCE/CO_W28_F02_CHUNK_ABORT_FINALIZE_LIFECYCLE_AUDIT_20261214.md; registered CO-W28-20261214-016.
+- No source patch, compile, pytest, fault injection, crash/restart, multiprocess test, Core live call, MCP service wiring, CI or deployment performed. No PASS claimed. F01/F03/F04 remain blocked; Work28 NOT RELEASED; Execution Gate CLOSED.
