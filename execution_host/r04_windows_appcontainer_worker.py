@@ -433,9 +433,11 @@ def create_suspended_appcontainer_worker(
         if worker is not None:
             if not kernel.TerminateProcess(worker._process, 0xE102):
                 job.close()
-            cleanup_verified = (
-                int(kernel.WaitForSingleObject(worker._process, 5000)) == 0
-            )
+            wait_result = int(kernel.WaitForSingleObject(worker._process, 5000))
+            if wait_result != 0:
+                job.close()
+                wait_result = int(kernel.WaitForSingleObject(worker._process, 5000))
+            cleanup_verified = wait_result == 0
             worker.close()
         if cleanup_verified:
             userenv.DeleteAppContainerProfile(profile_name)
