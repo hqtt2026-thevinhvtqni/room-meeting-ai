@@ -96,6 +96,21 @@ class SQLiteLeaseJournal:
     );
     CREATE INDEX IF NOT EXISTS request_receipts_identity
       ON request_receipts(lease_id, generation, request_id, nonce);
+    CREATE TABLE IF NOT EXISTS dispatch_outbox (
+      lease_id TEXT NOT NULL,
+      generation INTEGER NOT NULL CHECK(generation > 0),
+      sequence INTEGER NOT NULL CHECK(sequence > 0),
+      dispatch_id TEXT NOT NULL UNIQUE,
+      request_id TEXT NOT NULL,
+      nonce TEXT NOT NULL,
+      binding_fingerprint TEXT NOT NULL,
+      request_digest TEXT NOT NULL,
+      state TEXT NOT NULL CHECK(state = 'INTENT'),
+      event_hash TEXT NOT NULL,
+      PRIMARY KEY(lease_id, generation),
+      FOREIGN KEY(lease_id, sequence)
+        REFERENCES lease_events(lease_id, sequence)
+    );
     """
 
     _ALLOWED_TRANSITIONS = {
@@ -291,7 +306,12 @@ class SQLiteLeaseJournal:
                     "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
                     (lease_id,),
                 ).fetchall()
-                if not self._chain_is_valid(events, head=row, receipts=receipts):
+                dispatches = db.execute(
+                    "SELECT * FROM dispatch_outbox WHERE lease_id=? ORDER BY generation,sequence",
+                    (lease_id,),
+                ).fetchall()
+                if (not self._chain_is_valid(events, head=row, receipts=receipts)
+                        or not self._dispatch_rows_valid(events, dispatches)):
                     raise JournalError("lease_event_chain_invalid")
                 if event_type in self._REQUEST_EVENT_TYPES.values():
                     raise JournalError("request_receipt_required")
@@ -459,6 +479,101 @@ class SQLiteLeaseJournal:
             and previous_generation == head["generation"]
         )
 
+    @classmethod
+    def _dispatch_rows_valid(cls, events, dispatches) -> bool:
+        """Verify dispatch intents against their hash-bound USE lease events."""
+        by_sequence = {}
+        for row in dispatches:
+            sequence = row["sequence"]
+            if type(sequence) is not int or sequence in by_sequence:
+                return False
+            by_sequence[sequence] = row
+        matched = set()
+        for event in events:
+            try:
+                payload = json.loads(event["payload_json"])
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return False
+            if not isinstance(payload, dict):
+                return False
+            marker = payload.get("_dispatch_intent")
+            stored = by_sequence.get(event["sequence"])
+            if marker is None:
+                if stored is not None:
+                    return False
+                continue
+            if (not isinstance(marker, dict)
+                    or set(marker) != {"dispatch_id", "request_id", "nonce",
+                                        "binding_fingerprint", "request_digest"}
+                    or event["event_type"] != "USE_COMMITTED"):
+                return False
+            receipt = payload.get("_request_receipt")
+            if (not isinstance(receipt, dict)
+                    or receipt.get("operation") != "USE"
+                    or any(marker.get(key) != receipt.get(key)
+                           for key in ("request_id", "nonce",
+                                       "binding_fingerprint", "request_digest"))):
+                return False
+            if stored is None:
+                return False
+            expected = {
+                "lease_id": event["lease_id"], "generation": event["generation"],
+                "sequence": event["sequence"], "dispatch_id": marker.get("dispatch_id"),
+                "request_id": marker.get("request_id"), "nonce": marker.get("nonce"),
+                "binding_fingerprint": marker.get("binding_fingerprint"),
+                "request_digest": marker.get("request_digest"),
+                "state": "INTENT", "event_hash": event["event_hash"],
+            }
+            if any(stored[key] != value for key, value in expected.items()):
+                return False
+            if (not isinstance(expected["dispatch_id"], str)
+                    or not expected["dispatch_id"].strip()
+                    or len(expected["dispatch_id"]) > 128
+                    or not isinstance(expected["binding_fingerprint"], str)
+                    or re.fullmatch(r"sha256:[0-9a-f]{64}", expected["binding_fingerprint"]) is None
+                    or not isinstance(expected["request_digest"], str)
+                    or re.fullmatch(r"sha256:[0-9a-f]{64}", expected["request_digest"]) is None):
+                return False
+            matched.add(event["sequence"])
+        return matched == set(by_sequence)
+
+    def get_dispatch_intent(self, lease_id: str, dispatch_id: str) -> dict[str, Any] | None:
+        """Read a committed intent; it is never proof that a worker started."""
+        if (not isinstance(dispatch_id, str) or not dispatch_id.strip()
+                or len(dispatch_id) > 128
+                or any(ord(ch) < 32 or ord(ch) == 127 for ch in dispatch_id)):
+            raise ValueError("dispatch_id_invalid")
+        with closing(self._connect()) as db:
+            head = db.execute(
+                "SELECT * FROM lease_heads WHERE lease_id=?", (lease_id,)
+            ).fetchone()
+            if head is None:
+                raise JournalError("lease_not_found")
+            events = db.execute(
+                "SELECT * FROM lease_events WHERE lease_id=? ORDER BY sequence",
+                (lease_id,),
+            ).fetchall()
+            receipts = db.execute(
+                "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+            dispatches = db.execute(
+                "SELECT * FROM dispatch_outbox WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+        if (not self._chain_is_valid(events, head=head, receipts=receipts)
+                or not self._dispatch_rows_valid(events, dispatches)):
+            raise JournalError("lease_event_chain_invalid")
+        found = next((dict(row) for row in dispatches
+                      if row["dispatch_id"] == dispatch_id), None)
+        if found is None:
+            return None
+        found["recovery_disposition"] = (
+            "UNKNOWN_NO_REDISPATCH" if head["state"] == "UNKNOWN"
+            else "INTENT_ONLY_NOT_EXECUTION_PROOF"
+        )
+        return found
+
     def recover_after_restart(self, recovery_id: str) -> list[LeaseRecord]:
         """Verify every candidate chain, then fence all nonterminal leases atomically."""
         if not isinstance(recovery_id, str) or not recovery_id.strip():
@@ -481,7 +596,12 @@ class SQLiteLeaseJournal:
                         "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
                         (row["lease_id"],),
                     ).fetchall()
-                    if not self._chain_is_valid(events, head=row, receipts=receipts):
+                    dispatches = db.execute(
+                        "SELECT * FROM dispatch_outbox WHERE lease_id=? ORDER BY generation,sequence",
+                        (row["lease_id"],),
+                    ).fetchall()
+                    if (not self._chain_is_valid(events, head=row, receipts=receipts)
+                            or not self._dispatch_rows_valid(events, dispatches)):
                         raise JournalError("lease_event_chain_invalid")
                 candidates = [
                     row for row in rows
@@ -513,7 +633,8 @@ class SQLiteLeaseJournal:
     def commit_request(self, lease_id: str, *, expected_sequence: int,
                        generation: int, request_id: str, nonce: str,
                        operation: str, binding_fingerprint: str,
-                       request_digest: str) -> LeaseRecord:
+                       request_digest: str,
+                       dispatch_id: str | None = None) -> LeaseRecord:
         """Atomically append one lifecycle event and its durable request receipt.
 
         This is a reference persistence primitive only. It does not authenticate
@@ -542,6 +663,13 @@ class SQLiteLeaseJournal:
         if selected is None:
             raise JournalError("request_operation_not_supported")
         event_type, next_state = selected
+        if dispatch_id is not None:
+            if operation != "USE":
+                raise JournalError("dispatch_intent_requires_use_operation")
+            if (not isinstance(dispatch_id, str) or not dispatch_id.strip()
+                    or len(dispatch_id) > 128
+                    or any(ord(ch) < 32 or ord(ch) == 127 for ch in dispatch_id)):
+                raise ValueError("dispatch_id_invalid")
 
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
@@ -563,7 +691,12 @@ class SQLiteLeaseJournal:
                     "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
                     (lease_id,),
                 ).fetchall()
-                if not self._chain_is_valid(events, head=head, receipts=receipts):
+                dispatches = db.execute(
+                    "SELECT * FROM dispatch_outbox WHERE lease_id=? ORDER BY generation,sequence",
+                    (lease_id,),
+                ).fetchall()
+                if (not self._chain_is_valid(events, head=head, receipts=receipts)
+                        or not self._dispatch_rows_valid(events, dispatches)):
                     raise JournalError("lease_event_chain_invalid")
                 genesis = json.loads(events[0]["payload_json"])
                 if genesis.get("binding_fingerprint") != binding_fingerprint:
@@ -580,11 +713,20 @@ class SQLiteLeaseJournal:
                     "request_digest": request_digest,
                 }
                 sequence = expected_sequence + 1
+                event_payload = {"_request_receipt": receipt_payload}
+                if dispatch_id is not None:
+                    event_payload["_dispatch_intent"] = {
+                        "dispatch_id": dispatch_id,
+                        "request_id": request_id,
+                        "nonce": nonce,
+                        "binding_fingerprint": binding_fingerprint,
+                        "request_digest": request_digest,
+                    }
                 digest = self._append(
                     db, lease_id=lease_id, sequence=sequence,
                     generation=generation, event_type=event_type,
                     before=head["state"], after=next_state,
-                    payload={"_request_receipt": receipt_payload},
+                    payload=event_payload,
                     previous_hash=head["last_event_hash"],
                 )
                 db.execute(
@@ -595,6 +737,15 @@ class SQLiteLeaseJournal:
                     (lease_id, generation, sequence, request_id, nonce, operation,
                      binding_fingerprint, request_digest, next_state, digest),
                 )
+                if dispatch_id is not None:
+                    db.execute(
+                        """INSERT INTO dispatch_outbox
+                        (lease_id,generation,sequence,dispatch_id,request_id,nonce,
+                         binding_fingerprint,request_digest,state,event_hash)
+                        VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                        (lease_id, generation, sequence, dispatch_id, request_id,
+                         nonce, binding_fingerprint, request_digest, "INTENT", digest),
+                    )
                 cursor = db.execute(
                     """UPDATE lease_heads SET state=?,sequence=?,last_event_hash=?
                     WHERE lease_id=? AND sequence=? AND generation=?""",
@@ -743,4 +894,9 @@ class SQLiteLeaseJournal:
                 "SELECT * FROM request_receipts WHERE lease_id=? ORDER BY generation,sequence",
                 (lease_id,),
             ).fetchall()
-        return self._chain_is_valid(rows, head=head, receipts=receipts)
+            dispatches = db.execute(
+                "SELECT * FROM dispatch_outbox WHERE lease_id=? ORDER BY generation,sequence",
+                (lease_id,),
+            ).fetchall()
+        return (self._chain_is_valid(rows, head=head, receipts=receipts)
+                and self._dispatch_rows_valid(rows, dispatches))
