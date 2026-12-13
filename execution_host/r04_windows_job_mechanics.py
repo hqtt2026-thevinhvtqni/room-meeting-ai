@@ -186,8 +186,15 @@ class SuspendedWorker:
             raise WindowsJobMechanicsError("worker_handles_closed")
         previous = int(self._kernel32.ResumeThread(self._thread))
         if previous == 0xFFFFFFFF:
-            raise _raise_last_error("resume_thread_failed")
+            error = ctypes.get_last_error()
+            self._kernel32.TerminateProcess(self._process, 0xE002)
+            self._kernel32.WaitForSingleObject(self._process, 5000)
+            raise WindowsJobMechanicsError(
+                f"resume_thread_failed:winerror={error}"
+            )
         if previous != 1:
+            self._kernel32.TerminateProcess(self._process, 0xE003)
+            self._kernel32.WaitForSingleObject(self._process, 5000)
             raise WindowsJobMechanicsError(
                 f"resume_thread_suspend_count_unexpected:{previous}"
             )
@@ -326,6 +333,12 @@ class WindowsJobMechanics:
                 self._kernel32.TerminateProcess(worker._process, 0xE001)
                 raise WindowsJobMechanicsError("worker_not_contained_at_creation")
         except Exception:
+            # The worker is still expected to be suspended. Attempt direct
+            # termination first; closing the Job is the containment fallback.
+            terminated = bool(self._kernel32.TerminateProcess(worker._process, 0xE004))
+            if not terminated:
+                self.close()
+            self._kernel32.WaitForSingleObject(worker._process, 5000)
             worker.close()
             raise
         return worker
