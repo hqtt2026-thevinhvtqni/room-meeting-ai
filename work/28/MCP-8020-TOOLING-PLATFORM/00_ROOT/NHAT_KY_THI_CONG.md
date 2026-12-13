@@ -3716,3 +3716,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review occurred. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
 
 **Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
+
+
+## 2026-12-14 — JRN-W28-CO-F02-RECOVERY-PARENT-UNAVAILABLE-FALSE-ABSENCE-20261214
+
+- Re-read the exact Sandbox PREPARED recovery v3 candidate, POSIX adapter and F02 BEGIN recovery contract.
+- Found a HIGH source-level defect: broad `FileNotFoundError` catches around both `adapter.work(...)` and `work.parent(...)` set `actual = None`; the routine can then call `abort_begin_intent` even though it did not open the trusted staging parent and confirm the exact leaf is absent.
+- Distinguished confirmed leaf ENOENT under an opened parent from Work-root/parent unavailability. Only the former proves absence; the latter must retain PREPARED and quota and fail closed.
+- Specified a narrow correction and seven executable tests covering Work unavailable, parent unavailable, leaf absent, permission/I/O failure, recorded identity, retry and authorization-before-filesystem ordering.
+- Published `06_EVIDENCE/CO_W28_F02_RECOVERY_PARENT_UNAVAILABLE_FALSE_ABSENCE_20261214.md` to Sandbox and Co branch; GitHub evidence commit: `f9657c7a8d0882c2200e880ca32b43135a9ed489`; registered as `CO-W28-20261214-010`.
+- This is static source analysis and documentation only. No source patch, compile, pytest, fault injection, crash/restart, Core/MCP call, Windows test, CI, deployment or independent review was performed. F02 remains PARTIAL / NOT VERIFIED; F01/F03/F04 remain BLOCKED; Execution Gate CLOSED.
+
+**Signed:** Co — End-to-end Technical Delivery Owner / Lead Implementer
