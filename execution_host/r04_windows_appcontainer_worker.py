@@ -71,6 +71,18 @@ class _TOKEN_TYPE(ctypes.Structure):
     _fields_ = [("TokenType", ctypes.c_int)]
 
 
+class _LUID(ctypes.Structure):
+    _fields_ = [("LowPart", wintypes.DWORD), ("HighPart", wintypes.LONG)]
+
+
+class _LUID_AND_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Luid", _LUID), ("Attributes", wintypes.DWORD)]
+
+
+class _TOKEN_PRIVILEGES_HEAD(ctypes.Structure):
+    _fields_ = [("PrivilegeCount", wintypes.DWORD)]
+
+
 class _TOKEN_MANDATORY_LABEL(ctypes.Structure):
     _fields_ = [("Label", _SID_AND_ATTRIBUTES)]
 
@@ -112,8 +124,10 @@ def _apis(kernel):
         wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
     ]
     advapi.GetTokenInformation.restype = wintypes.BOOL
-    advapi.IsTokenRestricted.argtypes = [wintypes.HANDLE]
-    advapi.IsTokenRestricted.restype = wintypes.BOOL
+    advapi.LookupPrivilegeValueW.argtypes = [
+        wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.POINTER(_LUID),
+    ]
+    advapi.LookupPrivilegeValueW.restype = wintypes.BOOL
     advapi.CreateProcessAsUserW.argtypes = [
         wintypes.HANDLE, wintypes.LPCWSTR, wintypes.LPWSTR,
         ctypes.c_void_p, ctypes.c_void_p, wintypes.BOOL, wintypes.DWORD,
@@ -176,8 +190,43 @@ def _verify_appcontainer_token(kernel, advapi, process, expected_sid: str,
         actual_sid = _sid_string(kernel, advapi, app_sid_info.TokenAppContainer)
         if actual_sid != expected_sid:
             raise AppContainerWorkerError("worker_appcontainer_sid_mismatch")
-        if not advapi.IsTokenRestricted(token):
-            raise AppContainerWorkerError("worker_token_not_restricted")
+        # AppContainer tokens are constrained by their package SID and
+        # capabilities; IsTokenRestricted only reports a restricted-SID list
+        # and is not a valid AppContainer predicate. Verify the privilege
+        # reduction requested by DISABLE_MAX_PRIVILEGE instead.
+        privilege_size = wintypes.DWORD()
+        advapi.GetTokenInformation(
+            token, 3, None, 0, ctypes.byref(privilege_size)
+        )
+        if ctypes.get_last_error() != 122 or privilege_size.value == 0:
+            raise _winerror("token_privileges_size_failed")
+        privilege_buffer = ctypes.create_string_buffer(privilege_size.value)
+        if not advapi.GetTokenInformation(
+            token, 3, privilege_buffer, privilege_size.value,
+            ctypes.byref(privilege_size),
+        ):
+            raise _winerror("token_privileges_query_failed")
+        privilege_count = ctypes.cast(
+            privilege_buffer, ctypes.POINTER(_TOKEN_PRIVILEGES_HEAD)
+        ).contents.PrivilegeCount
+        privilege_offset = ctypes.sizeof(wintypes.DWORD)
+        privilege_array_type = _LUID_AND_ATTRIBUTES * privilege_count
+        privileges = ctypes.cast(
+            ctypes.addressof(privilege_buffer) + privilege_offset,
+            ctypes.POINTER(privilege_array_type),
+        ).contents
+        change_notify = _LUID()
+        if not advapi.LookupPrivilegeValueW(
+            None, "SeChangeNotifyPrivilege", ctypes.byref(change_notify)
+        ):
+            raise _winerror("lookup_change_notify_privilege_failed")
+        for privilege in privileges:
+            if privilege.Attributes & 0x00000002:
+                if (privilege.Luid.LowPart != change_notify.LowPart
+                        or privilege.Luid.HighPart != change_notify.HighPart):
+                    raise AppContainerWorkerError(
+                        "worker_has_unexpected_enabled_privilege"
+                    )
 
         token_type, _ = _token_info(
             advapi, token, TOKEN_TYPE_CLASS, _TOKEN_TYPE
