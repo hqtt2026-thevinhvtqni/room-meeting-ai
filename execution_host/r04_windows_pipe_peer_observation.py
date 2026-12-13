@@ -78,6 +78,10 @@ def _apis():
         ctypes.POINTER(_FILETIME), ctypes.POINTER(_FILETIME),
     ]
     kernel.GetProcessTimes.restype = wintypes.BOOL
+    kernel.GetProcessId.argtypes = [wintypes.HANDLE]
+    kernel.GetProcessId.restype = wintypes.DWORD
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel.WaitForSingleObject.restype = wintypes.DWORD
     kernel.QueryFullProcessImageNameW.argtypes = [
         wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
         ctypes.POINTER(wintypes.DWORD),
@@ -170,6 +174,9 @@ def observe_connected_pipe_client(pipe_handle) -> PipePeerObservation:
     )
     if not process:
         raise _error("open_pipe_client_process_failed")
+    if int(kernel.GetProcessId(process)) != int(pid.value):
+        kernel.CloseHandle(process)
+        raise PipePeerObservationError("pipe_client_pid_handle_mismatch")
     process_token = wintypes.HANDLE()
     thread_token = wintypes.HANDLE()
     impersonating = False
@@ -204,6 +211,13 @@ def observe_connected_pipe_client(pipe_handle) -> PipePeerObservation:
         process_sid, process_session = _token_sid_and_session(
             kernel, advapi, process_token
         )
+        current_pipe_pid = wintypes.ULONG()
+        if (not kernel.GetNamedPipeClientProcessId(
+                pipe_handle, ctypes.byref(current_pipe_pid))
+                or int(current_pipe_pid.value) != int(pid.value)):
+            raise PipePeerObservationError("pipe_client_pid_changed")
+        if int(kernel.WaitForSingleObject(process, 0)) != 0x00000102:
+            raise PipePeerObservationError("pipe_client_process_not_active")
 
         if not advapi.ImpersonateNamedPipeClient(pipe_handle):
             raise _error("impersonate_named_pipe_client_failed")
