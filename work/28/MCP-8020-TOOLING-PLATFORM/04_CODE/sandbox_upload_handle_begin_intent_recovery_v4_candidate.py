@@ -108,9 +108,9 @@ def recover_prepared_begin_intent_v4(
             except (PermissionError, OSError) as exc:
                 raise PreparedBeginIoBlocked("cannot open Work root") from exc
 
-            # Enter parent separately. No catch surrounds leaf inspection or cleanup.
+            # Ensure the fixed staging parent under the validated Work handle. If absent, create_child_dir fsyncs its parent before inspection. No catch surrounds leaf inspection or cleanup.
             try:
-                parent_fd = stack.enter_context(work.parent(parent, create=False))
+                parent_fd = stack.enter_context(work.parent(parent, create=True))
             except FileNotFoundError as exc:
                 raise PreparedBeginParentUnavailable("PARENT_UNAVAILABLE") from exc
             except (PermissionError, OSError) as exc:
