@@ -3928,3 +3928,12 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - F02 latest candidate-handler composition evidence remains CI #595 / run `49206652044`: 508 passed, 238 subtests; Linux/Windows lifecycle SUCCESS; immutable artifact retest 426 tests OK. Evidence file `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`.
 - Latest documentation-only CI #596 / run `49206943171` completed SUCCESS on merge commit associated with PR head `3b75dedac185fc0194741edf216c0a3a6d96485e`; 508 passed, 238 subtests; Linux/Windows lifecycle and artifact retest SUCCESS; Auto E2E report SUCCESS. It verifies the documentation/evidence snapshot, not live deployment.
 - Status remains F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-DESIGN-CI-READBACK-20261214
+
+- Persisted F03 design evidence `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` (design only; no implementation or route).
+- Exact CI run #598 / run ID `49207230410` completed SUCCESS on PR merge commit `75133a0ff149b127c5b4fed141df00d25e2d4cb0` (PR head at that run: `8eff3e2a08d07eee6e615d91a635b3ce6228fc0c`). Full pytest 508 passed, 238 subtests passed; unittest discovery 426 tests OK; Linux and Windows lifecycle SUCCESS; immutable source artifact retest 426 tests OK; Auto E2E report job SUCCESS.
+- Source archive SHA-256: `51679f2548b22607b9058d248ae878ea27111eb0f5c147cad388029e1a6a40ba`. Uploaded source artifact ZIP SHA-256: `b97952d86a0905a9c77679eb045c494a61057e8fd0e35afba79c6e68daad3b53`. Auto E2E report ZIP SHA-256: `c9745386b9e9fcfbe50fa27f25afea9c481f5278be3b81cb733ce417388477de`.
+- CI verifies the candidate branch snapshot and docs, not F03 implementation or deployed Core/MCP behavior. The machine report remains deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status unchanged: F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; F04 BLOCKED; PR #108 Draft/unmerged.
