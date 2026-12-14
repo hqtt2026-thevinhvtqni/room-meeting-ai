@@ -84,4 +84,19 @@ Non-negotiable boundaries remain:
 - No PASS without executed, reproducible evidence. CI, Sandbox readback and runtime E2E are separate evidence classes.
 - No production activation until required Linux/Windows, authorization, transport, security, independent QA, rollback and operational checks are actually satisfied. If a required action needs access to Vinh's PC or a live service unavailable to Co, report the exact blocker and provide the smallest executable handoff; never imply deployment occurred.
 
-**Status at authorization:** ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED. This amendment changes delivery ownership, not the evidence standard or release status.
+**Status at authorization:** ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
+
+
+## Governance amendment — 2026-12-14 (Vinh direct takeover by Xu)
+
+Vinh directly instructed Xu to take over and complete Work 28. This amendment supersedes the 2026-11-26 Ka operational delegation and the 2026-12-13 Co end-to-end delivery delegation for the active delivery period. Historical assignments and reports remain preserved as historical evidence.
+
+| AI | Current role | Accountability |
+|---|---|---|
+| Xu | Delivery owner / technical decision owner | Owns execution sequence, source reconciliation, implementation coordination, integration, evidence, acceptance recommendation and handoff |
+| Ka | Independent architecture/security reviewer | Reviews Xu/Vi implementation diffs and security boundaries independently; not execution owner |
+| Vi | Bounded implementation support | Implements exact scoped tasks dispatched by Xu |
+| An | Independent QA / verification | Reproduces exact-SHA tests and records raw results; no unexecuted PASS |
+| Co | Historical evidence contributor only | Prior reports remain evidence; no current execution authority |
+
+Vinh remains final authority for product acceptance, Execution Gate transition and release. All existing source-of-truth, Core authority, MCP 8030, MCP 8020 quarantine, runtime identity, Windows/native validation and release controls remain unchanged. Xu must not claim compile/test/runtime PASS from Sandbox read/write or static source inspection. Work 28 remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
