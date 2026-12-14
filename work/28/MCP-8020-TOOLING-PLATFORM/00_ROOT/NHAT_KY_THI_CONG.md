@@ -3817,3 +3817,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Safety boundaries unchanged: Core :8000 sole authority; MCP 8030 Build/Verification only; historical MCP 8020 quarantined/DO NOT USE; no OS ACL/root changes, service identity changes, deployment or runtime activation without authorized operator action; Execution Gate remains CLOSED.
 - No source code implementation, test execution, deployment, runtime activation or release was performed in this takeover checkpoint.
 - Status: ACTIVE / INTEGRATION BLOCKED / NOT RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; Execution Gate CLOSED.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-ABORT-CRASH-ATOMICITY-CI-20261214
+
+- Added behavioral SQLite Ledger V2 ABORT crash/atomicity tests in \`05_TEST/test_sandbox_upload_ledger_v2_abort_crash_atomicity.py\` (commit \`df816b9e0e13da3611ac593b2e82ac8e17f363c0\`).
+- The three tests cover: process exit after durable ABORTING intent followed by reopen/recovery and exactly-once quota release; process exit after terminal ABORTED commit; and injected quota-release failure proving transaction rollback keeps state/quota/audit consistent before successful retry.
+- Exact-SHA GitHub Actions run #557 (\`49198734595\`) on \`df816b9e0e13da3611ac593b2e82ac8e17f363c0\` completed SUCCESS. Jobs: unit/regression/full Work 28 pytest; Execution Host lifecycle Linux; Execution Host lifecycle Windows; immutable exact-SHA source artifact build/extract/retest; automatic E2E report. Full pytest log: 479 passed, 238 subtests passed. Each of the three new tests reported \`ok\`.
+- Source artifact SHA-256: \`207d0f4b49408d9a6b8228a06165b63898f5d55bf9438b24f57b174b9e382dbd\`. Auto E2E report SHA-256: \`0dd3ce4a6dc674ed3a0da046c689239e120b13095d55d134b1c1a5e9b8ad54d6\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\`.
+- Scope limitation: these tests prove SQLite process-exit/reopen and transaction rollback only. They do not prove power-loss behavior, filesystem unlink/directory-flush durability, full filesystem crash/fault recovery, lock contention, MCP registration or deployed upload runtime.
+- Auto E2E report remains MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only and must not be merged.
