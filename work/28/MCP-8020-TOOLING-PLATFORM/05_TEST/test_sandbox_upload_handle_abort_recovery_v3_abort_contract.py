@@ -25,6 +25,12 @@ def test_abort_requires_stable_lock_fresh_authority_and_updating_state():
     assert fn.index('authorize_abort(row, "abort")') < fn.index("transition_abort_intent_v2(")
 
 
+def test_abort_authorizes_before_returning_idempotent_terminal_result():
+    fn = _function(RECOVERY, "abort_handle_upload_v2")
+    assert fn.index('authorize_abort(row, "abort")') < fn.index('row["state"] == "ABORTED"')
+    assert "fresh Core authorization denied" in fn
+
+
 def test_abort_checks_no_destination_and_exact_staging_inode_before_intent():
     fn = _function(RECOVERY, "abort_handle_upload_v2")
     assert 'if _identity(dst, dl) is not None' in fn
