@@ -3850,3 +3850,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\`.
 - Scope limitation: selected process-exit boundaries on temporary POSIX filesystem only; not power-loss/hardware-cache proof, complete filesystem fault injection, hostile ACL/rename race proof, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
 - Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-DURABLE-ABSENCE-FSYNC-CI-20261214
+
+- Closed a recovery durability gap: ABORT/FINALIZE recovery previously accepted exact leaf ENOENT under an opened staging parent without forcing that parent directory after a possible earlier unlink-fsync failure.
+- Updated both recovery paths to call \`work.flush_directory(src)\` after leaf inspection even when the leaf is already absent. Any flush error now prevents terminal state/quota release.
+- Added two fault-injection tests: fail staging-parent fsync after ABORT unlink and after FINALIZE staging unlink; first recovery must remain ABORTING/FINALIZING with quota reserved, and a subsequent recovery must fsync the same staging-parent inode before terminal commit.
+- Exact-SHA GitHub Actions run #572 (\`49200338070\`) on \`0be155cc07a9ff748858c97cc31e1581e433bde3\` completed SUCCESS. Full pytest: 491 passed, 238 subtests passed; both new fsync-failure tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (409 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`2576aed74b8f2f37f0982457c098b33f94a38c20366a8658aede2f63b5bb5b51\`. Auto E2E report SHA-256: \`5c391aa19c1ab8540b76e9c3ff20504255fdfba719749172f95b7d32953e12e5\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\`.
+- Scope limitation: selected POSIX unlink/fsync fault windows only; not proof of power-loss/hardware-cache behavior, complete filesystem fault matrix, hostile ACL/rename races, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
