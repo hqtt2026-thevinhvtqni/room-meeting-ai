@@ -128,12 +128,20 @@ def recover_prepared_begin_intent_v4(
                     raise PreparedBeginIdentityMismatch("IDENTITY_MISMATCH")
                 try:
                     work.unlink_regular(parent_fd, leaf, recorded)
-                    work.flush_directory(parent_fd)
                 except (PermissionError, OSError) as exc:
                     raise PreparedBeginIoBlocked(
                         "identity cleanup or parent durability flush failed"
                     ) from exc
                 outcome = "RECOVERED_STAGING_CLEANUP_DURABLE"
+
+            # Absence is durable only after this validated parent is flushed too:
+            # a prior unlink may have removed the leaf but failed its directory fsync.
+            try:
+                work.flush_directory(parent_fd)
+            except (PermissionError, OSError) as exc:
+                raise PreparedBeginIoBlocked(
+                    "staging parent durability flush failed"
+                ) from exc
 
         # Ledger owns one atomic conditional PREPARED -> terminal + quota release.
         # If this transaction fails, the durable intent remains available for retry.
