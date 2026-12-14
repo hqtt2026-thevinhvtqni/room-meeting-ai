@@ -89,3 +89,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | \`XU-W28-F02-DURABLE-ABSENCE-FSYNC-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\` | F02 durable-absence fsync remediation and fault-injection evidence | Recovery now fsyncs validated staging parent even after exact leaf ENOENT; ABORT/FINALIZE injected unlink-fsync failure tests; exact-SHA CI #572 full suite 491 passed / 238 subtests, artifact retest 409 tests OK | CI PASS FOR TESTED POSIX FAILURE WINDOWS ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-CROSS-PROCESS-LOCK-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\` | F02 cross-process upload lock serialization evidence | Two independent processes contend for same upload lock; exact-SHA CI #577 full suite 492 passed / 238 subtests, artifact retest 410 tests OK | CI PASS FOR TESTED TEMPORARY POSIX LOCK SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
