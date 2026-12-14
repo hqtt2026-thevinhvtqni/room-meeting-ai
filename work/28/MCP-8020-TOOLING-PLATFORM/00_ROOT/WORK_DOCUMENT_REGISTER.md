@@ -107,3 +107,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | `XU-W28-F03-UPLOAD-CAPABILITY-TRANSACTIONAL-DESIGN-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 source-traced capability and one-time permit design | Dedicated `sandbox.file.upload` contract, Core-derived principal, exact Work/destination/mapping/policy/revocation binding, transactional permit consume and crash-recovery design; no code or runtime route implemented | DESIGN ONLY — F03 BLOCKED / NOT IMPLEMENTED / NOT RUNTIME APPROVED |
+
+
+| `XU-W28-F03-DESIGN-CI-READBACK-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 design source trace and CI readback | Core source confirms generic grant/JSONL limitations; transactional upload capability design; exact CI #598 508 passed / 238 subtests, artifact retest 426 tests OK | DESIGN ONLY / CI VALIDATES BRANCH SNAPSHOT; F03 BLOCKED / NOT IMPLEMENTED |
