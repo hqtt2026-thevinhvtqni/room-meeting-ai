@@ -3862,3 +3862,13 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\`.
 - Scope limitation: selected POSIX unlink/fsync fault windows only; not proof of power-loss/hardware-cache behavior, complete filesystem fault matrix, hostile ACL/rename races, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
 - Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-CROSS-PROCESS-LOCK-CI-20261214
+
+- Added \`test_same_upload_lock_serializes_two_independent_processes\` to the POSIX filesystem + SQLite lifecycle recovery integration suite. Two independent processes contend for the same upload ID under a separately provisioned test lock root; the second process is verified not to enter until the first releases the lock.
+- Exact-SHA GitHub Actions run #577 (\`49200940242\`) on \`1acd18208a9bf1e4909738af5736ed8b062f70cc\` completed SUCCESS. Full pytest: 492 passed, 238 subtests passed; cross-process lock test and fsync-failure recovery tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (410 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`10501cfbf372457db6973f7f96d37e6f63b9151a1dc2f8878d510cbc8c6efd10\`. Auto E2E report SHA-256: \`cd0b8e54a2efe74db28b03803020743379ccc22ea2a59f9830af0be7d0938027\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\`.
+- Scope limitation: same-upload flock serialization on a temporary POSIX lock root only; no proof of adversarial lock-root replacement, distributed locking, production root/ACL trust, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
