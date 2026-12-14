@@ -397,12 +397,17 @@ class SandboxBinaryUploadService:
             if not row: raise UploadError("NOT_FOUND","upload session not found")
             g=self.grant(trusted_context,"chunk",upload_id,row["destination"],row["expected_bytes"]); self.match(g,row)
             if len(data)>g.max_chunk_bytes or index>=g.max_chunks: raise UploadError("CHUNK_LIMIT","chunk exceeds Core grant")
+            if index>=row["chunk_count"]: raise UploadError("CHUNK_COUNT_EXCEEDED","chunk index exceeds the persisted session chunk count")
+            if len(data)>row["chunk_size"]: raise UploadError("CHUNK_SIZE_EXCEEDED","chunk exceeds the negotiated session chunk size")
             if index<row["next_index"]:
                 old=self.ledger.get_chunk(upload_id,index)
                 if old==(offset,len(data),digest): return {"upload_id":upload_id,"index":index,"status":"ALREADY_ACCEPTED","sha256":digest}
                 raise UploadError("REPLAY_MISMATCH","chunk retry does not match the accepted bytes")
             if row["state"]!="UPLOADING" or index!=row["next_index"] or offset!=row["received_bytes"]:
                 raise UploadError("CHUNK_SEQUENCE","chunk must be the exact next contiguous range")
+            expected_length=min(row["chunk_size"],row["expected_bytes"]-offset)
+            if expected_length<=0 or len(data)!=expected_length:
+                raise UploadError("CHUNK_SIZE_MISMATCH","non-final chunks must equal negotiated size and final chunk must cover the exact remaining bytes")
             if offset+len(data)>row["expected_bytes"]: raise UploadError("SIZE_EXCEEDED","chunk exceeds declared file size")
             with open(path,"r+b",buffering=0) as f:
                 f.seek(offset); f.write(data); f.flush(); os.fsync(f.fileno())
