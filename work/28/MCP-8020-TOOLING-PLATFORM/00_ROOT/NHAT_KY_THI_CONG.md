@@ -3828,3 +3828,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\`.
 - Scope limitation: these tests prove SQLite process-exit/reopen and transaction rollback only. They do not prove power-loss behavior, filesystem unlink/directory-flush durability, full filesystem crash/fault recovery, lock contention, MCP registration or deployed upload runtime.
 - Auto E2E report remains MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only and must not be merged.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-POSIX-LEDGER-RECOVERY-CI-20261214
+
+- Added \`05_TEST/test_sandbox_upload_posix_ledger_lifecycle_recovery.py\` to exercise actual POSIX directory/file-descriptor operations, no-replace hard-link publication, directory fsync, separate test lock root and SQLite Ledger V2 recovery callsites.
+- Seven integration cases passed: same-inode staging anchor adoption for unrecorded destination; completion after identity binding and staging cleanup; refusal to republish a ledger-bound missing destination; FINALIZE parent-unavailable fail-closed behavior; exact-inode ABORT cleanup; exact leaf ENOENT recovery; and ABORT parent-unavailable behavior retaining ABORTING/quota.
+- Exact-SHA GitHub Actions run #562 (\`49199300824\`) on \`37ee8bc35b43cbae2ae40f6212d315658128b876\` completed SUCCESS. Unit/regression/full suite, Linux lifecycle, Windows lifecycle, immutable source artifact build/extract/retest and Auto E2E report jobs all SUCCESS. Full pytest suite: 486 passed, 238 subtests passed. All seven new integration cases reported \`ok\`.
+- Extracted immutable source artifact retest: 404 unittest tests, OK. Source artifact SHA-256: \`18894e043dda7d6541e1578adf85f7d0ec88951b92e8280774f956f161de2173\`. Auto E2E report SHA-256: \`58e817c34eea7e30397477576b28d887014fc16d5fbf0e078feeb24bb2fd5d21\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\`.
+- Scope limitation: temporary POSIX test-root behavior only; no proof of deployed root ancestry/ACL trust, power-loss durability, adversarial filesystem races, native Windows filesystem backend, live Core authorization, MCP 8030 wiring or Grok/Manus binary E2E.
+- Automatic E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
