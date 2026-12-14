@@ -1,4 +1,4 @@
-"""Static guardrails for V3 ABORT crash recovery.
+""""Static guardrails for V3 ABORT crash recovery.
 
 These checks establish source ordering and transaction boundaries only. They do
 not replace process-kill, filesystem fault-injection, or concurrent runtime tests.
@@ -13,7 +13,7 @@ BRIDGE = (ROOT / "sandbox_upload_ledger_v2_lifecycle_bridge_candidate.py").read_
 
 def _function(source: str, name: str) -> str:
     start = source.index(f"def {name}(")
-    next_def = source.find("\ndef ", start + 1)
+    next_def = source.find("\\ndef ", start + 1)
     return source[start:] if next_def < 0 else source[start:next_def]
 
 
@@ -21,8 +21,12 @@ def test_abort_requires_stable_lock_fresh_authority_and_updating_state():
     fn = _function(RECOVERY, "abort_handle_upload_v2")
     assert "PosixWorkHandle.lock_upload" in fn
     assert 'row["state"] == "ABORTED"' in fn
-    assert 'row["state"] != "UPLOADING" or authorize_abort(row, "abort") is not True' in fn
-    assert fn.index('authorize_abort(row, "abort")') < fn.index("transition_abort_intent_v2(")
+    # Fresh authority must be checked before either terminal idempotency or
+    # the UPLOADING-only mutation path; do not require the old combined guard.
+    auth = fn.index('authorize_abort(row, "abort")')
+    assert auth < fn.index('if row["state"] == "ABORTED":')
+    assert auth < fn.index('if row["state"] != "UPLOADING":')
+    assert auth < fn.index("transition_abort_intent_v2(")
 
 
 def test_abort_authorizes_before_returning_idempotent_terminal_result():
