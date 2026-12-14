@@ -83,3 +83,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | \`XU-W28-F02-POSIX-LEDGER-RECOVERY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\` | F02 POSIX filesystem + SQLite lifecycle recovery integration evidence | Seven actual POSIX/SQLite ABORT/FINALIZE recovery cases; exact-SHA CI #562 full suite 486 passed / 238 subtests, immutable artifact retest 404 tests OK | CI PASS FOR TESTED TEMPORARY POSIX SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-PROCESS-EXIT-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\` | F02 POSIX process-exit crash recovery evidence | Three subprocess exit boundaries while upload lock held: publish-before-identity, identity+staging cleanup-before-COMPLETED, and ABORT unlink-before-terminal commit; exact-SHA CI #567 full suite 489 passed / 238 subtests, artifact retest 407 tests OK | CI PASS FOR SELECTED TEMPORARY POSIX PROCESS-EXIT SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
