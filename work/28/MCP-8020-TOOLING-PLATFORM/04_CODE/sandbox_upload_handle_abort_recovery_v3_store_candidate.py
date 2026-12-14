@@ -97,7 +97,10 @@ def recover_aborting_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, 
                     if current != identity:
                         raise V2HandleRecoveryError("staging inode changed")
                     work.unlink_regular(src, sl, identity)
-                    work.flush_directory(src)
+                # Exact leaf ENOENT is not durable evidence by itself: a prior
+                # unlink may have returned after its directory fsync failed.
+                # Flush the validated parent even when the leaf is already absent.
+                work.flush_directory(src)
         persist_abort_terminal_v2(ledger=ledger, upload_id=upload_id, outcome="RECOVERED")
         return {"upload_id": upload_id, "state": "ABORTED", "recovered": True}
 
@@ -159,7 +162,9 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
                     if current != staging_identity:
                         raise V2HandleRecoveryError("staging identity changed after publication")
                     work.unlink_regular(src, sl, staging_identity)
-                    work.flush_directory(src)
+                # Confirm staging-name absence is durable even when a previous
+                # cleanup removed the leaf but failed before parent fsync.
+                work.flush_directory(src)
         ledger.complete_upload(
             upload_id, {"device": final_identity[0], "inode": final_identity[1]},
             digest, size, outcome="RECOVERED",
