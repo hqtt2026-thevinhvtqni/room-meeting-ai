@@ -248,4 +248,59 @@ class BinaryUploadTests(unittest.TestCase):
         self.assertEqual(e.exception.code,"STARTUP_RECONCILIATION_BLOCKED")
         self.assertEqual(orphan.read_bytes(),b"untracked")
 
+    def _begin_sized_upload(self, data, chunk_size, key):
+        return self.service.begin(trusted_context=self.ctx,canonical_work_id="W119",sandbox_work_id="119",
+          destination="images/photo.png",expected_bytes=len(data),expected_sha256=hashlib.sha256(data).hexdigest(),
+          chunk_size=chunk_size,idempotency_key=key)
+
+    def test_oversized_first_chunk_rejected_by_session_chunk_size(self):
+        data=b"abcdefgh"
+        r=self._begin_sized_upload(data,4,"idempotency-key-0031")
+        with self.assertRaises(UploadError) as e:
+            self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=b"abcde")
+        self.assertEqual(e.exception.code,"CHUNK_SIZE_EXCEEDED")
+        self.assertEqual(self.ledger.get(r["upload_id"])["next_index"],0)
+
+    def test_short_non_final_chunk_rejected(self):
+        data=b"abcdefgh"
+        r=self._begin_sized_upload(data,4,"idempotency-key-0032")
+        with self.assertRaises(UploadError) as e:
+            self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=b"ab")
+        self.assertEqual(e.exception.code,"CHUNK_SIZE_MISMATCH")
+
+    def test_extra_chunk_index_rejected(self):
+        data=b"abcd"
+        r=self._begin_sized_upload(data,4,"idempotency-key-0033")
+        self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=data)
+        with self.assertRaises(UploadError) as e:
+            self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=1,offset=4,data=b"x")
+        self.assertEqual(e.exception.code,"CHUNK_COUNT_EXCEEDED")
+
+    def test_final_chunk_must_cover_exact_remaining_bytes(self):
+        data=b"abcdef"
+        r=self._begin_sized_upload(data,4,"idempotency-key-0034")
+        self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=b"abcd")
+        with self.assertRaises(UploadError) as e:
+            self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=1,offset=4,data=b"e")
+        self.assertEqual(e.exception.code,"CHUNK_SIZE_MISMATCH")
+        self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=1,offset=4,data=b"ef")
+        result=self.service.finalize(trusted_context=self.ctx,upload_id=r["upload_id"])
+        self.assertEqual(result["status"],"COMPLETED")
+        self.assertEqual((self.root/"119"/"images"/"photo.png").read_bytes(),data)
+
+    def test_zero_byte_upload_has_no_chunk_and_finalizes(self):
+        r=self._begin_sized_upload(b"",4,"idempotency-key-0035")
+        self.assertEqual(r["chunk_count"],0)
+        result=self.service.finalize(trusted_context=self.ctx,upload_id=r["upload_id"])
+        self.assertEqual(result["status"],"COMPLETED")
+        self.assertEqual(result["bytes"],0)
+
+    def test_identical_chunk_retry_remains_valid_with_session_bounds(self):
+        data=b"abcd"
+        r=self._begin_sized_upload(data,4,"idempotency-key-0036")
+        first=self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=data)
+        retry=self.service.chunk(trusted_context=self.ctx,upload_id=r["upload_id"],index=0,offset=0,data=data)
+        self.assertEqual(first["status"],"ACCEPTED")
+        self.assertEqual(retry["status"],"ALREADY_ACCEPTED")
+
 if __name__=="__main__": unittest.main(verbosity=2)
