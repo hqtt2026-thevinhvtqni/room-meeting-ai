@@ -267,7 +267,7 @@ with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
             with work.parent("reports", create=False) as dst:
                 work.promote_no_replace(src, __STAGING_LEAF__, __IDENTITY__, dst, __DEST_LEAF__)
                 work.flush_directory(dst)
-os._exit(0)
+    os._exit(0)
 """
         source = (source.replace("__ROOT__", repr(str(self.root)))
                         .replace("__LOCKROOT__", repr(str(self.lock_root)))
@@ -305,7 +305,7 @@ with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
         with work.parent(".upload-staging", create=False) as src:
             work.unlink_regular(src, __STAGING_LEAF__, __IDENTITY__)
             work.flush_directory(src)
-os._exit(0)
+    os._exit(0)
 """
         source = (source.replace("__ROOT__", repr(str(self.root)))
                         .replace("__LOCKROOT__", repr(str(self.lock_root)))
@@ -335,7 +335,7 @@ with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
         with work.parent(".upload-staging", create=False) as src:
             work.unlink_regular(src, __STAGING_LEAF__, __IDENTITY__)
             work.flush_directory(src)
-os._exit(0)
+    os._exit(0)
 """
         source = (source.replace("__ROOT__", repr(str(self.root)))
                         .replace("__LOCKROOT__", repr(str(self.lock_root)))
