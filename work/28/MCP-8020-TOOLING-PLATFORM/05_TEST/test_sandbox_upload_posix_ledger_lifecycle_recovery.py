@@ -8,6 +8,7 @@ power-loss behavior, native Windows semantics, or MCP/Core runtime wiring.
 import hashlib
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 import tempfile
@@ -449,6 +450,57 @@ with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
         self.assertIn(parent_identity, fsynced_directories)
         self.assertEqual(result["state"], "COMPLETED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+
+    def test_same_upload_lock_serializes_two_independent_processes(self):
+        env = dict(os.environ)
+        code_dir = str(Path(__file__).parents[1] / "04_CODE")
+        env["PYTHONPATH"] = code_dir + os.pathsep + env.get("PYTHONPATH", "")
+        lock_root = repr(str(self.lock_root))
+        source_a = f"""
+import os, sys
+from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
+lock_fd = os.open({lock_root}, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+with PosixWorkHandle.lock_upload(lock_fd, "same-upload"):
+    print("A_LOCKED", flush=True)
+    sys.stdin.readline()
+"""
+        source_b = f"""
+import os
+from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
+lock_fd = os.open({lock_root}, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+with PosixWorkHandle.lock_upload(lock_fd, "same-upload"):
+    print("B_LOCKED", flush=True)
+"""
+        proc_a = subprocess.Popen(
+            [sys.executable, "-c", source_a], env=env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, bufsize=1,
+        )
+        proc_b = None
+        try:
+            self.assertEqual(proc_a.stdout.readline().strip(), "A_LOCKED")
+            proc_b = subprocess.Popen(
+                [sys.executable, "-c", source_b], env=env,
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, bufsize=1,
+            )
+            ready, _, _ = select.select([proc_b.stdout], [], [], 0.25)
+            self.assertFalse(ready, "second process entered the same-upload critical section early")
+            proc_a.stdin.write("release\n")
+            proc_a.stdin.flush()
+            self.assertEqual(proc_a.wait(timeout=10), 0)
+            ready, _, _ = select.select([proc_b.stdout], [], [], 10)
+            self.assertTrue(ready, "second process did not acquire the released upload lock")
+            self.assertEqual(proc_b.stdout.readline().strip(), "B_LOCKED")
+            self.assertEqual(proc_b.wait(timeout=10), 0)
+        finally:
+            if proc_a.poll() is None:
+                proc_a.kill()
+                proc_a.wait(timeout=5)
+            if proc_b is not None and proc_b.poll() is None:
+                proc_b.kill()
+                proc_b.wait(timeout=5)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
