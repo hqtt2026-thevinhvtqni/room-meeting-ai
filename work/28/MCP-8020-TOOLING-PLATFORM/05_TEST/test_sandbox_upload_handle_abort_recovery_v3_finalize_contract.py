@@ -50,6 +50,5 @@ def test_store_requires_finalizing_and_authorized_staging_inode_for_identity_bin
 def test_standalone_digest_only_recovery_helper_is_not_sufficient_to_adopt_an_unbound_file():
     fn = _function(PUBLISH, "inspect_recovery_destination")
     assert "known_final_identity" in fn
-    # The helper verifies digest/size but has no staging-inode anchor or Ledger write.
-    assert "known_final_identity=known_final_identity" in fn
+    assert "expected_identity=known_final_identity" in fn
     assert "persist_published_identity" not in fn
