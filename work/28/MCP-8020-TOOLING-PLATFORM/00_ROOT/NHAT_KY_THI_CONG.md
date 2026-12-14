@@ -3894,3 +3894,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\`.
 - Scope limitation: isolated intent-first BEGIN v3 + recovery v4 candidate only; no proof of full CHUNK/service composition, deployed Core authority, production root/ACL trust, native Windows upload filesystem, power-loss/hardware-cache behavior or deployed MCP 8030 E2E.
 - Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-CHUNK-LIFECYCLE-V2-CI-20261214
+
+- Added behavioral POSIX + SQLite tests at `05_TEST/test_sandbox_upload_posix_chunk_lifecycle_v2.py` for V2 CHUNK: contiguous chunk geometry and short final chunk; identical replay with durable readback; rejection of out-of-order/wrong-length/oversize payloads; rejection of altered replay and corrupted durable bytes; retry after injected Ledger commit failure with uncommitted-tail truncation; and fresh authorization denial before Work filesystem open.
+- Exact CI run #592 / run ID `49206302712` completed SUCCESS. PR head `8047a0c8c5926e10ae5b57000479b8f2bf50131c`; base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`; exact tested GitHub PR merge commit `3c541f3e2df818327d82fab65c0773059fd4914b`. The workflow fetched, tested and archived the merge commit, which contains that head and base.
+- Unit/regression unittest discovery: 423 tests, OK. Full pytest: 505 passed, 238 subtests passed. Linux lifecycle SUCCESS; Windows lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS (423 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source archive SHA-256: `ebf66b15154f247f8fdd074c186efd51749035ce124b4640967e0ab2309c9077`. Uploaded source artifact ZIP SHA-256: `3cc77a9f3823ed27141c46b764aeeaa3ff41d330fc3b0daf8e5b5a126ee5217b`. Auto E2E report ZIP SHA-256: `cfedec4e64de1b30e4c02bc24fd06a44157e22b6ce083375569c3980874616d7`.
+- Evidence: `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md`; artifact and journal/register are recorded on candidate branch.
+- Scope: temporary POSIX filesystem + SQLite handler tests only. No proof of complete deployed service composition, production root/ACL trust, power-loss durability, native Windows upload filesystem, live Core upload authority, MCP 8030 registration or Grok/Manus E2E. CI preconditions PASS, but deployed MCP 8030 → Core → Runtime E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status: CHUNK V2 BEHAVIORAL CI PASS FOR TESTED SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 remains Draft/unmerged.
