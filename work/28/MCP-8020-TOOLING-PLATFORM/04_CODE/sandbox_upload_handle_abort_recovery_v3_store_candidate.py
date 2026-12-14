@@ -52,10 +52,14 @@ def abort_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, ledger, aut
         row = ledger.get(upload_id)
         if not isinstance(row, dict):
             raise V2HandleRecoveryError("upload not found")
+        # Authorize before revealing even an idempotent terminal result.
+        # A stale/revoked caller must not use ABORT as an upload-existence oracle.
+        if authorize_abort(row, "abort") is not True:
+            raise V2HandleRecoveryError("fresh Core authorization denied")
         if row["state"] == "ABORTED":
             return {"upload_id": upload_id, "state": "ABORTED", "idempotent": True}
-        if row["state"] != "UPLOADING" or authorize_abort(row, "abort") is not True:
-            raise V2HandleRecoveryError("abort state or fresh Core authorization denied")
+        if row["state"] != "UPLOADING":
+            raise V2HandleRecoveryError("abort state denied")
         sp, sl, dp, dl = _paths(row)
         identity = (row["staging_device"], row["staging_inode"])
         with adapter.work(row["sandbox_work_id"], create=False) as work:
