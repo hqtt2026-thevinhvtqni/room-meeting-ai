@@ -3872,3 +3872,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\`.
 - Scope limitation: same-upload flock serialization on a temporary POSIX lock root only; no proof of adversarial lock-root replacement, distributed locking, production root/ACL trust, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
 - Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-BEGIN-RECOVERY-V4-CI-20261214
+
+- Closed the PREPARED BEGIN v4 durable-absence gap: recovery now flushes the validated staging parent after leaf inspection whether the exact leaf is present or absent. Flush failure maps to \`PreparedBeginIoBlocked\` and leaves PREPARED intent/quota intact.
+- Added \`05_TEST/test_sandbox_upload_posix_begin_recovery_v4.py\` with five POSIX + SQLite behavioral tests: exact leaf absent; matching recorded staging inode cleanup; unbound staging object quarantine; authorization before Work open; and injected unlink-parent-fsync failure followed by retry that must fsync the same parent inode before quota release.
+- Exact-SHA GitHub Actions run #582 (\`49201445220\`) on \`a8c1e7e663f1dd5c6c0191eaa672bb29f958e290\` completed SUCCESS. Full pytest: 497 passed, 238 subtests passed. All five BEGIN v4 tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (415 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`9aeb4cf0df8a287102d10404be65a98757af5f84895f51dcf49a51108dac9db1\`. Auto E2E report SHA-256: \`a3628c72f97deb8ee67ea8c1049b2af368527556663217dd961d5086a3c43a65\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_BEGIN_RECOVERY_V4_CI_20261214.md\`.
+- Scope limitation: isolated BEGIN recovery v4 candidate on temporary POSIX root only; no proof of full BEGIN service integration, production root/ACL trust, power-loss/hardware-cache behavior, all filesystem faults, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
