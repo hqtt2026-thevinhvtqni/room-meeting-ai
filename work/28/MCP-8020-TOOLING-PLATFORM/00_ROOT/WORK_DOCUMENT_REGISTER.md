@@ -77,3 +77,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261214-020 | 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md | 2026-12-14 | Co | Static delta audit against Ka F02 Ledger API contract; records missing recovery API, replay audit omission and incomplete existing-schema validation | FINDINGS OPEN — NOT PATCHED / NOT TESTED |
 
 | `XU-W28-TAKEOVER-20261214-001` — `06_EVIDENCE/XU_W28_TAKEOVER_AND_CONTROLLED_RECOVERY_PLAN_20261214.md` | Governance / controlled recovery plan | Vinh's direct takeover by Xu; current roles, confirmed F01–F04 blockers, source/runner constraints and execution sequence | CURRENT — TAKEOVER ACCEPTED / RELEASE BLOCKED |
+
+
+| \`XU-W28-F02-ABORT-CRASH-ATOMICITY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\` | F02 behavioral SQLite ABORT crash/rollback evidence | Records process-exit/reopen, exactly-once quota release, injected transaction rollback and exact-SHA CI #557 (479 passed, 238 subtests) | CI PASS FOR TESTED SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
