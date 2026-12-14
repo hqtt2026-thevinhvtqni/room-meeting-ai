@@ -3839,3 +3839,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\`.
 - Scope limitation: temporary POSIX test-root behavior only; no proof of deployed root ancestry/ACL trust, power-loss durability, adversarial filesystem races, native Windows filesystem backend, live Core authorization, MCP 8030 wiring or Grok/Manus binary E2E.
 - Automatic E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-POSIX-PROCESS-EXIT-CI-20261214
+
+- Extended POSIX + SQLite Ledger V2 recovery integration tests with three subprocess process-exit cases. Each child calls \`os._exit(0)\` while holding the per-upload flock, after a selected durable filesystem operation and before the corresponding terminal Ledger transition.
+- Verified: (1) exit after destination hard-link publication + destination directory fsync but before published-identity binding; recovery uses same-inode staging anchor, readback digest/size, identity binding and cleanup; (2) exit after identity binding and staging unlink/fsync but before COMPLETED; recovery completes from ledger-bound destination; (3) exit after ABORT staging unlink/fsync but before ABORTED/quota terminal transaction; recovery observes exact leaf ENOENT and releases quota once.
+- Exact-SHA GitHub Actions run #567 (\`49199856742\`) on \`c5b37e5f191caf5f16f42ae554c86bc1dd19af0d\` completed SUCCESS. Full pytest: 489 passed, 238 subtests passed. Linux and Windows lifecycle jobs SUCCESS. Immutable source artifact build/extract/retest SUCCESS (407 unittest tests, OK). Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`059d1c37d0c52fa2d24ead929a06c7f70aa017a993b8ffca2e18a8a4a04f224b\`. Auto E2E report SHA-256: \`fca9e7af459ede08975b0fcd9c1d9dbf625a3751f750b37732c2aaf862ec34f2\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\`.
+- Scope limitation: selected process-exit boundaries on temporary POSIX filesystem only; not power-loss/hardware-cache proof, complete filesystem fault injection, hostile ACL/rename race proof, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
