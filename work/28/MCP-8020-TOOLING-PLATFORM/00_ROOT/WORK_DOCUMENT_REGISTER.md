@@ -95,3 +95,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | \`XU-W28-F02-BEGIN-RECOVERY-V4-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_RECOVERY_V4_CI_20261214.md\` | F02 PREPARED BEGIN v4 recovery and durable-absence fsync evidence | Five POSIX/SQLite behavioral tests including fsync-failure retry; exact-SHA CI #582 full suite 497 passed / 238 subtests, artifact retest 415 tests OK | CI PASS FOR TESTED BEGIN V4 RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-BEGIN-INTENT-FIRST-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\` | F02 intent-first BEGIN v3 + recovery v4 integration evidence | Three live BEGIN cases (new session, idempotent retry, unbound staging quarantine) plus five recovery cases; exact-SHA CI #588 full suite 500 passed / 238 subtests, artifact retest 418 tests OK | CI PASS FOR TESTED BEGIN HANDLER/RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
