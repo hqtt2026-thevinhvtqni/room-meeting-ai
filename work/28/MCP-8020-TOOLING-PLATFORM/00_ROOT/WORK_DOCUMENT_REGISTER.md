@@ -110,3 +110,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | `XU-W28-F03-DESIGN-CI-READBACK-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 design source trace and CI readback | Core source confirms generic grant/JSONL limitations; transactional upload capability design; exact CI #598 508 passed / 238 subtests, artifact retest 426 tests OK | DESIGN ONLY / CI VALIDATES BRANCH SNAPSHOT; F03 BLOCKED / NOT IMPLEMENTED |
+
+
+| `XU-W28-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214-001` — `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md` | F04 source-traced MCP 8030 registration gap audit | Reviewed repository tree and registry/factory sources: legacy factory is explicitly MCP :8020; four upload names absent; no MCP 8030 entrypoint/registry/registration source found in reviewed snapshot; CI #602 508 passed / 238 subtests, artifact retest 426 tests OK, Linux/Windows lifecycle SUCCESS | SOURCE GAP CONFIRMED IN REVIEWED SNAPSHOT — F04 BLOCKED; deployed E2E BLOCKED; Execution Gate CLOSED |
