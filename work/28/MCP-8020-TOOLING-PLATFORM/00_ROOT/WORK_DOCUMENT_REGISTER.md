@@ -113,3 +113,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | `XU-W28-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214-001` — `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md` | F04 source-traced MCP 8030 registration gap audit | Reviewed repository tree and registry/factory sources: legacy factory is explicitly MCP :8020; four upload names absent; no MCP 8030 entrypoint/registry/registration source found in reviewed snapshot; CI #602 508 passed / 238 subtests, artifact retest 426 tests OK, Linux/Windows lifecycle SUCCESS | SOURCE GAP CONFIRMED IN REVIEWED SNAPSHOT — F04 BLOCKED; deployed E2E BLOCKED; Execution Gate CLOSED |
+
+
+| `XU-W28-F03-ATOMIC-FINALIZE-PERMIT-STORE-20261214-001` — `06_EVIDENCE/XU_W28_F03_ATOMIC_FINALIZE_PERMIT_STORE_CANDIDATE_20261214.md` | F03 isolated SQLite single-use FINALIZE permit persistence candidate | Token digest only; exact grant/principal/Work/upload/destination/mapping/policy/revocation/bytes/SHA binding; atomic ISSUED→CONSUMED transaction; append-only audit; eight new tests committed, exact-SHA CI pending | IMPLEMENTATION CANDIDATE ONLY — F03 overall BLOCKED / NOT CORE-INTEGRATED |
