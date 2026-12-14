@@ -39,3 +39,17 @@ All source/test content was read from Work 28 Sandbox through MCP 8030 read-prob
 - Execution Gate remains CLOSED until Vinh's final approval.
 
 No PASS or release is claimed by this record.
+
+
+## Exact-SHA CI result — workflow run #546
+
+- Workflow run: https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/actions/runs/49189096446
+- Exact tested merge/source SHA: `171522b3df279141a4b9d2880a9409d202885b66` (PR #108 head `5b7e27b957eb5f381ff627ba8b4ea9cf49fa4242`).
+- Unit/regression job: PASS — 392 unittest tests; full pytest suite 462 passed, 238 subtests passed.
+- Execution Host lifecycle Linux: PASS.
+- Execution Host lifecycle Windows: PASS.
+- Immutable source artifact build + extracted artifact install/retest: PASS.
+- Automatic E2E gate report: job PASS; CI preconditions PASS; report explicitly keeps deployed MCP → Core → Runtime E2E BLOCKED, overall status BLOCKED, Execution Gate CLOSED and release NOT_RELEASED.
+- Artifacts: source archive `work28-source-artifact-171522b3df279141a4b9d2880a9409d202885b66` (2,388,191 bytes; SHA-256 `9e700a5c489dff0c7d7deecd885b698336e3820ab2331cb5875ba1f54b1aebcb`); Auto E2E report artifact ID `16707103860` (SHA-256 `7d2e682b41e9f737d8d50197e764b5db3804b603adccd52553bee609bd0f3a25`).
+
+This establishes CI preconditions for the isolated candidate only. It does not establish F01 deployment trust, F02 runtime fault/recovery acceptance, F03 Core upload authorization, F04 MCP 8030 registration/handler integration, Grok/Manus binary transport, or release approval.
