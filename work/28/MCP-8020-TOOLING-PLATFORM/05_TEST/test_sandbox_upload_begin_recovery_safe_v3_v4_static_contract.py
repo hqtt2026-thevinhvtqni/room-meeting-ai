@@ -51,7 +51,10 @@ def test_begin_v3_exception_handlers_never_cleanup_or_terminalize_prepared_inten
         ]
         assert "abort_begin_intent" not in calls
         assert "unlink_regular" not in calls
-    assert "created_identity is None" not in source
+    # created_identity is None is a valid ambiguity guard when reconciling a
+    # possibly committed session; the invariant is that the exception handler
+    # itself never unlinks or terminalizes the PREPARED intent.
+    assert 'current.get("state") == "PREPARED"' in source
 
 
 def test_recovery_v4_only_leaf_inspection_maps_enoent_to_absence():
