@@ -77,3 +77,42 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261214-020 | 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md | 2026-12-14 | Co | Static delta audit against Ka F02 Ledger API contract; records missing recovery API, replay audit omission and incomplete existing-schema validation | FINDINGS OPEN — NOT PATCHED / NOT TESTED |
 
 | `XU-W28-TAKEOVER-20261214-001` — `06_EVIDENCE/XU_W28_TAKEOVER_AND_CONTROLLED_RECOVERY_PLAN_20261214.md` | Governance / controlled recovery plan | Vinh's direct takeover by Xu; current roles, confirmed F01–F04 blockers, source/runner constraints and execution sequence | CURRENT — TAKEOVER ACCEPTED / RELEASE BLOCKED |
+
+
+| \`XU-W28-F02-ABORT-CRASH-ATOMICITY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\` | F02 behavioral SQLite ABORT crash/rollback evidence | Records process-exit/reopen, exactly-once quota release, injected transaction rollback and exact-SHA CI #557 (479 passed, 238 subtests) | CI PASS FOR TESTED SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-LEDGER-RECOVERY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\` | F02 POSIX filesystem + SQLite lifecycle recovery integration evidence | Seven actual POSIX/SQLite ABORT/FINALIZE recovery cases; exact-SHA CI #562 full suite 486 passed / 238 subtests, immutable artifact retest 404 tests OK | CI PASS FOR TESTED TEMPORARY POSIX SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-PROCESS-EXIT-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\` | F02 POSIX process-exit crash recovery evidence | Three subprocess exit boundaries while upload lock held: publish-before-identity, identity+staging cleanup-before-COMPLETED, and ABORT unlink-before-terminal commit; exact-SHA CI #567 full suite 489 passed / 238 subtests, artifact retest 407 tests OK | CI PASS FOR SELECTED TEMPORARY POSIX PROCESS-EXIT SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-DURABLE-ABSENCE-FSYNC-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\` | F02 durable-absence fsync remediation and fault-injection evidence | Recovery now fsyncs validated staging parent even after exact leaf ENOENT; ABORT/FINALIZE injected unlink-fsync failure tests; exact-SHA CI #572 full suite 491 passed / 238 subtests, artifact retest 409 tests OK | CI PASS FOR TESTED POSIX FAILURE WINDOWS ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-CROSS-PROCESS-LOCK-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\` | F02 cross-process upload lock serialization evidence | Two independent processes contend for same upload lock; exact-SHA CI #577 full suite 492 passed / 238 subtests, artifact retest 410 tests OK | CI PASS FOR TESTED TEMPORARY POSIX LOCK SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-BEGIN-RECOVERY-V4-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_RECOVERY_V4_CI_20261214.md\` | F02 PREPARED BEGIN v4 recovery and durable-absence fsync evidence | Five POSIX/SQLite behavioral tests including fsync-failure retry; exact-SHA CI #582 full suite 497 passed / 238 subtests, artifact retest 415 tests OK | CI PASS FOR TESTED BEGIN V4 RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-BEGIN-INTENT-FIRST-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\` | F02 intent-first BEGIN v3 + recovery v4 integration evidence | Three live BEGIN cases (new session, idempotent retry, unbound staging quarantine) plus five recovery cases; exact-SHA CI #588 full suite 500 passed / 238 subtests, artifact retest 418 tests OK | CI PASS FOR TESTED BEGIN HANDLER/RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F02-CHUNK-LIFECYCLE-V2-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md` | F02 CHUNK V2 behavioral POSIX/SQLite evidence | Five behavioral cases for contiguous chunks, replay, geometry/size rejection, corrupted readback, commit-failure retry and auth-before-filesystem; exact CI #592 full pytest 505 passed / 238 subtests, artifact retest 423 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F02-FULL-LIFECYCLE-COMPOSITION-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md` | F02 full candidate handler composition evidence | BEGIN→CHUNK→FINALIZE exact byte/SHA readback; BEGIN→partial CHUNK→ABORT cleanup/quota; incomplete chunks reject finalize; exact CI #595 full pytest 508 passed / 238 subtests, artifact retest 426 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER COMPOSITION ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F03-UPLOAD-CAPABILITY-TRANSACTIONAL-DESIGN-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 source-traced capability and one-time permit design | Dedicated `sandbox.file.upload` contract, Core-derived principal, exact Work/destination/mapping/policy/revocation binding, transactional permit consume and crash-recovery design; no code or runtime route implemented | DESIGN ONLY — F03 BLOCKED / NOT IMPLEMENTED / NOT RUNTIME APPROVED |
+
+
+| `XU-W28-F03-DESIGN-CI-READBACK-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 design source trace and CI readback | Core source confirms generic grant/JSONL limitations; transactional upload capability design; exact CI #598 508 passed / 238 subtests, artifact retest 426 tests OK | DESIGN ONLY / CI VALIDATES BRANCH SNAPSHOT; F03 BLOCKED / NOT IMPLEMENTED |
+
+
+| `XU-W28-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214-001` — `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md` | F04 source-traced MCP 8030 registration gap audit | Reviewed repository tree and registry/factory sources: legacy factory is explicitly MCP :8020; four upload names absent; no MCP 8030 entrypoint/registry/registration source found in reviewed snapshot; CI #602 508 passed / 238 subtests, artifact retest 426 tests OK, Linux/Windows lifecycle SUCCESS | SOURCE GAP CONFIRMED IN REVIEWED SNAPSHOT — F04 BLOCKED; deployed E2E BLOCKED; Execution Gate CLOSED |
+
+
+| `XU-W28-F03-ATOMIC-FINALIZE-PERMIT-STORE-20261214-001` — `06_EVIDENCE/XU_W28_F03_ATOMIC_FINALIZE_PERMIT_STORE_CANDIDATE_20261214.md` | F03 isolated SQLite single-use FINALIZE permit persistence candidate | Token digest only; exact grant/principal/Work/upload/destination/mapping/policy/revocation/bytes/SHA binding; atomic ISSUED→CONSUMED transaction; append-only audit; eight new tests committed, exact-SHA CI pending | IMPLEMENTATION CANDIDATE ONLY — F03 overall BLOCKED / NOT CORE-INTEGRATED |
