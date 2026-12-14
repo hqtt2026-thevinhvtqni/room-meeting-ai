@@ -80,3 +80,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | \`XU-W28-F02-ABORT-CRASH-ATOMICITY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\` | F02 behavioral SQLite ABORT crash/rollback evidence | Records process-exit/reopen, exactly-once quota release, injected transaction rollback and exact-SHA CI #557 (479 passed, 238 subtests) | CI PASS FOR TESTED SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-LEDGER-RECOVERY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\` | F02 POSIX filesystem + SQLite lifecycle recovery integration evidence | Seven actual POSIX/SQLite ABORT/FINALIZE recovery cases; exact-SHA CI #562 full suite 486 passed / 238 subtests, immutable artifact retest 404 tests OK | CI PASS FOR TESTED TEMPORARY POSIX SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
