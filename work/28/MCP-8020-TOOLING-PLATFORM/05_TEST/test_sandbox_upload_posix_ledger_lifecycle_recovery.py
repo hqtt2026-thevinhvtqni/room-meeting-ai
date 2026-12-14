@@ -8,6 +8,8 @@ power-loss behavior, native Windows semantics, or MCP/Core runtime wiring.
 import hashlib
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -106,6 +108,20 @@ class PosixLedgerLifecycleRecoveryTests(unittest.TestCase):
                     )
                     work.flush_directory(dst)
                     return final_identity
+
+
+    def _run_crash_child(self, source):
+        env = dict(os.environ)
+        code_dir = str(Path(__file__).parents[1] / "04_CODE")
+        env["PYTHONPATH"] = code_dir + os.pathsep + env.get("PYTHONPATH", "")
+        proc = subprocess.run(
+            [sys.executable, "-c", source],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 0, msg=f"stdout={proc.stdout} stderr={proc.stderr}")
 
     def _authorize(self, row, operation):
         return True
@@ -234,6 +250,106 @@ class PosixLedgerLifecycleRecoveryTests(unittest.TestCase):
         self.assertEqual(self.ledger.get(self.upload_id)["state"], "ABORTING")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
+
+
+    def test_process_exit_after_publish_before_ledger_identity_recovers_same_inode_pair(self):
+        self.ledger.transition_nonterminal(
+            self.upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT"
+        )
+        source = """
+import os
+from sandbox_upload_posix_adapter_v1 import PosixUploadFilesystemAdapter, PosixWorkHandle
+adapter = PosixUploadFilesystemAdapter(__ROOT__)
+lock_fd = os.open(__LOCKROOT__, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
+    with adapter.work("SW-INTEGRATION", create=False) as work:
+        with work.parent(".upload-staging", create=False) as src:
+            with work.parent("reports", create=False) as dst:
+                work.promote_no_replace(src, __STAGING_LEAF__, __IDENTITY__, dst, __DEST_LEAF__)
+                work.flush_directory(dst)
+os._exit(0)
+"""
+        source = (source.replace("__ROOT__", repr(str(self.root)))
+                        .replace("__LOCKROOT__", repr(str(self.lock_root)))
+                        .replace("__UPLOAD__", repr(self.upload_id))
+                        .replace("__STAGING_LEAF__", repr(self.upload_id + ".part"))
+                        .replace("__DEST_LEAF__", repr(self.upload_id + ".bin"))
+                        .replace("__IDENTITY__", repr(self.identity)))
+        self._run_crash_child(source)
+        result = self._lock_fd_call(lambda lock_fd: recover_finalizing_handle_upload_v2(
+            adapter=self.adapter, lock_directory_fd=lock_fd,
+            upload_id=self.upload_id, ledger=self.ledger,
+            authorize_recovery=self._authorize,
+        ))
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_process_exit_after_identity_binding_and_staging_unlink_recovers_completion(self):
+        self.ledger.transition_nonterminal(
+            self.upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT"
+        )
+        final_identity = self._publish_hardlink()
+        self.ledger.record_published_identity(
+            self.upload_id,
+            {"device": final_identity[0], "inode": final_identity[1]},
+            self.digest,
+            len(self.payload),
+        )
+        source = """
+import os
+from sandbox_upload_posix_adapter_v1 import PosixUploadFilesystemAdapter, PosixWorkHandle
+adapter = PosixUploadFilesystemAdapter(__ROOT__)
+lock_fd = os.open(__LOCKROOT__, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
+    with adapter.work("SW-INTEGRATION", create=False) as work:
+        with work.parent(".upload-staging", create=False) as src:
+            work.unlink_regular(src, __STAGING_LEAF__, __IDENTITY__)
+            work.flush_directory(src)
+os._exit(0)
+"""
+        source = (source.replace("__ROOT__", repr(str(self.root)))
+                        .replace("__LOCKROOT__", repr(str(self.lock_root)))
+                        .replace("__UPLOAD__", repr(self.upload_id))
+                        .replace("__STAGING_LEAF__", repr(self.upload_id + ".part"))
+                        .replace("__IDENTITY__", repr(self.identity)))
+        self._run_crash_child(source)
+        result = self._lock_fd_call(lambda lock_fd: recover_finalizing_handle_upload_v2(
+            adapter=self.adapter, lock_directory_fd=lock_fd,
+            upload_id=self.upload_id, ledger=self.ledger,
+            authorize_recovery=self._authorize,
+        ))
+        self.assertEqual(result["state"], "COMPLETED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_process_exit_after_abort_unlink_recovers_terminal_quota_release(self):
+        self.ledger.transition_nonterminal(
+            self.upload_id, "UPLOADING", "ABORTING", "UPLOAD_ABORT_INTENT"
+        )
+        source = """
+import os
+from sandbox_upload_posix_adapter_v1 import PosixUploadFilesystemAdapter, PosixWorkHandle
+adapter = PosixUploadFilesystemAdapter(__ROOT__)
+lock_fd = os.open(__LOCKROOT__, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
+    with adapter.work("SW-INTEGRATION", create=False) as work:
+        with work.parent(".upload-staging", create=False) as src:
+            work.unlink_regular(src, __STAGING_LEAF__, __IDENTITY__)
+            work.flush_directory(src)
+os._exit(0)
+"""
+        source = (source.replace("__ROOT__", repr(str(self.root)))
+                        .replace("__LOCKROOT__", repr(str(self.lock_root)))
+                        .replace("__UPLOAD__", repr(self.upload_id))
+                        .replace("__STAGING_LEAF__", repr(self.upload_id + ".part"))
+                        .replace("__IDENTITY__", repr(self.identity)))
+        self._run_crash_child(source)
+        result = self._lock_fd_call(lambda lock_fd: recover_aborting_handle_upload_v2(
+            adapter=self.adapter, lock_directory_fd=lock_fd,
+            upload_id=self.upload_id, ledger=self.ledger,
+            authorize_recovery=self._authorize,
+        ))
+        self.assertEqual(result["state"], "ABORTED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
