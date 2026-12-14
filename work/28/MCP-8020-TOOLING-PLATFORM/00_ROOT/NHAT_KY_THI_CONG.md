@@ -3917,3 +3917,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence: `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`; source test, evidence report and canonical journal/register are persisted on candidate branch.
 - Scope limitation: test-side authorization callbacks and test-provisioned destination parent only; no active MCP 8030 wiring, deployed Core grant/revocation or one-time FINALIZE permit, production root/ACL trust, native Windows upload backend, power-loss proof or Grok/Manus E2E. Automatic report keeps deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
 - Status: CANDIDATE HANDLER COMPOSITION CI PASS FOR TESTED TEMPORARY POSIX/SQLITE SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-UPLOAD-CAPABILITY-DESIGN-20261214
+
+- Read canonical Core authority sources on `work/28-mcp-tooling-platform`: `core/execution_authority/authority.py` (blob `bfb052fed0fde69767dd219f17a0b14ae6383560`), `store.py` (blob `a628dc578c68c05bb875318d1b74528b26f0e4eb`) and `http_server.py` (blob `6363c277ce410d3f5465f449b730199e06e5024c`).
+- Confirmed generic Work/purpose grants are not a dedicated upload capability. Existing JSONL append-only store has no transaction/CAS/atomic consume primitive for a single-use FINALIZE permit. Existing separate port-8001 authority routes do not prove a capability route mounted in Core :8000.
+- Created source-traced design `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md`: dedicated `sandbox.file.upload` capability, Core-derived principal, exact destination/mapping/policy/revocation binding, per-operation revalidation, transactional permit consume, and crash-recovery semantics.
+- No F03 code, Core route, MCP registration or runtime activation was changed. This is design only; F03 remains BLOCKED until implementation, route/transport integration, adversarial tests and independent review.
+- F02 latest candidate-handler composition evidence remains CI #595 / run `49206652044`: 508 passed, 238 subtests; Linux/Windows lifecycle SUCCESS; immutable artifact retest 426 tests OK. Evidence file `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`.
+- Latest documentation-only CI #596 / run `49206943171` completed SUCCESS on merge commit associated with PR head `3b75dedac185fc0194741edf216c0a3a6d96485e`; 508 passed, 238 subtests; Linux/Windows lifecycle and artifact retest SUCCESS; Auto E2E report SUCCESS. It verifies the documentation/evidence snapshot, not live deployment.
+- Status remains F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED; PR #108 Draft/unmerged.
