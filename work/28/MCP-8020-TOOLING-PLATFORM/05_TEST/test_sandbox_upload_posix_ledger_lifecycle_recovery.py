@@ -501,6 +501,11 @@ with PosixWorkHandle.lock_upload(lock_fd, "same-upload"):
             if proc_b is not None and proc_b.poll() is None:
                 proc_b.kill()
                 proc_b.wait(timeout=5)
+            for proc in (proc_a, proc_b):
+                if proc is not None:
+                    for stream in (proc.stdin, proc.stdout, proc.stderr):
+                        if stream is not None:
+                            stream.close()
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
