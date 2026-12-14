@@ -28,6 +28,10 @@ class PosixLedgerLifecycleRecoveryTests(unittest.TestCase):
         self.root = Path(self.tmp.name) / "sandbox"
         self.root.mkdir(mode=0o700)
         self.adapter = PosixUploadFilesystemAdapter(str(self.root))
+        # The lock root is provisioned separately from the Work content root.
+        self.lock_root = Path(self.tmp.name) / "upload-locks"
+        self.lock_root.mkdir(mode=0o700)
+        self.lock_fd = os.open(self.lock_root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         self.db = os.path.join(self.tmp.name, "ledger.sqlite3")
         self.ledger = SQLiteUploadLedgerV2(self.db, busy_timeout_ms=10000)
         self.ledger.initialize_schema()
@@ -46,9 +50,6 @@ class PosixLedgerLifecycleRecoveryTests(unittest.TestCase):
                     os.close(fd)
             with work.parent("reports", create=True):
                 pass
-            with work.parent(".locks", create=True):
-                pass
-
         intent = {
             "intent_id": self.intent_id,
             "upload_id": self.upload_id,
@@ -88,13 +89,12 @@ class PosixLedgerLifecycleRecoveryTests(unittest.TestCase):
         self.ledger.commit_begin_intent(self.intent_id, session)
 
     def tearDown(self):
+        os.close(self.lock_fd)
         self.adapter.close()
         self.tmp.cleanup()
 
     def _lock_fd_call(self, callback):
-        with self.adapter.work("SW-INTEGRATION", create=False) as work:
-            with work.parent(".locks", create=False) as lock_fd:
-                return callback(lock_fd)
+        return callback(self.lock_fd)
 
     def _publish_hardlink(self):
         with self.adapter.work("SW-INTEGRATION", create=False) as work:
