@@ -104,3 +104,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | `XU-W28-F02-FULL-LIFECYCLE-COMPOSITION-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md` | F02 full candidate handler composition evidence | BEGIN→CHUNK→FINALIZE exact byte/SHA readback; BEGIN→partial CHUNK→ABORT cleanup/quota; incomplete chunks reject finalize; exact CI #595 full pytest 508 passed / 238 subtests, artifact retest 426 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER COMPOSITION ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F03-UPLOAD-CAPABILITY-TRANSACTIONAL-DESIGN-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 source-traced capability and one-time permit design | Dedicated `sandbox.file.upload` contract, Core-derived principal, exact Work/destination/mapping/policy/revocation binding, transactional permit consume and crash-recovery design; no code or runtime route implemented | DESIGN ONLY — F03 BLOCKED / NOT IMPLEMENTED / NOT RUNTIME APPROVED |
