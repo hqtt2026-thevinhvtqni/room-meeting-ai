@@ -11,6 +11,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from sandbox_upload_handle_begin_v3_recovery_safe_candidate import (
+    begin_handle_upload_intent_first_v3,
+)
 from sandbox_upload_handle_begin_intent_recovery_v4_candidate import (
     PreparedBeginIoBlocked,
     PreparedBeginQuarantineRequired,
@@ -133,7 +136,7 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
         self.assertEqual(self.ledger.get_intent(self.intent_id)["state"], "PREPARED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
-    def test_begin_recovery_refushes_parent_after_prior_unlink_fsync_failure(self):
+    def test_begin_recovery_reflushes_parent_after_prior_unlink_fsync_failure(self):
         identity = self._create_staging(record_identity=True)
         parent_path = self.root / "SW-BEGIN-V4" / ".upload-staging"
         parent_info = os.stat(parent_path)
@@ -170,6 +173,86 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
         self.assertEqual(result["state"], "ABORTED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
+
+
+    def _begin_request(self):
+        fields = (
+            "principal_id", "canonical_work_id", "sandbox_work_id",
+            "idempotency_key", "destination", "expected_bytes",
+            "expected_sha256", "chunk_size", "chunk_count", "grant_id",
+            "session_id", "mapping_id", "mapping_version", "expires_at",
+            "policy_version", "revocation_epoch",
+        )
+        return {field: self.intent[field] for field in fields}
+
+    def _begin(self, request, ledger=None):
+        return begin_handle_upload_intent_first_v3(
+            adapter=self.adapter,
+            lock_directory_fd=self.lock_fd,
+            request=request,
+            authorize_begin=lambda value: dict(value),
+            ledger=self.ledger if ledger is None else ledger,
+            max_reserved_bytes=1024 * 1024,
+            max_active_uploads=8,
+        )
+
+    def test_intent_first_begin_creates_and_commits_one_upload_session(self):
+        request = self._begin_request()
+        result = self._begin(request)
+        self.assertEqual(result["state"], "UPLOADING")
+        session = self.ledger.by_key(
+            request["principal_id"], request["canonical_work_id"], request["idempotency_key"]
+        )
+        self.assertIsNotNone(session)
+        self.assertEqual(session["upload_id"], result["upload_id"])
+        self.assertEqual(session["state"], "UPLOADING")
+        leaf = self.root / request["sandbox_work_id"] / ".upload-staging" / (result["upload_id"] + ".part")
+        self.assertTrue(leaf.is_file())
+        self.assertEqual(leaf.stat().st_size, request["expected_bytes"])
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_intent_first_begin_retry_returns_same_session_without_duplicate_staging(self):
+        request = self._begin_request()
+        first = self._begin(request)
+        second = self._begin(request)
+        self.assertEqual(second["upload_id"], first["upload_id"])
+        self.assertEqual(second["state"], "UPLOADING")
+        staging = list((self.root / request["sandbox_work_id"] / ".upload-staging").glob("*.part"))
+        self.assertEqual([p.name for p in staging], [first["upload_id"] + ".part"])
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_begin_failure_after_staging_create_preserves_unbound_prepared_object_for_quarantine(self):
+        request = self._begin_request()
+        original = self.ledger.record_begin_staging_identity
+
+        def fail_identity_record(intent_id, identity):
+            raise RuntimeError("injected identity-record failure")
+
+        self.ledger.record_begin_staging_identity = fail_identity_record
+        try:
+            with self.assertRaisesRegex(RuntimeError, "injected identity-record failure"):
+                self._begin(request)
+        finally:
+            self.ledger.record_begin_staging_identity = original
+
+        intent = self.ledger.get_intent_by_key(
+            request["principal_id"], request["canonical_work_id"], request["idempotency_key"]
+        )
+        self.assertIsNotNone(intent)
+        self.assertEqual(intent["state"], "PREPARED")
+        leaf = self.root / request["sandbox_work_id"] / ".upload-staging" / (intent["upload_id"] + ".part")
+        self.assertTrue(leaf.is_file())
+        with self.assertRaises(PreparedBeginQuarantineRequired):
+            recover_prepared_begin_intent_v4(
+                adapter=self.adapter,
+                lock_directory_fd=self.lock_fd,
+                intent_id=intent["intent_id"],
+                ledger=self.ledger,
+                authorize_recovery=self._authorize,
+            )
+        self.assertTrue(leaf.is_file())
+        self.assertEqual(self.ledger.get_intent(intent["intent_id"])["state"], "PREPARED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
