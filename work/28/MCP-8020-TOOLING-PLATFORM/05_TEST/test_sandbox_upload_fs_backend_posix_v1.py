@@ -40,7 +40,6 @@ class PosixHandleBackendTests(unittest.TestCase):
 
     def test_group_or_world_writable_work_directory_is_rejected(self):
         with self.backend.work_dir("119", create=True) as work_fd:
-            os.close(work_fd)
         os.chmod(self.root / "119", 0o777)
         with self.assertRaises(FilesystemObjectRejected):
             with self.backend.work_dir("119"):

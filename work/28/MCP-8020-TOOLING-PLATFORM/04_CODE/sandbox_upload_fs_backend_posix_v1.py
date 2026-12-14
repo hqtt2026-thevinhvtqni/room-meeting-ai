@@ -166,7 +166,7 @@ class PosixHandleBackend:
         if len(parts) != 1:
             raise FilesystemObjectRejected("leaf name required")
         leaf = parts[0]
-        fd = os.open(leaf, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=parent_fd)
+        fd = os.open(leaf, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=parent_fd)
         try:
             identity = PosixHandleBackend._verify_regular(fd)
             return fd, identity

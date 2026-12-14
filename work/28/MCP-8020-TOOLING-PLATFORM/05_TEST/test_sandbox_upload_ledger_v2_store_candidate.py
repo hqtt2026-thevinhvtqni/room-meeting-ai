@@ -100,8 +100,8 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE")
         with self.assertRaises(LedgerV2Conflict):
             self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
-        self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 3}, self.digest, 7)
-        self.ledger.complete_upload("UP-1", {"device": 1, "inode": 3}, self.digest, 7)
+        self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
+        self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
         self.assertEqual(self.ledger.get("UP-1")["state"], "COMPLETED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 

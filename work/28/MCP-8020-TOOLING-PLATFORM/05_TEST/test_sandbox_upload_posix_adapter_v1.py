@@ -104,11 +104,19 @@ class PosixUploadAdapterTests(unittest.TestCase):
         with self.adapter.work("119", create=True) as work:
             with work.parent(".upload-staging", create=True) as parent_fd:
                 fd, identity = work.create_exclusive(parent_fd, "UP-2.part")
-                os.close(fd)
-                os.unlink(self.root / "119" / ".upload-staging" / "UP-2.part")
-                (self.root / "119" / ".upload-staging" / "UP-2.part").write_bytes(b"replacement")
-                with self.assertRaises(FilesystemObjectRejected):
-                    work.unlink_regular(parent_fd, "UP-2.part", identity)
+                try:
+                    os.unlink(self.root / "119" / ".upload-staging" / "UP-2.part")
+                    replacement = os.open(
+                        "UP-2.part", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600,
+                        dir_fd=parent_fd,
+                    )
+                    os.close(replacement)
+                    with self.assertRaises(FilesystemObjectRejected):
+                        work.unlink_regular(parent_fd, "UP-2.part", identity)
+                finally:
+                    # Keep the original inode open so the filesystem cannot
+                    # immediately recycle its inode number for the replacement.
+                    os.close(fd)
 
     def test_destination_parent_symlink_is_rejected(self):
         outside = Path(self.tmp.name) / "outside"
