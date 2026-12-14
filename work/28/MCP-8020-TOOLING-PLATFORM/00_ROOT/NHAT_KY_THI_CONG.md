@@ -3937,3 +3937,13 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Source archive SHA-256: `51679f2548b22607b9058d248ae878ea27111eb0f5c147cad388029e1a6a40ba`. Uploaded source artifact ZIP SHA-256: `b97952d86a0905a9c77679eb045c494a61057e8fd0e35afba79c6e68daad3b53`. Auto E2E report ZIP SHA-256: `c9745386b9e9fcfbe50fa27f25afea9c481f5278be3b81cb733ce417388477de`.
 - CI verifies the candidate branch snapshot and docs, not F03 implementation or deployed Core/MCP behavior. The machine report remains deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
 - Status unchanged: F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; F04 BLOCKED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214
+
+- Created source gap audit: `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md`.
+- Reviewed candidate source tree at `b724848e9dea5384d64dcb24d1349fc1bd9f6b2d`: existing unified registry/factory is explicitly MCP :8020 (`mcp8020_unified_registry_v1.py`, `mcp8020_unified_server_v1.py`) and server identity `room-hop-work28-mcp8020`; it does not declare the four upload tool names. Existing `mcp_tool_registration_v1.py` has no upload provider or upload handlers.
+- No MCP 8030 server entrypoint/registry/factory or registration source for the four upload operations was found in the reviewed repository tree. This is a source-tree finding, not a claim about any uninspected external deployment repository.
+- CI #602 / run `49221222813` completed SUCCESS on PR head `b724848e9dea5384d64dcb24d1349fc1bd9f6b2d`: full pytest 508 passed / 238 subtests; unittest discovery 426 tests OK; Linux and Windows Execution Host lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS; Auto E2E report job SUCCESS.
+- The CI report itself says deployed MCP → Core → Runtime E2E BLOCKED: no verified live MCP 8030 process identity/tools-list parity, trusted Core principal/WorkContext, approved Runtime/Execution Host attestation or protected-evidence readback chain.
+- Status: F04 BLOCKED / registration absent in reviewed repository snapshot; F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; Execution Gate CLOSED; Release NOT_RELEASED. MCP :8020 remains quarantined / DO NOT USE. PR #108 remains Draft/unmerged. No service or production state changed.
