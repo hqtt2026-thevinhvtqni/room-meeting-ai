@@ -39,40 +39,80 @@ def _parts(relative: str) -> tuple[str, ...]:
     return parts
 
 
-def _open_absolute_directory(path: str) -> int:
-    """Walk an absolute configured root from / without following any symlink."""
+def _open_absolute_directory(path: str) -> tuple[int, list[tuple[int, str, int, tuple[int, int]]]]:
+    """Open an absolute directory without symlinks and retain every ancestor binding.
+
+    Each chain entry holds (parent_fd, child_name, child_fd, child_identity).
+    Keeping parent descriptors lets operations detect rename/replacement of any
+    configured-root path component instead of trusting a pinned final inode only.
+    """
     if not os.path.isabs(path):
         raise FilesystemObjectRejected("Sandbox root must be absolute")
-    fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    current = os.open("/", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    chain: list[tuple[int, str, int, tuple[int, int]]] = []
     try:
         for component in (p for p in path.split("/") if p):
-            nxt = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-            os.close(fd)
-            fd = nxt
-        st = os.fstat(fd)
-        if not stat.S_ISDIR(st.st_mode):
-            raise FilesystemObjectRejected("Sandbox root is not a directory")
-        return fd
+            parent_fd = os.dup(current)
+            try:
+                nxt = os.open(
+                    component,
+                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                    dir_fd=current,
+                )
+            except Exception:
+                os.close(parent_fd)
+                raise
+            st = os.fstat(nxt)
+            if not stat.S_ISDIR(st.st_mode):
+                os.close(nxt)
+                os.close(parent_fd)
+                raise FilesystemObjectRejected("Sandbox ancestor is not a directory")
+            chain.append((parent_fd, component, nxt, (st.st_dev, st.st_ino)))
+            # Keep the previous child descriptor: it is the parent anchor for
+            # this link and is also retained as the preceding chain entry.
+            current = nxt
+        return current, chain
     except Exception:
-        os.close(fd)
+        os.close(current)
+        for parent_fd, _name, child_fd, _identity in chain:
+            try:
+                os.close(parent_fd)
+            finally:
+                if child_fd != current:
+                    try:
+                        os.close(child_fd)
+                    except OSError:
+                        pass
         raise
-
 
 class PosixHandleBackend:
     """All object access is relative to retained directory descriptors."""
 
     def __init__(self, sandbox_root: str):
         _require_posix_dirfd()
-        self._root_fd = _open_absolute_directory(os.path.abspath(sandbox_root))
-        root_stat = os.fstat(self._root_fd)
-        self._verify_trusted_directory(self._root_fd, require_owner=True)
-        self.root_identity = (root_stat.st_dev, root_stat.st_ino)
-        self._closed = False
+        self._root_fd, self._ancestor_chain = _open_absolute_directory(os.path.abspath(sandbox_root))
+        try:
+            root_stat = os.fstat(self._root_fd)
+            self._verify_trusted_directory(self._root_fd, require_owner=True)
+            self.root_identity = (root_stat.st_dev, root_stat.st_ino)
+            self._closed = False
+            self._revalidate_root_chain()
+        except Exception:
+            os.close(self._root_fd)
+            for parent_fd, _name, child_fd, _identity in self._ancestor_chain:
+                os.close(parent_fd)
+                if child_fd != self._root_fd:
+                    os.close(child_fd)
+            raise
 
     def close(self) -> None:
         if not self._closed:
-            os.close(self._root_fd)
             self._closed = True
+            os.close(self._root_fd)
+            for parent_fd, _name, child_fd, _identity in self._ancestor_chain:
+                os.close(parent_fd)
+                if child_fd != self._root_fd:
+                    os.close(child_fd)
 
     def __enter__(self):
         return self
@@ -80,9 +120,27 @@ class PosixHandleBackend:
     def __exit__(self, *_):
         self.close()
 
+    def _revalidate_root_chain(self) -> None:
+        """Fail closed if any configured-root ancestor was renamed or replaced."""
+        for parent_fd, child_name, child_fd, expected in self._ancestor_chain:
+            parent_stat = os.fstat(parent_fd)
+            child_stat = os.fstat(child_fd)
+            if not stat.S_ISDIR(parent_stat.st_mode) or not stat.S_ISDIR(child_stat.st_mode):
+                raise FilesystemObjectRejected("Sandbox ancestor chain is no longer a directory")
+            if (child_stat.st_dev, child_stat.st_ino) != expected:
+                raise FilesystemObjectRejected("retained Sandbox ancestor identity changed")
+            try:
+                named = os.stat(child_name, dir_fd=parent_fd, follow_symlinks=False)
+            except OSError as exc:
+                raise FilesystemObjectRejected("Sandbox ancestor path binding is unavailable") from exc
+            if (not stat.S_ISDIR(named.st_mode)
+                    or (named.st_dev, named.st_ino) != expected):
+                raise FilesystemObjectRejected("Sandbox ancestor path was renamed or replaced")
+
     def _check(self):
         if self._closed:
             raise FilesystemBackendUnavailable("backend is closed")
+        self._revalidate_root_chain()
 
     @staticmethod
     def _verify_dir(fd: int) -> None:

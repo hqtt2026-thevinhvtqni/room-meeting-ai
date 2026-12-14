@@ -118,6 +118,14 @@ class PosixUploadAdapterTests(unittest.TestCase):
                     # immediately recycle its inode number for the replacement.
                     os.close(fd)
 
+    def test_configured_root_replacement_fails_closed(self):
+        moved = self.root.with_name("sandbox-original")
+        self.root.rename(moved)
+        self.root.mkdir()
+        with self.assertRaises(FilesystemObjectRejected):
+            with self.adapter.work("119", create=True):
+                pass
+
     def test_destination_parent_symlink_is_rejected(self):
         outside = Path(self.tmp.name) / "outside"
         outside.mkdir()
