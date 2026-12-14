@@ -183,7 +183,11 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
             "session_id", "mapping_id", "mapping_version", "expires_at",
             "policy_version", "revocation_epoch",
         )
-        return {field: self.intent[field] for field in fields}
+        request = {field: self.intent[field] for field in fields}
+        # Use a fresh key: setUp intentionally retains a separate PREPARED
+        # intent used by the recovery-v4 cases above.
+        request["idempotency_key"] = "idem-begin-v4-live-0002"
+        return request
 
     def _begin(self, request, ledger=None):
         return begin_handle_upload_intent_first_v3(
