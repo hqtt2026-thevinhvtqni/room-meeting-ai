@@ -271,3 +271,32 @@
 - **Kết quả:** DONE — đã truy vết và xác lập đề xuất phân công AI theo vai trò. **GitHub assignee mutation: BLOCKED** do chưa có GitHub login đã xác minh cho AI-03 Cla. Issue #44 vẫn OPEN; không thay đổi trạng thái, label hoặc PR.
 - **Kiểm thử CI/runtime:** NOT RUN — đây là hoạt động phân công và rà soát hồ sơ, không phải kiểm thử sản phẩm.
 - **Bước tiếp:** tra cứu/đăng ký login GitHub được ủy quyền cho AI-03 Cla; khi mapping được xác minh, cập nhật assignee Issue #44 và ghi lại kết quả readback. 
+
+## Entry 024 — Vinh ủy quyền ÁP DỤNG B-118-010; Vibe triển khai remediation (AC-R3, AC-R4, AC-R1, AC-R5)
+- **Thời gian:** 2026-12-14 (UTC+7).
+- **Ủy quyền:** Vinh ra lệnh "Uỷ quyền vibe thực hiện" trên kênh điều phối trực tiếp — điều kiện kích hoạt B-118-010 được thỏa (chuẩn lệnh ghi tại Entry 015/plan: ACK "APPLY B-118-010" của Vinh). Freeze về remediation chấm dứt trong phạm vi B-118-010; các ràng buộc khác giữ nguyên: KHÔNG merge PR #66, KHÔNG sửa quyền/labels, KHÔNG tạo FAIL nhân tạo, KHÔNG tuyên bố PASS khi chưa có bằng chứng runtime.
+- **Phạm vi áp dụng theo thứ tự plan AC-R3 -> AC-R4 -> AC-R1 -> AC-R5:**
+  1. **AC-R3 + AC-R4 (cùng một fix):** `.github/workflows/w118-workflow-automation.yml` — trigger `workflow_run` thêm "W118 Workflow Automation Pilot" vào danh sách alongside "W300 Dashboard CI", "Work 70 Preview Host Tests". W118 giờ lắng nghe FAIL của chính mình; mọi workflow-run failure bất kỳ đều chạy `ci-failure-diagnostics` (idempotent theo (workflow, run), label `w118-blocked`).
+  2. **AC-R1:** job `ack-verification` thực thi allowlist actor theo mapping được Vinh duyệt Entry 022 (`hqtt2026-thevinhvtqni`, `thevinhqtni-1911` → Vinh / HQTT Owner). Actor trong allowlist: comment "ACK recorded" kèm giới hạn còn lại (negative test chưa chạy). Actor ngoài allowlist: comment "ACK UNVERIFIED", KHÔNG ghi evidence ACK, job kết thúc FAIL — khi đó self-listener (AC-R3) sẽ mở issue diagnostics theo thiết kế. Việc này chuyển kiểm soát role mapping từ MANUAL (pilot v1) sang thực thi tự động; nền kiểm chứng từ chối runtime vẫn NOT VERIFIED cho đến khi có phép thử denial.
+  3. **AC-R5 — quyết định canonical (theo TD-118-011 §3):** main là chuẩn hồ sơ W118; PR #66 KHÔNG merge nguyên trạng thái (rủi ro đã ghi: validate-w118-docs sẽ FAIL do 2 file hồ sơ chỉ tồn tại trên nhánh PR); PR #66 giữ OPEN như pilot lịch sử + bằng chứng theo 2 comment owner trên PR; chuẩn hóa một label diagnostics duy nhất `w118-blocked` (bỏ `ci-diagnostic` khi có đề xuất gộp sau).
+- **Không áp dụng / BLOCKED:**
+  - **AC-R2:** thuộc vòng nghiệm thu của Xu (test bằng tay T-01 khi label tồn tại) — chờ Xu.
+  - **AC-R6:** evidence row JSON schema v1.2 chờ ACK từ Work 70 — BLOCKED, không triển khai.
+- **Kiểm chứng tại thời điểm ghi:**
+  - YAML parse OK (cú pháp workflow hợp lệ sau chỉnh sửa).
+  - Không tạo FAIL nhân tạo để chứng minh self-listener (nguyên tắc Entry 020); runtime của AC-R3/AC-R4 chỉ được kết luận khi có CI FAIL tự nhiên và một W118 run `workflow_run` với job `ci-failure-diagnostics` thành công + issue `w118-blocked` chứa run URL + SHA.
+  - Negative test AC-R1 (actor ngoài allowlist bị từ chối) chưa chạy runtime — cần một tài khoản bên ngoài mapping do Vinh chỉ định; không tự mượn tài khoản.
+  - PR #66 giữ nguyên OPEN, không đụng branch; không merge, không force-push.
+- **Kiểm soát thay đổi:** chỉ 3 file — workflow pilot, plan B-118-010 (mục ÁP DỤNG), STATUS.md, nhật ký này. Không đổi permissions, secrets, branch protection, labels, issue state.
+- **Trạng thái sau Entry 024:** T-01 PASS (runtime) / T-02 PASS một phần (authorization pending negative test) / T-03 MAPPING APPROVED + runtime authorization NOT VERIFIED / T-04 NOT VERIFIED (chờ FAIL tự nhiên) / T-05 điều kiện thiết kế đã mở qua AC-R3, runtime PENDING / T-06 DONE. Work 118 vẫn **NOT ACCEPTED** cho đến khi Xu nghiệm thu trên PR remediation.
+- **Bước tiếp:** đẩy nhánh remediation từ main, mở PR để Xu review + CI chạy thật; theo dõi FAIL tự nhiên cho T-04/T-05; khi có tài khoản test bên ngoài thì chạy negative test AC-R1; cập nhật Evidence Register khi schema v1.2 được ACK.
+
+## Entry 025 — Vòng theo dõi CI lần 1 sau áp dụng B-118-010 (read-only)
+- **Thời gian:** 2026-12-14 (UTC+7; sau khi đẩy remediation).
+- **Phạm vi:** theo dõi run Actions thật để tìm bằng chứng runtime cho T-04/T-05 và xác minh không có bất thường sau remediation. Không chạy lại event, không tạo FAIL nhân tạo, không sửa workflow/permission.
+- **Phát hiện 1 — run W118 push/failure trên nhánh remediation:** Run `49275354074`, event `push`, branch `vibe/w118-b118010-c3753f`, head SHA `319ef948dfcaac6f234fba126776b275ad47ca12` (commit remediation), conclusion `failure`, **0 job**, triggering actor `hqtt2026-thevinhvtqni`. Đúng mẫu Run #1 lịch sử (`44690358863`, 2026-11-20: failure ở bước parse, 0 job). **Đánh giá:** đặc tính đã biết của GitHub đối với workflow chỉ có trigger `workflow_run` — khi chính file workflow được push, GitHub tạo một run stub cho event push, không có job nào và kết luận failure ở bước parse. **KHÔNG phải CI failure của sản phẩm**; KHÔNG đủ làm bằng chứng T-04 (T-04 yêu cầu run W300/W70 có job thật + diagnostics chạy). Không có issue diagnostics nào được tạo từ run này vì cấu hình listener hiệu lực lấy từ default branch (main) mà main chưa chứa self-listener (PR #109 chưa merge) — hành vi đúng thiết kế.
+- **Phát hiện 2 — PR #109:** `gh pr checks` → "no checks reported". **Đúng kỳ vọng:** workflow W118 không có trigger push/pull_request; W300 filter theo path dashboard; W70 không đụng path này. PR remediation vì vậy không sinh CI; bằng chứng runtime của remediation phải đến từ sự kiện workflow_run thật sau khi merge.
+- **Phát hiện 3 — W300/W70:** không có run mới nào của W300 (lần cuối 2026-11-15, success) và W70 (lần cuối 2026-11-21, success). **T-04 tiếp tục WAIT** — chưa có FAIL tự nhiên đủ điều kiện.
+- **Phát hiện 4 — runs issue_comment trên main:** nhiều run W118 ngày 2026-12-14, tất cả `skipped` (comment không bắt đầu `ACKED-` hoặc là PR comment); không có bất thường.
+- **Kiểm soát thay đổi:** docs-only, chỉ bổ sung Entry này.
+- **Bước tiếp:** tiếp tục theo dõi; sau khi PR #109 được Xu nghiệm thu + merge, xác minh run `workflow_run` đầu tiên của self-listener (job `ci-failure-diagnostics`) khi có failure thật; khi có tài khoản test ngoài mapping thì chạy negative test AC-R1.

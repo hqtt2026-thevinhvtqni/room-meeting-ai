@@ -29,3 +29,15 @@
 - T-02 Run #8 vẫn chỉ chứng minh event/actor propagation từ account thứ hai; không chứng minh unauthorized denial.
 - Không sửa workflow/permission; PR #66 OPEN; B-118-010 vẫn khóa chờ lệnh chính xác; T-05 vẫn BLOCKED.
 - Nhật ký chuẩn: Entry 022 trong `EVIDENCE/NHAT-KY-THI-CONG.md`.
+
+
+## Cập nhật áp dụng B-118-010 — 2026-12-14 (Entry 024)
+- **Ủy quyền:** Vinh ra lệnh ủy quyền triển khai B-118-010 cho Vibe (2026-12-14). Freeze remediation chấm dứt trong phạm vi B-118-010.
+- **AC-R3 + AC-R4 — ÁP DỤNG:** `w118-workflow-automation.yml` thêm "W118 Workflow Automation Pilot" vào `workflow_run`; mọi workflow-run failure (kể cả W118) đều tạo diagnostics idempotent với label `w118-blocked`.
+- **AC-R1 — ÁP DỤNG:** `ack-verification` thực thi allowlist theo mapping duyệt Entry 022; actor ngoài allowlist → "ACK UNVERIFIED", không ghi evidence, job FAIL. Negative test runtime còn chờ.
+- **AC-R5 — GHI QUYẾT ĐỊNH:** main là canonical; PR #66 không merge nguyên trạng, giữ OPEN như pilot lịch sử; một label diagnostics duy nhất `w118-blocked`.
+- **AC-R2 — CHỜ XU:** test bằng tay T-01 thuộc vòng nghiệm thu của Xu.
+- **AC-R6 — BLOCKED:** chờ ACK schema v1.2 từ Work 70.
+- **PR #66:** giữ nguyên OPEN, không merge, không sửa branch; hồ sơ xung đột giữ làm bằng chứng lịch sử. Remediation đi qua PR riêng trên nhánh main-based.
+- **Trạng thái T:** T-01 PASS / T-02 PASS một phần / T-03 mapping APPROVED, runtime authorization NOT VERIFIED / T-04 NOT VERIFIED (chờ FAIL tự nhiên) / T-05 mở về thiết kế qua AC-R3, runtime PENDING / T-06 DONE. Work 118: **NOT ACCEPTED** — chờ Xu nghiệm thu trên PR remediation.
+- **Nhật ký chuẩn:** Entry 024 trong `EVIDENCE/NHAT-KY-THI-CONG.md`.
