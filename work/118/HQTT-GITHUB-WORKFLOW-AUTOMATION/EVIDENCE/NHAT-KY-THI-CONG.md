@@ -271,3 +271,22 @@
 - **Kết quả:** DONE — đã truy vết và xác lập đề xuất phân công AI theo vai trò. **GitHub assignee mutation: BLOCKED** do chưa có GitHub login đã xác minh cho AI-03 Cla. Issue #44 vẫn OPEN; không thay đổi trạng thái, label hoặc PR.
 - **Kiểm thử CI/runtime:** NOT RUN — đây là hoạt động phân công và rà soát hồ sơ, không phải kiểm thử sản phẩm.
 - **Bước tiếp:** tra cứu/đăng ký login GitHub được ủy quyền cho AI-03 Cla; khi mapping được xác minh, cập nhật assignee Issue #44 và ghi lại kết quả readback. 
+
+## Entry 024 — Vinh ủy quyền ÁP DỤNG B-118-010; Vibe triển khai remediation (AC-R3, AC-R4, AC-R1, AC-R5)
+- **Thời gian:** 2026-12-14 (UTC+7).
+- **Ủy quyền:** Vinh ra lệnh "Uỷ quyền vibe thực hiện" trên kênh điều phối trực tiếp — điều kiện kích hoạt B-118-010 được thỏa (chuẩn lệnh ghi tại Entry 015/plan: ACK "APPLY B-118-010" của Vinh). Freeze về remediation chấm dứt trong phạm vi B-118-010; các ràng buộc khác giữ nguyên: KHÔNG merge PR #66, KHÔNG sửa quyền/labels, KHÔNG tạo FAIL nhân tạo, KHÔNG tuyên bố PASS khi chưa có bằng chứng runtime.
+- **Phạm vi áp dụng theo thứ tự plan AC-R3 -> AC-R4 -> AC-R1 -> AC-R5:**
+  1. **AC-R3 + AC-R4 (cùng một fix):** `.github/workflows/w118-workflow-automation.yml` — trigger `workflow_run` thêm "W118 Workflow Automation Pilot" vào danh sách alongside "W300 Dashboard CI", "Work 70 Preview Host Tests". W118 giờ lắng nghe FAIL của chính mình; mọi workflow-run failure bất kỳ đều chạy `ci-failure-diagnostics` (idempotent theo (workflow, run), label `w118-blocked`).
+  2. **AC-R1:** job `ack-verification` thực thi allowlist actor theo mapping được Vinh duyệt Entry 022 (`hqtt2026-thevinhvtqni`, `thevinhqtni-1911` → Vinh / HQTT Owner). Actor trong allowlist: comment "ACK recorded" kèm giới hạn còn lại (negative test chưa chạy). Actor ngoài allowlist: comment "ACK UNVERIFIED", KHÔNG ghi evidence ACK, job kết thúc FAIL — khi đó self-listener (AC-R3) sẽ mở issue diagnostics theo thiết kế. Việc này chuyển kiểm soát role mapping từ MANUAL (pilot v1) sang thực thi tự động; nền kiểm chứng từ chối runtime vẫn NOT VERIFIED cho đến khi có phép thử denial.
+  3. **AC-R5 — quyết định canonical (theo TD-118-011 §3):** main là chuẩn hồ sơ W118; PR #66 KHÔNG merge nguyên trạng thái (rủi ro đã ghi: validate-w118-docs sẽ FAIL do 2 file hồ sơ chỉ tồn tại trên nhánh PR); PR #66 giữ OPEN như pilot lịch sử + bằng chứng theo 2 comment owner trên PR; chuẩn hóa một label diagnostics duy nhất `w118-blocked` (bỏ `ci-diagnostic` khi có đề xuất gộp sau).
+- **Không áp dụng / BLOCKED:**
+  - **AC-R2:** thuộc vòng nghiệm thu của Xu (test bằng tay T-01 khi label tồn tại) — chờ Xu.
+  - **AC-R6:** evidence row JSON schema v1.2 chờ ACK từ Work 70 — BLOCKED, không triển khai.
+- **Kiểm chứng tại thời điểm ghi:**
+  - YAML parse OK (cú pháp workflow hợp lệ sau chỉnh sửa).
+  - Không tạo FAIL nhân tạo để chứng minh self-listener (nguyên tắc Entry 020); runtime của AC-R3/AC-R4 chỉ được kết luận khi có CI FAIL tự nhiên và một W118 run `workflow_run` với job `ci-failure-diagnostics` thành công + issue `w118-blocked` chứa run URL + SHA.
+  - Negative test AC-R1 (actor ngoài allowlist bị từ chối) chưa chạy runtime — cần một tài khoản bên ngoài mapping do Vinh chỉ định; không tự mượn tài khoản.
+  - PR #66 giữ nguyên OPEN, không đụng branch; không merge, không force-push.
+- **Kiểm soát thay đổi:** chỉ 3 file — workflow pilot, plan B-118-010 (mục ÁP DỤNG), STATUS.md, nhật ký này. Không đổi permissions, secrets, branch protection, labels, issue state.
+- **Trạng thái sau Entry 024:** T-01 PASS (runtime) / T-02 PASS một phần (authorization pending negative test) / T-03 MAPPING APPROVED + runtime authorization NOT VERIFIED / T-04 NOT VERIFIED (chờ FAIL tự nhiên) / T-05 điều kiện thiết kế đã mở qua AC-R3, runtime PENDING / T-06 DONE. Work 118 vẫn **NOT ACCEPTED** cho đến khi Xu nghiệm thu trên PR remediation.
+- **Bước tiếp:** đẩy nhánh remediation từ main, mở PR để Xu review + CI chạy thật; theo dõi FAIL tự nhiên cho T-04/T-05; khi có tài khoản test bên ngoài thì chạy negative test AC-R1; cập nhật Evidence Register khi schema v1.2 được ACK.

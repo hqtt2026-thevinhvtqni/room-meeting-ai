@@ -10,7 +10,7 @@ on:
   issue_comment:
     types: [created]
   workflow_run:
-    workflows: ["W300 Dashboard CI", "Work 70 Preview Host Tests"]
+    workflows: ["W300 Dashboard CI", "Work 70 Preview Host Tests", "W118 Workflow Automation Pilot"]
     types: [completed]
 
 permissions:
@@ -35,19 +35,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Record ACK evidence
+      - name: Verify actor and record ACK evidence
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
           AUTHOR: ${{ github.event.comment.user.login }}
         run: |
-          printf '%s' \
-            'W118 pilot: ACK recorded. ' \
-            "- Actor: $AUTHOR. " \
-            'Token acked: yes (body starts with ACKED-). ' \
-            'Limitation: role mapping check is MANUAL in pilot v1; coordinator (Xu) must verify the actor login against the Work role file during acceptance.' \
-            > /tmp/ack.md
-          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file /tmp/ack.md
+          APPROVED_ACTORS="hqtt2026-thevinhvtqni thevinhqtni-1911"
+          case " $APPROVED_ACTORS " in
+            *" $AUTHOR "*)
+              printf '%s' \
+                'W118 pilot: ACK recorded. ' \
+                "- Actor: $AUTHOR. " \
+                'Token acked: yes (body starts with ACKED-). ' \
+                'Role mapping: verified against approved allowlist (B-118-010 AC-R1; Entry 022: both logins map to Vinh / HQTT Owner). ' \
+                'Limitation: unauthorized-denial negative test still pending.' \
+                > /tmp/ack.md
+              gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file /tmp/ack.md
+              ;;
+            *)
+              printf '%s' \
+                'W118 pilot: ACK UNVERIFIED. ' \
+                "- Actor: $AUTHOR. " \
+                'Actor is NOT in the approved role mapping (B-118-010 AC-R1, Entry 022); no ACK evidence row recorded. ' \
+                'Coordinator (Xu) must review before any acceptance.' \
+                > /tmp/ack.md
+              gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file /tmp/ack.md
+              exit 1
+              ;;
+          esac
 
   ci-failure-diagnostics:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure'
