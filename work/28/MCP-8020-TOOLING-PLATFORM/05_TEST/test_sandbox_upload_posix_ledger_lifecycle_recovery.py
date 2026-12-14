@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from sandbox_upload_handle_abort_recovery_v3_store_candidate import (
     V2HandleRecoveryError,
@@ -349,6 +350,104 @@ with PosixWorkHandle.lock_upload(lock_fd, __UPLOAD__):
             authorize_recovery=self._authorize,
         ))
         self.assertEqual(result["state"], "ABORTED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+
+    def test_abort_recovery_fsyncs_parent_when_prior_unlink_removed_leaf_but_fsync_failed(self):
+        self.ledger.transition_nonterminal(
+            self.upload_id, "UPLOADING", "ABORTING", "UPLOAD_ABORT_INTENT"
+        )
+        parent_info = os.stat(self.root / "SW-INTEGRATION" / ".upload-staging")
+        parent_identity = (parent_info.st_dev, parent_info.st_ino)
+        real_fsync = os.fsync
+        failed = {"value": False}
+
+        def fail_first_staging_fsync(fd):
+            info = os.fstat(fd)
+            if (info.st_dev, info.st_ino) == parent_identity and not failed["value"]:
+                failed["value"] = True
+                raise OSError("injected staging directory fsync failure")
+            return real_fsync(fd)
+
+        with patch("sandbox_upload_posix_adapter_v1.os.fsync", side_effect=fail_first_staging_fsync):
+            with self.assertRaisesRegex(OSError, "injected staging directory fsync failure"):
+                self._lock_fd_call(lambda lock_fd: recover_aborting_handle_upload_v2(
+                    adapter=self.adapter, lock_directory_fd=lock_fd,
+                    upload_id=self.upload_id, ledger=self.ledger,
+                    authorize_recovery=self._authorize,
+                ))
+
+        self.assertFalse((self.root / "SW-INTEGRATION" / ".upload-staging" / (self.upload_id + ".part")).exists())
+        self.assertEqual(self.ledger.get(self.upload_id)["state"], "ABORTING")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+        fsynced_directories = []
+
+        def record_fsync(fd):
+            info = os.fstat(fd)
+            fsynced_directories.append((info.st_dev, info.st_ino))
+            return real_fsync(fd)
+
+        with patch("sandbox_upload_posix_adapter_v1.os.fsync", side_effect=record_fsync):
+            result = self._lock_fd_call(lambda lock_fd: recover_aborting_handle_upload_v2(
+                adapter=self.adapter, lock_directory_fd=lock_fd,
+                upload_id=self.upload_id, ledger=self.ledger,
+                authorize_recovery=self._authorize,
+            ))
+        self.assertIn(parent_identity, fsynced_directories)
+        self.assertEqual(result["state"], "ABORTED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_finalize_recovery_fsyncs_parent_when_prior_unlink_removed_leaf_but_fsync_failed(self):
+        self.ledger.transition_nonterminal(
+            self.upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT"
+        )
+        final_identity = self._publish_hardlink()
+        self.ledger.record_published_identity(
+            self.upload_id,
+            {"device": final_identity[0], "inode": final_identity[1]},
+            self.digest,
+            len(self.payload),
+        )
+        parent_info = os.stat(self.root / "SW-INTEGRATION" / ".upload-staging")
+        parent_identity = (parent_info.st_dev, parent_info.st_ino)
+        real_fsync = os.fsync
+        failed = {"value": False}
+
+        def fail_first_staging_fsync(fd):
+            info = os.fstat(fd)
+            if (info.st_dev, info.st_ino) == parent_identity and not failed["value"]:
+                failed["value"] = True
+                raise OSError("injected staging directory fsync failure")
+            return real_fsync(fd)
+
+        with patch("sandbox_upload_posix_adapter_v1.os.fsync", side_effect=fail_first_staging_fsync):
+            with self.assertRaisesRegex(OSError, "injected staging directory fsync failure"):
+                self._lock_fd_call(lambda lock_fd: recover_finalizing_handle_upload_v2(
+                    adapter=self.adapter, lock_directory_fd=lock_fd,
+                    upload_id=self.upload_id, ledger=self.ledger,
+                    authorize_recovery=self._authorize,
+                ))
+
+        self.assertFalse((self.root / "SW-INTEGRATION" / ".upload-staging" / (self.upload_id + ".part")).exists())
+        self.assertEqual(self.ledger.get(self.upload_id)["state"], "FINALIZING")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+        fsynced_directories = []
+
+        def record_fsync(fd):
+            info = os.fstat(fd)
+            fsynced_directories.append((info.st_dev, info.st_ino))
+            return real_fsync(fd)
+
+        with patch("sandbox_upload_posix_adapter_v1.os.fsync", side_effect=record_fsync):
+            result = self._lock_fd_call(lambda lock_fd: recover_finalizing_handle_upload_v2(
+                adapter=self.adapter, lock_directory_fd=lock_fd,
+                upload_id=self.upload_id, ledger=self.ledger,
+                authorize_recovery=self._authorize,
+            ))
+        self.assertIn(parent_identity, fsynced_directories)
+        self.assertEqual(result["state"], "COMPLETED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 if __name__ == "__main__":
