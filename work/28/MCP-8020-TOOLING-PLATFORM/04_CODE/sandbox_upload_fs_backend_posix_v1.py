@@ -68,7 +68,8 @@ def _open_absolute_directory(path: str) -> tuple[int, list[tuple[int, str, int, 
                 os.close(parent_fd)
                 raise FilesystemObjectRejected("Sandbox ancestor is not a directory")
             chain.append((parent_fd, component, nxt, (st.st_dev, st.st_ino)))
-            os.close(current)
+            # Keep the previous child descriptor: it is the parent anchor for
+            # this link and is also retained as the preceding chain entry.
             current = nxt
         return current, chain
     except Exception:
