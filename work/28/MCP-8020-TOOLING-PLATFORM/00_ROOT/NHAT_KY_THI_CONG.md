@@ -3905,3 +3905,15 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Evidence: `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md`; artifact and journal/register are recorded on candidate branch.
 - Scope: temporary POSIX filesystem + SQLite handler tests only. No proof of complete deployed service composition, production root/ACL trust, power-loss durability, native Windows upload filesystem, live Core upload authority, MCP 8030 registration or Grok/Manus E2E. CI preconditions PASS, but deployed MCP 8030 → Core → Runtime E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
 - Status: CHUNK V2 BEHAVIORAL CI PASS FOR TESTED SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 remains Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-FULL-LIFECYCLE-COMPOSITION-CI-20261214
+
+- Added `05_TEST/test_sandbox_upload_posix_full_lifecycle_v2.py` to compose candidate BEGIN v3, CHUNK v2, durable FINALIZE and ABORT handlers over one temporary POSIX Sandbox root + SQLite Ledger V2.
+- Three behavioral paths passed: BEGIN → multiple CHUNK → FINALIZE with exact byte/SHA readback, same-inode publication, staging cleanup, COMPLETED and quota reconciliation; BEGIN → partial CHUNK → ABORT with exact staging cleanup and quota reconciliation; incomplete CHUNK ledger rejected before FINALIZE publication with UPLOADING/quota preserved.
+- Exact CI run #595 / run ID `49206652044` completed SUCCESS. PR head `beba6c665fee4e4459ac80be692e183a8a10cd45`; base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`; exact tested PR merge commit `21b55743f8d22a646f9bb2c951b817ab09cb4e04`.
+- Unit/regression unittest discovery: 426 tests, OK. Full pytest: 508 passed, 238 subtests passed. Linux lifecycle SUCCESS; Windows lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS (426 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source archive SHA-256: `9880e80931fbab51d66dbb15dcae517c78733ea75e5b993623188d528d6cc15e`. Uploaded source artifact ZIP SHA-256: `a810d0c037a457a8de561170540e5f5635b0befe0f9cf948a4006afa523d734a`. Auto E2E report ZIP SHA-256: `eeabc7810d1d9c55e13b62a49db68f103f3dc1c48fcd81a4441078be3236d9e9`.
+- Evidence: `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`; source test, evidence report and canonical journal/register are persisted on candidate branch.
+- Scope limitation: test-side authorization callbacks and test-provisioned destination parent only; no active MCP 8030 wiring, deployed Core grant/revocation or one-time FINALIZE permit, production root/ACL trust, native Windows upload backend, power-loss proof or Grok/Manus E2E. Automatic report keeps deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status: CANDIDATE HANDLER COMPOSITION CI PASS FOR TESTED TEMPORARY POSIX/SQLITE SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 Draft/unmerged.
