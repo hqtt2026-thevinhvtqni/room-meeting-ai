@@ -212,7 +212,8 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
         self.assertEqual(session["state"], "UPLOADING")
         leaf = self.root / request["sandbox_work_id"] / ".upload-staging" / (result["upload_id"] + ".part")
         self.assertTrue(leaf.is_file())
-        self.assertEqual(leaf.stat().st_size, request["expected_bytes"])
+        # BEGIN creates an empty staging placeholder; CHUNK owns byte writes.
+        self.assertEqual(leaf.stat().st_size, 0)
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_intent_first_begin_retry_returns_same_session_without_duplicate_staging(self):
