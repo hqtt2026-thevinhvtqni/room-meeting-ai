@@ -98,3 +98,6 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 
 
 | \`XU-W28-F02-BEGIN-INTENT-FIRST-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\` | F02 intent-first BEGIN v3 + recovery v4 integration evidence | Three live BEGIN cases (new session, idempotent retry, unbound staging quarantine) plus five recovery cases; exact-SHA CI #588 full suite 500 passed / 238 subtests, artifact retest 418 tests OK | CI PASS FOR TESTED BEGIN HANDLER/RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F02-CHUNK-LIFECYCLE-V2-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md` | F02 CHUNK V2 behavioral POSIX/SQLite evidence | Five behavioral cases for contiguous chunks, replay, geometry/size rejection, corrupted readback, commit-failure retry and auth-before-filesystem; exact CI #592 full pytest 505 passed / 238 subtests, artifact retest 423 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
