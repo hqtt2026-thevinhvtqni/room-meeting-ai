@@ -3947,3 +3947,14 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - CI #602 / run `49221222813` completed SUCCESS on PR head `b724848e9dea5384d64dcb24d1349fc1bd9f6b2d`: full pytest 508 passed / 238 subtests; unittest discovery 426 tests OK; Linux and Windows Execution Host lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS; Auto E2E report job SUCCESS.
 - The CI report itself says deployed MCP → Core → Runtime E2E BLOCKED: no verified live MCP 8030 process identity/tools-list parity, trusted Core principal/WorkContext, approved Runtime/Execution Host attestation or protected-evidence readback chain.
 - Status: F04 BLOCKED / registration absent in reviewed repository snapshot; F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; Execution Gate CLOSED; Release NOT_RELEASED. MCP :8020 remains quarantined / DO NOT USE. PR #108 remains Draft/unmerged. No service or production state changed.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-ATOMIC-FINALIZE-PERMIT-STORE-CANDIDATE-20261214
+
+- Added isolated SQLite permit persistence candidate: `04_CODE/sandbox_upload_finalize_permit_store_v1.py`; tests: `05_TEST/test_sandbox_upload_finalize_permit_store_v1.py`.
+- The store binds grant/principal/Work/upload/destination/mapping and policy versions/revocation epoch/byte count/SHA-256; stores only a token digest; enforces one permit per grant/upload; atomically consumes `ISSUED → CONSUMED` under `BEGIN IMMEDIATE`; and writes an append-only audit event in the same transaction. Audit UPDATE/DELETE are blocked by triggers.
+- Eight tests cover exact consume, replay, wrong binding/token, expiry, duplicate grant/upload, token non-disclosure, unknown schema version and two-process single-winner consumption.
+- Evidence: `06_EVIDENCE/XU_W28_F03_ATOMIC_FINALIZE_PERMIT_STORE_CANDIDATE_20261214.md`.
+- This is a persistence primitive only. It does not authenticate principals, issue/revoke Core grants, read current policy, mount Core :8000 route, prove cross-store recovery with the upload ledger, authorize filesystem publication, or register MCP 8030 tools.
+- Exact-SHA CI for these new files is pending. No PASS claim is made before logs/artifact readback.
+- Status: F03 PARTIAL IMPLEMENTATION CANDIDATE; overall F03 BLOCKED / NOT CORE-INTEGRATED; F04 BLOCKED; F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; Execution Gate CLOSED; Release NOT_RELEASED; PR #108 Draft/unmerged.
