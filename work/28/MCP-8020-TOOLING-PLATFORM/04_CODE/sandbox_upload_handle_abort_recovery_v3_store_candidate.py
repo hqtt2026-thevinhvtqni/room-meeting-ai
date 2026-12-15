@@ -31,6 +31,20 @@ def _identity(parent_fd, leaf):
     return (st.st_dev, st.st_ino)
 
 
+def _assert_finalizing_binding(current, expected):
+    fields = (
+        "upload_id", "grant_id", "session_id", "principal_id", "canonical_work_id",
+        "sandbox_work_id", "mapping_id", "mapping_version", "policy_version",
+        "revocation_epoch", "expires_at", "destination", "expected_bytes",
+        "expected_sha256", "staging_parent", "staging_leaf", "staging_device",
+        "staging_inode", "destination_parent", "destination_leaf",
+    )
+    if not isinstance(current, dict) or current.get("state") != "FINALIZING":
+        raise V2HandleRecoveryError("FINALIZING session state changed during recovery")
+    if any(current.get(field) != expected.get(field) for field in fields):
+        raise V2HandleRecoveryError("FINALIZING upload authority or publication binding changed")
+
+
 def _paths(row):
     sp, sl = row["staging_parent"], row["staging_leaf"]
     dp, dl = row["destination_parent"], row["destination_leaf"]
@@ -167,8 +181,7 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
                     ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
                     operation="recover_finalize",
                 )
-                if current_row != row:
-                    raise V2HandleRecoveryError("FINALIZING ledger row changed during recovery")
+                _assert_finalizing_binding(current_row, row)
                 ledger.record_published_identity(
                     upload_id, {"device": final_identity[0], "inode": final_identity[1]},
                     digest, size, authority_context=authority,
@@ -188,8 +201,7 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
             ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
             operation="recover_finalize",
         )
-        if current_row != row:
-            raise V2HandleRecoveryError("FINALIZING ledger row changed before completion")
+        _assert_finalizing_binding(current_row, row)
         ledger.complete_upload(
             upload_id, {"device": final_identity[0], "inode": final_identity[1]},
             digest, size, outcome="RECOVERED", authority_context=authority,
