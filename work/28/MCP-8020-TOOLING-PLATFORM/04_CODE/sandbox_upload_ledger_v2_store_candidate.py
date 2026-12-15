@@ -616,7 +616,8 @@ class SQLiteUploadLedgerV2:
             self._release_session_quota(conn, row)
             self._audit(conn, "UPLOAD_ABORTED", upload_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], row["expected_bytes"],
-                        row["expected_sha256"], outcome)
+                        row["expected_sha256"], outcome,
+                        authority_context=self._authority_context(row))
             return {"upload_id": upload_id, "state": "ABORTED"}
 
     def reconcile_quota(self):
