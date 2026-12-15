@@ -1,0 +1,231 @@
+{
+  "work_id": "21",
+  "work_name": "AI-SKILLS",
+  "work_status": "ACTIVE",
+  "summary": "Nghiên cứu, thiết kế và xây dựng hệ thống AI Skills/Agent Skills cho ROOM-HOP; bổ sung thiết kế Skill Optimization, Continuity, Evaluation và Versioning/Rollback (chưa triển khai).",
+  "standard": {
+    "id": "WORK-70",
+    "version": "1.2",
+    "dashboard_architecture": "DOC-085"
+  },
+  "lifecycle": {
+    "current_phase": "03_ARCHITECT",
+    "phases": [
+      {
+        "phase_id": "01_DISCOVER",
+        "name_vi": "Khám phá",
+        "status": "DONE",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [
+          "README.md",
+          "01_CONCEPT.md"
+        ],
+        "note_vi": "Có hồ sơ khái niệm; gate chưa được kiểm chứng."
+      },
+      {
+        "phase_id": "02_DEFINE",
+        "name_vi": "Định nghĩa",
+        "status": "PLANNED",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [],
+        "note_vi": "Chưa có baseline yêu cầu được xác nhận độc lập."
+      },
+      {
+        "phase_id": "03_ARCHITECT",
+        "name_vi": "Kiến trúc",
+        "status": "ACTIVE",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [
+          "03_SKILL_SCHEMA.md",
+          "04_MULTI_AGENT.md",
+          "AI-SKILLS/03_ARCHITECTURE/SKILL_CONTRACT.md"
+        ],
+        "note_vi": "Đã có các tài liệu kiến trúc và hợp đồng skill."
+      },
+      {
+        "phase_id": "04_PLAN",
+        "name_vi": "Kế hoạch",
+        "status": "PLANNED",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [
+          "07_RESEARCH_BACKLOG.md"
+        ],
+        "note_vi": "Backlog nghiên cứu có sẵn; kế hoạch baseline cần đối chiếu."
+      },
+      {
+        "phase_id": "05_BUILD",
+        "name_vi": "Thi công",
+        "status": "PLANNED",
+        "gate_status": "NOT_READY",
+        "owner": "Vi / CODER",
+        "evidence_refs": [
+          "AI-SKILLS/04_CODE/python_router/README.md"
+        ],
+        "note_vi": "Có mã router/manifests/skills; chưa kiểm tra build hiện thời."
+      },
+      {
+        "phase_id": "06_VERIFY",
+        "name_vi": "Kiểm chứng",
+        "status": "PLANNED",
+        "gate_status": "NOT_READY",
+        "owner": "An / Tester",
+        "evidence_refs": [
+          "AI-SKILLS/05_TEST/test_skill_contract.md"
+        ],
+        "note_vi": "Chưa chạy lại test trong đợt chuẩn hóa này."
+      },
+      {
+        "phase_id": "07_ACCEPT",
+        "name_vi": "Nghiệm thu",
+        "status": "NOT_STARTED",
+        "gate_status": "NOT_READY",
+        "owner": "Vinh / Product Owner",
+        "evidence_refs": [],
+        "note_vi": "Chưa có hồ sơ nghiệm thu."
+      },
+      {
+        "phase_id": "08_RELEASE",
+        "name_vi": "Phát hành",
+        "status": "NOT_STARTED",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [],
+        "note_vi": "Chưa có bằng chứng phát hành."
+      },
+      {
+        "phase_id": "09_OPERATE",
+        "name_vi": "Vận hành",
+        "status": "NOT_STARTED",
+        "gate_status": "NOT_READY",
+        "owner": "Xu / AI-01",
+        "evidence_refs": [],
+        "note_vi": "Chưa có hồ sơ vận hành được xác minh."
+      }
+    ]
+  },
+  "work_packages": [
+    {
+      "wp_id": "WP-21-01",
+      "title": "AI Skills concepts and architecture",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "01_CONCEPT.md",
+        "03_SKILL_SCHEMA.md",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_CONTRACT.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-02",
+      "title": "Skill runtime, loader and registry",
+      "status": "RECORDED",
+      "owner": "Vi / CODER",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/LOADER_README.md",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_REGISTRY.json",
+        "AI-SKILLS/04_CODE/python_router/README.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-03",
+      "title": "Testing and verification baseline",
+      "status": "PLANNED",
+      "owner": "An / Tester",
+      "reviewer": "Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_TEST/test_skill_contract.md",
+        "AI-SKILLS/05_TEST/VI_AN_SKILL_ACCEPTANCE_V0.1.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-OPT-01",
+      "title": "Skill optimization lifecycle and candidate data contracts",
+      "status": "PLANNED",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-CONT-01",
+      "title": "Skill continuity, checkpoint and recovery protocol",
+      "status": "PLANNED",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-EVAL-01",
+      "title": "Frozen benchmark, held-out validation and independent gate",
+      "status": "PLANNED",
+      "owner": "An / Tester",
+      "reviewer": "Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md"
+      ]
+    },
+    {
+      "wp_id": "WP-21-VERS-01",
+      "title": "Immutable Skill candidate versioning, promotion and rollback",
+      "status": "PLANNED",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "B-21-01",
+      "title": "Lifecycle and acceptance baseline not reconciled",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Xu / AI-01",
+      "detail_vi": "Manifest, phase/gate và tiêu chí nghiệm thu chưa được đối chiếu đầy đủ theo Work 70."
+    },
+    {
+      "id": "B-21-02",
+      "title": "Current test evidence not refreshed",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "An / Tester",
+      "detail_vi": "Có hồ sơ test cũ nhưng chưa chạy lại trong đợt chuẩn hóa."
+    },
+    {
+      "id": "B-21-03",
+      "title": "Dashboard uses local snapshot",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01",
+      "detail_vi": "Chưa tích hợp Core read projection; không phải dữ liệu realtime."
+    }
+  ],
+  "risks": [
+    {
+      "id": "R-21-01",
+      "title": "Legacy layout and root-level files coexist",
+      "severity": "MEDIUM",
+      "mitigation_vi": "Giữ nguyên file hiện hữu; lập mapping trước khi đề xuất di chuyển."
+    },
+    {
+      "id": "R-21-02",
+      "title": "Work Dashboard may be confused with Product Dashboard",
+      "severity": "MEDIUM",
+      "mitigation_vi": "Tách riêng hai loại dashboard theo DOC-085."
+    }
+  ],
+  "source_mode": "local_snapshot",
+  "freshness": "UNKNOWN",
+  "as_of": "2026-12-15",
+  "warning_vi": "Dashboard là local_snapshot; các WP mở rộng mới ở trạng thái PLANNED. Thiết kế chưa được review độc lập; implementation NOT AUTHORIZED; không suy diễn PASS, acceptance hoặc release."
+}

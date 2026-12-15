@@ -91,3 +91,28 @@ Quyết định: Lưu toàn bộ phân tích và khuyến nghị Hybrid vào Wor
 - Paths: `work/21/README.md`, `work/21/07_RESEARCH_BACKLOG.md`, `work/21/09_AI_TEMPLATES_PHAN_DONG_GIANG_RESEARCH.md`, `work/21/AI-SKILLS/00_ROOT/WORK_MANIFEST.md`, `work/21/AI-SKILLS/00_ROOT/DOCUMENT_REGISTER.md`, `work/21/BIEN_BAN_W21.md`, `work/21/NHAT_KY_THI_CONG_W21.md`.
 - Result: PASS for presence/readability of 7 scoped files on main. Full Work 21 tree parity remains NOT VERIFIED; no claim that all Work 21 artifacts have been synchronized.
 - Research-only boundary remains: no install, execution, integration or implementation.
+
+
+## W21-20261122-GOOGLE-AGENT-SKILLS-WORK-COMPATIBILITY-SCREEN
+- Work: 21 — AI-SKILLS.
+- Coordinator: Xu / AI-01.
+- Source: https://github.com/google/skills (Google Agent Skills).
+- Scope: inspect upstream repository overview and existing Sandbox Work inventory; map compatible Works and define intake/approval boundaries.
+- Decision: use existing W21 as canonical skill mapping owner; W116 as source provenance/intake; no W119 created. Candidate consumers: W17, W22, W19, W102, W103, W23; conditional consumers: W05, W09, W10, W14, W32, W118, W30; W50/W70 governance references only.
+- Boundary: screening only. No install, import, runtime/plugin/MCP activation, code/config change, cross-Work write, cloud/API call, GitHub write or merge.
+- Result: compatibility mapping recorded in `10_GOOGLE_AGENT_SKILLS_COMPATIBILITY_REVIEW.md`. This is not skill-level compatibility approval or adoption authorization.
+- Open items: pin upstream commit; enumerate P0 skills; inspect each skill file, license/notices, dependencies, host compatibility, permissions and prompt-injection risks; submit consumer-specific approval briefs.
+
+
+## W21-20261215-SKILL-LEARNING-OPTIMIZATION-NORMALIZATION
+- Work: 21 — AI-SKILLS.
+- Coordinator: Xu / AI-01.
+- Request: chuẩn hóa Work 21 và bổ sung năng lực mới dựa trên nghiên cứu SkillOpt, kết hợp nguyên tắc continuity đã thảo luận từ Planning with Files.
+- READ: xác nhận Work 21 tồn tại trong Sandbox; inventory hiện có Skill Contract, Manifest Adapter, Registry, Router/Executor, test harness, evidence, Dashboard, Manifest và Document Register.
+- ANALYZE: W21 đã có nền tảng Skill; không tạo hệ thống Skill song song. Tính năng mới thuộc lifecycle cải tiến Skill và quản lý continuity.
+- DECIDE: bổ sung dưới dạng architecture extension; giữ nguyên các thành phần canonical hiện có. SkillOpt/PWF chỉ là nguồn tư tưởng chọn lọc, không thêm dependency.
+- BUILD: tạo AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md; cập nhật backlog, manifest, document register, minutes và journal.
+- VERIFY: chờ read-after-write từng file. Không chạy code, không thay đổi Router/Executor/Registry runtime, không kích hoạt plugin/MCP, không ghi sang Work khác hoặc GitHub.
+- Status: DESIGN ARTIFACT CREATED (pending readback); implementation NOT AUTHORIZED; runtime NOT VERIFIED; Work NOT ACCEPTED / NOT RELEASED.
+- Review: Ka / AI-02 architecture review PENDING; Qw / AI-05 independent QE PENDING.
+- Next: exact readback; review schema/state transitions/security; sau đó mới quyết định có lập implementation WP hay không.

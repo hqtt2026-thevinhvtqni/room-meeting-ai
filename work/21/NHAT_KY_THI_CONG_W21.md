@@ -163,3 +163,42 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
   - `work/21/NHAT_KY_THI_CONG_W21.md` — blob `2d3412f9b4b139b118facdb0178ebfb30f4c6e15`
 - Status: PASS for seven scoped files present/readable on main. This is PARTIAL synchronization; full Work 21 tree parity remains NOT VERIFIED. No tests/QE/acceptance/release claim.
 - Next: reconcile remaining Work 21 file inventory and synchronize only after mapping/preservation review.
+
+## 2026-11-20 08:01 +07 — Xu / AI-01 — Tiếp nhận kế hoạch taxonomy LLM 120 concepts
+- Phạm vi: Bổ sung kế hoạch chuyển nguồn cheat sheet 120 khái niệm LLM thành taxonomy song ngữ cho W21.
+- Phương pháp: Giữ cấu trúc nguồn 4 nhóm × 30 mục; xác định trường dữ liệu, 4 tầng học tập và kiểm soát chất lượng.
+- Kết quả: Tạo `AI-SKILLS/02_EXTENSION/LLM_120_CONCEPTS_BILINGUAL_LEARNING_TAXONOMY_PLAN.md`; liên kết nguồn gốc và ownership tại W116.
+- Trạng thái: DONE cho kế hoạch; TRANSCRIPTION NOT STARTED / NOT VERIFIED. Chưa tuyên bố hoàn thành glossary hoặc năng lực học viên.
+- Bước tiếp theo: Phiên âm đủ 120 mục từ ảnh gốc; kiểm tra tên tiếng Anh và số thứ tự; sau đó mới bổ sung giải thích song ngữ và bài tập.
+- Giới hạn: Sandbox-only; chưa đồng bộ GitHub, chưa có kiểm tra độc lập.
+
+## 2026-11-20 08:02 +07 — Xu / AI-01 — Phiên âm chỉ mục 120 khái niệm từ ảnh nguồn
+- Phạm vi: Phiên âm tên tiếng Anh và thứ tự 120 mục theo đúng 4 nhóm hiển thị trong ảnh Vinh cung cấp.
+- Kết quả: Tạo `AI-SKILLS/02_EXTENSION/LLM_120_CONCEPTS_SOURCE_INDEX_V0.1.md` gồm 4 nhóm, mỗi nhóm 30 mục; giữ nguyên thứ tự nguồn.
+- Kiểm soát: Đây là source index/transcription draft, chưa phải glossary song ngữ, chưa có giải thích kỹ thuật, chưa xác minh độc lập. Các điểm có thể cần rà soát được giữ nguyên thay vì tự ý sửa.
+- Trạng thái: DONE cho bản phiên âm đầu tiên; technical review, Vietnamese translation, examples and assessments PENDING.
+- Bước tiếp theo: đối chiếu đủ 120 mục với ảnh gốc; bổ sung giải thích song ngữ và liên kết concept-to-skill; sau đó gửi review độc lập.
+
+
+## W21-20261122-GOOGLE-AGENT-SKILLS-COMPATIBILITY-SCREEN
+- Time: 2026-11-22 07:09 (+07) session timestamp.
+- Actor: Xu / AI-01.
+- Method: READ → TRACE → ANALYZE → DECIDE → BUILD → VERIFY (recording only).
+- READ: Sandbox list_works returned 73 Works; checked presence of W21, W116, W17, W22, W19, W102, W103, W05, W09, W10, W14, W23, W30, W32, W50 and W118. Read W21 manifest, skill contract, registry, minutes, journal, backlog and document register; read W116 resource evaluation standard and Work mapping precedent; read W17 manifest/capability matrix, W22 manifest and W50 APDS. Inspected upstream google/skills README and index listing.
+- ANALYZE: W21 already owns reusable/portable/verifiable Agent Skills and has a Skill Contract/Registry; W116 already owns external source intake/provenance. Creating W119 would duplicate existing ownership. Consumer Works must retain their own scope and approval boundaries.
+- DECIDE: W21 remains central mapping owner; W116 source intake; W17/W22/W19/W102/W103/W23 are high-relevance consumers; W05/W09/W10/W14/W32/W118/W30 conditional; W50/W70 governance references only. No cross-Work changes authorized by this screen.
+- BUILD: Created `10_GOOGLE_AGENT_SKILLS_COMPATIBILITY_REVIEW.md`; appended backlog item 20; appended Document Register row; appended W21 minutes and this journal entry.
+- VERIFY: Create/append tool acknowledgements returned below; exact read-after-write verification still pending. No individual upstream skill file, per-skill license, immutable commit, hash, dependency or static security review was completed. No runtime or integration test was run.
+- Status: DONE only for screening document/record creation after readback; Work compatibility mapping RECORDED; skill-level verification NOT RUN; consumer adoption NOT APPROVED; runtime integration NOT AUTHORIZED; Work 21 NOT PASS / NOT ACCEPTED / NOT RELEASED.
+- Next: read back all five changed records; then enumerate P0 upstream skill candidates and pin source commit before static license/security/schema review.
+
+
+## W21-20261215-SKILL-LEARNING-OPTIMIZATION-NORMALIZATION
+- READ: sandbox_list_works xác nhận Work ID 21 = AI-SKILLS, manifest_exists=true; sandbox_list trả inventory thực tế của Work 21.
+- READ evidence: sandbox_read_probe đọc trực tiếp WORK_MANIFEST, DOCUMENT_REGISTER, SKILL_CONTRACT, SKILL_MANIFEST_ADAPTER, 07_RESEARCH_BACKLOG, WORK_STATUS.json, BIEN_BAN_W21 và NHAT_KY_THI_CONG_W21.
+- Baseline facts: Skill Contract quy định Skill không cấp authority; Adapter yêu cầu consistency giữa SKILL.md và manifest; backlog đã có các hạng mục portability, testing, verification/evidence, Registry và external skill research. Dashboard baseline cho biết Work chưa được nghiệm thu/phát hành.
+- DECIDE: mở rộng kiến trúc bằng lifecycle cải tiến Skill và continuity; không thay thế thành phần hiện hữu, không triển khai dependency SkillOpt/PWF.
+- BUILD: tạo architecture extension và append các hồ sơ quản trị/backlog.
+- VERIFY: read-after-write sẽ được ghi nhận riêng sau khi công cụ trả nội dung đọc lại. Không coi acknowledgement ghi file là PASS.
+- Boundaries: không sửa code/runtime, không tự động promote Skill, không thay đổi Work 70/Core/MCP/Execution Host, không cross-Work write, không GitHub sync.
+- Status: DESIGN ONLY; implementation NOT AUTHORIZED; independent review PENDING; acceptance/release NOT CLAIMED.

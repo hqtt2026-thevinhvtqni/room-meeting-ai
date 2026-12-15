@@ -37,3 +37,8 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 
 - Merge: PR #62 merged to main; merge commit `2095c1181daaee49dc58390fc2ca7a6576336155`.
 - Full Work 21 tree parity: NOT VERIFIED; only the 7 listed records are synchronized.
+
+| Google Agent Skills compatibility review | 10_GOOGLE_AGENT_SKILLS_COMPATIBILITY_REVIEW.md | External source review / Work mapping | Screening recorded 2026-11-22; skill-level verification and adoption OPEN |
+
+
+| Skill Learning & Optimization Lifecycle | AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md | Architecture extension | Created 2026-12-15; design only; implementation not authorized |
