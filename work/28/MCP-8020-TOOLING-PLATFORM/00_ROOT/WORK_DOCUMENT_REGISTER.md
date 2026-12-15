@@ -143,3 +143,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261215-032 | 2026-12-15 | F02 FINALIZE recovery exact identity revalidation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §24 | Recovery revalidates immutable authority/publication binding and exact final device/inode before terminal completion; static regression assertion added. Not executed; F02 candidate only. |
 
 | CO-W28-20261215-033 | 2026-12-15 | Co continuation review handoff | Draft PR [#122](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/122) and `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §25 | Exposes 68-file W28 candidate delta for independent review only; GitHub reported draft, unmerged and mergeable=false at creation. No tests/runtime claimed; gate remains closed. |
+
+| CO-W28-20261215-034 | 2026-12-15 | Exact-head workflow status readback | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §26 | Current PR #122 head is mergeable=true but draft/unmerged; exact-head push workflow query returned zero runs. No CI or test PASS. |
