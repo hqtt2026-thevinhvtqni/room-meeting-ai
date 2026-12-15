@@ -180,6 +180,27 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 
+    def test_begin_reservation_rejects_substituted_authority_before_quota_mutation(self):
+        forged = self._authority(revocation_epoch=99)
+        with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
+            self.ledger.reserve_begin_intent(
+                self.intent, 100, 3, authority_context=forged
+            )
+        self.assertEqual(self.ledger.intents("PREPARED"), [])
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_begin_staging_identity_rejects_changed_authority_before_mutation(self):
+        self.ledger.reserve_begin_intent(
+            self.intent, 100, 3, authority_context=self._authority()
+        )
+        forged = self._authority(mapping_version="2")
+        with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
+            self.ledger.record_begin_staging_identity(
+                "INT-1", {"device": 1, "inode": 2}, authority_context=forged
+            )
+        self.assertIsNone(self.ledger.get_intent("INT-1")["staging_device"])
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
     def test_changed_revocation_epoch_is_rejected_before_chunk_cursor_mutation(self):
         self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
