@@ -1,0 +1,155 @@
+"""Work 21 Skill Discovery & Record Persistence v0.1 tests (offline)."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+RUNTIME_DIR = Path(__file__).parents[1] / "05_BUILD" / "runtime"
+if str(RUNTIME_DIR) not in sys.path:
+    sys.path.insert(0, str(RUNTIME_DIR))
+
+from skill_discovery_persistence_v01 import (  # noqa: E402
+    discover_skills,
+    load_rollout_records,
+    save_rollout_record,
+    validate_rollout_records,
+)
+from skill_runtime_v01 import (  # noqa: E402
+    SkillRuntimeError,
+    bind_file_tools,
+    draft_rollout_record,
+    execute_work_record_filing,
+    load_skill_package,
+)
+
+REPO_ROOT = Path(__file__).parents[4]
+SKILLS_ROOT = REPO_ROOT / "work" / "21" / "AI-SKILLS" / "05_BUILD" / "skills"
+PACKAGE_DIR = SKILLS_ROOT / "work-record-filing"
+
+
+class DiscoverSkillsTests(unittest.TestCase):
+    def test_discovers_bundled_skill(self) -> None:
+        packages, errors = discover_skills(SKILLS_ROOT)
+        self.assertEqual(errors, [])
+        self.assertEqual([p.skill_id for p in packages], ["work-record-filing"])
+
+    def test_broken_package_reported_not_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "good").mkdir()
+            for name in ("skill-manifest.json", "SKILL.md"):
+                (root / "good" / name).write_bytes((PACKAGE_DIR / name).read_bytes())
+            (root / "bad").mkdir()
+            (root / "bad" / "skill-manifest.json").write_text("{ not json", encoding="utf-8")
+            (root / "incomplete").mkdir()
+            packages, errors = discover_skills(root)
+            self.assertEqual([p.skill_id for p in packages], ["work-record-filing"])
+            self.assertEqual([e["skill_dir"] for e in errors], ["bad"])
+
+    def test_missing_root_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                discover_skills(Path(tmp) / "nope")
+            self.assertEqual(ctx.exception.code, "skills_root_missing")
+
+    def test_no_duplicate_skill_ids_across_packages(self) -> None:
+        packages, _ = discover_skills(SKILLS_ROOT)
+        ids = [p.skill_id for p in packages]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
+class RolloutRecordPersistenceTests(unittest.TestCase):
+    def make_record(self, record_id: str = "rec-rollout-task-1") -> dict:
+        package = load_skill_package(PACKAGE_DIR)
+        return draft_rollout_record(
+            package=package, work_id="21", task_id="task-1",
+            outcome="SUCCESS", failure_codes=[], evidence_refs=["evidence://x"],
+        ) | {"record_id": record_id}
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.records_dir = Path(self.tmp.name) / "records"
+        self.records_dir.mkdir()
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_save_load_roundtrip(self) -> None:
+        record = self.make_record()
+        path = save_rollout_record(record, self.records_dir)
+        self.assertTrue(path.is_file())
+        self.assertEqual(load_rollout_records(self.records_dir), [record])
+
+    def test_overwrite_refused(self) -> None:
+        save_rollout_record(self.make_record(), self.records_dir)
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            save_rollout_record(self.make_record(), self.records_dir)
+        self.assertEqual(ctx.exception.code, "record_exists")
+        self.assertEqual(len(load_rollout_records(self.records_dir)), 1)
+
+    def test_non_rollout_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            save_rollout_record({"record_type": "gate_decision"}, self.records_dir)
+        self.assertEqual(ctx.exception.code, "not_a_rollout_record")
+
+    def test_bad_record_id_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            save_rollout_record(self.make_record("../evil"), self.records_dir)
+        self.assertEqual(ctx.exception.code, "invalid_record_id")
+
+    def test_validation_reports_schema_and_duplicates(self) -> None:
+        save_rollout_record(self.make_record(), self.records_dir)
+        tampered = self.make_record("rec-rollout-task-2")
+        tampered["outcome"] = "MAYBE"
+        save_rollout_record(tampered, self.records_dir)
+        report = validate_rollout_records(self.records_dir)
+        self.assertEqual(report["rec-rollout-task-1"], [])
+        self.assertTrue(any(e.startswith("schema:") for e in report["rec-rollout-task-2"]))
+
+        duplicate = self.make_record()
+        duplicate["record_id"] = "rec-rollout-task-1"
+        (self.records_dir / "rec-rollout-task-3.json").write_text(
+            json.dumps(duplicate), encoding="utf-8"
+        )
+        report = validate_rollout_records(self.records_dir)
+        self.assertTrue(
+            any(e.startswith("duplicate_record_id_with:") for e in report["rec-rollout-task-1"])
+        )
+
+
+class RuntimeToPersistenceIntegrationTests(unittest.TestCase):
+    """End-to-end: execute skill → persist rollout draft → validate v0.2 contract."""
+
+    def test_executed_rollout_record_passes_contract_validation(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            records_dir = root / "records"
+            records_dir.mkdir()
+            package = load_skill_package(PACKAGE_DIR)
+            tools = bind_file_tools(root, package.manifest)
+            (root / "journal.md").write_text("", encoding="utf-8")
+            outcome = execute_work_record_filing(
+                package, work_id="21",
+                entry={
+                    "heading": "## W21-20261215-E2E",
+                    "work": "21 — AI-SKILLS",
+                    "actor": "Vibe (AI agent)",
+                    "build": "e2e fixture",
+                    "verify": "python -m unittest → OK",
+                    "status": "DONE",
+                },
+                journal_path="journal.md", tools=tools, task_id="task-e2e",
+                run_id="run-e2e", agent_id="agent-e2e", root=root,
+            )
+            self.assertEqual(outcome.status, "DONE")
+            save_rollout_record(outcome.rollout_record, records_dir)
+            report = validate_rollout_records(records_dir)
+            self.assertEqual(report["rec-rollout-task-e2e"], [])
+            self.assertEqual(len(load_rollout_records(records_dir)), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

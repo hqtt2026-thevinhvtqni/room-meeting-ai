@@ -133,3 +133,14 @@ Quyết định: Lưu toàn bộ phân tích và khuyến nghị Hybrid vào Wor
 - Phân công: Ka — Security review lock, atomic append, path containment, symlink; Qw — đối chiếu log 70/70, kiểm tra tính tái lập và tình huống lỗi; Xu — tổng hợp phát hiện, xử lý điểm chưa đạt, chuẩn bị review; Wiring ROOM-HOP — giữ NOT AUTHORIZED; Biên bản wiring — giữ bản nháp, chưa trình ký.
 - Điều kiện chuyển Ready for review: (1) Ka không còn phát hiện lỗi bảo mật nghiêm trọng chưa xử lý; (2) Qw xác nhận độc lập kết quả và bằng chứng kiểm thử; (3) mọi phát hiện có trạng thái rõ PASS / FAIL / NOT VERIFIED; (4) không sửa phạm vi ngoài Work 21.
 - Chốt: ưu tiên hoàn tất cổng kiểm chứng độc lập trước khi chuyển PR #121 sang Ready for review; Giai đoạn 3 (wiring) vẫn bị khóa đến khi có Biên bản riêng và thẩm quyền Work 70.
+
+
+## W21-20261215-DECISION-DELEGATED-BUILD (Vinh — Product Owner)
+- Quyết định: ỦY QUYỀN cho Vibe (AI agent) TIẾP TỤC XÂY trong phạm vi Work 21 trong khi Ka và Xu đang theo dự án khác, chưa view được.
+- Ranh giới ủy quyền:
+  - Chỉ xây trong Work 21 (work/21/**); không sửa room_hop_mcp/, execution_host/, core/; không thêm MCP tool dùng chung; không restart Core.
+  - Wiring Giai đoạn 3 GIỮ NOT AUTHORIZED; biên bản wiring giữ bản nháp, chưa trình ký.
+  - Cổng kiểm chứng độc lập GIỮ OPEN: các mục K1–K8 (Ka) và Q1–Q6 (Qw) trong REVIEW_HANDOFF_WP-21-CONTRACT-05.md vẫn NOT VERIFIED; ủy quyền xây không thay thế review.
+  - Mỗi hạng mục xây mới phải có: code/test chạy thật + log bằng chứng trong 06_EVIDENCE + cập nhật register/nhật ký; không tự đóng trạng thái PASS của reviewer.
+  - PR #121 giữ DRAFT cho đến khi đủ 4 điều kiện Ready-for-review đã chốt.
+- Phạm vi tiếp theo được xây (theo backlog NOW và next-step của WP-21-CONTRACT-05): Skill Discovery v0.1, persistence cho rollout record drafts kèm bridge sang validator contracts v0.2, và các adapter portability cho skill package.

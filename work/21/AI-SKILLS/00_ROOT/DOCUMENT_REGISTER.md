@@ -72,3 +72,7 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 | WP-21-CONTRACT-05 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md | Test execution log (evidence) | 70/70 tests OK, exit 0, Python 3.12, run 2026-12-15 |
 
 | Review Handoff WP-21-CONTRACT-05 | AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md | Ka/Qw review checklist + wiring minutes draft | Authored 2026-12-15; all review items NOT VERIFIED; wiring draft NOT SIGNED |
+
+| Skill Discovery & Persistence v0.1 | AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py | Discovery index + append-only rollout record store + contracts v0.2 bridge | Authored 2026-12-15 under delegated build; 10 unit tests + E2E PASS in sandbox |
+| WP-21-CONTRACT-06 Discovery & Persistence | AI-SKILLS/05_TEST/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_V0.1.md | Scope, mechanisms, review note (K9/Q7 added to open gate) | Authored; wiring NOT AUTHORIZED |
+| WP-21-CONTRACT-06 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md | Test execution log (evidence) | 80/80 tests OK, exit 0, Python 3.12, run 2026-12-15 |

@@ -303,3 +303,22 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: không chuyển PR sang Ready for review; không merge; không wiring; không ký bất kỳ mục review nào thay Ka/Qw.
 - Status: DONE cho việc lập hồ sơ handoff; cổng kiểm chứng độc lập OPEN; PR #121 DRAFT; Giai đoạn 3 NOT AUTHORIZED.
 - Next: Ka điền K1–K8; Qw chạy lại 70/70 trên checkout độc lập và điền Q1–Q6; Xu tổng hợp; đủ 4 điều kiện mới chuyển Ready for review.
+
+
+## W21-20261215-CONTRACT-06-DISCOVERY-PERSISTENCE
+- Work: 21 — AI-SKILLS (WP-21-CONTRACT-06; thực hiện ủy quyền build của Vinh trong Biên bản `W21-20261215-DECISION-DELEGATED-BUILD`).
+- Người thực hiện: Vibe (AI agent), được Vinh ủy quyền tiếp tục xây trong khi Ka/Xu bận dự án khác.
+- Thời gian: 2026-12-15T10:20+07:00 (UTC+07).
+- READ: ủy quyền Vinh; SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json (rollout_record, common); skill_runtime_v01.py.
+- DECIDE: xây discovery + persistence + contract bridge như một đơn vị riêng (module mới, không đụng runtime v0.1); bổ sung K9/Q7 vào checklist review đang mở thay vì tự đóng.
+- BUILD:
+  - `AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py` (discover_skills; save/load rollout record store append-only, path-safe record_id; validate_rollout_records qua schema v0.2 + duplicate record_id).
+  - `AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py` (10 tests, gồm E2E: execute → persist → validate = 0 lỗi).
+  - `WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_V0.1.md`; log `06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md`; register.
+- VERIFY (RUN trong sandbox Python 3.12, jsonschema 4.26):
+  - `test_skill_discovery_persistence_v01.py` → 10/10 OK, exit 0.
+  - Full suite 5 module → **80/80 OK, exit 0** (log đầy đủ tại 06_EVIDENCE).
+  - E2E: execute_work_record_filing → save_rollout_record → validate_rollout_records → [] (record draft đạt contracts v0.2).
+- Boundaries: chỉ work/21/**; không wiring; không registry; không MCP tool; review gate OPEN — K1–K8/Q1–Q6 giữ NOT VERIFIED, thêm K9/Q7 NOT VERIFIED.
+- Status: DONE cho discovery + persistence + bridge (author-tested, có log); review độc lập PENDING (Ka/Qw); PR #121 DRAFT; Giai đoạn 3 NOT AUTHORIZED.
+- Next: Ka/Qw review khi rảnh (K1–K9, Q1–Q7); portability adapters (Gemini/Codex) cho skill package; Skill ↔ Memory boundary research.
