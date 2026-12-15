@@ -120,3 +120,12 @@ Source audit found that `commit_begin_intent` checked the session's destination 
 Added regression tests for destination leaf substitution and parent traversal, asserting no session is created and quota remains consistent. GitHub readback verified source and both test names/content. Tests have **not** been executed in CI or on PC; no runtime PASS claimed.
 
 Commits: code `ad3720778c02af18fa5c121d5423dc75f8a2eb76`; tests `3eadaf2235a79916dfc69f3c4fcb3eeec3a469bb`. Readback HEAD: `3eadaf2235a79916dfc69f3c4fcb3eeec3a469bb`. F02 candidate-only; Execution Gate CLOSED.
+
+
+## 16. F02 audit provenance gap — 2026-12-15
+
+Read-only source review of `sandbox_upload_ledger_v2_store_candidate.py` and `sandbox_upload_handle_chunk_lifecycle_v2_store_candidate.py` identified a structural audit-provenance gap. The sessions table binds `grant_id`, `session_id`, `mapping_id`, `mapping_version`, `policy_version`, and `revocation_epoch`, but the append-only audit table stores only event/object, principal, canonical Work, destination, byte count, digest, outcome and timestamp. The shared `_audit()` writer does not persist the grant/session/mapping/policy/revocation tuple. Consequently a CHUNK_ACCEPTED or other lifecycle event is not independently self-describing with the authority snapshot that permitted it; relying on a later join to a mutable session row is weaker than an immutable event-time provenance record.
+
+The CHUNK adapter does acquire a stable upload lock and calls a caller-supplied `load_and_authorize()` callback before filesystem mutation, but this source snapshot does not establish the callback's implementation or prove that the returned row and fresh Core authorization are atomically bound to the exact grant/session/policy/revocation tuple. No service composition or runtime proof was found in the inspected files.
+
+Disposition: F02 remains candidate-only. Before integration, design a versioned, backward-compatible audit schema migration (do not silently mutate existing databases), pass an immutable verified authority context into lifecycle writes, and persist its identifiers/snapshot with each security-relevant event. Add tests for grant substitution, principal/Work mismatch, revocation-epoch change, and event provenance after session terminalization. No source patch or test execution is claimed in this audit turn.
