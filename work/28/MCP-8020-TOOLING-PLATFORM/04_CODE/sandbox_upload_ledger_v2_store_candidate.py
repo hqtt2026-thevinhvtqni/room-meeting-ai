@@ -12,6 +12,8 @@ import re
 import sqlite3
 import time
 from contextlib import contextmanager
+
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 from typing import Any, Iterator
 
 
