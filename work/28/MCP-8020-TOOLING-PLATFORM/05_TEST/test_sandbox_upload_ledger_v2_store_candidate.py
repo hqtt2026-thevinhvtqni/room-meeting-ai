@@ -241,7 +241,7 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertIsNone(legacy["revocation_epoch"])
 
     def test_schema_v3_persists_prepared_begin_locator_and_identity(self):
-        self.assertEqual(SQLiteUploadLedgerV2.SCHEMA_VERSION, 3)
+        self.assertEqual(SQLiteUploadLedgerV2.SCHEMA_VERSION, 4)
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         intent = self.ledger.get_intent_by_key("P-1", "CW-1", self.intent["idempotency_key"])
         self.assertEqual(intent["upload_id"], "UP-1")
