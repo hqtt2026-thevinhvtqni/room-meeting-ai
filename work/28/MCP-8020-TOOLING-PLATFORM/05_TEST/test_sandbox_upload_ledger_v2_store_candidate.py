@@ -54,8 +54,9 @@ class LedgerV2StoreContractTests(unittest.TestCase):
             row = self.ledger.get_intent("INT-1") or self.intent
         keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
                 "mapping_id", "mapping_version", "policy_version",
-                "revocation_epoch", "expires_at", "authority_expires_at")
+                "revocation_epoch", "expires_at")
         context = {key: row[key] for key in keys}
+        context["authority_expires_at"] = 1900000300
         context.update(changes)
         return context
 
