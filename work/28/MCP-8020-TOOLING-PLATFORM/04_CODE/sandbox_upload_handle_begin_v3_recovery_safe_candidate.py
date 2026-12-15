@@ -161,7 +161,9 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
 
                 ledger.record_begin_staging_identity(
                     intent_id,
-                    {"device": created_identity[0], "inode": created_identity[1]},\n                    authority_context=authority,\n                )
+                    {"device": created_identity[0], "inode": created_identity[1]},
+                    authority_context=authority,
+                )
                 session_row.update({
                     "upload_id": upload_id,
                     "staging_parent": staging_parent,
