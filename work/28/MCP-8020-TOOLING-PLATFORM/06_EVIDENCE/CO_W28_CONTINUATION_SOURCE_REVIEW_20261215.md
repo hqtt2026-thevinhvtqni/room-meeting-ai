@@ -223,6 +223,6 @@ Continued the bounded F03 persistence audit without inventing a Core route. The 
 
 Source commits: schema validation `e0abbeb4698f7b7044648f14807394741ee5576b`; clock validation `baef4c90c6f8cd57342cda2cfdf40a10bbf3d25f`. Test commits: malformed schema/trigger tests `9dfa0203f2d6e070801f3437234d8e0201e87155`; clock tests `bc58366c50ece5f2b9052fd050f134912452a272`.
 
-Readback hashes: permit store `1e755bedf2a0909607286eab0be92ef119b1838e`; permit tests `bc58366c50ece5f2b9052fd050f134912452a272`.
+Readback blob hashes: permit store `72d04c696f226821c7ca69689f819fc4b92bf2b8`; permit tests `13736fb100e7e33f9021ab082e2e082d6a9541bb`.
 
 This does not supply Core authentication, grant issuance, policy/revocation revalidation, cross-store atomicity, a :8000 route or MCP :8030 registration. F03 remains BLOCKED; tests authored/read back only, NOT EXECUTED. F01/F04 remain BLOCKED; F02 remains CANDIDATE; Execution Gate CLOSED; Release NOT RELEASED.
