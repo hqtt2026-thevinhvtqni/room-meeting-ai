@@ -81,3 +81,7 @@ The connected ROOM-HOP 8030 MCP integration exposes exactly 17 tools in this ses
 - get_room_context
 
 No exposed tool name or capability corresponds to upload BEGIN, CHUNK, FINALIZE or ABORT. This is direct evidence of the currently connected tool surface, not proof that no other unconnected server exists. Therefore F04 is BLOCKED for the connected Build Gateway until the correct runtime entrypoint/provider is identified and the four upload operations are explicitly registered. Do not infer that generic sandbox_write is a binary upload API or substitute it for the four-operation lifecycle.
+
+
+## 10. Continuation branch status
+Latest branch HEAD verified: `d391c4446baf5e2c214fd7676a016abaad97f3ed`. Compare against `work/28-mcp-tooling-platform`: 74 commits ahead, 0 behind. The ahead count includes inherited candidate history and Co's documentation/evidence commits; it is not a count of new implementation commits. No Actions run was returned for this docs-only continuation branch update; exact-SHA CI evidence remains the previously cited run on candidate SHA `b065a335e99af8bdfaf14b713ba63aa1c12f02d7`, not the latest docs HEAD.
