@@ -24,7 +24,7 @@ class LedgerV2Conflict(LedgerV2Error):
 
 
 class SQLiteUploadLedgerV2:
-    SCHEMA_VERSION = 3
+    SCHEMA_VERSION = 4
     ACTIVE_SESSION_STATES = ("UPLOADING", "FINALIZING", "ABORTING")
     INTENT_PREPARED = "PREPARED"
 
@@ -99,7 +99,7 @@ class SQLiteUploadLedgerV2:
                 )
             }
             expected = {"sessions", "upload_begin_intents", "chunks", "quota", "audit"}
-            if version not in (0, self.SCHEMA_VERSION):
+            if version not in (0, 3, self.SCHEMA_VERSION):
                 raise LedgerV2Conflict("unsupported database schema version")
             if tables and not expected.issubset(tables):
                 raise LedgerV2Conflict("non-empty database is not a compatible V2 ledger")
@@ -190,7 +190,10 @@ class SQLiteUploadLedgerV2:
                     event TEXT NOT NULL, object_id TEXT NOT NULL,
                     principal_id TEXT NOT NULL, canonical_work_id TEXT NOT NULL,
                     destination TEXT, byte_count INTEGER,
-                    digest TEXT, outcome TEXT NOT NULL, created_at INTEGER NOT NULL
+                    digest TEXT, outcome TEXT NOT NULL, created_at INTEGER NOT NULL,
+                    grant_id TEXT, session_id TEXT, mapping_id TEXT,
+                    mapping_version TEXT, policy_version TEXT,
+                    revocation_epoch INTEGER, expires_at INTEGER
                 );
                 CREATE INDEX IF NOT EXISTS ix_sessions_state ON sessions(state);
                 CREATE INDEX IF NOT EXISTS ix_intents_state ON upload_begin_intents(state);
@@ -199,9 +202,23 @@ class SQLiteUploadLedgerV2:
                 BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
                 CREATE TRIGGER IF NOT EXISTS audit_no_delete
                 BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
-                PRAGMA user_version=3;
                 COMMIT;
             """)
+            if version == 3:
+                conn.execute("BEGIN IMMEDIATE")
+                audit_cols = {r[1] for r in conn.execute("PRAGMA table_info(audit)")}
+                for name, sql_type in (
+                    ("grant_id", "TEXT"), ("session_id", "TEXT"),
+                    ("mapping_id", "TEXT"), ("mapping_version", "TEXT"),
+                    ("policy_version", "TEXT"), ("revocation_epoch", "INTEGER"),
+                    ("expires_at", "INTEGER"),
+                ):
+                    if name not in audit_cols:
+                        conn.execute("ALTER TABLE audit ADD COLUMN " + name + " " + sql_type)
+                conn.execute("PRAGMA user_version=4")
+                conn.commit()
+            elif version == 0:
+                conn.execute("PRAGMA user_version=4")
         except Exception:
             if conn.in_transaction:
                 conn.rollback()
@@ -209,14 +226,51 @@ class SQLiteUploadLedgerV2:
         finally:
             conn.close()
 
+    @staticmethod
+    def _authority_context(row):
+        keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                "mapping_id", "mapping_version", "policy_version",
+                "revocation_epoch", "expires_at")
+        context = {key: row[key] for key in keys}
+        for key in ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                    "mapping_id", "mapping_version", "policy_version"):
+            if not isinstance(context[key], str) or not context[key]:
+                raise LedgerV2Conflict("incomplete audit authority context")
+        for key in ("revocation_epoch", "expires_at"):
+            value = context[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise LedgerV2Conflict("invalid audit authority context")
+        return context
+
     def _audit(self, conn, event, object_id, principal_id, work_id,
-               destination=None, byte_count=None, digest=None, outcome="OK"):
+               destination=None, byte_count=None, digest=None, outcome="OK",
+               *, authority_context):
+        authority = dict(authority_context)
+        required = ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                    "mapping_id", "mapping_version", "policy_version",
+                    "revocation_epoch", "expires_at")
+        if set(authority) != set(required):
+            raise LedgerV2Error("invalid audit authority context shape")
+        if authority["principal_id"] != principal_id or authority["canonical_work_id"] != work_id:
+            raise LedgerV2Conflict("audit authority identity mismatch")
+        for key in ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                    "mapping_id", "mapping_version", "policy_version"):
+            if not isinstance(authority[key], str) or not authority[key]:
+                raise LedgerV2Error("invalid audit authority context")
+        for key in ("revocation_epoch", "expires_at"):
+            value = authority[key]
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise LedgerV2Error("invalid audit authority context")
         conn.execute(
             """INSERT INTO audit(event,object_id,principal_id,canonical_work_id,
-               destination,byte_count,digest,outcome,created_at)
-               VALUES(?,?,?,?,?,?,?,?,?)""",
+               destination,byte_count,digest,outcome,created_at,grant_id,session_id,
+               mapping_id,mapping_version,policy_version,revocation_epoch,expires_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (event, object_id, principal_id, work_id, destination,
-             byte_count, digest, outcome, self._now()),
+             byte_count, digest, outcome, self._now(), authority["grant_id"],
+             authority["session_id"], authority["mapping_id"],
+             authority["mapping_version"], authority["policy_version"],
+             authority["revocation_epoch"], authority["expires_at"]),
         )
 
     def _quota_row(self, conn, work_id):
@@ -295,7 +349,8 @@ class SQLiteUploadLedgerV2:
             )
             self._audit(conn, "BEGIN_INTENT_RESERVED", intent["intent_id"],
                         intent["principal_id"], intent["canonical_work_id"],
-                        intent["destination"], size, intent["expected_sha256"])
+                        intent["destination"], size, intent["expected_sha256"],
+                        authority_context=self._authority_context(intent))
             return {"intent_id": intent["intent_id"], "state": "PREPARED"}
 
     def record_begin_staging_identity(self, intent_id: str, staging_identity: dict):
@@ -324,7 +379,8 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("begin staging identity row mismatch")
             self._audit(conn, "BEGIN_STAGING_IDENTITY_RECORDED", intent_id,
                         row["principal_id"], row["canonical_work_id"],
-                        row["destination"], row["expected_bytes"], row["expected_sha256"])
+                        row["destination"], row["expected_bytes"], row["expected_sha256"],
+                        authority_context=self._authority_context(row))
             return {"intent_id": intent_id, "identity_recorded": True, "idempotent": False}
 
     def commit_begin_intent(self, intent_id: str, session_row: dict):
@@ -381,7 +437,8 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("begin intent transition row mismatch")
             self._audit(conn, "BEGIN_SESSION_COMMITTED", session_row["upload_id"],
                         intent["principal_id"], intent["canonical_work_id"],
-                        intent["destination"], intent["expected_bytes"], intent["expected_sha256"])
+                        intent["destination"], intent["expected_bytes"], intent["expected_sha256"],
+                        authority_context=self._authority_context(intent))
             return {"upload_id": session_row["upload_id"], "state": "UPLOADING"}
 
     def abort_begin_intent(self, intent_id: str, outcome: str):
@@ -406,7 +463,8 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("intent quota release mismatch")
             self._audit(conn, "BEGIN_INTENT_ABORTED", intent_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], row["expected_bytes"],
-                        row["expected_sha256"], outcome)
+                        row["expected_sha256"], outcome,
+                        authority_context=self._authority_context(row))
             return {"intent_id": intent_id, "state": "ABORTED"}
 
     def accept_chunk(self, upload_id: str, index: int, offset: int, length: int, digest: str):
@@ -441,7 +499,8 @@ class SQLiteUploadLedgerV2:
             if cur.rowcount != 1:
                 raise LedgerV2Conflict("chunk cursor update mismatch")
             self._audit(conn, "CHUNK_ACCEPTED", upload_id, row["principal_id"],
-                        row["canonical_work_id"], row["destination"], length, digest)
+                        row["canonical_work_id"], row["destination"], length, digest,
+                        authority_context=self._authority_context(row))
             return {"next_index": index + 1, "received_bytes": offset + length}
 
     def transition_nonterminal(self, upload_id: str, expected_state: str, new_state: str,
@@ -462,7 +521,8 @@ class SQLiteUploadLedgerV2:
             if cur.rowcount != 1:
                 raise LedgerV2Conflict("session transition row mismatch")
             self._audit(conn, event, upload_id, row["principal_id"], row["canonical_work_id"],
-                        row["destination"], row["expected_bytes"], digest)
+                        row["destination"], row["expected_bytes"], digest,
+                        authority_context=self._authority_context(row))
             return {"upload_id": upload_id, "state": new_state}
 
     def _release_session_quota(self, conn, row):
@@ -508,7 +568,8 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("published identity row mismatch")
             self._audit(conn, "UPLOAD_PUBLISHED_IDENTITY_RECORDED", upload_id,
                         row["principal_id"], row["canonical_work_id"],
-                        row["destination"], size, digest)
+                        row["destination"], size, digest,
+                        authority_context=self._authority_context(row))
             return {"upload_id": upload_id, "identity_recorded": True, "idempotent": False}
 
     def complete_upload(self, upload_id: str, final_identity: dict, digest: str, size: int, outcome: str = "OK"):
@@ -537,7 +598,8 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("complete session row mismatch")
             self._release_session_quota(conn, row)
             self._audit(conn, "UPLOAD_COMPLETED", upload_id, row["principal_id"],
-                        row["canonical_work_id"], row["destination"], size, digest, outcome)
+                        row["canonical_work_id"], row["destination"], size, digest, outcome,
+                        authority_context=self._authority_context(row))
             return {"upload_id": upload_id, "state": "COMPLETED"}
 
     def abort_upload(self, upload_id: str, outcome: str = "OK"):
