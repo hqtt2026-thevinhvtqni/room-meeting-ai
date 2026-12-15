@@ -76,6 +76,14 @@ def recover_prepared_begin_intent_v4(
         row = ledger.get_intent(intent_id)
         if not isinstance(row, dict) or row.get("state") != "PREPARED":
             raise PreparedBeginRecoveryError("begin intent changed before recovery lock")
+        # The row may have changed between the pre-lock lookup (used only to
+        # derive the serialization key) and this locked read. Never continue
+        # under a lock derived from a different authority tuple.
+        if any(row.get(field) != initial.get(field)
+               for field in ("principal_id", "canonical_work_id", "idempotency_key")):
+            raise PreparedBeginRecoveryError(
+                "begin intent authority tuple changed before recovery lock"
+            )
 
         # Authorization must precede every Work/parent/leaf filesystem operation.
         if authorize_recovery(row, "recover_begin") is not True:
