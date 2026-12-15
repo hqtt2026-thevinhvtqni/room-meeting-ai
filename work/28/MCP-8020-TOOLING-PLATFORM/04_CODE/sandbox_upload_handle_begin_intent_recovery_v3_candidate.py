@@ -1,4 +1,9 @@
-"""PREPARED BEGIN intent recovery candidate for Work28 Ledger schema v3.
+"""Legacy PREPARED-BEGIN recovery V3 — SUPERSEDED / NOT COMPATIBLE WITH LEDGER AUTHORITY V2.
+
+Do not call this module. The current ledger requires a fresh typed Core
+recover_begin context for the atomic intent-abort/quota-release mutation.
+Use sandbox_upload_handle_begin_intent_recovery_v4_candidate.py.
+"""
 
 This is isolated Sandbox code. It requires a fresh Core recover_begin decision,
 the same idempotency lock as BEGIN, and an F01-approved retained POSIX root.
