@@ -10,7 +10,7 @@ try:
 except ImportError as exc:
     raise SystemExit("DEPENDENCY_MISSING: install requirements-validation.txt") from exc
 
-SCHEMA_PATH = Path(__file__).with_name("SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json")
+SCHEMA_PATH = Path(__file__).parents[1] / "03_ARCHITECTURE" / "SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json"
 SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 Draft202012Validator.check_schema(SCHEMA)
 VALIDATOR = Draft202012Validator(SCHEMA, format_checker=FormatChecker())
