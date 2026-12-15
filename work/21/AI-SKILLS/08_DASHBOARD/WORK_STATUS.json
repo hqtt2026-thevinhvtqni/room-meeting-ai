@@ -2,7 +2,7 @@
   "work_id": "21",
   "work_name": "AI-SKILLS",
   "work_status": "ACTIVE",
-  "summary": "Nghiên cứu, thiết kế và xây dựng hệ thống AI Skills/Agent Skills cho ROOM-HOP; bổ sung thiết kế Skill Optimization, Continuity, Evaluation và Versioning/Rollback (chưa triển khai).",
+  "summary": "Nghiên cứu, thiết kế và chuẩn hóa AI Skills/Agent Skills cho ROOM-HOP; bổ sung lifecycle contracts v0.2 (thiết kế, chưa kiểm chứng validator/runtime).",
   "standard": {
     "id": "WORK-70",
     "version": "1.2",
@@ -180,8 +180,20 @@
       "owner": "Xu / AI-01",
       "reviewer": "Ka / AI-02",
       "evidence_refs": [
-        "AI-SKILLS/03_ARCHITECTURE/SKILL_VERSIONING_PROMOTION_ROLLBACK_V0.1.md"
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md"
       ]
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-02",
+      "title": "Lifecycle Data Contracts v0.2 and migration",
+      "status": "PLANNED",
+      "owner": "Xu / AI-01",
+      "reviewer": "Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2_MIGRATION.md"
+      ],
+      "note_vi": "Schema v0.2 là phiên bản mới; v0.1 được bảo toàn. Chưa chạy validator hoặc test fixture."
     }
   ],
   "blockers": [
