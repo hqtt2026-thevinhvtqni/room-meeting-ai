@@ -97,6 +97,13 @@ class SQLiteFinalizePermitStoreV1:
             raise FinalizePermitError("invalid SHA-256")
 
     @staticmethod
+    def _current_time(now: int | None) -> int:
+        current = int(time.time()) if now is None else now
+        if isinstance(current, bool) or not isinstance(current, int) or current < 0:
+            raise FinalizePermitError("invalid current time")
+        return current
+
+    @staticmethod
     def _token_hash(token: str) -> str:
         if not isinstance(token, str) or len(token) < 32 or len(token) > 512:
             raise FinalizePermitError("invalid permit token")
@@ -193,7 +200,7 @@ class SQLiteFinalizePermitStoreV1:
         token_digest = self._token_hash(token)
         if not isinstance(permit_id, str) or not permit_id or len(permit_id) > 256:
             raise FinalizePermitError("invalid permit id")
-        current = int(time.time()) if now is None else now
+        current = self._current_time(now)
         if isinstance(expires_at, bool) or not isinstance(expires_at, int) or expires_at <= current:
             raise FinalizePermitError("permit expiry must be in the future")
         with self._transaction() as conn:
@@ -227,7 +234,7 @@ class SQLiteFinalizePermitStoreV1:
     ) -> dict:
         self._validate_binding(binding)
         supplied_digest = self._token_hash(token)
-        current = int(time.time()) if now is None else now
+        current = self._current_time(now)
         with self._transaction() as conn:
             row = conn.execute(
                 "SELECT * FROM finalize_permits WHERE permit_id=?", (permit_id,)
