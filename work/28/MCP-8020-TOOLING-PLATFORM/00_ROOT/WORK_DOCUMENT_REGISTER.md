@@ -139,3 +139,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261215-030 | 2026-12-15 | F02 V4 audit-schema reopen validation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §22 | Adds fail-closed V4 audit authority-column validation on reopen and static schema-contract tests. Not executed; migration/runtime still unverified. |
 
 | CO-W28-20261215-031 | 2026-12-15 | F03 FINALIZE permit-store reopen and clock validation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §23 | Permit store now fails closed on incomplete V1 table columns or missing append-only audit triggers; injected clock values validated; regression tests authored/read back only. Core authorization and route remain absent; F03 blocked. |
+
+| CO-W28-20261215-032 | 2026-12-15 | F02 FINALIZE recovery exact identity revalidation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §24 | Recovery revalidates immutable authority/publication binding and exact final device/inode before terminal completion; static regression assertion added. Not executed; F02 candidate only. |
