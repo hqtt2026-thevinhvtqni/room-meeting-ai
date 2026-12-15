@@ -1,0 +1,2 @@
+# Optional validation dependency for Work 21 lifecycle contracts
+jsonschema>=4.23,<5

@@ -186,14 +186,29 @@
     {
       "wp_id": "WP-21-CONTRACT-02",
       "title": "Lifecycle Data Contracts v0.2 and migration",
-      "status": "PLANNED",
+      "status": "IN_PROGRESS",
       "owner": "Xu / AI-01",
       "reviewer": "Qw / AI-05",
       "evidence_refs": [
         "AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json",
-        "AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2_MIGRATION.md"
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2_MIGRATION.md",
+        "AI-SKILLS/05_TEST/validate_lifecycle_contracts_v02.py",
+        "AI-SKILLS/05_TEST/requirements-validation.txt",
+        "AI-SKILLS/05_TEST/LIFECYCLE_CONTRACTS_V0.2_VALIDATOR_README.md"
       ],
-      "note_vi": "Schema v0.2 là phiên bản mới; v0.1 được bảo toàn. Chưa chạy validator hoặc test fixture."
+      "note_vi": "Đã tạo validator và bộ kiểm thử 15 test methods (8 positive subtests); chưa thực thi do chưa có runtime Python trong Sandbox."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-03",
+      "title": "Validator and schema/semantic test fixtures",
+      "status": "PLANNED",
+      "owner": "Xu / AI-01",
+      "reviewer": "Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_TEST/validate_lifecycle_contracts_v02.py",
+        "AI-SKILLS/05_TEST/LIFECYCLE_CONTRACTS_V0.2_VALIDATOR_README.md"
+      ],
+      "note_vi": "Bộ kiểm thử đã được soạn; chờ chạy trên Python có jsonschema. Không tuyên bố PASS khi chưa thực thi."
     }
   ],
   "blockers": [
