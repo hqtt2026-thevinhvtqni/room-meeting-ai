@@ -130,6 +130,18 @@ class FinalizePermitStoreTests(unittest.TestCase):
             ["ISSUED", "CONSUMED"],
         )
 
+    def test_issue_and_consume_reject_invalid_clock_values(self):
+        with self.assertRaisesRegex(FinalizePermitError, "invalid current time"):
+            self.store.issue(
+                permit_id="permit-invalid-clock", binding=self.binding,
+                token="z" * 48, expires_at=250, now=True,
+            )
+        with self.assertRaisesRegex(FinalizePermitError, "invalid current time"):
+            self.store.consume(
+                permit_id="permit-1", binding=self.binding, token=self.token, now=101.5
+            )
+        self.assertEqual(self.store.read_state("permit-1"), "ISSUED")
+
     def test_schema_refuses_incomplete_v1_tables_on_reopen(self):
         bad_path = os.path.join(self.temp.name, "incomplete.sqlite")
         conn = sqlite3.connect(bad_path)
