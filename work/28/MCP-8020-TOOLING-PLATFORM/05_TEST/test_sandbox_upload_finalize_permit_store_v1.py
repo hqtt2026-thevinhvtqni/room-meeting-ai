@@ -155,6 +155,43 @@ class FinalizePermitStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(FinalizePermitConflict, "incompatible permit table schema"):
             bad_store.initialize_schema()
 
+    def test_schema_refuses_missing_grant_upload_unique_constraint(self):
+        conn = self.store._connect()
+        try:
+            conn.executescript("""
+                ALTER TABLE finalize_permits RENAME TO old_finalize_permits;
+                CREATE TABLE finalize_permits (
+                    permit_id TEXT PRIMARY KEY,
+                    grant_id TEXT NOT NULL, principal_id TEXT NOT NULL,
+                    canonical_work_id TEXT NOT NULL, upload_id TEXT NOT NULL,
+                    destination TEXT NOT NULL, mapping_id TEXT NOT NULL,
+                    mapping_version TEXT NOT NULL, policy_version TEXT NOT NULL,
+                    revocation_epoch INTEGER NOT NULL, byte_count INTEGER NOT NULL,
+                    sha256 TEXT NOT NULL, token_sha256 TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL, state TEXT NOT NULL,
+                    issued_at INTEGER NOT NULL, consumed_at INTEGER
+                );
+                DROP TABLE old_finalize_permits;
+            """)
+        finally:
+            conn.close()
+        with self.assertRaisesRegex(FinalizePermitConflict, "uniqueness constraint is missing"):
+            self.store.initialize_schema()
+
+    def test_schema_refuses_same_name_but_non_immutable_audit_trigger(self):
+        conn = self.store._connect()
+        try:
+            conn.executescript("""
+                DROP TRIGGER finalize_permit_audit_no_update;
+                CREATE TRIGGER finalize_permit_audit_no_update
+                BEFORE UPDATE ON finalize_permit_audit
+                BEGIN SELECT 1; END;
+            """)
+        finally:
+            conn.close()
+        with self.assertRaisesRegex(FinalizePermitConflict, "trigger is invalid"):
+            self.store.initialize_schema()
+
     def test_schema_refuses_missing_audit_immutability_triggers(self):
         conn = self.store._connect()
         try:
