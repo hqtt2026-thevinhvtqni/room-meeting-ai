@@ -15,6 +15,7 @@ import stat
 from contextlib import ExitStack
 
 from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 
 
 class PreparedBeginRecoveryError(RuntimeError):
@@ -86,8 +87,13 @@ def recover_prepared_begin_intent_v4(
             )
 
         # Authorization must precede every Work/parent/leaf filesystem operation.
-        if authorize_recovery(row, "recover_begin") is not True:
-            raise PreparedBeginRecoveryError("fresh Core recover_begin authorization denied")
+        try:
+            authority = VerifiedUploadAuthorityContext.from_core_result(
+                authorize_recovery(row, "recover_begin")
+            )
+            authority.assert_matches_ledger_row(row)
+        except VerifiedUploadAuthorityError as exc:
+            raise PreparedBeginRecoveryError("fresh Core recover_begin authority context rejected") from exc
         if ledger.by_key(principal, work_id, key) is not None:
             raise PreparedBeginRecoveryError("PREPARED intent conflicts with committed session")
 
@@ -153,4 +159,4 @@ def recover_prepared_begin_intent_v4(
 
         # Ledger owns one atomic conditional PREPARED -> terminal + quota release.
         # If this transaction fails, the durable intent remains available for retry.
-        return ledger.abort_begin_intent(intent_id, outcome)
+        return ledger.abort_begin_intent(intent_id, outcome, authority_context=authority)
