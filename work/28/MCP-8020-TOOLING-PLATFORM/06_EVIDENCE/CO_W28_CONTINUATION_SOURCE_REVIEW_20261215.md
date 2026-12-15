@@ -254,3 +254,12 @@ After the documentation/register commits, PR #122 metadata refresh reports `draf
 ## 27. Final continuation HEAD readback — 2026-12-15
 
 After §26 and register updates, final branch/PR readback is head `29e48090b37c471c0ac89e59bfc335921c7b374b`; PR #122 remains draft, unmerged, `mergeable=true`, base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`. A second exact-head `push` workflow lookup for this final SHA also returned zero runs. This is the final SHA for this continuation turn; it has no CI or test result.
+
+
+## 28. FINALIZE permit schema semantic-integrity checks — 2026-12-15
+
+A deeper reopen audit found that checking required column names and the presence of trigger names was insufficient: a tampered database could retain all columns and trigger names while dropping the `UNIQUE(grant_id, upload_id)` constraint or replacing an append-only trigger body with a no-op. Reopen validation now inspects unique-index column semantics and verifies that both named audit triggers are `BEFORE UPDATE/DELETE` triggers whose bodies invoke `RAISE(ABORT, ...)`. Added regression tests for a structurally complete table missing grant/upload uniqueness and a same-name non-immutable trigger. This remains source/test authoring and GitHub readback only; no pytest or SQLite runtime execution.
+
+Source commit: `b62dece39d2177d752fa4ad71dc9be80a833f8c5`. Test commit: `3ce2147970c14cb11ab8cbb6afb65c48596567f9`.
+
+This hardens the standalone permit persistence primitive only. It does not implement Core authentication, upload capability issuance, policy/revocation revalidation, cross-store recovery, Core :8000 mounting or MCP :8030 registration. F03 remains BLOCKED; Execution Gate CLOSED; Release NOT RELEASED.
