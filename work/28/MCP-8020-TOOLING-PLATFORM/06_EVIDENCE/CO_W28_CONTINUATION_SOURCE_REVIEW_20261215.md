@@ -104,3 +104,11 @@ Source hardening committed on Co continuation branch. In `recover_prepared_begin
 A static regression guard was added to assert the locked reread → tuple revalidation → fresh Core authorization ordering. This is a source-level test addition only; it has **not** been executed in CI or on local PC in this turn. No runtime/Windows/F01 acceptance is claimed.
 
 Commits: code `c9ed4a1daad529e39ea70329eb5bc6451f493932`; test `019f47383781a13bc11ef70035be67482ddbb920`; current branch HEAD observed: `019f47383781a13bc11ef70035be67482ddbb920`. F02 remains candidate-only; Execution Gate CLOSED.
+
+
+## 14. F02 CHUNK cursor forward-progress hardening — 2026-12-15
+Source review found a cursor-corruption edge case in `SQLiteUploadLedgerV2.accept_chunk`: after all declared chunks were accepted, a zero-length extra chunk could satisfy the previous geometry check (including for an empty upload), increment `next_index` beyond `chunk_count`, and leave a session that could no longer satisfy FINALIZE's completeness check. The method now requires positive chunk length and rejects any CHUNK once `next_index >= chunk_count`. Empty uploads therefore use zero CHUNK calls and proceed directly to FINALIZE after the service verifies the empty-content digest.
+
+Added a regression assertion to the Ledger V2 store contract test: an extra zero-length chunk after the declared chunks is rejected. The source/test were read back from GitHub after commit to verify the patch text is present. The test has **not** been executed in CI or on PC in this turn; this is not runtime evidence.
+
+Commits: code `48677bbe3b03b5ec12c028aec62e83c74458a508`; test `d99e3e45b5d8d842ab3cfdb7031a71d0a80f39b5`. Current continuation HEAD at readback: `d99e3e45b5d8d842ab3cfdb7031a71d0a80f39b5`. F02 remains candidate-only; Execution Gate CLOSED.
