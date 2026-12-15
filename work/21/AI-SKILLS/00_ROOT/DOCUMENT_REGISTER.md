@@ -50,3 +50,10 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 | Lifecycle Evidence Integrity Verifier | AI-SKILLS/05_TEST/verify_lifecycle_evidence_v02.py | Offline evidence verification utility | Authored; execution NOT RUN |
 | Lifecycle Evidence Integrity Tests | AI-SKILLS/05_TEST/test_lifecycle_evidence_v02.py | Unit tests | 13 test methods authored; execution NOT RUN |
 | WP-21-CONTRACT-04 Evidence Integrity | AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md | Scope and limitations | Authored; execution NOT RUN |
+
+| Skill Manifest v0.1 Schema | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json | Architecture / data contract | Authored 2026-12-15; schema check PASS (jsonschema 4.26, sandbox) |
+| Skill Manifest v0.1 Spec | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md | Design / verification contract | Authored 2026-12-15; design only; runtime loading NOT IMPLEMENTED |
+| Skill Manifest v0.1 Example | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json | Bundled example manifest | Validates with zero errors in sandbox |
+| Skill Manifest v0.1 Validator | AI-SKILLS/05_TEST/validate_skill_manifest_v01.py | Validation utility | Authored; CLI PASS on bundled example in sandbox |
+| Skill Manifest v0.1 Tests | AI-SKILLS/05_TEST/test_skill_manifest_v01.py | Unit tests | 15 test methods; PASS in sandbox (Python 3.12, jsonschema 4.26) |
+| WP-21-SKILL-05 Skill Manifest | AI-SKILLS/05_TEST/WP-21-SKILL-05_SKILL_MANIFEST_V0.1.md | Scope and limitations | Authored; validation RUN in sandbox; runtime NOT RUN |

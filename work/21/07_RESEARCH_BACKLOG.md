@@ -1,6 +1,6 @@
 # 07 — Research Backlog
 
-1. Chuẩn hóa Skill manifest.
+1. Chuẩn hóa Skill manifest — v0.1 authored 2026-12-15 (`SKILL_MANIFEST_V0.1.schema.json`, spec, example, validator, tests; schema validation RUN in sandbox); runtime loading and registry integration OPEN.
 2. Quy định Skill discovery.
 3. Skill versioning và compatibility.
 4. Skill permissions / sandbox.

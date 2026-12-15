@@ -202,3 +202,28 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - VERIFY: read-after-write sẽ được ghi nhận riêng sau khi công cụ trả nội dung đọc lại. Không coi acknowledgement ghi file là PASS.
 - Boundaries: không sửa code/runtime, không tự động promote Skill, không thay đổi Work 70/Core/MCP/Execution Host, không cross-Work write, không GitHub sync.
 - Status: DESIGN ONLY; implementation NOT AUTHORIZED; independent review PENDING; acceptance/release NOT CLAIMED.
+
+
+## W21-20261215-SKILL-MANIFEST-V01
+- Work: 21 — AI-SKILLS (backlog item 1; NOW items Schema, Examples, Verification contract).
+- Người thực hiện: Vibe (AI agent), thi công theo chỉ thị Vinh ("xây dựng tiếp"); vai trò CODER/RESEARCH tạm thời, không phải vai trò Xu/An/Ka/Qw chính thức.
+- Thời gian: 2026-12-15T09:12+07:00 (UTC+07).
+- Nguồn yêu cầu: chỉ thị người dùng; kế thừa chuỗi PR #111–#120 (lifecycle contracts v0.2, validator, evidence integrity).
+- READ: đọc main @ aca19d7 (work/21 full tree), AGENTS.md (quy tắc 06), WORK_STATUS.json, 07_RESEARCH_BACKLOG, DOCUMENT_REGISTER, schemas và validator v0.2 hiện hữu.
+- DECIDE: xây Skill Manifest v0.1 theo nguyên tắc Work 21 (evidence-first; Skill không cấp authority; Skill không thay thế Tool/MCP); bổ sung validator stdlib-mirror để chạy được môi trường không có jsonschema.
+- BUILD:
+  - `AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json` (Draft 2020-12, additionalProperties:false, authority.grants_execution const false).
+  - `AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md` (spec + giới hạn).
+  - `AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json` (ví dụ bundled).
+  - `AI-SKILLS/05_TEST/validate_skill_manifest_v01.py` (jsonschema + semantic guardrails + CLI).
+  - `AI-SKILLS/05_TEST/test_skill_manifest_v01.py` (15 unit tests).
+  - `AI-SKILLS/05_TEST/WP-21-SKILL-05_SKILL_MANIFEST_V0.1.md` (phạm vi, giới hạn).
+  - Append DOCUMENT_REGISTER; cập nhật backlog item 1.
+- VERIFY (RUN trong sandbox Python 3.12, jsonschema 4.26):
+  - `python -m unittest -v test_skill_manifest_v01.py` → 15/15 OK, exit 0.
+  - `python validate_skill_manifest_v01.py ../03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json` → PASS, exit 0.
+  - `Draft202012Validator.check_schema(SCHEMA)` → PASS.
+  - Read-back: các file ghi đã đọc lại bằng công cụ file khi commit; xác minh độc lập (An/Ka/Qw) chưa thực hiện.
+- Boundaries: không chạy runtime, không nạp skill vào loader, không ghi registry, không sửa Work khác, không thay đổi lifecycle contracts v0.2, không merge PR.
+- Status: DONE cho schema/spec/example/validator/tests và validation RUN trong sandbox; runtime integration NOT IMPLEMENTED; independent QE PENDING; acceptance/release NOT CLAIMED.
+- Next:QE độc lập review manifest spec; map manifest_schema_version vào candidate_version contract; quyết định registry field cho manifest; đến hạn đối chiếu external skills (jamesrochabrun, Phan Đông Giang) với schema v0.1.

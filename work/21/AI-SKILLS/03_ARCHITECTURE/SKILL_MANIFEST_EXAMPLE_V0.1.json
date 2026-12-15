@@ -1,0 +1,123 @@
+{
+  "schema_version": "0.1.0",
+  "skill_id": "work-record-filing",
+  "name": "Work Record Filing",
+  "version": "0.1.0",
+  "description": "File an execution record for a ROOM-HOP Work: read the current canonical records, append a journal entry with evidence, and read back what was written.",
+  "authority": {
+    "grants_execution": false,
+    "note": "This manifest describes a working method only. It grants no runtime, registry or lifecycle authority."
+  },
+  "owners": [
+    {
+      "id": "xu",
+      "role": "orchestrator"
+    }
+  ],
+  "inputs": [
+    {
+      "name": "work_id",
+      "type": "string",
+      "required": true,
+      "description": "Identifier of the Work the record belongs to."
+    },
+    {
+      "name": "entry",
+      "type": "object",
+      "required": true,
+      "description": "Journal entry content: reason, action, result, status, evidence and next steps."
+    }
+  ],
+  "outputs": [
+    {
+      "name": "journal_entry_ref",
+      "type": "string",
+      "description": "Path or locator of the appended journal entry after read-back verification."
+    }
+  ],
+  "preconditions": [
+    "The canonical journal file of the target Work is known and readable.",
+    "The caller has write access to the Work records area.",
+    "The entry content already lists concrete evidence references."
+  ],
+  "tools": [
+    {
+      "ref": "tool://sandbox_read",
+      "purpose": "Read canonical records and verify read-after-write content."
+    },
+    {
+      "ref": "tool://sandbox_append",
+      "purpose": "Append the journal entry to the canonical journal file."
+    }
+  ],
+  "procedure": [
+    {
+      "step": 1,
+      "action": "Read the target Work manifest and canonical journal file to confirm file identity and current tail.",
+      "uses": ["tool://sandbox_read"],
+      "produces": ["baseline_tail"]
+    },
+    {
+      "step": 2,
+      "action": "Append the prepared journal entry to the canonical journal file.",
+      "uses": ["tool://sandbox_append"],
+      "produces": ["write_acknowledgement"]
+    },
+    {
+      "step": 3,
+      "action": "Read the journal file again and compare the appended entry against the prepared content byte for byte.",
+      "uses": ["tool://sandbox_read"],
+      "produces": ["journal_entry_ref"]
+    }
+  ],
+  "verification": {
+    "checks": [
+      {
+        "check_id": "readback-match",
+        "kind": "exact_readback",
+        "evidence_ref": "evidence://journal-readback"
+      },
+      {
+        "check_id": "evidence-present",
+        "kind": "field_check",
+        "evidence_ref": "evidence://entry-evidence-fields"
+      }
+    ],
+    "evidence_policy": "A journal entry is DONE only after an exact read-back; write acknowledgements alone are not evidence."
+  },
+  "failure_handling": [
+    {
+      "condition": "Read-back content differs from the prepared entry.",
+      "response": "Report MISMATCH, do not claim DONE, and re-attempt at most once before escalating.",
+      "escalate_to": "work-orchestrator"
+    },
+    {
+      "condition": "Canonical journal file is missing or unreadable.",
+      "response": "Stop without writing; report the missing canonical path.",
+      "escalate_to": "work-orchestrator"
+    }
+  ],
+  "permissions": {
+    "network_access": false,
+    "filesystem_scope": "read-write",
+    "secrets_access": false
+  },
+  "portability": {
+    "targets": [
+      "claude-code",
+      "codex",
+      "gemini-cli",
+      "room-hop-runtime"
+    ],
+    "notes": "Tool references are logical; each target maps them to its own tool providers."
+  },
+  "compatibility": {
+    "min_runtime": "any-agent-runtime",
+    "contract_schema_version": "0.2.0",
+    "notes": "Lifecycle records produced by skills remain governed by SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2."
+  },
+  "source_refs": [
+    "work/21/README.md",
+    "work/21/AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md"
+  ]
+}
