@@ -117,6 +117,32 @@ class SQLiteFinalizePermitStoreV1:
                 raise FinalizePermitConflict("unsupported permit schema version")
             if tables and (not expected.issubset(tables) or version != self.SCHEMA_VERSION):
                 raise FinalizePermitConflict("incompatible non-empty permit database")
+            if tables:
+                required_columns = {
+                    "finalize_permits": {
+                        "permit_id", "grant_id", "principal_id", "canonical_work_id",
+                        "upload_id", "destination", "mapping_id", "mapping_version",
+                        "policy_version", "revocation_epoch", "byte_count", "sha256",
+                        "token_sha256", "expires_at", "state", "issued_at", "consumed_at",
+                    },
+                    "finalize_permit_audit": {
+                        "sequence", "permit_id", "event", "outcome", "occurred_at",
+                    },
+                }
+                for table, required in required_columns.items():
+                    actual = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+                    if not required.issubset(actual):
+                        raise FinalizePermitConflict("incompatible permit table schema: " + table)
+                triggers = {
+                    row[0] for row in conn.execute(
+                        "SELECT name FROM sqlite_master WHERE type='trigger'"
+                    )
+                }
+                if not {
+                    "finalize_permit_audit_no_update",
+                    "finalize_permit_audit_no_delete",
+                }.issubset(triggers):
+                    raise FinalizePermitConflict("permit audit immutability triggers are missing")
             if not tables:
                 conn.executescript("""
                     BEGIN IMMEDIATE;
