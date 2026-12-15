@@ -37,5 +37,7 @@ def test_chunk_requires_immutable_core_authority_context_under_upload_lock():
     source = SOURCE.read_text(encoding="utf-8")
     assert '"row", "authority_context"' in source
     assert 'VerifiedUploadAuthorityContext.from_core_result' in source
-    assert 'authority.assert_matches_ledger_row(row)' in source
+    assert 'current_row = ledger.get(upload_id)' in source
+    assert 'if current_row != row:' in source
+    assert 'authority.assert_matches_ledger_row(current_row)' in source
     assert 'authority_context=authority' in source
