@@ -9,6 +9,7 @@ import unittest
 
 from sandbox_upload_ledger_v2_store_candidate import (
     LedgerV2Conflict,
+    LedgerV2Error,
     SQLiteUploadLedgerV2,
 )
 
@@ -95,6 +96,12 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.ledger.commit_begin_intent("INT-1", self._session())
         self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest())
         self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest())
+        with self.assertRaises(LedgerV2Conflict):
+            self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest)
+        # A zero-byte extra CHUNK previously advanced next_index past
+        # chunk_count and permanently made the completed upload unfinalizable.
+        with self.assertRaises(LedgerV2Error):
+            self.ledger.accept_chunk("UP-1", 2, 7, 0, self.digest)
         with self.assertRaises(LedgerV2Conflict):
             self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest)
         self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE")
