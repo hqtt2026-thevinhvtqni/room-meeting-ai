@@ -202,6 +202,16 @@ class SQLiteUploadLedgerV2:
                 BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
                 CREATE TRIGGER IF NOT EXISTS audit_no_delete
                 BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END;
+                CREATE TRIGGER IF NOT EXISTS audit_require_authority_v4
+                BEFORE INSERT ON audit
+                WHEN NEW.grant_id IS NULL OR NEW.grant_id='' OR
+                     NEW.session_id IS NULL OR NEW.session_id='' OR
+                     NEW.mapping_id IS NULL OR NEW.mapping_id='' OR
+                     NEW.mapping_version IS NULL OR NEW.mapping_version='' OR
+                     NEW.policy_version IS NULL OR NEW.policy_version='' OR
+                     NEW.revocation_epoch IS NULL OR NEW.revocation_epoch < 0 OR
+                     NEW.expires_at IS NULL OR NEW.expires_at < 0
+                BEGIN SELECT RAISE(ABORT, 'audit authority tuple required'); END;
                 COMMIT;
             """)
             if version == 3:
@@ -215,6 +225,18 @@ class SQLiteUploadLedgerV2:
                 ):
                     if name not in audit_cols:
                         conn.execute("ALTER TABLE audit ADD COLUMN " + name + " " + sql_type)
+                conn.execute("""
+                    CREATE TRIGGER IF NOT EXISTS audit_require_authority_v4
+                    BEFORE INSERT ON audit
+                    WHEN NEW.grant_id IS NULL OR NEW.grant_id='' OR
+                         NEW.session_id IS NULL OR NEW.session_id='' OR
+                         NEW.mapping_id IS NULL OR NEW.mapping_id='' OR
+                         NEW.mapping_version IS NULL OR NEW.mapping_version='' OR
+                         NEW.policy_version IS NULL OR NEW.policy_version='' OR
+                         NEW.revocation_epoch IS NULL OR NEW.revocation_epoch < 0 OR
+                         NEW.expires_at IS NULL OR NEW.expires_at < 0
+                    BEGIN SELECT RAISE(ABORT, 'audit authority tuple required'); END
+                """)
                 conn.execute("PRAGMA user_version=4")
                 conn.commit()
             elif version == 0:
