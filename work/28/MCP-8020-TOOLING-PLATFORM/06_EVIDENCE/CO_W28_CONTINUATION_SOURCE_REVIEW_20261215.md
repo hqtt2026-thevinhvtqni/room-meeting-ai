@@ -272,3 +272,19 @@ The source audit confirms that the existing unified registry/factory and `mcp_to
 Test commit: `31b41a856fdb4eb02446ee982397e6608305a03c`. GitHub source readback only; test NOT EXECUTED.
 
 F04 remains BLOCKED pending canonical :8030 source/entrypoint, authenticated provider injection and live process identity/tools-list verification. F01/F03 remain BLOCKED; F02 CANDIDATE ONLY; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 30. Reconciliation against controlling DEC-15 R22, R4 addendum, R42 and F04 R23 — 2026-12-15
+
+A later read-only Sandbox reconciliation located controlling Work 28 evidence not present in the inspected GitHub continuation tree:
+- `06_EVIDENCE/XU_W28_DEC15_FINAL_ACCEPTANCE_AND_RELEASE_READINESS_MATRIX_R22_20261215.md`: DEC-15 NOT READY; Execution Gate CLOSED; Release NOT AUTHORIZED. F01 BLOCKED; F02 PARTIAL/NOT VERIFIED; F03/F04 BLOCKED; G13 NOT VERIFIED; G14 PARTIAL; G15 NOT RUN; G16 CLOSED.
+- `06_EVIDENCE/XU_W28_DECISION_REVIEW_OPERATOR_ACTIONABILITY_RECONCILIATION_R42_20261215.md`: Ka and An reviews have returned; R3 is NOT APPROVED; the existing R4 addendum reconciles findings only as a candidate, not a normative approved contract. No DDL or implementation is authorized before the R4 entry gate is satisfied. The immediate safe sequence is reconcile existing R4, freeze exact byte identities, then seek independent review on those exact bytes.
+- `06_EVIDENCE/XU_W28_R6_R3_REVIEW_RECONCILIATION_AND_R4_ENTRY_GATE_20261214.md` already contains the R4 reconciliation addendum. Ka findings KA-R3-01..07 and An findings AN-R6-QA-01..08 are returned and mapped into candidate closure requirements. They must not be treated as approved or implemented.
+- `06_EVIDENCE/XU_W28_DEC13_F04_EXISTING_CONTRACT_AND_8030_OPERATOR_EVIDENCE_PACK_R23_20261215.md`: F04 V1 contract exists as design-only; actual :8030 PID/source/registry/raw initialize/tools/list provenance remains blocked. It provides the authorized read-only operator collection checklist. No :8030 probe, restart or upload call is authorized from Sandbox.
+- `06_EVIDENCE/XU_W28_RECOVERY_TAKEOVER_INFLIGHT_SIDE_EFFECT_PROTOCOL_AUDIT_R58_20261215.md`: recovery fence/lease alone cannot stop an already admitted OS syscall; F01 atomic mutation-admission serialization, durable in-flight operation lookup and quiescence barrier remain unproven. This is a critical F01 blocker not addressed by the isolated F02 context changes in this branch.
+
+Exact-byte freeze check: Sandbox `sandbox_read_probe` reports original `size_bytes` while its returned UTF-8 text is newline-normalized. For the R4 entry-gate file, reported size is 20,302 bytes while re-encoding returned text is 20,238 bytes, and the 64-byte delta does not equal its 191 newline count, indicating mixed newline representation. Therefore an exact original-byte SHA-256 cannot be established from this readback surface. Do not publish the normalized-text digest as the original artifact hash. Ka/An readback size deltas equal their newline counts, but no independent raw-byte hash source was established in this pass. Exact-byte freeze remains OPEN pending raw-byte access from an authorized source/collector.
+
+Governance correction: this Co branch and PR #122 were created before this controlling Sandbox readback. They are non-authoritative exploratory artifacts, not the canonical acceptance candidate. Updated PR #122 body to state MUST NOT MERGE / MUST NOT ACTIVATE and to preserve separation from PR #108. No source/test edits were made after this reconciliation. Do not treat branch hardening work in §§21–29 as approved R4 implementation or as gate closure.
+
+Current disposition per controlling R22/R42/R23/R58: F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; G13 NOT VERIFIED; G14 PARTIAL; G15 NOT RUN; G16 CLOSED / NOT AUTHORIZED; Execution Gate CLOSED; runtime activation NOT AUTHORIZED; Release NOT RELEASED.
