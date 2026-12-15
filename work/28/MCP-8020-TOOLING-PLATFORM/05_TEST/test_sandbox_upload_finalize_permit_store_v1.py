@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import multiprocessing
 import os
+import sqlite3
 import tempfile
 import unittest
 
@@ -128,6 +129,28 @@ class FinalizePermitStoreTests(unittest.TestCase):
             [x["event"] for x in self.store.audit_events("permit-1")],
             ["ISSUED", "CONSUMED"],
         )
+
+    def test_schema_refuses_incomplete_v1_tables_on_reopen(self):
+        bad_path = os.path.join(self.temp.name, "incomplete.sqlite")
+        conn = sqlite3.connect(bad_path)
+        try:
+            conn.execute("CREATE TABLE finalize_permits (permit_id TEXT PRIMARY KEY)")
+            conn.execute("CREATE TABLE finalize_permit_audit (sequence INTEGER PRIMARY KEY)")
+            conn.execute("PRAGMA user_version=1")
+        finally:
+            conn.close()
+        bad_store = SQLiteFinalizePermitStoreV1(bad_path)
+        with self.assertRaisesRegex(FinalizePermitConflict, "incompatible permit table schema"):
+            bad_store.initialize_schema()
+
+    def test_schema_refuses_missing_audit_immutability_triggers(self):
+        conn = self.store._connect()
+        try:
+            conn.execute("DROP TRIGGER finalize_permit_audit_no_update")
+        finally:
+            conn.close()
+        with self.assertRaisesRegex(FinalizePermitConflict, "immutability triggers are missing"):
+            self.store.initialize_schema()
 
     def test_schema_refuses_unknown_version(self):
         conn = self.store._connect()
