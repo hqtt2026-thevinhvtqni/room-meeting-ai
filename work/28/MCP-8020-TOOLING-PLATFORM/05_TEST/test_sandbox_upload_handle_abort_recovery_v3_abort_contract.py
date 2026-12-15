@@ -76,4 +76,4 @@ def test_abort_recovery_bridge_rejects_non_aborting_rows_before_terminal_commit(
     fn = _function(BRIDGE, "persist_abort_terminal_v2")
     assert 'row.get("state") != "ABORTING"' in fn
     assert "ledger.abort_upload(upload_id, outcome, authority_context=authority)" in fn
-    assert "authorize=authorize" in fn
+    assert '_fresh_authority(ledger, upload_id, authorize, "abort", "ABORTING")' in fn
