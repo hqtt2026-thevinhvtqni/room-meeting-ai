@@ -621,6 +621,7 @@ class SQLiteUploadLedgerV2:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None or row["state"] != "FINALIZING":
                 raise LedgerV2Conflict("upload is not FINALIZING")
+            authority = self._require_verified_authority(row, authority_context)
             if size != row["expected_bytes"] or digest != row["expected_sha256"]:
                 raise LedgerV2Conflict("completed receipt does not match declaration")
             if (row["final_device"], row["final_inode"]) != (final_identity["device"], final_identity["inode"]):
