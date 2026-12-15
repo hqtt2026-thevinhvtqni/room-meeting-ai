@@ -7,6 +7,7 @@ This object is a typed transport contract, not a cryptographic signature.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import time
 
 
 class VerifiedUploadAuthorityError(RuntimeError):
@@ -46,6 +47,8 @@ class VerifiedUploadAuthorityContext:
             value = getattr(context, key)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise VerifiedUploadAuthorityError("invalid Core authority tuple")
+        if context.expires_at <= int(time.time()):
+            raise VerifiedUploadAuthorityError("Core upload authority has expired")
         return context
 
     def as_dict(self):
