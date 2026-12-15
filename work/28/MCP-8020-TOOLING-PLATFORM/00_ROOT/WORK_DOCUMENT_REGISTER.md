@@ -151,3 +151,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261215-036 | 2026-12-15 | F03 FINALIZE permit schema semantic-integrity checks | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §28 | Reopen validation now verifies grant/upload unique-index semantics and actual append-only trigger behavior, not just names; tamper regression tests authored/read back only. F03 remains blocked. |
 
 | CO-W28-20261215-037 | 2026-12-15 | F04 MCP :8020 quarantine-boundary regression guard | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §29 | Adds static tests preventing upload operation names from entering legacy :8020 registry/helper; does not register :8030 tools. Not executed; F04 blocked. |
+
+| CO-W28-20261215-038 | 2026-12-15 | DEC-15/R4/R42/R23/R58 controlling-evidence reconciliation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §30 | Reconciles latest Sandbox governance; PR #122 marked non-authoritative/do-not-merge; exact-byte R4 SHA blocked by newline normalization; no source edits after reconciliation. |
