@@ -215,3 +215,14 @@ Further review of `initialize_schema()` found that the existing V4 path validate
 Source commit: `3e09a40edc1b8f7f9efa39dcba32fd8a5416ec50`. Static test commit: `24981295dceba421047f950e4bc6debeef43f82b`.
 
 Disposition unchanged: F02 candidate only; schema test authored/readback only, not executed. F01/F03/F04 blocked; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 23. F03 FINALIZE permit-store reopen and clock validation — 2026-12-15
+
+Continued the bounded F03 persistence audit without inventing a Core route. The isolated `SQLiteFinalizePermitStoreV1` already uses `BEGIN IMMEDIATE`, conditional ISSUED→CONSUMED, token-digest comparison, expiry check, uniqueness on grant/upload and append-only audit triggers. Its reopen path previously checked only table names and schema version, not required columns or audit immutability triggers. It now validates the complete required column set for both tables and requires both append-only audit triggers on every reopen; malformed or tampered V1 databases fail closed. Added regression tests for incomplete V1 tables and missing triggers. Also added strict validation for injected `now` values so bool/float/negative/non-integer clock values cannot alter permit expiry semantics; tests cover bool and float.
+
+Source commits: schema validation `e0abbeb4698f7b7044648f14807394741ee5576b`; clock validation `baef4c90c6f8cd57342cda2cfdf40a10bbf3d25f`. Test commits: malformed schema/trigger tests `9dfa0203f2d6e070801f3437234d8e0201e87155`; clock tests `bc58366c50ece5f2b9052fd050f134912452a272`.
+
+Readback hashes: permit store `1e755bedf2a0909607286eab0be92ef119b1838e`; permit tests `bc58366c50ece5f2b9052fd050f134912452a272`.
+
+This does not supply Core authentication, grant issuance, policy/revocation revalidation, cross-store atomicity, a :8000 route or MCP :8030 registration. F03 remains BLOCKED; tests authored/read back only, NOT EXECUTED. F01/F04 remain BLOCKED; F02 remains CANDIDATE; Execution Gate CLOSED; Release NOT RELEASED.
