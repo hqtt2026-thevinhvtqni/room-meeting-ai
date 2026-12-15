@@ -85,3 +85,14 @@ No exposed tool name or capability corresponds to upload BEGIN, CHUNK, FINALIZE 
 
 ## 10. Continuation branch status
 Previous observed branch HEAD before this report reconciliation: `c40bade336da7e55ceb6d92d715ea26477417aad`. The branch compares ahead-only / 0 behind against `work/28-mcp-tooling-platform`; the ahead count includes inherited candidate history and Co documentation/evidence commits and changes as commits are added. It is not a count of new implementation commits. No Actions run was returned for the docs-only continuation updates; exact-SHA CI evidence remains run 49222506921 on candidate SHA `b065a335e99af8bdfaf14b713ba63aa1c12f02d7`, not the latest docs HEAD.
+
+
+## 12. CI trigger and evidence boundary — 2026-12-15
+Inspected `.github/workflows/work28-mcp-tooling.yml` at the current continuation branch. Its triggers are:
+- `push`: only branch `work/28-mcp-tooling-platform`, and only when selected code/test/runtime paths change.
+- `pull_request`: selected Work 28 code/test/runtime paths.
+- `workflow_dispatch`: configured in YAML.
+
+The connected GitHub tool inventory in this session exposes workflow/run reads and rerun-failed-job operations, but no workflow-dispatch action. Therefore the Co continuation branch's documentation-only commits do not automatically produce a new run. The existing green run 49222506921 is exact-SHA evidence for candidate `b065a335e99af8bdfaf14b713ba63aa1c12f02d7` only. It is not evidence for continuation HEAD `20e18506603d9942e0aefeaf685624a3d918ba74`, nor for live Core/MCP runtime acceptance. No duplicate PR was opened solely to obtain a workflow trigger; PR #108 remains the existing review-only candidate PR.
+
+**Disposition:** CI evidence boundary documented; no false PASS propagation; execution gate remains CLOSED.
