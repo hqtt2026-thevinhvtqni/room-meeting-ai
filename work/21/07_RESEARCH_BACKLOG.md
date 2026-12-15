@@ -38,3 +38,10 @@ LATER:
 - Autonomous skill generation
 - Portability conversion of external Skills
 - Any import/installation/adaptation, only after separate explicit approval
+
+20. **Google Agent Skills — Work Compatibility Review** — xem `10_GOOGLE_AGENT_SKILLS_COMPATIBILITY_REVIEW.md`; W21 canonical mapping owner, W116 source intake, selected consumer Works; screening recorded 2026-11-22; skill-level license/security/commit review and adoption remain OPEN.
+
+
+21. **Skill Learning & Optimization Lifecycle** — xem AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md; nghiên cứu SkillOpt có chọn lọc: rollout/reflect/aggregate/select/update/gate; implementation NOT AUTHORIZED.
+22. **Skill Continuity & Recovery** — cùng tài liệu trên; áp dụng nguyên tắc PLAN/FINDINGS/PROGRESS, checkpoint/resume, provenance và chống stale context; không trao authority cho continuity files.
+23. **Skill Evaluation, Versioning & Rollback** — frozen/held-out validation, independent gate, immutable candidate, promotion/rollback; thiết kế trước, chưa triển khai.
