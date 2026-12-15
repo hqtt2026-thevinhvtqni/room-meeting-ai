@@ -149,3 +149,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261215-035 | 2026-12-15 | Final continuation SHA and workflow absence | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §27 | Pins final continuation head and confirms zero push workflow runs for that exact SHA; PR #122 remains draft/unmerged. |
 
 | CO-W28-20261215-036 | 2026-12-15 | F03 FINALIZE permit schema semantic-integrity checks | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §28 | Reopen validation now verifies grant/upload unique-index semantics and actual append-only trigger behavior, not just names; tamper regression tests authored/read back only. F03 remains blocked. |
+
+| CO-W28-20261215-037 | 2026-12-15 | F04 MCP :8020 quarantine-boundary regression guard | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §29 | Adds static tests preventing upload operation names from entering legacy :8020 registry/helper; does not register :8030 tools. Not executed; F04 blocked. |
