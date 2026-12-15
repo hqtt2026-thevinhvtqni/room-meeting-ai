@@ -249,6 +249,19 @@ class SQLiteUploadLedgerV2:
             conn.close()
 
     @staticmethod
+    def _require_verified_authority(row, authority_context):
+        if hasattr(authority_context, "as_dict"):
+            authority = authority_context.as_dict()
+        elif isinstance(authority_context, dict):
+            authority = dict(authority_context)
+        else:
+            raise LedgerV2Conflict("fresh verified Core authority context is required")
+        expected = SQLiteUploadLedgerV2._authority_context(row)
+        if authority != expected:
+            raise LedgerV2Conflict("fresh Core authority context differs from locked ledger row")
+        return authority
+
+    @staticmethod
     def _authority_context(row):
         keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
                 "mapping_id", "mapping_version", "policy_version",
@@ -489,7 +502,7 @@ class SQLiteUploadLedgerV2:
                         authority_context=self._authority_context(row))
             return {"intent_id": intent_id, "state": "ABORTED"}
 
-    def accept_chunk(self, upload_id: str, index: int, offset: int, length: int, digest: str):
+    def accept_chunk(self, upload_id: str, index: int, offset: int, length: int, digest: str, *, authority_context):
         index = self._positive_int(index, "chunk index", allow_zero=True)
         offset = self._positive_int(offset, "chunk offset", allow_zero=True)
         # Every accepted chunk must make positive forward progress. Empty
@@ -500,6 +513,7 @@ class SQLiteUploadLedgerV2:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None or row["state"] != "UPLOADING":
                 raise LedgerV2Conflict("upload is not accepting chunks")
+            authority = self._require_verified_authority(row, authority_context)
             if row["next_index"] >= row["chunk_count"]:
                 raise LedgerV2Conflict("all declared chunks have already been accepted")
             expected_offset = row["next_index"] * row["chunk_size"]
@@ -522,11 +536,11 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("chunk cursor update mismatch")
             self._audit(conn, "CHUNK_ACCEPTED", upload_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], length, digest,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"next_index": index + 1, "received_bytes": offset + length}
 
     def transition_nonterminal(self, upload_id: str, expected_state: str, new_state: str,
-                               event: str, digest: str | None = None):
+                               event: str, digest: str | None = None, *, authority_context):
         allowed = {("UPLOADING", "FINALIZING"), ("UPLOADING", "ABORTING")}
         if (expected_state, new_state) not in allowed:
             raise LedgerV2Error("unsupported nonterminal transition")
@@ -536,6 +550,7 @@ class SQLiteUploadLedgerV2:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None:
                 raise LedgerV2Conflict("upload not found")
+            authority = self._require_verified_authority(row, authority_context)
             cur = conn.execute(
                 """UPDATE sessions SET state=?,updated_at=? WHERE upload_id=? AND state=?""",
                 (new_state, self._now(), upload_id, expected_state),
@@ -544,7 +559,7 @@ class SQLiteUploadLedgerV2:
                 raise LedgerV2Conflict("session transition row mismatch")
             self._audit(conn, event, upload_id, row["principal_id"], row["canonical_work_id"],
                         row["destination"], row["expected_bytes"], digest,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"upload_id": upload_id, "state": new_state}
 
     def _release_session_quota(self, conn, row):
@@ -557,7 +572,7 @@ class SQLiteUploadLedgerV2:
         if cur.rowcount != 1:
             raise LedgerV2Conflict("session quota release mismatch")
 
-    def record_published_identity(self, upload_id: str, final_identity: dict, digest: str, size: int):
+    def record_published_identity(self, upload_id: str, final_identity: dict, digest: str, size: int, *, authority_context):
         """Durably bind the published filesystem identity while still FINALIZING."""
         self._sha(digest)
         size = self._positive_int(size, "published size", allow_zero=True)
@@ -569,6 +584,7 @@ class SQLiteUploadLedgerV2:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None or row["state"] != "FINALIZING":
                 raise LedgerV2Conflict("upload is not FINALIZING")
+            authority = self._require_verified_authority(row, authority_context)
             if size != row["expected_bytes"] or digest != row["expected_sha256"]:
                 raise LedgerV2Conflict("published receipt does not match declaration")
             existing = (row["final_device"], row["final_inode"])
@@ -591,10 +607,10 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "UPLOAD_PUBLISHED_IDENTITY_RECORDED", upload_id,
                         row["principal_id"], row["canonical_work_id"],
                         row["destination"], size, digest,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"upload_id": upload_id, "identity_recorded": True, "idempotent": False}
 
-    def complete_upload(self, upload_id: str, final_identity: dict, digest: str, size: int, outcome: str = "OK"):
+    def complete_upload(self, upload_id: str, final_identity: dict, digest: str, size: int, outcome: str = "OK", *, authority_context):
         self._sha(digest)
         size = self._positive_int(size, "completed size", allow_zero=True)
         if not isinstance(final_identity, dict) or set(final_identity) != {"device", "inode"}:
@@ -621,14 +637,15 @@ class SQLiteUploadLedgerV2:
             self._release_session_quota(conn, row)
             self._audit(conn, "UPLOAD_COMPLETED", upload_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], size, digest, outcome,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"upload_id": upload_id, "state": "COMPLETED"}
 
-    def abort_upload(self, upload_id: str, outcome: str = "OK"):
+    def abort_upload(self, upload_id: str, outcome: str = "OK", *, authority_context):
         with self._transaction() as conn:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None or row["state"] != "ABORTING":
                 raise LedgerV2Conflict("upload is not ABORTING")
+            authority = self._require_verified_authority(row, authority_context)
             cur = conn.execute(
                 "UPDATE sessions SET state='ABORTED',updated_at=? WHERE upload_id=? AND state='ABORTING'",
                 (self._now(), upload_id),
@@ -639,7 +656,7 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "UPLOAD_ABORTED", upload_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], row["expected_bytes"],
                         row["expected_sha256"], outcome,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"upload_id": upload_id, "state": "ABORTED"}
 
     def reconcile_quota(self):
