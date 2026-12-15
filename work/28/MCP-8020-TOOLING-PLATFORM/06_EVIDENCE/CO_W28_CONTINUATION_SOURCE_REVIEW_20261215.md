@@ -226,3 +226,14 @@ Source commits: schema validation `e0abbeb4698f7b7044648f14807394741ee5576b`; cl
 Readback blob hashes: permit store `72d04c696f226821c7ca69689f819fc4b92bf2b8`; permit tests `13736fb100e7e33f9021ab082e2e082d6a9541bb`.
 
 This does not supply Core authentication, grant issuance, policy/revocation revalidation, cross-store atomicity, a :8000 route or MCP :8030 registration. F03 remains BLOCKED; tests authored/read back only, NOT EXECUTED. F01/F04 remain BLOCKED; F02 remains CANDIDATE; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 24. FINALIZE recovery exact recorded-identity revalidation — 2026-12-15
+
+A final recovery-path audit tightened the binding check between the first authorization read and subsequent ledger writes. The FINALIZING recovery helper now checks the immutable grant/Work/mapping/policy/destination/staging binding and also verifies the exact `final_device/final_inode` pair. Before identity persistence, the pair must remain equal to the pre-mutation snapshot; before terminal completion, it must equal the exact filesystem identity just verified and published. This permits the expected first identity-record transition while rejecting a changed or substituted recorded destination identity. Added a static regression assertion. Not executed.
+
+Source commit: `9847e4b42eb30d86b47fd493484aac8a48834c40`; static test commits: `b2f12e111b577ddc0a23e8f09f1177f51af3de6e`, correction `bbc1df58aaa41035471d6cd493ca431a66bb2633`.
+
+Readback blob hashes: recovery handler `809cd1cf5825445c6f64ccc0e8a3b03a2c819049`; FINALIZE recovery test `60dc016856a06cad77162d7dea51cb237b839535`.
+
+Disposition remains candidate-only; no runtime/pytest/CI proof. F01/F03/F04 blocked; F02 candidate; Execution Gate CLOSED; Release NOT RELEASED.
