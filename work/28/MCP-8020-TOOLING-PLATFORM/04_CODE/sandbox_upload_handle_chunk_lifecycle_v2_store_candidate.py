@@ -36,12 +36,18 @@ def write_chunk_locked_v2(*, adapter, upload_id: str, chunk_index: int,
         if not isinstance(authorized, dict) or set(authorized) != {"row", "authority_context"}:
             raise HandleChunkV2Error("Core callback must return row and immutable authority_context")
         row = authorized["row"]
+        if not isinstance(row, dict):
+            raise HandleChunkV2Error("Core callback must return a durable ledger row")
+        current_row = ledger.get(upload_id)
+        if current_row != row:
+            raise HandleChunkV2Error("Core callback row is not the current locked ledger row")
         try:
             authority = VerifiedUploadAuthorityContext.from_core_result(authorized["authority_context"])
-            authority.assert_matches_ledger_row(row)
+            authority.assert_matches_ledger_row(current_row)
         except VerifiedUploadAuthorityError as exc:
             raise HandleChunkV2Error("fresh Core CHUNK authority context rejected") from exc
-        if not row or row.get("upload_id") != upload_id or row.get("state") != "UPLOADING":
+        row = current_row
+        if row.get("upload_id") != upload_id or row.get("state") != "UPLOADING":
             raise HandleChunkV2Error("fresh authorized UPLOADING ledger row is required")
         parent, leaf, _, _, identity = validate_v2_location(row)
         offset = row.get("received_bytes")
