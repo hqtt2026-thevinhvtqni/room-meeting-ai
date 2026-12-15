@@ -10,6 +10,7 @@ import os
 
 from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
 from sandbox_upload_ledger_v2_migration import validate_v2_location
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 
 
 class HandleChunkV2Error(RuntimeError):
@@ -31,7 +32,15 @@ def write_chunk_locked_v2(*, adapter, upload_id: str, chunk_index: int,
     digest = hashlib.sha256(payload).hexdigest()
 
     with PosixWorkHandle.lock_upload(lock_directory_fd, upload_id):
-        row = load_and_authorize()
+        authorized = load_and_authorize()
+        if not isinstance(authorized, dict) or set(authorized) != {"row", "authority_context"}:
+            raise HandleChunkV2Error("Core callback must return row and immutable authority_context")
+        row = authorized["row"]
+        try:
+            authority = VerifiedUploadAuthorityContext.from_core_result(authorized["authority_context"])
+            authority.assert_matches_ledger_row(row)
+        except VerifiedUploadAuthorityError as exc:
+            raise HandleChunkV2Error("fresh Core CHUNK authority context rejected") from exc
         if not row or row.get("upload_id") != upload_id or row.get("state") != "UPLOADING":
             raise HandleChunkV2Error("fresh authorized UPLOADING ledger row is required")
         parent, leaf, _, _, identity = validate_v2_location(row)
@@ -92,7 +101,7 @@ def write_chunk_locked_v2(*, adapter, upload_id: str, chunk_index: int,
                     if written != len(payload):
                         raise HandleChunkV2Error("short chunk write")
                     work.flush_file(fd)
-                    result = ledger.accept_chunk(upload_id, chunk_index, offset, len(payload), digest)
+                    result = ledger.accept_chunk(upload_id, chunk_index, offset, len(payload), digest,\n                                                 authority_context=authority)
                     if result != {"next_index": chunk_index + 1,
                                   "received_bytes": offset + len(payload)}:
                         raise HandleChunkV2Error("ledger returned an unexpected committed cursor")
