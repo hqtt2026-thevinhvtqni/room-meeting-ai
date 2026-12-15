@@ -31,7 +31,7 @@ def _identity(parent_fd, leaf):
     return (st.st_dev, st.st_ino)
 
 
-def _assert_finalizing_binding(current, expected):
+def _assert_finalizing_binding(current, expected, *, final_identity=None):
     fields = (
         "upload_id", "grant_id", "session_id", "principal_id", "canonical_work_id",
         "sandbox_work_id", "mapping_id", "mapping_version", "policy_version",
@@ -43,6 +43,12 @@ def _assert_finalizing_binding(current, expected):
         raise V2HandleRecoveryError("FINALIZING session state changed during recovery")
     if any(current.get(field) != expected.get(field) for field in fields):
         raise V2HandleRecoveryError("FINALIZING upload authority or publication binding changed")
+    expected_identity = (
+        (expected.get("final_device"), expected.get("final_inode"))
+        if final_identity is None else tuple(final_identity)
+    )
+    if (current.get("final_device"), current.get("final_inode")) != expected_identity:
+        raise V2HandleRecoveryError("FINALIZING recorded publication identity changed")
 
 
 def _paths(row):
@@ -201,7 +207,7 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
             ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
             operation="recover_finalize",
         )
-        _assert_finalizing_binding(current_row, row)
+        _assert_finalizing_binding(current_row, row, final_identity=final_identity)
         ledger.complete_upload(
             upload_id, {"device": final_identity[0], "inode": final_identity[1]},
             digest, size, outcome="RECOVERED", authority_context=authority,
