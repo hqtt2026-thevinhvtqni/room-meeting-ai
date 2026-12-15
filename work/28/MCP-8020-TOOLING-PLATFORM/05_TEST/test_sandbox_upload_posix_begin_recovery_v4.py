@@ -64,7 +64,7 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
         self.authority = {key: self.intent[key] for key in (
             "grant_id", "session_id", "principal_id", "canonical_work_id",
             "mapping_id", "mapping_version", "policy_version",
-            "revocation_epoch", "expires_at",
+            "revocation_epoch", "expires_at", "authority_expires_at",
         )}
         self.ledger.reserve_begin_intent(
             self.intent, 1024 * 1024, 8, authority_context=self.authority
@@ -207,7 +207,7 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
                 "authority_context": {key: value[key] for key in (
                     "grant_id", "session_id", "principal_id", "canonical_work_id",
                     "mapping_id", "mapping_version", "policy_version",
-                    "revocation_epoch", "expires_at",
+                    "revocation_epoch", "expires_at", "authority_expires_at",
                 )},
             },
             ledger=self.ledger if ledger is None else ledger,
