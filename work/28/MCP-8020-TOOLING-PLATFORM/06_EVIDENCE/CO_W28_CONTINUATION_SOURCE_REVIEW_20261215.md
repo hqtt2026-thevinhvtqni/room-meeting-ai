@@ -244,3 +244,8 @@ Disposition remains candidate-only; no runtime/pytest/CI proof. F01/F03/F04 bloc
 Opened draft PR [#122](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/122) from `co/w28-completion-integration-20261215` into `work/28-mcp-tooling-platform` so the complete 68-file W28 delta is visible for independent review. At creation, GitHub reported `draft=true`, `merged=false`, `mergeable=false`, head SHA `56d7944c986286724971bad5d5800dd313a8098e`, base SHA `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`. Do not interpret opening the PR as approval, mergeability or test success. The PR body explicitly records no pytest/CI/runtime execution, no trusted Core context producer, no canonical Core :8000 upload route, no cross-store transaction and no active :8030 upload registration. PR #108 remains a separate older draft on a different head and was not changed.
 
 Disposition unchanged: F01 BLOCKED; F02 CANDIDATE ONLY; F03 BLOCKED; F04 BLOCKED; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 26. Exact-head workflow status readback — 2026-12-15
+
+After the documentation/register commits, PR #122 metadata refresh reports `draft=true`, `merged=false`, `mergeable=true`, head SHA `31fb0724200157979f6b9bf39aa4d897fd9406bf`, base SHA `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`. The earlier `mergeable=false` value was the immediate creation snapshot; it changed on refresh and is not the current metadata. Queried workflow runs for the exact current head with event `push`: zero runs were returned. Therefore there is no CI result for this SHA. No workflow was dispatched and no tests were executed.
