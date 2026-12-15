@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from sandbox_upload_durable_publish_adapter_v1 import PublishPlan
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 
 
 class LedgerLifecycleBridgeError(RuntimeError):
@@ -29,7 +30,7 @@ def _relative(parent: str, leaf: str) -> str:
 
 
 def resolve_publish_plan_v2(
-    *, ledger, upload_id: str, authorize: Callable[[dict, str], bool]
+    *, ledger, upload_id: str, authorize: Callable[[dict, str], VerifiedUploadAuthorityContext]
 ) -> PublishPlan:
     """Re-read the session and authorize FINALIZE while caller holds upload lock."""
     if not isinstance(upload_id, str) or not upload_id or len(upload_id) > 256:
@@ -39,8 +40,11 @@ def resolve_publish_plan_v2(
         raise LedgerLifecycleBridgeError("upload session not found")
     if row.get("state") != "UPLOADING":
         raise LedgerLifecycleBridgeError("upload is not UPLOADING")
-    if authorize(row, "finalize") is not True:
-        raise LedgerLifecycleBridgeError("fresh Core authorization denied")
+    try:
+        authority = VerifiedUploadAuthorityContext.from_core_result(authorize(row, "finalize"))
+        authority.assert_matches_ledger_row(row)
+    except VerifiedUploadAuthorityError as exc:
+        raise LedgerLifecycleBridgeError("fresh Core FINALIZE authority context rejected") from exc
 
     staging = _relative(_required(row, "staging_parent", allow_empty=True), _required(row, "staging_leaf"))
     destination = _relative(_required(row, "destination_parent", allow_empty=True), _required(row, "destination_leaf"))
@@ -61,7 +65,8 @@ def resolve_publish_plan_v2(
 
     def persist_finalizing():
         ledger.transition_nonterminal(
-            upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT", expected_sha
+            upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT", expected_sha,
+            authority_context=authority,
         )
 
     def persist_published_identity(final_identity, digest, size):
@@ -70,6 +75,7 @@ def resolve_publish_plan_v2(
             {"device": final_identity[0], "inode": final_identity[1]},
             digest,
             size,
+            authority_context=authority,
         )
 
     def persist_completed(final_identity, digest, size):
@@ -78,6 +84,7 @@ def resolve_publish_plan_v2(
             {"device": final_identity[0], "inode": final_identity[1]},
             digest,
             size,
+            authority_context=authority,
         )
 
     return PublishPlan(
@@ -93,37 +100,41 @@ def resolve_publish_plan_v2(
     )
 
 
-def transition_abort_intent_v2(*, ledger, upload_id: str):
-    """Persist ABORTING before any identity-checked staging cleanup."""
+def _fresh_authority(ledger, upload_id, authorize, operation, expected_state):
     row = ledger.get(upload_id)
-    if not isinstance(row, dict):
-        raise LedgerLifecycleBridgeError("upload session not found")
-    if row.get("state") != "UPLOADING":
-        raise LedgerLifecycleBridgeError("only UPLOADING can enter ABORTING")
+    if not isinstance(row, dict) or row.get("state") != expected_state:
+        raise LedgerLifecycleBridgeError("upload state is not eligible for " + operation)
+    try:
+        authority = VerifiedUploadAuthorityContext.from_core_result(authorize(row, operation))
+        authority.assert_matches_ledger_row(row)
+    except VerifiedUploadAuthorityError as exc:
+        raise LedgerLifecycleBridgeError("fresh Core " + operation + " authority context rejected") from exc
+    return row, authority
+
+
+def transition_abort_intent_v2(*, ledger, upload_id: str,
+                               authorize: Callable[[dict, str], VerifiedUploadAuthorityContext]):
+    """Persist ABORTING only after a fresh, tuple-bound Core decision."""
+    row, authority = _fresh_authority(ledger, upload_id, authorize, "abort", "UPLOADING")
     return ledger.transition_nonterminal(
         upload_id, "UPLOADING", "ABORTING", "UPLOAD_ABORT_INTENT",
-        row.get("expected_sha256"),
+        row.get("expected_sha256"), authority_context=authority,
     )
 
 
-def persist_abort_terminal_v2(*, ledger, upload_id: str, outcome: str = "CLEANUP_VERIFIED"):
-    """Commit ABORTED + exact quota release + audit in the store's one transaction."""
-    row = ledger.get(upload_id)
-    if not isinstance(row, dict) or row.get("state") != "ABORTING":
-        raise LedgerLifecycleBridgeError("only ABORTING can become ABORTED")
-    return ledger.abort_upload(upload_id, outcome)
+def persist_abort_terminal_v2(*, ledger, upload_id: str,
+                              authorize: Callable[[dict, str], VerifiedUploadAuthorityContext],
+                              outcome: str = "CLEANUP_VERIFIED"):
+    """Commit ABORTED only after fresh Core authority is matched to the ABORTING row."""
+    _, authority = _fresh_authority(ledger, upload_id, authorize, "abort", "ABORTING")
+    return ledger.abort_upload(upload_id, outcome, authority_context=authority)
 
 
-def recovery_authorization_v2(*, ledger, upload_id: str, authorize: Callable[[dict, str], bool], operation: str):
-    """Return a fresh authorized row; callers must still hold the stable upload lock."""
+def recovery_authorization_v2(*, ledger, upload_id: str,
+                               authorize: Callable[[dict, str], VerifiedUploadAuthorityContext],
+                               operation: str):
+    """Return (locked ledger row, immutable Core context); caller keeps upload lock."""
     if operation not in ("recover_abort", "recover_finalize"):
         raise LedgerLifecycleBridgeError("unsupported recovery operation")
-    row = ledger.get(upload_id)
-    if not isinstance(row, dict):
-        raise LedgerLifecycleBridgeError("upload session not found")
     expected_state = "ABORTING" if operation == "recover_abort" else "FINALIZING"
-    if row.get("state") != expected_state:
-        raise LedgerLifecycleBridgeError("recovery state mismatch")
-    if authorize(row, operation) is not True:
-        raise LedgerLifecycleBridgeError("fresh Core recovery authorization denied")
-    return row
+    return _fresh_authority(ledger, upload_id, authorize, operation, expected_state)
