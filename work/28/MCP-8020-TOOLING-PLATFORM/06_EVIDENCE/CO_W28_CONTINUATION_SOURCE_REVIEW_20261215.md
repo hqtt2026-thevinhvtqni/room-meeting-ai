@@ -1,0 +1,60 @@
+# Work 28 — Co Continuation Source Review
+Date: 2026-12-15 (GMT+07)
+Owner: Co / Execution Owner
+Classification: SOURCE-TRACED / CANDIDATE CI VERIFIED / NOT RUNTIME ACCEPTED
+Branch: `co/w28-completion-integration-20261215`
+Candidate baseline: `b065a335e99af8bdfaf14b713ba63aa1c12f02d7`
+Work 28 base: `work/28-mcp-tooling-platform` at `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`
+
+## 1. Exact-SHA CI evidence
+GitHub Actions run `49222506921` — “Work 28 Automatic E2E Gate” — completed with conclusion `success` on exact candidate SHA `b065a335e99af8bdfaf14b713ba63aa1c12f02d7`.
+Jobs inspected:
+- `unit-regression-tests`: compile Work 28 and execution packages; run Work 28 unit/regression tests and full Work 28 pytest suite on exact triggering SHA — success.
+- `execution-host-lifecycle-linux` — success.
+- `execution-host-lifecycle-windows` — success.
+- `Build and retest exact-SHA Work 28 source artifact`: build immutable exact-SHA archive, verify extracted artifact, retain source archive/checksum/test log — success.
+- `automatic-e2e-gate-report` — success.
+Artifacts listed by the run:
+- `work28-source-artifact-327919e0d4b48399e216363bdb289e6e31b780cf`, SHA-256 `d1ac878035e029c43cd2c5c373bea7abf23358c182c2237999aef74f505f6806`, 2,430,421 bytes, expires 2026-12-28.
+- `work28-auto-e2e-report-49222506921`, SHA-256 `7a7b6dbf08e9dfe50f302981507023dd277ca91341266a72a203b0595de84abe`, 745 bytes, expires 2027-01-13.
+Interpretation: this is positive exact-SHA candidate CI evidence. It is not proof of the user's local Windows runtime, live MCP :8030 registration, Core :8000 upload authority, native Windows Sandbox backend, or release acceptance.
+
+## 2. F01 — filesystem boundary
+Inspected candidate sources:
+- `04_CODE/sandbox_upload_fs_backend_posix_v1.py`, blob `684e5f4ce8110f938ef9c315333ff2c87edb1d8d`.
+- `04_CODE/sandbox_upload_posix_adapter_v1.py`, blob `9798f2e038b9f17f759c39c7dd123325355a1f9c`.
+Both are explicitly POSIX/dir_fd/no-follow implementations. Their module contracts state Windows is unsupported/denied and require a pre-provisioned trusted Sandbox root plus separately provisioned protected lock directory. No native Windows handle-relative backend is delivered in this candidate. F01 remains BLOCKED for ROOM-HOP Windows deployment; do not enable upload on Windows.
+
+## 3. F02 — upload lifecycle
+Candidate includes isolated SQLite Ledger V2, intent-first BEGIN, CHUNK, ABORT/recovery and durable publish primitives. The module docstrings explicitly state there is no complete service wiring/Core call/MCP registration. CI proves the tests in the candidate suite passed on this SHA; it does not establish deployment or integration with the live Sandbox service. F02 classification: candidate implementation with exact-SHA CI; integration and local runtime acceptance remain open.
+
+## 4. F03 — Core upload authorization
+Canonical Work28 base source reviewed:
+- `core/execution_authority/authority.py`, blob `bfb052fed0fde69767dd219f17a0b14ae6383560`: generic Work/purpose grant, service identity, expiry/revocation; no upload-specific mapping/version, byte/quota scope or dedicated one-time finalize capability.
+- `core/execution_authority/http_server.py`, blob `6363c277ce410d3f5465f449b730199e06e5024c`: separate HTTP server; default port 8001; generic execution-grants and execution-runs routes only. This is not proof of an upload authority route mounted in Core :8000.
+- `04_CODE/sandbox_upload_finalize_permit_store_v1.py`, blob `f484afc3fd9178b9282db3e7114770da4986dac1`: isolated SQLite persistence primitive; its own docstring says it does not authenticate principals, issue Core grants, authorize operations, or register tools.
+F03 remains BLOCKED until a dedicated Core-owned upload capability/authorization surface and one-time finalize consumption path are implemented, tested and mounted through the canonical Core :8000 composition.
+
+## 5. F04 — MCP registration
+Inspected:
+- `04_CODE/mcp8020_unified_registry_v1.py`, blob `39cf675496568dbce42060ae0870a91da54f80da`: explicitly a legacy MCP :8020 registry; expected names do not include `sandbox_upload_begin_v1`, `sandbox_upload_chunk_v1`, `sandbox_upload_finalize_v1`, `sandbox_upload_abort_v1`.
+- `04_CODE/mcp_tool_registration_v1.py`, blob `b9f306c9e4765117af517be578139faabe8bab01`: registers runtime, sandbox, GitHub and optional discovery providers; no upload provider or four upload handlers.
+Neither file proves or supplies registration on the intended Build MCP :8030. F04 remains BLOCKED.
+
+## 6. Branch and PR boundaries
+- PR #108 remains OPEN / DRAFT / review-only; no merge performed.
+- Co continuation branch was created from exact PR candidate SHA. Git compare reports 71 commits ahead and 0 behind relative to `work/28-mcp-tooling-platform`; this is inherited candidate history, not 71 new Co implementation commits.
+- No canonical branch mutation, merge, runtime activation, service restart, or upload test was performed by this review.
+
+## 7. Next execution order
+1. Preserve the exact-SHA CI artifact and candidate lineage.
+2. Obtain one-time read-only PC intake to identify actual local repository HEAD, :8000/:8030/:8031 processes and service identities; do not touch quarantined :8020.
+3. Implement native Windows handle backend and trusted-root/lock-root provisioning only after the actual Windows runtime boundary is identified.
+4. Implement Core-owned upload capability and atomic one-time finalize authorization on the canonical Core composition; add negative/revocation/concurrency tests.
+5. Implement dedicated four-tool upload provider and register it only on the verified Build MCP :8030 server.
+6. Run exact-SHA CI, Windows-native tests, live list_tools parity, end-to-end binary upload/download SHA-256, crash/restart, revocation and quota tests.
+7. Request independent QA; only then consider release gate.
+
+## 8. Gate
+F01 BLOCKED; F02 CANDIDATE CI PASS / INTEGRATION NOT ACCEPTED; F03 BLOCKED; F04 BLOCKED.
+Execution Gate: CLOSED. Release: NOT RELEASED.
