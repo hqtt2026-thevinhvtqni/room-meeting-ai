@@ -48,6 +48,15 @@ class LedgerV2StoreContractTests(unittest.TestCase):
             "staging_device": 1, "staging_inode": 2,
         }
 
+    def _authority(self, upload_id="UP-1", **changes):
+        row = self.ledger.get(upload_id)
+        keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                "mapping_id", "mapping_version", "policy_version",
+                "revocation_epoch", "expires_at")
+        context = {key: row[key] for key in keys}
+        context.update(changes)
+        return context
+
     def test_begin_intent_reserves_quota_before_session_exists(self):
         result = self.ledger.reserve_begin_intent(self.intent, 100, 3)
         self.assertEqual(result["state"], "PREPARED")
@@ -116,21 +125,21 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
         self.ledger.commit_begin_intent("INT-1", self._session())
-        self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest())
-        self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest())
+        self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest(), authority_context=self._authority())
+        self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest(), authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest)
+            self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest, authority_context=self._authority())
         # A zero-byte extra CHUNK previously advanced next_index past
         # chunk_count and permanently made the completed upload unfinalizable.
         with self.assertRaises(LedgerV2Error):
-            self.ledger.accept_chunk("UP-1", 2, 7, 0, self.digest)
+            self.ledger.accept_chunk("UP-1", 2, 7, 0, self.digest, authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest)
-        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE")
+            self.ledger.accept_chunk("UP-1", 2, 7, 1, self.digest, authority_context=self._authority())
+        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE", authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
-        self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
-        self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7)
+            self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7, authority_context=self._authority())
+        self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 2}, self.digest, 7, authority_context=self._authority())
+        self.ledger.complete_upload("UP-1", {"device": 1, "inode": 2}, self.digest, 7, authority_context=self._authority())
         self.assertEqual(self.ledger.get("UP-1")["state"], "COMPLETED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
@@ -138,10 +147,10 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
         self.ledger.commit_begin_intent("INT-1", self._session())
-        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "ABORTING", "ABORT")
-        self.ledger.abort_upload("UP-1")
+        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "ABORTING", "ABORT", authority_context=self._authority())
+        self.ledger.abort_upload("UP-1", authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.abort_upload("UP-1")
+            self.ledger.abort_upload("UP-1", authority_context=self._authority())
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_reconcile_detects_missing_quota_row(self):
@@ -155,17 +164,17 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
         self.ledger.commit_begin_intent("INT-1", self._session())
-        self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest())
-        self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest())
-        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE")
+        self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest(), authority_context=self._authority())
+        self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest(), authority_context=self._authority())
+        self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE", authority_context=self._authority())
         identity = {"device": 1, "inode": 2}
-        self.ledger.record_published_identity("UP-1", identity, self.digest, 7)
+        self.ledger.record_published_identity("UP-1", identity, self.digest, 7, authority_context=self._authority())
         self.assertEqual((self.ledger.get("UP-1")["final_device"],
                           self.ledger.get("UP-1")["final_inode"]), (1, 2))
-        self.ledger.record_published_identity("UP-1", identity, self.digest, 7)
+        self.ledger.record_published_identity("UP-1", identity, self.digest, 7, authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 10}, self.digest, 7)
-        self.ledger.complete_upload("UP-1", identity, self.digest, 7)
+            self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 10}, self.digest, 7, authority_context=self._authority())
+        self.ledger.complete_upload("UP-1", identity, self.digest, 7, authority_context=self._authority())
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 
