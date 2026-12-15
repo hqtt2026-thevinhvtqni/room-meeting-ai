@@ -206,3 +206,12 @@ Further test commits: full POSIX lifecycle context composition `493589ea99f595ec
 Readback hashes: Ledger V2 `928a208fb871626ffcd4a16b45a7397bcf566073`; ABORT/FINALIZE recovery V3 `046e31ea3d1d66a1ff1b04f102072f45f8fa556d`; full POSIX lifecycle tests `cf359c5d3e8d88e7b2cf82bd2df748e3dc521264`; ABORT contract `35cb2241be76b09cdd788c477337884ebd615753`; FINALIZE contract `d948be5674c2014a6c1a4db776e54596442db9a9`; ledger tests `447854b1f2c2fd92849e56c024b58be0cbcc0166`.
 
 Disposition remains: source-level candidate paths now propagate typed contexts across inspected BEGIN, CHUNK, FINALIZE, ABORT and recovery writes. No pytest/CI/runtime was executed. Trusted Core producer, authenticated principal derivation, active service composition, stable lock/root provisioning and Windows backend remain unproven. F02 CANDIDATE ONLY; F01/F03/F04 BLOCKED; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 22. V4 audit-schema reopen validation — 2026-12-15
+
+Further review of `initialize_schema()` found that the existing V4 path validated only the legacy/base audit columns. A database marked user_version=4 but missing one or more authority provenance columns could therefore pass the preflight column check. Added a version-4-specific required-column check for grant_id, session_id, mapping_id/version, policy_version, revocation_epoch and expires_at; incompatible V4 databases now fail closed on reopen. Added a static source-contract test for V4 reopen validation and the V3→V4 migration ordering. This is not an executed SQLite migration test.
+
+Source commit: `3e09a40edc1b8f7f9efa39dcba32fd8a5416ec50`. Static test commit: `24981295dceba421047f950e4bc6debeef43f82b`.
+
+Disposition unchanged: F02 candidate only; schema test authored/readback only, not executed. F01/F03/F04 blocked; Execution Gate CLOSED; Release NOT RELEASED.
