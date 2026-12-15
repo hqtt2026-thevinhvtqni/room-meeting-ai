@@ -26,6 +26,8 @@ def test_v3_recovery_requires_same_inode_staging_anchor_before_adopting_unrecord
     assert "ledger.record_published_identity(" in fn
     assert "row, _authority = recovery_authorization_v2(" in fn
     assert "authority_context=authority" in fn
+    assert "final_identity=final_identity" in fn
+    assert "FINALIZING recorded publication identity changed" in fn
     assert "ledger.complete_upload(" in fn
 
 
