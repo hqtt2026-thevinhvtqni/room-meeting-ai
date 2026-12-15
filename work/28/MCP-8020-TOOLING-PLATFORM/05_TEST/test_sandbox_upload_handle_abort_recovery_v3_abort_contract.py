@@ -32,7 +32,8 @@ def test_abort_requires_stable_lock_fresh_authority_and_updating_state():
 def test_abort_authorizes_before_returning_idempotent_terminal_result():
     fn = _function(RECOVERY, "abort_handle_upload_v2")
     assert fn.index('authorize_abort(row, "abort")') < fn.index('row["state"] == "ABORTED"')
-    assert "fresh Core authorization denied" in fn
+    assert "fresh Core abort authority context rejected" in fn
+    assert "VerifiedUploadAuthorityContext.from_core_result" in fn
 
 
 def test_abort_checks_no_destination_and_exact_staging_inode_before_intent():
@@ -52,6 +53,8 @@ def test_abort_cleanup_flushes_parent_before_terminal_ledger_transition():
 def test_abort_recovery_requires_fresh_operation_scoped_authority_and_exact_parent_observation():
     fn = _function(RECOVERY, "recover_aborting_handle_upload_v2")
     assert 'operation="recover_abort"' in fn
+    assert "row, _authority = recovery_authorization_v2(" in fn
+    assert "authorize=authorize_recovery" in fn
     assert "PosixWorkHandle.lock_upload" in fn
     assert 'if _identity(dst, dl) is not None' in fn
     assert 'with work.parent(sp, create=False) as src:' in fn
@@ -72,4 +75,5 @@ def test_abort_terminal_is_single_transaction_with_conditional_state_and_exact_q
 def test_abort_recovery_bridge_rejects_non_aborting_rows_before_terminal_commit():
     fn = _function(BRIDGE, "persist_abort_terminal_v2")
     assert 'row.get("state") != "ABORTING"' in fn
-    assert "ledger.abort_upload(upload_id, outcome)" in fn
+    assert "ledger.abort_upload(upload_id, outcome, authority_context=authority)" in fn
+    assert "authorize=authorize" in fn
