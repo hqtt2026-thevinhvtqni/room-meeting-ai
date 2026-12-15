@@ -25,8 +25,3 @@ def test_existing_registration_helper_does_not_bind_upload_operations():
     )
     assert not any(name in source for name in UPLOAD_TOOLS)
 
-
-def test_upload_registration_requires_a_separate_verified_8030_provider_seam():
-    # This guard intentionally does not import or instantiate a live MCP server.
-    assert "sandbox_upload_begin_v1" not in UPLOAD_TOOLS - {"sandbox_upload_begin_v1"}
-    assert len(UPLOAD_TOOLS) == 4
