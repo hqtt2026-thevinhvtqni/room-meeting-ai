@@ -8,6 +8,7 @@ import os
 import stat
 
 from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 from sandbox_upload_ledger_v2_lifecycle_bridge_candidate import (
     LedgerLifecycleBridgeError,
     transition_abort_intent_v2,
@@ -54,8 +55,13 @@ def abort_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, ledger, aut
             raise V2HandleRecoveryError("upload not found")
         # Authorize before revealing even an idempotent terminal result.
         # A stale/revoked caller must not use ABORT as an upload-existence oracle.
-        if authorize_abort(row, "abort") is not True:
-            raise V2HandleRecoveryError("fresh Core authorization denied")
+        try:
+            initial_authority = VerifiedUploadAuthorityContext.from_core_result(
+                authorize_abort(row, "abort")
+            )
+            initial_authority.assert_matches_ledger_row(row)
+        except VerifiedUploadAuthorityError as exc:
+            raise V2HandleRecoveryError("fresh Core abort authority context rejected") from exc
         if row["state"] == "ABORTED":
             return {"upload_id": upload_id, "state": "ABORTED", "idempotent": True}
         if row["state"] != "UPLOADING":
@@ -69,17 +75,21 @@ def abort_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, ledger, aut
             with work.parent(sp, create=False) as src:
                 if _identity(src, sl) != identity:
                     raise V2HandleRecoveryError("staging identity mismatch")
-            transition_abort_intent_v2(ledger=ledger, upload_id=upload_id)
+            transition_abort_intent_v2(
+                ledger=ledger, upload_id=upload_id, authorize=authorize_abort
+            )
             with work.parent(sp, create=False) as src:
                 work.unlink_regular(src, sl, identity)
                 work.flush_directory(src)
-        persist_abort_terminal_v2(ledger=ledger, upload_id=upload_id)
+        persist_abort_terminal_v2(
+            ledger=ledger, upload_id=upload_id, authorize=authorize_abort
+        )
         return {"upload_id": upload_id, "state": "ABORTED", "cleanup_verified": True}
 
 
 def recover_aborting_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, ledger, authorize_recovery):
     with PosixWorkHandle.lock_upload(lock_directory_fd, upload_id):
-        row = recovery_authorization_v2(
+        row, _authority = recovery_authorization_v2(
             ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
             operation="recover_abort",
         )
@@ -101,13 +111,16 @@ def recover_aborting_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, 
                 # unlink may have returned after its directory fsync failed.
                 # Flush the validated parent even when the leaf is already absent.
                 work.flush_directory(src)
-        persist_abort_terminal_v2(ledger=ledger, upload_id=upload_id, outcome="RECOVERED")
+        persist_abort_terminal_v2(
+            ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
+            outcome="RECOVERED",
+        )
         return {"upload_id": upload_id, "state": "ABORTED", "recovered": True}
 
 
 def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id, ledger, authorize_recovery):
     with PosixWorkHandle.lock_upload(lock_directory_fd, upload_id):
-        row = recovery_authorization_v2(
+        row, _authority = recovery_authorization_v2(
             ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
             operation="recover_finalize",
         )
@@ -150,9 +163,15 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
                 work.flush_directory(dst)
                 # Persist identity before staging unlink. If the ledger already
                 # contains it, the store method is idempotent for the same inode.
+                current_row, authority = recovery_authorization_v2(
+                    ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
+                    operation="recover_finalize",
+                )
+                if current_row != row:
+                    raise V2HandleRecoveryError("FINALIZING ledger row changed during recovery")
                 ledger.record_published_identity(
                     upload_id, {"device": final_identity[0], "inode": final_identity[1]},
-                    digest, size,
+                    digest, size, authority_context=authority,
                 )
             # Do not treat a missing/unavailable parent as completed cleanup.
             # Only exact leaf ENOENT under this opened parent or durable unlink is accepted.
@@ -165,9 +184,15 @@ def recover_finalizing_handle_upload_v2(*, adapter, lock_directory_fd, upload_id
                 # Confirm staging-name absence is durable even when a previous
                 # cleanup removed the leaf but failed before parent fsync.
                 work.flush_directory(src)
+        current_row, authority = recovery_authorization_v2(
+            ledger=ledger, upload_id=upload_id, authorize=authorize_recovery,
+            operation="recover_finalize",
+        )
+        if current_row != row:
+            raise V2HandleRecoveryError("FINALIZING ledger row changed before completion")
         ledger.complete_upload(
             upload_id, {"device": final_identity[0], "inode": final_identity[1]},
-            digest, size, outcome="RECOVERED",
+            digest, size, outcome="RECOVERED", authority_context=authority,
         )
         return {"upload_id": upload_id, "state": "COMPLETED", "recovered": True,
                 "readback_verified": True, "bytes": size, "sha256": digest}
