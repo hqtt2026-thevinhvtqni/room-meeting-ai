@@ -196,7 +196,7 @@
         "AI-SKILLS/05_TEST/requirements-validation.txt",
         "AI-SKILLS/05_TEST/LIFECYCLE_CONTRACTS_V0.2_VALIDATOR_README.md"
       ],
-      "note_vi": "Đã tạo validator và bộ kiểm thử 14 test methods (8 positive subtests); chưa thực thi do Sandbox chỉ hỗ trợ đọc/ghi, chưa có runtime chạy Python."
+      "note_vi": "Đã tạo validator và bộ kiểm thử 15 test methods (8 positive subtests); chưa thực thi do chưa có runtime Python trong Sandbox."
     },
     {
       "wp_id": "WP-21-CONTRACT-03",
