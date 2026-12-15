@@ -190,6 +190,14 @@ class LedgerV2StoreContractTests(unittest.TestCase):
                 )
         self.assertEqual(len(self.ledger.audit_rows()), before)
 
+    def test_audit_table_rejects_new_rows_without_authority_tuple(self):
+        with self.assertRaisesRegex(sqlite3.IntegrityError, "audit authority tuple required"):
+            with self.ledger._transaction() as conn:
+                conn.execute(
+                    """INSERT INTO audit(event,object_id,principal_id,canonical_work_id,
+                       outcome,created_at) VALUES('UNBOUND','X','P','CW','OK',1)"""
+                )
+
     def test_schema_v3_migration_preserves_legacy_audit_and_adds_v4_columns(self):
         with self.ledger._transaction() as conn:
             conn.execute(
