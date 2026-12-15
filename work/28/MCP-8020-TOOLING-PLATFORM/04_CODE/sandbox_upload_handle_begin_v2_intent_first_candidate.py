@@ -1,4 +1,9 @@
-"""Intent-first handle-only BEGIN candidate for Work28.
+"""Legacy BEGIN V2 candidate — SUPERSEDED / NOT COMPATIBLE WITH LEDGER AUTHORITY V2.
+
+Do not call this module. The current ledger requires typed fresh Core authority
+context for every BEGIN mutation. Use
+sandbox_upload_handle_begin_v3_recovery_safe_candidate.py instead.
+"""
 
 Requires the isolated SQLiteUploadLedgerV2 API. Caller supplies fresh Core
 authorization and an adapter backed by the F01-approved root (not yet available).
