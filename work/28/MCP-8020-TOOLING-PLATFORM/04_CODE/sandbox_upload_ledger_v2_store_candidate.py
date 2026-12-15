@@ -337,7 +337,7 @@ class SQLiteUploadLedgerV2:
         if cur.rowcount != 1:
             raise LedgerV2Conflict("quota reservation row mismatch")
 
-    def reserve_begin_intent(self, intent: dict, max_reserved_bytes: int, max_active_uploads: int):
+    def reserve_begin_intent(self, intent: dict, max_reserved_bytes: int, max_active_uploads: int, *, authority_context):
         if not isinstance(intent, dict):
             raise LedgerV2Error("intent must be an object")
         required = ("intent_id", "upload_id", "staging_parent", "staging_leaf",
@@ -362,6 +362,7 @@ class SQLiteUploadLedgerV2:
         if chunk_count != expected_count:
             raise LedgerV2Error("chunk geometry mismatch")
         self._sha(intent["expected_sha256"], "expected_sha256")
+        authority = self._require_verified_authority(intent, authority_context)
         with self._transaction() as conn:
             existing = conn.execute(
                 """SELECT * FROM upload_begin_intents WHERE principal_id=?
@@ -369,6 +370,7 @@ class SQLiteUploadLedgerV2:
                 (intent["principal_id"], intent["canonical_work_id"], intent["idempotency_key"]),
             ).fetchone()
             if existing:
+                self._require_verified_authority(existing, authority_context)
                 for key in required:
                     if existing[key] != intent[key]:
                         raise LedgerV2Conflict("begin idempotency binding changed")
@@ -385,10 +387,10 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "BEGIN_INTENT_RESERVED", intent["intent_id"],
                         intent["principal_id"], intent["canonical_work_id"],
                         intent["destination"], size, intent["expected_sha256"],
-                        authority_context=self._authority_context(intent))
+                        authority_context=authority)
             return {"intent_id": intent["intent_id"], "state": "PREPARED"}
 
-    def record_begin_staging_identity(self, intent_id: str, staging_identity: dict):
+    def record_begin_staging_identity(self, intent_id: str, staging_identity: dict, *, authority_context):
         """Bind the created staging inode to its PREPARED intent before session commit."""
         if not isinstance(staging_identity, dict) or set(staging_identity) != {"device", "inode"}:
             raise LedgerV2Error("staging identity must contain device and inode")
@@ -399,6 +401,7 @@ class SQLiteUploadLedgerV2:
             row = conn.execute("SELECT * FROM upload_begin_intents WHERE intent_id=?", (intent_id,)).fetchone()
             if row is None or row["state"] != "PREPARED":
                 raise LedgerV2Conflict("begin intent is not PREPARED")
+            authority = self._require_verified_authority(row, authority_context)
             existing = (row["staging_device"], row["staging_inode"])
             if existing == wanted:
                 return {"intent_id": intent_id, "identity_recorded": True, "idempotent": True}
@@ -415,16 +418,17 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "BEGIN_STAGING_IDENTITY_RECORDED", intent_id,
                         row["principal_id"], row["canonical_work_id"],
                         row["destination"], row["expected_bytes"], row["expected_sha256"],
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"intent_id": intent_id, "identity_recorded": True, "idempotent": False}
 
-    def commit_begin_intent(self, intent_id: str, session_row: dict):
+    def commit_begin_intent(self, intent_id: str, session_row: dict, *, authority_context):
         if not isinstance(session_row, dict):
             raise LedgerV2Error("session row required")
         with self._transaction() as conn:
             intent = conn.execute("SELECT * FROM upload_begin_intents WHERE intent_id=?", (intent_id,)).fetchone()
             if intent is None or intent["state"] != "PREPARED":
                 raise LedgerV2Conflict("begin intent is not PREPARED")
+            authority = self._require_verified_authority(intent, authority_context)
             binding = ("grant_id","principal_id","session_id","canonical_work_id","sandbox_work_id",
                        "mapping_id","mapping_version","destination","expires_at","policy_version",
                        "revocation_epoch","expected_bytes","expected_sha256","chunk_size","chunk_count",
@@ -473,14 +477,15 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "BEGIN_SESSION_COMMITTED", session_row["upload_id"],
                         intent["principal_id"], intent["canonical_work_id"],
                         intent["destination"], intent["expected_bytes"], intent["expected_sha256"],
-                        authority_context=self._authority_context(intent))
+                        authority_context=authority)
             return {"upload_id": session_row["upload_id"], "state": "UPLOADING"}
 
-    def abort_begin_intent(self, intent_id: str, outcome: str):
+    def abort_begin_intent(self, intent_id: str, outcome: str, *, authority_context):
         with self._transaction() as conn:
             row = conn.execute("SELECT * FROM upload_begin_intents WHERE intent_id=?", (intent_id,)).fetchone()
             if row is None or row["state"] != "PREPARED":
                 raise LedgerV2Conflict("begin intent is not PREPARED")
+            authority = self._require_verified_authority(row, authority_context)
             q = self._quota_row(conn, row["canonical_work_id"])
             cur = conn.execute(
                 """UPDATE upload_begin_intents SET state='ABORTED',updated_at=?
@@ -499,7 +504,7 @@ class SQLiteUploadLedgerV2:
             self._audit(conn, "BEGIN_INTENT_ABORTED", intent_id, row["principal_id"],
                         row["canonical_work_id"], row["destination"], row["expected_bytes"],
                         row["expected_sha256"], outcome,
-                        authority_context=self._authority_context(row))
+                        authority_context=authority)
             return {"intent_id": intent_id, "state": "ABORTED"}
 
     def accept_chunk(self, upload_id: str, index: int, offset: int, length: int, digest: str, *, authority_context):
