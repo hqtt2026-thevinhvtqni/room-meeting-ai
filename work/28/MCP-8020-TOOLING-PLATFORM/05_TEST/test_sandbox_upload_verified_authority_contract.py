@@ -21,6 +21,7 @@ def valid_tuple(**changes):
         "policy_version": "PV1",
         "revocation_epoch": 7,
         "expires_at": int(time.time()) + 600,
+        "authority_expires_at": int(time.time()) + 30,
     }
     value.update(changes)
     return value
@@ -33,11 +34,19 @@ def test_core_result_is_converted_to_frozen_typed_context():
         context.revocation_epoch = 8
 
 
-def test_expired_authority_context_is_rejected():
-    with pytest.raises(VerifiedUploadAuthorityError, match="expired"):
+def test_expired_authorization_response_is_rejected():
+    with pytest.raises(VerifiedUploadAuthorityError, match="fresh Core authorization context has expired"):
         VerifiedUploadAuthorityContext.from_core_result(
-            valid_tuple(expires_at=int(time.time()) - 1)
+            valid_tuple(authority_expires_at=int(time.time()) - 1)
         )
+
+
+def test_expired_grant_can_be_reauthorized_for_recovery_with_fresh_core_decision():
+    context = VerifiedUploadAuthorityContext.from_core_result(
+        valid_tuple(expires_at=int(time.time()) - 1)
+    )
+    assert context.expires_at < int(time.time())
+    assert context.authority_expires_at > int(time.time())
 
 
 def test_partial_or_extra_authority_tuple_is_rejected():
