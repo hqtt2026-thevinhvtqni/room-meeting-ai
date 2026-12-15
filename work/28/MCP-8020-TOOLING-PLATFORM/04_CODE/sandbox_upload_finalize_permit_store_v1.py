@@ -140,16 +140,38 @@ class SQLiteFinalizePermitStoreV1:
                     actual = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
                     if not required.issubset(actual):
                         raise FinalizePermitConflict("incompatible permit table schema: " + table)
-                triggers = {
-                    row[0] for row in conn.execute(
-                        "SELECT name FROM sqlite_master WHERE type='trigger'"
+                unique_bindings = set()
+                for index in conn.execute("PRAGMA index_list(finalize_permits)"):
+                    if int(index["unique"]) != 1:
+                        continue
+                    columns = tuple(
+                        row["name"] for row in conn.execute(
+                            "PRAGMA index_info(" + repr(index["name"]) + ")"
+                        )
+                    )
+                    unique_bindings.add(columns)
+                if ("grant_id", "upload_id") not in unique_bindings:
+                    raise FinalizePermitConflict("permit grant/upload uniqueness constraint is missing")
+                trigger_sql = {
+                    row["name"]: " ".join((row["sql"] or "").upper().split())
+                    for row in conn.execute(
+                        "SELECT name,sql FROM sqlite_master WHERE type='trigger'"
                     )
                 }
-                if not {
-                    "finalize_permit_audit_no_update",
-                    "finalize_permit_audit_no_delete",
-                }.issubset(triggers):
-                    raise FinalizePermitConflict("permit audit immutability triggers are missing")
+                required_triggers = {
+                    "finalize_permit_audit_no_update": (
+                        "BEFORE UPDATE ON FINALIZE_PERMIT_AUDIT",
+                        "RAISE(ABORT",
+                    ),
+                    "finalize_permit_audit_no_delete": (
+                        "BEFORE DELETE ON FINALIZE_PERMIT_AUDIT",
+                        "RAISE(ABORT",
+                    ),
+                }
+                for name, fragments in required_triggers.items():
+                    sql = trigger_sql.get(name, "")
+                    if not sql or any(fragment not in sql for fragment in fragments):
+                        raise FinalizePermitConflict("permit audit immutability trigger is invalid: " + name)
             if not tables:
                 conn.executescript("""
                     BEGIN IMMEDIATE;
