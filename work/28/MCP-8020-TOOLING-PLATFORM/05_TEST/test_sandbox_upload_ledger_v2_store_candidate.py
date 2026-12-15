@@ -65,6 +65,27 @@ class LedgerV2StoreContractTests(unittest.TestCase):
                          ("UP-1", ".upload-staging", "UP-1.part"))
         self.assertEqual((intent["staging_device"], intent["staging_inode"]), (1, 2))
 
+    def test_begin_commit_rejects_destination_locator_mismatch(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        session = self._session()
+        session["destination_leaf"] = "other.bin"
+        with self.assertRaisesRegex(LedgerV2Conflict, "differs from authorized destination"):
+            self.ledger.commit_begin_intent("INT-1", session)
+        self.assertIsNone(self.ledger.get("UP-1"))
+        self.assertEqual(self.ledger.get_intent("INT-1")["state"], "PREPARED")
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+    def test_begin_commit_rejects_traversal_in_destination_parent(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        session = self._session()
+        session["destination_parent"] = "../reports"
+        with self.assertRaisesRegex(LedgerV2Conflict, "invalid destination"):
+            self.ledger.commit_begin_intent("INT-1", session)
+        self.assertIsNone(self.ledger.get("UP-1"))
+        self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
     def test_begin_commit_transfers_intent_to_session_without_double_reserve(self):
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
