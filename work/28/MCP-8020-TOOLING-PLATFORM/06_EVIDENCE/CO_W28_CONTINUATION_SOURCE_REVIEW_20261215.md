@@ -58,3 +58,26 @@ Neither file proves or supplies registration on the intended Build MCP :8030. F0
 ## 8. Gate
 F01 BLOCKED; F02 CANDIDATE CI PASS / INTEGRATION NOT ACCEPTED; F03 BLOCKED; F04 BLOCKED.
 Execution Gate: CLOSED. Release: NOT RELEASED.
+
+
+## 9. Live connected Build Gateway 8030 capability inventory — 2026-12-15
+The connected ROOM-HOP 8030 MCP integration exposes exactly 17 tools in this session:
+- sandbox_read
+- list_meetings
+- get_meeting
+- get_transcript
+- join_meeting
+- start_meeting
+- add_paste_to_meeting
+- sandbox_create_work
+- sandbox_list_works
+- sandbox_read_probe
+- sandbox_list
+- sandbox_create
+- sandbox_write
+- sandbox_append
+- sandbox_delete
+- get_room_structure
+- get_room_context
+
+No exposed tool name or capability corresponds to upload BEGIN, CHUNK, FINALIZE or ABORT. This is direct evidence of the currently connected tool surface, not proof that no other unconnected server exists. Therefore F04 is BLOCKED for the connected Build Gateway until the correct runtime entrypoint/provider is identified and the four upload operations are explicitly registered. Do not infer that generic sandbox_write is a binary upload API or substitute it for the four-operation lifecycle.
