@@ -57,3 +57,9 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 | Skill Manifest v0.1 Validator | AI-SKILLS/05_TEST/validate_skill_manifest_v01.py | Validation utility | Authored; CLI PASS on bundled example in sandbox |
 | Skill Manifest v0.1 Tests | AI-SKILLS/05_TEST/test_skill_manifest_v01.py | Unit tests | 15 test methods; PASS in sandbox (Python 3.12, jsonschema 4.26) |
 | WP-21-SKILL-05 Skill Manifest | AI-SKILLS/05_TEST/WP-21-SKILL-05_SKILL_MANIFEST_V0.1.md | Scope and limitations | Authored; validation RUN in sandbox; runtime NOT RUN |
+
+| Skill Package work-record-filing | AI-SKILLS/05_BUILD/skills/work-record-filing/SKILL.md | Portable skill entry point (LLM-loadable) | Authored 2026-12-15; package integrity tests PASS in sandbox; runtime load NOT RUN |
+| Skill Package Manifest | AI-SKILLS/05_BUILD/skills/work-record-filing/skill-manifest.json | Manifest conforming to v0.1 schema | Validates with zero errors in sandbox |
+| Skill Package Journal Template | AI-SKILLS/05_BUILD/skills/work-record-filing/references/journal-entry-template.md | Reference template | Authored |
+| Skill Package OpenAI Adapter | AI-SKILLS/05_BUILD/skills/work-record-filing/agents/openai.yaml | Model adapter config | Authored; NOT deployed |
+| Skill Package Tests | AI-SKILLS/05_TEST/test_work_record_filing_skill.py | Package integrity unit tests | 9 test methods; PASS in sandbox |

@@ -227,3 +227,26 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: không chạy runtime, không nạp skill vào loader, không ghi registry, không sửa Work khác, không thay đổi lifecycle contracts v0.2, không merge PR.
 - Status: DONE cho schema/spec/example/validator/tests và validation RUN trong sandbox; runtime integration NOT IMPLEMENTED; independent QE PENDING; acceptance/release NOT CLAIMED.
 - Next:QE độc lập review manifest spec; map manifest_schema_version vào candidate_version contract; quyết định registry field cho manifest; đến hạn đối chiếu external skills (jamesrochabrun, Phan Đông Giang) với schema v0.1.
+
+
+## W21-20261215-SKILL-PACKAGE-WORK-RECORD-FILING
+- Work: 21 — AI-SKILLS (đóng gói Skill Manifest v0.1 thành skill dùng được cho các LLM; kế tiếp W21-20261215-SKILL-MANIFEST-V01).
+- Người thực hiện: Vibe (AI agent), thi công theo chỉ thị Vinh ("tiếp tục xây dựng cho thành kỹ năng của room để các LLM sử dụng"); vai trò CODER/RESEARCH tạm thời.
+- Thời gian: 2026-12-15T09:25+07:00 (UTC+07).
+- READ: SKILL_MANIFEST_V0.1.schema.json, spec, example, validator, biên bản W21-20261025 (quy ước package roomhop-skills: SKILL.md + references + agents/openai.yaml).
+- DECIDE: đóng gói theo cấu trúc skill portable đa LLM: SKILL.md (frontmatter name/description, đúng format Agent Skills) là entry point; skill-manifest.json conform v0.1; agents/openai.yaml adapter cho OpenAI Agents SDK; targets: claude-code, codex, gemini-cli, openai-agents, room-hop-runtime. Đặt tại AI-SKILLS/05_BUILD/skills/work-record-filing/ (05_BUILD là mapping/coordination, không đè 03_ARCHITECTURE).
+- BUILD:
+  - `AI-SKILLS/05_BUILD/skills/work-record-filing/SKILL.md`
+  - `AI-SKILLS/05_BUILD/skills/work-record-filing/skill-manifest.json`
+  - `AI-SKILLS/05_BUILD/skills/work-record-filing/references/journal-entry-template.md`
+  - `AI-SKILLS/05_BUILD/skills/work-record-filing/agents/openai.yaml`
+  - `AI-SKILLS/05_TEST/test_work_record_filing_skill.py` (9 integrity tests)
+  - Append DOCUMENT_REGISTER.
+- VERIFY (RUN trong sandbox Python 3.12, jsonschema 4.26):
+  - `python -m unittest -v test_work_record_filing_skill.py` → 9/9 OK, exit 0 (manifest validates; frontmatter khớp manifest; đủ sections; tool refs xuất hiện trong SKILL.md; authority = false).
+  - `python validate_skill_manifest_v01.py ../05_BUILD/skills/work-record-filing/skill-manifest.json` → PASS, exit 0.
+  - Regression: test_skill_manifest_v01 (15) và test_lifecycle_evidence_v02 (13) → OK.
+  - Independent QE (An/Ka/Qw) chưa review; không claim acceptance.
+- Boundaries: không nạp skill vào runtime thật, không deploy openai.yaml, không ghi registry, không sửa lifecycle contracts, không cross-Work write. SKILL.md cấp quyền: không — skill chỉ mô tả phương pháp.
+- Status: DONE cho package + integrity tests RUN trong sandbox; runtime load/deploy NOT RUN; independent QE PENDING; acceptance/release NOT CLAIMED.
+- Next: binding tool://sandbox_read và tool://sandbox_append vào runtime ROOM-HOP thật; loader contract cho runtime; QE review SKILL.md và manifest; thêm adapter cho Gemini/Codex nếu cần.
