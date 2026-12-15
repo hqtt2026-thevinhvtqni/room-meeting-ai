@@ -66,4 +66,7 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 
 | Skill Runtime v0.1 | AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py | Offline skill loader, tool binding, executor | Authored 2026-12-15; 20 unit tests PASS in sandbox; live MCP wiring NOT RUN |
 | Skill Runtime v0.1 Contract | AI-SKILLS/05_BUILD/runtime/SKILL_RUNTIME_V0.1.md | Loader/tool-binding/executor contract and MCP boundary | Authored; runtime NOT WIRED to live MCP |
-| Skill Runtime v0.1 Tests | AI-SKILLS/05_TEST/test_skill_runtime_v01.py | Runtime unit tests | 20 test methods; PASS in sandbox |
+| Skill Runtime v0.1 Tests | AI-SKILLS/05_TEST/test_skill_runtime_v01.py | Runtime unit tests | 33 test methods; PASS in sandbox |
+
+| WP-21-CONTRACT-05 Runtime Concurrency | AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md | Phase-1 mechanisms + Phase-2 verification criteria | Implemented; 33 runtime tests + execution log PASS in sandbox; wiring NOT AUTHORIZED |
+| WP-21-CONTRACT-05 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md | Test execution log (evidence) | 70/70 tests OK, exit 0, Python 3.12, run 2026-12-15 |

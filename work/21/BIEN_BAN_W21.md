@@ -116,3 +116,13 @@ Quyết định: Lưu toàn bộ phân tích và khuyến nghị Hybrid vào Wor
 - Status: DESIGN ARTIFACT CREATED (pending readback); implementation NOT AUTHORIZED; runtime NOT VERIFIED; Work NOT ACCEPTED / NOT RELEASED.
 - Review: Ka / AI-02 architecture review PENDING; Qw / AI-05 independent QE PENDING.
 - Next: exact readback; review schema/state transitions/security; sau đó mới quyết định có lập implementation WP hay không.
+
+
+## W21-20261215-DECISION-RUNTIME-PHASES (Vinh — Product Owner)
+- Quyết định: APPROVED WITHIN WORK 21 — Skill Runtime offline hoàn thiện trước; wiring vào ROOM-HOP Core CHƯA ĐƯỢC PHÉP TRIỂN KHAI.
+- Giai đoạn 1 (Skill Runtime offline): append-only, root containment, read-after-write, File Lock độc quyền, atomic append, idempotency key chống ghi trùng, journal entry có run_id/agent_id/timestamp/digest, lỗi ghi trả MISMATCH/LOCKED/FAILED — không báo DONE.
+- Giai đoạn 2 (Kiểm chứng độc lập): một Agent ghi; nhiều Agent ghi đồng thời; mất tiến trình giữa lúc ghi; path traversal và symlink; retry và ghi trùng; kiểm tra journal sau mỗi lần ghi. PASS chỉ khi có log chạy thật và bằng chứng đọc lại.
+- Giai đoạn 3 (Wiring): phải có Biên bản riêng với Ka (bảo mật/quyền ghi), Qw (kiểm thử độc lập), Xu (điều phối, xác nhận bằng chứng), Work 70 (quyền thực thi). Không sửa room_hop_mcp/, execution_host/, không thêm MCP tool dùng chung, không restart Core trong phạm vi Work 21 hiện tại.
+- Nguyên tắc kiến trúc bổ sung: Skill Runtime hoạt động độc lập không cần ROOM-HOP Core biết đến; khi chưa wiring, các Agent trong room không tự nhiên có thêm quyền hay công cụ — ranh giới an toàn bắt buộc.
+- Ghi chú kỹ thuật của Vinh: read-back không thay thế File Lock; hai agent append đồng thời có thể chen lẫn và read-back có thể không xác định đúng chủ thể ghi — do đó File Lock + atomic append + idempotency là tiêu chí bắt buộc của WP-21-CONTRACT-05.
+- Kết quả 20/20 trước đó của bind_file_tools không được dùng làm bằng chứng cho các cơ chế mới; mỗi cơ chế phải có log chạy thật riêng.

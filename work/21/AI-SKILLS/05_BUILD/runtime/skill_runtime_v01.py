@@ -1,5 +1,10 @@
 """Work 21 Skill Runtime v0.1 — load skill packages, bind tools, execute offline.
 
+WP-21-CONTRACT-05 hardening: exclusive file lock, atomic append via
+write-temp-then-replace, idempotency keys (run_id), journal entries carrying
+run_id / agent_id / timestamp / digest, and write failures surfaced as
+MISMATCH, LOCKED or FAILED — never DONE.
+
 Standard-library only. A loaded skill never gains authority: the runtime
 executes the packaged procedure with explicitly bound tools and enforces the
 manifest's permissions and verification rules. Lifecycle records produced here
@@ -9,8 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
+import time
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -27,6 +35,11 @@ except ImportError as exc:  # pragma: no cover
 
 FRONTMATTER = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
 STATUS_VOCABULARY = ("DONE", "PASS", "BLOCKED", "DECISION", "CHƯA XÁC MINH")
+RUN_ID_LINE = re.compile(r"^- Run ID: (.+)$", re.MULTILINE)
+DIGEST_LINE_PREFIX = "- Entry Digest: sha256:"
+
+DEFAULT_LOCK_TIMEOUT_SECONDS = 15.0
+DEFAULT_STALE_LOCK_SECONDS = 30.0
 
 
 class SkillRuntimeError(Exception):
@@ -61,6 +74,8 @@ class ExecutionOutcome:
     errors: list[str] = field(default_factory=list)
     evidence_refs: list[str] = field(default_factory=list)
     journal_entry_ref: str | None = None
+    run_id: str | None = None
+    duplicate_skipped: bool = False
     rollout_record: dict[str, Any] | None = None
 
 
@@ -98,34 +113,36 @@ def load_skill_package(package_dir: Path) -> SkillPackage:
     )
 
 
+def resolve_scoped_path(root: Path, path_text: str) -> Path:
+    """Resolve `path_text` under `root`, rejecting escapes (shared rules)."""
+    if not isinstance(path_text, str) or not path_text:
+        raise SkillRuntimeError("invalid_path")
+    candidate = Path(path_text)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise SkillRuntimeError("path_escape_rejected")
+    root = Path(root).resolve()
+    resolved = (root / candidate).resolve()
+    try:
+        resolved.relative_to(root)
+    except ValueError as exc:
+        raise SkillRuntimeError("path_escape_rejected") from exc
+    return resolved
+
+
 def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[..., Any]]:
     """Bind logical tool refs to root-scoped file operations.
 
-    The binding is explicit and root-scoped: absolute paths, parent traversal
-    and resolved paths outside `root` are rejected, mirroring the evidence
-    reference rules of the Work 21 integrity verifier.
+    The binding is explicit and root-scoped: absolute paths, parent traversal,
+    symlink escapes and resolved paths outside `root` are rejected, mirroring
+    the evidence reference rules of the Work 21 integrity verifier.
     """
-    root = Path(root).resolve()
     permissions = manifest.get("permissions", {})
     scope = permissions.get("filesystem_scope", "none")
     if scope not in ("read", "read-write"):
         raise SkillRuntimeError("filesystem_access_not_granted")
 
-    def resolve(path_text: str) -> Path:
-        if not isinstance(path_text, str) or not path_text:
-            raise SkillRuntimeError("invalid_path")
-        candidate = Path(path_text)
-        if candidate.is_absolute() or ".." in candidate.parts:
-            raise SkillRuntimeError("path_escape_rejected")
-        resolved = (root / candidate).resolve()
-        try:
-            resolved.relative_to(root)
-        except ValueError as exc:
-            raise SkillRuntimeError("path_escape_rejected") from exc
-        return resolved
-
     def sandbox_read(path: str) -> str:
-        target = resolve(path)
+        target = resolve_scoped_path(root, path)
         if not target.is_file():
             raise SkillRuntimeError("file_missing")
         return target.read_text(encoding="utf-8")
@@ -134,7 +151,7 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
 
     if scope == "read-write":
         def sandbox_append(path: str, content: str) -> int:
-            target = resolve(path)
+            target = resolve_scoped_path(root, path)
             data = content.encode("utf-8")
             with target.open("ab") as stream:
                 stream.write(data)
@@ -144,23 +161,116 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
     return tools
 
 
+class JournalFileLock:
+    """Exclusive, stale-safe lock file next to the journal target.
+
+    Acquisition uses O_CREAT|O_EXCL so only one holder exists at a time on any
+    platform. A lock file older than `stale_seconds` is treated as abandoned
+    (crashed holder) and removed. Timeout expiry raises `locked`.
+    """
+
+    def __init__(self, target: Path, timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+                 stale_seconds: float = DEFAULT_STALE_LOCK_SECONDS,
+                 poll_seconds: float = 0.02):
+        self.target = Path(target)
+        self.lock_path = self.target.with_name(self.target.name + ".lock")
+        self.timeout_seconds = timeout_seconds
+        self.stale_seconds = stale_seconds
+        self.poll_seconds = poll_seconds
+        self._acquired = False
+
+    def __enter__(self) -> "JournalFileLock":
+        deadline = time.monotonic() + self.timeout_seconds
+        while True:
+            try:
+                fd = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            except FileExistsError:
+                if self._lock_is_stale():
+                    try:
+                        self.lock_path.unlink()
+                    except OSError:
+                        pass
+                    continue
+                if time.monotonic() >= deadline:
+                    raise SkillRuntimeError("locked")
+                time.sleep(self.poll_seconds)
+                continue
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(f"pid={os.getpid()} acquired_at={datetime.now(timezone.utc).isoformat()}\n")
+            self._acquired = True
+            return self
+
+    def _lock_is_stale(self) -> bool:
+        try:
+            age = time.time() - self.lock_path.stat().st_mtime
+        except OSError:
+            return False
+        return age > self.stale_seconds
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        if self._acquired:
+            try:
+                self.lock_path.unlink()
+            finally:
+                self._acquired = False
+
+
+def _entry_digest(block_without_digest: str) -> str:
+    return "sha256:" + hashlib.sha256(block_without_digest.encode("utf-8")).hexdigest()
+
+
 def format_journal_entry(entry: dict[str, Any]) -> str:
+    """Render a journal entry block with run_id, agent_id, timestamp, digest."""
     heading = entry.get("heading")
     if not isinstance(heading, str) or not heading.startswith("## "):
         raise SkillRuntimeError("entry_heading_invalid")
-    lines = [heading]
-    for key in ("work", "actor", "time", "source", "read", "decide", "build", "verify", "boundaries", "status", "next"):
-        label = {
-            "work": "Work", "actor": "Người thực hiện", "time": "Thời gian",
-            "source": "Nguồn yêu cầu", "read": "READ", "decide": "DECIDE",
-            "build": "BUILD", "verify": "VERIFY", "boundaries": "Boundaries",
-            "status": "Status", "next": "Next",
-        }[key]
+    run_id = entry.get("run_id")
+    agent_id = entry.get("agent_id")
+    if not run_id or not agent_id:
+        raise SkillRuntimeError("entry_identity_missing")
+    entry_time = entry.get("entry_time") or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    lines = [heading, f"- Run ID: {run_id}", f"- Agent ID: {agent_id}", f"- Entry Time: {entry_time}"]
+    for key, label in (
+        ("work", "Work"), ("actor", "Người thực hiện"), ("time", "Thời gian"),
+        ("source", "Nguồn yêu cầu"), ("read", "READ"), ("decide", "DECIDE"),
+        ("build", "BUILD"), ("verify", "VERIFY"), ("boundaries", "Boundaries"),
+        ("status", "Status"), ("next", "Next"),
+    ):
         value = entry.get(key)
         if value in (None, ""):
             continue
         lines.append(f"- {label}: {value}")
-    return "\n".join(lines) + "\n"
+    block = "\n".join(lines) + "\n"
+    return block + f"{DIGEST_LINE_PREFIX}{_entry_digest(block)[7:]}\n"
+
+
+def verify_journal(text: str) -> list[str]:
+    """Check every entry block: digest validity and run_id uniqueness."""
+    errors: list[str] = []
+    blocks = re.split(r"^(?=## )", text, flags=re.MULTILINE)
+    seen_run_ids: set[str] = set()
+    for block in blocks:
+        if not block.strip() or not block.startswith("## "):
+            continue
+        if "- Run ID: " not in block or "- Entry Digest: sha256:" not in block:
+            errors.append("entry_missing_identity_or_digest")
+            continue
+        run_id_match = RUN_ID_LINE.search(block)
+        run_id = run_id_match.group(1).strip() if run_id_match else ""
+        if not run_id:
+            errors.append("entry_run_id_missing")
+        elif run_id in seen_run_ids:
+            errors.append("duplicate_run_id:" + run_id)
+        seen_run_ids.add(run_id)
+        body, _, digest_line = block.rpartition(DIGEST_LINE_PREFIX)
+        if not body:
+            errors.append("entry_digest_line_misplaced")
+            continue
+        expected = _entry_digest(body.rstrip("\n") + "\n")
+        recorded = "sha256:" + digest_line.splitlines()[0].strip()
+        if expected != recorded:
+            errors.append("entry_digest_mismatch:" + (run_id or "?"))
+    return errors
 
 
 def draft_rollout_record(
@@ -187,6 +297,25 @@ def draft_rollout_record(
     }
 
 
+def _outcome(
+    status: str, package: SkillPackage, work_id: str, task_id: str,
+    run_id: str, errors: list[str], evidence_refs: list[str],
+    journal_entry_ref: str | None = None, duplicate_skipped: bool = False,
+) -> ExecutionOutcome:
+    failure_codes = list(errors) if status != "DONE" else []
+    return ExecutionOutcome(
+        status=status, skill_id=package.skill_id, skill_version=package.version,
+        work_id=work_id, errors=list(errors), evidence_refs=evidence_refs,
+        journal_entry_ref=journal_entry_ref, run_id=run_id,
+        duplicate_skipped=duplicate_skipped,
+        rollout_record=draft_rollout_record(
+            package=package, work_id=work_id, task_id=task_id,
+            outcome="SUCCESS" if status == "DONE" else "FAILURE",
+            failure_codes=failure_codes, evidence_refs=evidence_refs,
+        ),
+    )
+
+
 def execute_work_record_filing(
     package: SkillPackage,
     *,
@@ -195,12 +324,25 @@ def execute_work_record_filing(
     journal_path: str,
     tools: dict[str, Callable[..., Any]],
     task_id: str,
+    run_id: str,
+    agent_id: str,
+    root: str | Path,
+    lock_timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
+    stale_lock_seconds: float = DEFAULT_STALE_LOCK_SECONDS,
 ) -> ExecutionOutcome:
-    """Execute the packaged 3-step procedure: READ baseline, APPEND, READ-BACK."""
+    """Execute the packaged procedure under an exclusive lock with atomic append.
+
+    Returns DONE (appended and read back byte-exact, or duplicate run_id
+    skipped), MISMATCH (read-back or journal verification failed), LOCKED
+    (lock not acquired in time) or FAILED (I/O failure mid-write). Never
+    reports DONE for a write that did not verify.
+    """
     if package.skill_id != "work-record-filing":
         raise SkillRuntimeError("skill_not_supported_by_executor")
     if not work_id:
         raise SkillRuntimeError("work_id_missing")
+    if not run_id or not agent_id:
+        raise SkillRuntimeError("entry_identity_missing")
     status = entry.get("status")
     if status not in STATUS_VOCABULARY:
         raise SkillRuntimeError("entry_status_invalid")
@@ -213,46 +355,57 @@ def execute_work_record_filing(
     if read is None or append is None:
         raise SkillRuntimeError("required_tool_unbound")
 
-    errors: list[str] = []
-    evidence_refs = ["evidence://journal-readback"]
-    try:
-        before = read(journal_path)
-    except SkillRuntimeError as exc:
-        return ExecutionOutcome(
-            status="BLOCKED", skill_id=package.skill_id, skill_version=package.version,
-            work_id=work_id, errors=[exc.code],
-            evidence_refs=["evidence://canonical-journal-missing"],
-            rollout_record=draft_rollout_record(
-                package=package, work_id=work_id, task_id=task_id,
-                outcome="FAILURE", failure_codes=[exc.code],
-                evidence_refs=["evidence://canonical-journal-missing"],
-            ),
-        )
-
+    entry = dict(entry)
+    entry["run_id"] = run_id
+    entry["agent_id"] = agent_id
+    entry.setdefault("entry_time", datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
     block = format_journal_entry(entry)
-    if before and not before.endswith("\n"):
-        append(journal_path, "\n")
-        before = before + "\n"
-    append(journal_path, block)
-    expected = before + block
+    evidence_refs = ["evidence://journal-readback"]
 
-    after = read(journal_path)
-    if after != expected:
-        errors.append("readback_mismatch")
-        return ExecutionOutcome(
-            status="MISMATCH", skill_id=package.skill_id, skill_version=package.version,
-            work_id=work_id, errors=errors, evidence_refs=evidence_refs,
-            rollout_record=draft_rollout_record(
-                package=package, work_id=work_id, task_id=task_id,
-                outcome="FAILURE", failure_codes=errors, evidence_refs=evidence_refs,
-            ),
-        )
-    return ExecutionOutcome(
-        status="DONE", skill_id=package.skill_id, skill_version=package.version,
-        work_id=work_id, errors=[], evidence_refs=evidence_refs,
-        journal_entry_ref=journal_path,
-        rollout_record=draft_rollout_record(
-            package=package, work_id=work_id, task_id=task_id,
-            outcome="SUCCESS", failure_codes=[], evidence_refs=evidence_refs,
-        ),
-    )
+    try:
+        target = resolve_scoped_path(Path(root), journal_path)
+        with JournalFileLock(
+            target, timeout_seconds=lock_timeout_seconds,
+            stale_seconds=stale_lock_seconds,
+        ):
+            if not target.is_file():
+                return _outcome("BLOCKED", package, work_id, task_id, run_id,
+                                ["file_missing"], ["evidence://canonical-journal-missing"])
+            current = target.read_text(encoding="utf-8")
+            if f"- Run ID: {run_id}\n" in current:
+                return _outcome("DONE", package, work_id, task_id, run_id,
+                                [], ["evidence://duplicate-run-skipped"],
+                                journal_entry_ref=journal_path, duplicate_skipped=True)
+
+            separator = "" if (not current or current.endswith("\n")) else "\n"
+            updated = current + separator + block
+            temp_path = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex}")
+            try:
+                with temp_path.open("w", encoding="utf-8") as stream:
+                    stream.write(updated)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp_path, target)
+            except OSError:
+                try:
+                    temp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                return _outcome("FAILED", package, work_id, task_id, run_id,
+                                ["journal_write_failed"], ["evidence://journal-write-failure"])
+
+            after = read(journal_path)
+            if after != updated:
+                return _outcome("MISMATCH", package, work_id, task_id, run_id,
+                                ["readback_mismatch"], evidence_refs)
+            journal_errors = verify_journal(after)
+            if journal_errors:
+                return _outcome("MISMATCH", package, work_id, task_id, run_id,
+                                journal_errors, evidence_refs)
+            return _outcome("DONE", package, work_id, task_id, run_id, [],
+                            evidence_refs, journal_entry_ref=journal_path)
+    except SkillRuntimeError as exc:
+        if exc.code == "locked":
+            return _outcome("LOCKED", package, work_id, task_id, run_id,
+                            ["locked"], ["evidence://journal-lock-timeout"])
+        raise

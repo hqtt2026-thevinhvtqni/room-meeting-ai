@@ -270,3 +270,21 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: KHÔNG sửa room_hop_mcp/, execution_host/, core/; KHÔNG wire MCP 8030 thật; KHÔNG ghi registry; KHÔNG promote/rollback; rollout record chỉ là draft, chưa submit qua validator persists.
 - Status: DONE cho runtime offline + 20 tests RUN PASS trong sandbox; live MCP wiring NOT RUN (cần ủy quyền riêng vì chạm core); independent QE PENDING; acceptance/release NOT CLAIMED.
 - Next: ủy quyền và thực hiện wiring `bind_file_tools` semantics vào MCP sandbox adapter (8030) hoặc execution_host; QE review runtime; submit rollout record draft qua validate_lifecycle_contracts_v02 khi có persistence.
+
+
+## W21-20261215-CONTRACT-05-RUNTIME-CONCURRENCY
+- Work: 21 — AI-SKILLS (WP-21-CONTRACT-05; thực hiện quyết định Vinh trong Biên bản `W21-20261215-DECISION-RUNTIME-PHASES`).
+- Người thực hiện: Vibe (AI agent), thi công theo chỉ thị Vinh; vai trò CODER tạm thời.
+- Thời gian: 2026-12-15T09:50+07:00 (UTC+07).
+- READ: quyết định Vinh (3 giai đoạn), skill_runtime_v01.py, SKILL_RUNTIME_V0.1.md, lifecycle contracts v0.2.
+- DECIDE: bổ sung File Lock, atomic append, idempotency key, entry identity/digest, verify_journal; executor nhận `root` tường minh và dùng `resolve_scoped_path` dùng chung với binding; giữ nguyên ranh giới không wiring.
+- BUILD:
+  - `skill_runtime_v01.py`: JournalFileLock (O_CREAT|O_EXCL, stale reclaim, timeout→LOCKED); atomic append (temp + fsync + os.replace, crash-safe); idempotency theo run_id (retry → skip, không ghi trùng); entry có Run ID/Agent ID/Entry Time/Entry Digest (SHA-256); verify_journal (digest từng entry + run_id duy nhất) chạy sau MỌI lần ghi; lỗi ghi → MISMATCH/LOCKED/FAILED, không bao giờ DONE khi chưa verify.
+  - `test_skill_runtime_v01.py`: mở rộng 20 → 33 tests, phủ đủ 6 tiêu chí Giai đoạn 2 (một agent; 8 thread đồng thời; crash giữa lúc ghi; traversal + symlink; retry/ghi trùng; journal sau mỗi lần ghi).
+  - `WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md`; log bằng chứng `06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md`; cập nhật SKILL_RUNTIME_V0.1.md, DOCUMENT_REGISTER, BIEN_BAN (quyết định Vinh).
+- VERIFY (RUN trong sandbox Python 3.12):
+  - `python3 -m unittest -v test_skill_runtime_v01.py test_work_record_filing_skill.py test_skill_manifest_v01.py test_lifecycle_evidence_v02.py` → **70/70 OK, exit 0**; log đầy đủ lưu tại 06_EVIDENCE (bằng chứng chạy thật theo yêu cầu Giai đoạn 2).
+  - Không dùng kết quả 20/20 cũ làm bằng chứng cho cơ chế mới — mỗi cơ chế có test riêng trong log.
+- Boundaries: KHÔNG sửa room_hop_mcp/, execution_host/, core/; KHÔNG thêm MCP tool dùng chung; KHÔNG restart Core; KHÔNG wiring (Giai đoạn 3 NOT AUTHORIZED, cần Biên bản riêng với Ka/Qw/Xu/Work 70).
+- Status: DONE cho Giai đoạn 1 + Giai đoạn 2 (đủ tiêu chí, có log chạy thật); Giai đoạn 3 BLOCKED by decision (chờ Biên bản wiring riêng); independent QE PENDING; acceptance/release NOT CLAIMED.
+- Next: Ka review bảo mật cơ chế lock/atomic/idempotency; Qw chạy lại log độc lập; lập Biên bản wiring riêng khi Vinh phê duyệt Giai đoạn 3.

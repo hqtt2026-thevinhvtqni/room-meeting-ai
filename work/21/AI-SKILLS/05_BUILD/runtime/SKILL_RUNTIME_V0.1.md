@@ -2,7 +2,8 @@
 
 Status: IMPLEMENTED OFFLINE / TESTED IN SANDBOX / NOT WIRED TO LIVE MCP
 Module: `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (standard library only)
-Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py` (20 tests, PASS)
+Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py` (33 tests, PASS); execution log `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md` (70/70 OK)
+Concurrency & write-integrity hardening: `AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md`
 
 ## What it does
 
@@ -20,10 +21,12 @@ unit for LLM-driven runtimes, with evidence-first guarantees:
    - Rejects absolute paths, `..` traversal and resolved escapes outside the root (mirrors the evidence-integrity rules).
    - Binding is explicit: the runtime never discovers or auto-binds tools, and never touches the network.
 
-3. **Executor** — `execute_work_record_filing(package, ...)`
-   - Runs the packaged 3-step procedure: READ baseline tail → APPEND entry → READ-BACK verify byte for byte.
+3. **Executor** — `execute_work_record_filing(package, ..., run_id, agent_id, root)`
+   - Runs the packaged 3-step procedure under an **exclusive file lock** with **atomic append** (temp file + fsync + `os.replace`); a crash mid-write leaves the journal untouched (`FAILED`).
+   - **Idempotency**: retries with the same `run_id` are skipped, never duplicated.
    - Enforces status vocabulary (`DONE/PASS/BLOCKED/DECISION/CHƯA XÁC MINH`) and `PASS` requires VERIFY evidence (`pass_without_evidence`).
-   - Outcomes: `DONE` (exact read-back), `MISMATCH` (tamper detected), `BLOCKED` (canonical journal missing).
+   - Each entry records `Run ID`, `Agent ID`, `Entry Time`, `Entry Digest` (SHA-256); `verify_journal` re-checks digests and run_id uniqueness after every write.
+   - Outcomes: `DONE` (byte-exact read-back + journal verification, or duplicate skipped), `MISMATCH`, `LOCKED`, `FAILED`, `BLOCKED` (canonical journal missing).
    - Every outcome carries a **draft** lifecycle rollout record (contracts v0.2 shape, `outcome`/`failure_codes`/`evidence_refs`, `source_digest` = SKILL.md hash).
 
 ## Loader contract (for any LLM runtime)

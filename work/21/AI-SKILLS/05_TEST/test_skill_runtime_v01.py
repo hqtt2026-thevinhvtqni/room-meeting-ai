@@ -1,9 +1,16 @@
-"""Work 21 Skill Runtime v0.1 tests — offline, temp workspaces only."""
+"""Work 21 Skill Runtime v0.1 tests — offline, temp workspaces only.
+
+WP-21-CONTRACT-05 criteria: single-agent write, concurrent multi-agent writes,
+crash mid-write, path traversal and symlink, retry/duplicate writes, journal
+verification after every write.
+"""
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -11,8 +18,10 @@ RUNTIME_DIR = Path(__file__).parents[1] / "05_BUILD" / "runtime"
 if str(RUNTIME_DIR) not in sys.path:
     sys.path.insert(0, str(RUNTIME_DIR))
 
+import skill_runtime_v01 as runtime  # noqa: E402
 from skill_runtime_v01 import (  # noqa: E402
     ExecutionOutcome,
+    JournalFileLock,
     SkillPackage,
     SkillRuntimeError,
     bind_file_tools,
@@ -20,13 +29,14 @@ from skill_runtime_v01 import (  # noqa: E402
     execute_work_record_filing,
     format_journal_entry,
     load_skill_package,
+    verify_journal,
 )
 
 REPO_ROOT = Path(__file__).parents[4]
 PACKAGE_DIR = REPO_ROOT / "work" / "21" / "AI-SKILLS" / "05_BUILD" / "skills" / "work-record-filing"
 
 
-def sample_entry() -> dict[str, str]:
+def sample_entry(status: str = "DONE", verify_text: str = "python -m unittest → 20/20 OK") -> dict[str, str]:
     return {
         "heading": "## W21-20261215-RUNTIME-TEST",
         "work": "21 — AI-SKILLS",
@@ -34,8 +44,8 @@ def sample_entry() -> dict[str, str]:
         "time": "2026-12-15T09:30:00+07:00",
         "read": "work/21 README",
         "build": "test fixture",
-        "verify": "python -m unittest → 9/9 OK",
-        "status": "DONE",
+        "verify": verify_text,
+        "status": status,
         "next": "QE review",
     }
 
@@ -104,6 +114,21 @@ class BindFileToolsTests(unittest.TestCase):
             tools["tool://sandbox_append"]("../outside.txt", "x")
         self.assertEqual(ctx.exception.code, "path_escape_rejected")
 
+    def test_rejects_symlink_escape(self) -> None:
+        with tempfile.TemporaryDirectory() as outside:
+            outside_path = Path(outside)
+            (outside_path / "secret.txt").write_text("top secret", encoding="utf-8")
+            link_dir = self.root / "sub"
+            link_dir.mkdir()
+            os.symlink(outside_path, link_dir / "link")
+            tools = bind_file_tools(self.root, self.manifest)
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                tools["tool://sandbox_read"]("sub/link/secret.txt")
+            self.assertEqual(ctx.exception.code, "path_escape_rejected")
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                tools["tool://sandbox_append"]("sub/link/secret.txt", "x")
+            self.assertEqual(ctx.exception.code, "path_escape_rejected")
+
     def test_rejects_missing_file(self) -> None:
         tools = bind_file_tools(self.root, self.manifest)
         with self.assertRaises(SkillRuntimeError) as ctx:
@@ -121,19 +146,64 @@ class BindFileToolsTests(unittest.TestCase):
 
 
 class FormatJournalEntryTests(unittest.TestCase):
-    def test_formats_template_fields(self) -> None:
-        block = format_journal_entry(sample_entry())
+    def test_formats_identity_timestamp_and_digest(self) -> None:
+        block = format_journal_entry({
+            **sample_entry(), "run_id": "run-1", "agent_id": "agent-1",
+            "entry_time": "2026-12-15T09:30:00Z",
+        })
         self.assertTrue(block.startswith("## W21-20261215-RUNTIME-TEST\n"))
+        self.assertIn("- Run ID: run-1", block)
+        self.assertIn("- Agent ID: agent-1", block)
+        self.assertIn("- Entry Time: 2026-12-15T09:30:00Z", block)
         self.assertIn("- Status: DONE", block)
-        self.assertIn("- VERIFY: python -m unittest → 9/9 OK", block)
-        self.assertTrue(block.endswith("\n"))
+        self.assertRegex(block, r"- Entry Digest: sha256:[a-f0-9]{64}\n$")
+        self.assertEqual(verify_journal(block), [])
 
     def test_rejects_bad_heading(self) -> None:
-        entry = sample_entry()
-        entry["heading"] = "W21 no hash"
+        entry = {**sample_entry(), "run_id": "run-1", "agent_id": "agent-1", "heading": "W21 no hash"}
         with self.assertRaises(SkillRuntimeError) as ctx:
             format_journal_entry(entry)
         self.assertEqual(ctx.exception.code, "entry_heading_invalid")
+
+    def test_rejects_missing_identity(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            format_journal_entry(sample_entry())
+        self.assertEqual(ctx.exception.code, "entry_identity_missing")
+
+    def test_detects_tampered_entry_digest(self) -> None:
+        block = format_journal_entry({**sample_entry(), "run_id": "run-1", "agent_id": "agent-1"})
+        tampered = block.replace("- Status: DONE", "- Status: PASS")
+        errors = verify_journal(tampered)
+        self.assertTrue(any(e.startswith("entry_digest_mismatch") for e in errors))
+
+
+class JournalFileLockTests(unittest.TestCase):
+    def test_exclusive_acquisition(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "journal.md"
+            acquired = []
+            with JournalFileLock(target):
+                def try_acquire() -> None:
+                    try:
+                        with JournalFileLock(target, timeout_seconds=0.05):
+                            acquired.append(True)
+                    except SkillRuntimeError as exc:
+                        acquired.append(exc.code)
+                thread = threading.Thread(target=try_acquire)
+                thread.start()
+                thread.join()
+            self.assertEqual(acquired, ["locked"])
+
+    def test_stale_lock_is_reclaimed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "journal.md"
+            lock_path = target.with_name(target.name + ".lock")
+            lock_path.write_text("pid=dead\n", encoding="utf-8")
+            old = os.path.getmtime(lock_path) - 120
+            os.utime(lock_path, (old, old))
+            with JournalFileLock(target, stale_seconds=30):
+                self.assertTrue(lock_path.exists())
+            self.assertFalse(lock_path.exists())
 
 
 class ExecuteWorkRecordFilingTests(unittest.TestCase):
@@ -148,87 +218,123 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
-    def test_happy_path_done_with_readback(self) -> None:
-        outcome = execute_work_record_filing(
-            self.package, work_id="21", entry=sample_entry(),
-            journal_path=self.journal, tools=self.tools, task_id="task-1",
+    def execute(self, entry: dict[str, str], run_id: str = "run-1", **kwargs) -> ExecutionOutcome:
+        return execute_work_record_filing(
+            self.package, work_id="21", entry=entry, journal_path=self.journal,
+            tools=self.tools, task_id="task-1", run_id=run_id, agent_id="agent-1",
+            root=self.root, **kwargs,
         )
-        self.assertIsInstance(outcome, ExecutionOutcome)
+
+    def test_single_agent_done_with_readback_and_journal_check(self) -> None:
+        outcome = self.execute(sample_entry())
         self.assertEqual(outcome.status, "DONE")
         self.assertEqual(outcome.errors, [])
-        self.assertEqual(outcome.journal_entry_ref, self.journal)
-        self.assertIn("- Status: DONE", (self.root / self.journal).read_text(encoding="utf-8"))
+        self.assertEqual(outcome.run_id, "run-1")
+        text = (self.root / self.journal).read_text(encoding="utf-8")
+        self.assertIn("- Status: DONE", text)
+        self.assertEqual(verify_journal(text), [])
+        lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
+        self.assertFalse(lock_path.exists())
+
+    def test_existing_preamble_gets_separator(self) -> None:
+        (self.root / self.journal).write_text("preamble without newline", encoding="utf-8")
+        outcome = self.execute(sample_entry())
+        self.assertEqual(outcome.status, "DONE")
+        self.assertIn("preamble without newline\n## W21-20261215-RUNTIME-TEST", (self.root / self.journal).read_text(encoding="utf-8"))
 
     def test_missing_journal_blocked(self) -> None:
-        outcome = execute_work_record_filing(
-            self.package, work_id="21", entry=sample_entry(),
-            journal_path="missing.md", tools=self.tools, task_id="task-1",
-        )
+        (self.root / self.journal).unlink()
+        outcome = self.execute(sample_entry())
         self.assertEqual(outcome.status, "BLOCKED")
         self.assertEqual(outcome.errors, ["file_missing"])
         self.assertEqual(outcome.rollout_record["outcome"], "FAILURE")
         self.assertEqual(outcome.rollout_record["failure_codes"], ["file_missing"])
 
-    def test_mismatch_detected_on_tampered_file(self) -> None:
-        class TamperingAppend:
-            def __call__(self, path: str, content: str) -> int:
-                return self.tools["tool://sandbox_append"](path, content + "TAMPERED")
+    def test_lock_timeout_returns_locked(self) -> None:
+        lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
+        lock_path.write_text("pid=other\n", encoding="utf-8")
+        outcome = self.execute(sample_entry(), lock_timeout_seconds=0.05)
+        self.assertEqual(outcome.status, "LOCKED")
+        self.assertEqual(outcome.errors, ["locked"])
+        self.assertEqual(outcome.rollout_record["outcome"], "FAILURE")
 
-        tampering = TamperingAppend()
-        tampering.tools = self.tools
+    def test_stale_lock_reclaimed_and_write_succeeds(self) -> None:
+        lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
+        lock_path.write_text("pid=dead\n", encoding="utf-8")
+        old = os.path.getmtime(lock_path) - 120
+        os.utime(lock_path, (old, old))
+        outcome = self.execute(sample_entry(), stale_lock_seconds=30)
+        self.assertEqual(outcome.status, "DONE")
+        self.assertFalse(lock_path.exists())
+
+    def test_crash_during_write_returns_failed_and_journal_untouched(self) -> None:
+        original_replace = runtime.os.replace
+
+        def crashing_replace(src: str, dst: str) -> None:
+            raise OSError("simulated crash mid-write")
+
+        runtime.os.replace = crashing_replace
+        try:
+            outcome = self.execute(sample_entry())
+        finally:
+            runtime.os.replace = original_replace
+        self.assertEqual(outcome.status, "FAILED")
+        self.assertIn("journal_write_failed", outcome.errors)
+        self.assertEqual((self.root / self.journal).read_text(encoding="utf-8"), "")
+        leftovers = list(self.root.glob("journal.md.tmp-*"))
+        self.assertEqual(leftovers, [])
+
+    def test_tampered_readback_returns_mismatch(self) -> None:
+        original_read = self.tools["tool://sandbox_read"]
+
+        def tampered_read(path: str) -> str:
+            return original_read(path) + "TAMPERED"
+
         tools = dict(self.tools)
-        tools["tool://sandbox_append"] = tampering
+        tools["tool://sandbox_read"] = tampered_read
         outcome = execute_work_record_filing(
-            self.package, work_id="21", entry=sample_entry(),
-            journal_path=self.journal, tools=tools, task_id="task-1",
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
         )
         self.assertEqual(outcome.status, "MISMATCH")
         self.assertIn("readback_mismatch", outcome.errors)
         self.assertEqual(outcome.rollout_record["outcome"], "FAILURE")
 
     def test_pass_without_evidence_rejected(self) -> None:
-        entry = sample_entry()
-        entry["status"] = "PASS"
-        entry["verify"] = ""
         with self.assertRaises(SkillRuntimeError) as ctx:
-            execute_work_record_filing(
-                self.package, work_id="21", entry=entry,
-                journal_path=self.journal, tools=self.tools, task_id="task-1",
-            )
+            self.execute(sample_entry(status="PASS", verify_text=""))
         self.assertEqual(ctx.exception.code, "pass_without_evidence")
 
     def test_invalid_status_rejected(self) -> None:
-        entry = sample_entry()
-        entry["status"] = "OK"
         with self.assertRaises(SkillRuntimeError) as ctx:
-            execute_work_record_filing(
-                self.package, work_id="21", entry=entry,
-                journal_path=self.journal, tools=self.tools, task_id="task-1",
-            )
+            self.execute(sample_entry(status="OK"))
         self.assertEqual(ctx.exception.code, "entry_status_invalid")
 
+    def test_missing_run_id_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            execute_work_record_filing(
+                self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+                tools=self.tools, task_id="task-1", run_id="", agent_id="agent-1", root=self.root,
+            )
+        self.assertEqual(ctx.exception.code, "entry_identity_missing")
+
     def test_unknown_skill_rejected(self) -> None:
-        package = load_skill_package(PACKAGE_DIR)
-        manifest = dict(package.manifest)
+        manifest = dict(self.package.manifest)
         manifest["skill_id"] = "other-skill"
         forged = SkillPackage(
-            package_dir=package.package_dir, manifest=manifest,
-            skill_md=package.skill_md, frontmatter=package.frontmatter,
-            skill_md_sha256=package.skill_md_sha256,
+            package_dir=self.package.package_dir, manifest=manifest,
+            skill_md=self.package.skill_md, frontmatter=self.package.frontmatter,
+            skill_md_sha256=self.package.skill_md_sha256,
         )
         with self.assertRaises(SkillRuntimeError) as ctx:
             execute_work_record_filing(
-                forged, work_id="21", entry=sample_entry(),
-                journal_path=self.journal, tools=self.tools, task_id="task-1",
+                forged, work_id="21", entry=sample_entry(), journal_path=self.journal,
+                tools=self.tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
             )
         self.assertEqual(ctx.exception.code, "skill_not_supported_by_executor")
 
     def test_rollout_record_shape(self) -> None:
-        outcome = execute_work_record_filing(
-            self.package, work_id="21", entry=sample_entry(),
-            journal_path=self.journal, tools=self.tools, task_id="task-9",
-        )
-        record = outcome.rollout_record
+        record = self.execute(sample_entry()).rollout_record
         self.assertEqual(record["record_type"], "rollout")
         self.assertEqual(record["schema_version"], "0.2.0")
         self.assertEqual(record["work_id"], "21")
@@ -237,16 +343,92 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(record["redaction"], {"secrets_removed": True, "sensitive_data_removed": True})
         self.assertTrue(record["source_digest"].startswith("sha256:"))
 
-
-class DraftRolloutRecordTests(unittest.TestCase):
     def test_draft_never_claims_execution_authority(self) -> None:
-        package = load_skill_package(PACKAGE_DIR)
         record = draft_rollout_record(
-            package=package, work_id="21", task_id="task-x",
+            package=self.package, work_id="21", task_id="task-x",
             outcome="SUCCESS", failure_codes=[], evidence_refs=["evidence://x"],
         )
         self.assertNotIn("authority", record)
-        self.assertFalse(record["redaction"]["secrets_removed"] is False)
+        self.assertTrue(record["redaction"]["secrets_removed"])
+
+
+class IdempotencyTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.package = load_skill_package(PACKAGE_DIR)
+        self.tools = bind_file_tools(self.root, self.package.manifest)
+        self.journal = "journal.md"
+        (self.root / self.journal).write_text("", encoding="utf-8")
+
+    def tearDown(self) -> None:
+        self.tmp.cleanup()
+
+    def test_retry_with_same_run_id_skips_second_write(self) -> None:
+        first = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=self.tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        second = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=self.tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        self.assertEqual(first.status, "DONE")
+        self.assertFalse(first.duplicate_skipped)
+        self.assertEqual(second.status, "DONE")
+        self.assertTrue(second.duplicate_skipped)
+        text = (self.root / self.journal).read_text(encoding="utf-8")
+        self.assertEqual(text.count("- Run ID: run-1"), 1)
+        self.assertEqual(verify_journal(text), [])
+
+    def test_distinct_run_ids_both_written(self) -> None:
+        for run_id in ("run-1", "run-2"):
+            outcome = execute_work_record_filing(
+                self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+                tools=self.tools, task_id="task-1", run_id=run_id, agent_id="agent-1", root=self.root,
+            )
+            self.assertEqual(outcome.status, "DONE")
+        text = (self.root / self.journal).read_text(encoding="utf-8")
+        self.assertEqual(text.count("## W21-20261215-RUNTIME-TEST"), 2)
+        self.assertEqual(verify_journal(text), [])
+
+
+class ConcurrentMultiAgentTests(unittest.TestCase):
+    def test_many_agents_write_without_interleaving(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            package = load_skill_package(PACKAGE_DIR)
+            tools = bind_file_tools(root, package.manifest)
+            journal = "journal.md"
+            (root / journal).write_text("", encoding="utf-8")
+            outcomes: dict[int, ExecutionOutcome] = {}
+            errors: list[Exception] = []
+
+            def worker(index: int) -> None:
+                try:
+                    outcomes[index] = execute_work_record_filing(
+                        package, work_id="21",
+                        entry=sample_entry(verify_text=f"worker {index} evidence"),
+                        journal_path=journal, tools=tools, task_id=f"task-{index}",
+                        run_id=f"run-{index}", agent_id=f"agent-{index}", root=root,
+                        lock_timeout_seconds=30.0,
+                    )
+                except Exception as exc:  # pragma: no cover
+                    errors.append(exc)
+
+            threads = [threading.Thread(target=worker, args=(i,)) for i in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+
+            self.assertEqual(errors, [])
+            self.assertEqual({status.status for status in outcomes.values()}, {"DONE"})
+            text = (root / journal).read_text(encoding="utf-8")
+            for index in range(8):
+                self.assertEqual(text.count(f"- Run ID: run-{index}\n"), 1)
+                self.assertIn(f"worker {index} evidence", text)
+            self.assertEqual(verify_journal(text), [])
 
 
 if __name__ == "__main__":
