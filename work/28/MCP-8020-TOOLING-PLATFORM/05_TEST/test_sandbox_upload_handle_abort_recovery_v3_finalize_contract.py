@@ -24,6 +24,9 @@ def test_v3_recovery_requires_same_inode_staging_anchor_before_adopting_unrecord
     assert 'recorded == (None, None) and source_identity != final_identity' in fn
     assert "unrecorded destination lacks same-inode staging anchor" in fn
     assert "ledger.record_published_identity(" in fn
+    assert "row, _authority = recovery_authorization_v2(" in fn
+    assert "authority_context=authority" in fn
+    assert "ledger.complete_upload(" in fn
 
 
 def test_v3_recovery_refuses_republish_when_ledger_already_binds_missing_destination():
@@ -45,6 +48,7 @@ def test_store_requires_finalizing_and_authorized_staging_inode_for_identity_bin
     assert 'row["state"] != "FINALIZING"' in fn
     assert "published identity differs from authorized staging inode" in fn
     assert "published receipt does not match declaration" in fn
+    assert "authority_context=authority" in fn
 
 
 def test_standalone_digest_only_recovery_helper_is_not_sufficient_to_adopt_an_unbound_file():
