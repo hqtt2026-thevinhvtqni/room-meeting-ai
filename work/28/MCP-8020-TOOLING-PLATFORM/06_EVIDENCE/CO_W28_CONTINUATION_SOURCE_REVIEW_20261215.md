@@ -249,3 +249,8 @@ Disposition unchanged: F01 BLOCKED; F02 CANDIDATE ONLY; F03 BLOCKED; F04 BLOCKED
 ## 26. Exact-head workflow status readback — 2026-12-15
 
 After the documentation/register commits, PR #122 metadata refresh reports `draft=true`, `merged=false`, `mergeable=true`, head SHA `31fb0724200157979f6b9bf39aa4d897fd9406bf`, base SHA `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`. The earlier `mergeable=false` value was the immediate creation snapshot; it changed on refresh and is not the current metadata. Queried workflow runs for the exact current head with event `push`: zero runs were returned. Therefore there is no CI result for this SHA. No workflow was dispatched and no tests were executed.
+
+
+## 27. Final continuation HEAD readback — 2026-12-15
+
+After §26 and register updates, final branch/PR readback is head `29e48090b37c471c0ac89e59bfc335921c7b374b`; PR #122 remains draft, unmerged, `mergeable=true`, base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`. A second exact-head `push` workflow lookup for this final SHA also returned zero runs. This is the final SHA for this continuation turn; it has no CI or test result.
