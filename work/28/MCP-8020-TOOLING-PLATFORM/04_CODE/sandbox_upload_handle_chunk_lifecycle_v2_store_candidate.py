@@ -101,7 +101,8 @@ def write_chunk_locked_v2(*, adapter, upload_id: str, chunk_index: int,
                     if written != len(payload):
                         raise HandleChunkV2Error("short chunk write")
                     work.flush_file(fd)
-                    result = ledger.accept_chunk(upload_id, chunk_index, offset, len(payload), digest,\n                                                 authority_context=authority)
+                    result = ledger.accept_chunk(upload_id, chunk_index, offset, len(payload), digest,
+                                                 authority_context=authority)
                     if result != {"next_index": chunk_index + 1,
                                   "received_bytes": offset + len(payload)}:
                         raise HandleChunkV2Error("ledger returned an unexpected committed cursor")
