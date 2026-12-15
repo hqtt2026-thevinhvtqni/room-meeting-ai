@@ -139,3 +139,18 @@ Added static contract tests for event-time tuple persistence, principal substitu
 Important residual boundary: this patch records the authority tuple held by the ledger row at the time of the ledger transaction. It does NOT prove that the tuple was freshly re-authorized by canonical Core :8000, that the caller-supplied CHUNK authorization callback is bound atomically to this exact tuple, or that a changed Core revocation epoch is fetched before every mutation. That requires the next integration seam: pass a verified, immutable Core authorization result into each lifecycle ledger operation and compare every tuple field before filesystem/ledger mutation. F02 remains candidate-only; F03 remains BLOCKED; Execution Gate CLOSED; Release NOT APPROVED.
 
 Source commits: aafda919fc083bfb8831940810b2200a83c6fa42; abort call-site correction cb80caa773999ae2aaae3542dc8b1bc64d68eeb6; database-boundary enforcement 44258a0d6852824e9ad345f986ad1e74560aa4fd. Test commits: 3b245c0e21ed1551cb9e7391ec1b1b96e757e8d0, a106cb9ca628a7fcbe0d75c8e7c35e1da5b69a22, 6b672f4e9709feb2e33d33cd050cbe9c2eefda05.
+
+## 18. F02 verified-Core-context handoff gap — 2026-12-15
+
+Follow-up trace of the current lifecycle bridge and CHUNK adapter confirms the remaining V4 provenance boundary is concrete, not merely a general integration concern:
+
+- resolve_publish_plan_v2() calls authorize(row, finalize) and accepts only boolean True. It does not receive or retain the authority tuple returned by canonical Core; the later persist_finalizing, persist_published_identity, and persist_completed closures call ledger methods without an explicit authorization snapshot.
+- recovery_authorization_v2() also treats authorization as a boolean and returns the stored ledger row. It does not return a verified Core tuple for the subsequent recovery write.
+- write_chunk_locked_v2() receives a row from load_and_authorize() and passes only upload ID/index/offset/length/digest to ledger.accept_chunk(). The callback's result shape does not carry an explicit Core grant/session/mapping/policy/revocation tuple into the ledger transaction.
+- Abort transition and terminal persistence similarly use ledger state without an explicit verified Core authority context parameter.
+
+Therefore V4 now makes the ledger's stored authority tuple durable and prevents unbound audit inserts, but cannot by itself prove that each mutation used a fresh Core decision or the current revocation epoch. Do not interpret V4 as closing the authorization-binding gap.
+
+Next implementation contract: authorization callbacks must return a typed, immutable verified context (not bool); validate its grant/session/principal/canonical Work/mapping ID+version/policy version/revocation epoch/expiry against the locked ledger row; pass that exact context into the ledger transaction; reject any missing field or mismatch before filesystem mutation and before state/cursor mutation. For CHUNK, the exact same context must be acquired while holding the stable upload lock and passed unchanged through accept_chunk. FINALIZE/ABORT/recovery must follow the same rule. Add tests for changed revocation epoch, grant substitution, principal/Work mismatch, and callback/context mismatch.
+
+Disposition remains F02 CANDIDATE ONLY. No service composition, fresh Core binding, runtime acceptance, or test execution is claimed. F03 BLOCKED; F04 BLOCKED; Execution Gate CLOSED; Release NOT APPROVED.
