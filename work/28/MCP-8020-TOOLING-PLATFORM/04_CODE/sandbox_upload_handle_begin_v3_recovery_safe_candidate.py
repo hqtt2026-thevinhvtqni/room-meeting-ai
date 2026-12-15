@@ -12,6 +12,7 @@ import re
 import secrets
 
 from sandbox_upload_posix_adapter_v1 import PosixWorkHandle
+from sandbox_upload_verified_authority_v1 import VerifiedUploadAuthorityContext, VerifiedUploadAuthorityError
 
 
 class HandleBeginV3Error(RuntimeError):
@@ -82,9 +83,17 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
 
     with PosixWorkHandle.lock_upload(lock_directory_fd, lock_name):
         # Core authorization is always fresh, including retries.
-        grant_row = authorize_begin(request)
+        authorized = authorize_begin(request)
+        if not isinstance(authorized, dict) or set(authorized) != {"grant_row", "authority_context"}:
+            raise HandleBeginV3Error("Core BEGIN must return grant_row and immutable authority_context")
+        grant_row = authorized["grant_row"]
         if not isinstance(grant_row, dict):
             raise HandleBeginV3Error("Core authorization must return a validated grant row")
+        try:
+            authority = VerifiedUploadAuthorityContext.from_core_result(authorized["authority_context"])
+            authority.assert_matches_ledger_row(grant_row)
+        except VerifiedUploadAuthorityError as exc:
+            raise HandleBeginV3Error("fresh Core BEGIN authority context rejected") from exc
         for field in required:
             if grant_row.get(field) != request[field]:
                 raise HandleBeginV3Error("Core grant binding differs from request")
@@ -131,7 +140,7 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
         })
 
         # This durable transaction must complete before any filesystem create.
-        ledger.reserve_begin_intent(intent, max_reserved_bytes, max_active_uploads)
+        ledger.reserve_begin_intent(intent, max_reserved_bytes, max_active_uploads,\n                                   authority_context=authority)
 
         created_identity = None
         session_row = dict(grant_row)
@@ -151,8 +160,7 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
 
                 ledger.record_begin_staging_identity(
                     intent_id,
-                    {"device": created_identity[0], "inode": created_identity[1]},
-                )
+                    {"device": created_identity[0], "inode": created_identity[1]},\n                    authority_context=authority,\n                )
                 session_row.update({
                     "upload_id": upload_id,
                     "staging_parent": staging_parent,
@@ -168,7 +176,7 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
                 # On an ambiguous commit exception, leave PREPARED untouched.
                 # The dedicated recovery path will re-read durable state under
                 # the same idempotency lock and obtain fresh recover_begin auth.
-                ledger.commit_begin_intent(intent_id, session_row)
+                ledger.commit_begin_intent(intent_id, session_row, authority_context=authority)
         except Exception:
             # Never infer absence from an exception and never clean/release here.
             # In particular, create_exclusive may have created a directory entry
