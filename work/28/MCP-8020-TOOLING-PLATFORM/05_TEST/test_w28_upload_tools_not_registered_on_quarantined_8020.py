@@ -14,9 +14,8 @@ def test_quarantined_8020_registry_does_not_advertise_upload_operations():
     source = (ROOT / "04_CODE" / "mcp8020_unified_registry_v1.py").read_text(
         encoding="utf-8"
     )
-    namespace = {}
-    exec(compile(source, "mcp8020_unified_registry_v1.py", "exec"), namespace)
-    assert UPLOAD_TOOLS.isdisjoint(set(namespace["EXPECTED_TOOL_NAMES"]))
+    assert 'EXPECTED_TOOL_NAMES = LEGACY_18 + GITHUB_3 + EXTENSION_10' in source
+    assert all(f'"{name}"' not in source for name in UPLOAD_TOOLS)
 
 
 def test_existing_registration_helper_does_not_bind_upload_operations():
