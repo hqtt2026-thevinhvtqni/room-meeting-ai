@@ -96,3 +96,11 @@ Inspected `.github/workflows/work28-mcp-tooling.yml` at the current continuation
 The connected GitHub tool inventory in this session exposes workflow/run reads and rerun-failed-job operations, but no workflow-dispatch action. Therefore the Co continuation branch's documentation-only commits do not automatically produce a new run. The existing green run 49222506921 is exact-SHA evidence for candidate `b065a335e99af8bdfaf14b713ba63aa1c12f02d7` only. It is not evidence for continuation HEAD `20e18506603d9942e0aefeaf685624a3d918ba74`, nor for live Core/MCP runtime acceptance. No duplicate PR was opened solely to obtain a workflow trigger; PR #108 remains the existing review-only candidate PR.
 
 **Disposition:** CI evidence boundary documented; no false PASS propagation; execution gate remains CLOSED.
+
+
+## 13. F02 BEGIN recovery lock-key revalidation — 2026-12-15
+Source hardening committed on Co continuation branch. In `recover_prepared_begin_intent_v4`, the first ledger read is used to derive the per-principal/Work/idempotency serialization lock. After acquiring that lock, the function now rereads the PREPARED row and rejects if `principal_id`, `canonical_work_id`, or `idempotency_key` differs from the pre-lock snapshot. This closes a TOCTOU gap where recovery could otherwise proceed while holding a lock derived from a stale authority tuple.
+
+A static regression guard was added to assert the locked reread → tuple revalidation → fresh Core authorization ordering. This is a source-level test addition only; it has **not** been executed in CI or on local PC in this turn. No runtime/Windows/F01 acceptance is claimed.
+
+Commits: code `c9ed4a1daad529e39ea70329eb5bc6451f493932`; test `019f47383781a13bc11ef70035be67482ddbb920`; current branch HEAD observed: `019f47383781a13bc11ef70035be67482ddbb920`. F02 remains candidate-only; Execution Gate CLOSED.
