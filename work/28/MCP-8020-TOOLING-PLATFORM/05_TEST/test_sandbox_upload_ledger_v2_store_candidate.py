@@ -178,6 +178,31 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
 
+    def test_changed_revocation_epoch_is_rejected_before_chunk_cursor_mutation(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        self.ledger.commit_begin_intent("INT-1", self._session())
+        stale = self._authority(revocation_epoch=1)
+        with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
+            self.ledger.accept_chunk(
+                "UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest(),
+                authority_context=stale,
+            )
+        self.assertEqual(self.ledger.get("UP-1")["next_index"], 0)
+        self.assertEqual(self.ledger.chunks("UP-1"), [])
+
+    def test_grant_substitution_is_rejected_before_state_transition(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        self.ledger.commit_begin_intent("INT-1", self._session())
+        forged = self._authority(grant_id="OTHER-GRANT")
+        with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
+            self.ledger.transition_nonterminal(
+                "UP-1", "UPLOADING", "ABORTING", "ABORT",
+                authority_context=forged,
+            )
+        self.assertEqual(self.ledger.get("UP-1")["state"], "UPLOADING")
+
     def test_audit_captures_event_time_authority_tuple(self):
         self.ledger.reserve_begin_intent(self.intent, 100, 3)
         row = self.ledger.audit_rows("INT-1")[0]
