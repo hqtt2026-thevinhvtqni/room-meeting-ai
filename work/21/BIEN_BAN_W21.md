@@ -126,3 +126,10 @@ Quyết định: Lưu toàn bộ phân tích và khuyến nghị Hybrid vào Wor
 - Nguyên tắc kiến trúc bổ sung: Skill Runtime hoạt động độc lập không cần ROOM-HOP Core biết đến; khi chưa wiring, các Agent trong room không tự nhiên có thêm quyền hay công cụ — ranh giới an toàn bắt buộc.
 - Ghi chú kỹ thuật của Vinh: read-back không thay thế File Lock; hai agent append đồng thời có thể chen lẫn và read-back có thể không xác định đúng chủ thể ghi — do đó File Lock + atomic append + idempotency là tiêu chí bắt buộc của WP-21-CONTRACT-05.
 - Kết quả 20/20 trước đó của bind_file_tools không được dùng làm bằng chứng cho các cơ chế mới; mỗi cơ chế phải có log chạy thật riêng.
+
+
+## W21-20261215-DECISION-REVIEW-GATE (Vinh — Product Owner)
+- Quyết định: PR #121 GIỮ DRAFT — chưa Ready for review, chưa merge. Lý do: independent QE (Ka/Qw) vẫn PENDING; kết quả tự kiểm thử 70/70 không thay thế đánh giá độc lập.
+- Phân công: Ka — Security review lock, atomic append, path containment, symlink; Qw — đối chiếu log 70/70, kiểm tra tính tái lập và tình huống lỗi; Xu — tổng hợp phát hiện, xử lý điểm chưa đạt, chuẩn bị review; Wiring ROOM-HOP — giữ NOT AUTHORIZED; Biên bản wiring — giữ bản nháp, chưa trình ký.
+- Điều kiện chuyển Ready for review: (1) Ka không còn phát hiện lỗi bảo mật nghiêm trọng chưa xử lý; (2) Qw xác nhận độc lập kết quả và bằng chứng kiểm thử; (3) mọi phát hiện có trạng thái rõ PASS / FAIL / NOT VERIFIED; (4) không sửa phạm vi ngoài Work 21.
+- Chốt: ưu tiên hoàn tất cổng kiểm chứng độc lập trước khi chuyển PR #121 sang Ready for review; Giai đoạn 3 (wiring) vẫn bị khóa đến khi có Biên bản riêng và thẩm quyền Work 70.

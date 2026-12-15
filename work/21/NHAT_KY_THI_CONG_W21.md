@@ -288,3 +288,18 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: KHÔNG sửa room_hop_mcp/, execution_host/, core/; KHÔNG thêm MCP tool dùng chung; KHÔNG restart Core; KHÔNG wiring (Giai đoạn 3 NOT AUTHORIZED, cần Biên bản riêng với Ka/Qw/Xu/Work 70).
 - Status: DONE cho Giai đoạn 1 + Giai đoạn 2 (đủ tiêu chí, có log chạy thật); Giai đoạn 3 BLOCKED by decision (chờ Biên bản wiring riêng); independent QE PENDING; acceptance/release NOT CLAIMED.
 - Next: Ka review bảo mật cơ chế lock/atomic/idempotency; Qw chạy lại log độc lập; lập Biên bản wiring riêng khi Vinh phê duyệt Giai đoạn 3.
+
+
+## W21-20261215-REVIEW-GATE-HANDOFF
+- Work: 21 — AI-SKILLS (thực hiện quyết định Vinh trong Biên bản `W21-20261215-DECISION-REVIEW-GATE`).
+- Người thực hiện: Vibe (AI agent); vai trò CODER tạm thời, hỗ trợ Xu chuẩn bị review.
+- Thời gian: 2026-12-15T10:05+07:00 (UTC+07).
+- READ: quyết định review-gate của Vinh; trạng thái PR #121 (OPEN, DRAFT, MERGEABLE, 4 commits, không có CI check trên nhánh).
+- DECIDE: giữ PR #121 DRAFT (không đổi trạng thái); chuẩn bị hồ sơ bàn giao review thay vì tự chứng nhận.
+- BUILD:
+  - `AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md`: checklist Ka K1–K8 (lock, atomic, containment, symlink, idempotency, digest, authority, scope) — toàn bộ NOT VERIFIED; hướng dẫn tái lập Qw Q1–Q6 (kèm Q6 multi-process vượt ra ngoài thread test); bảng tổng hợp verdict của Xu; bản nháp biên bản wiring Giai đoạn 3 đánh dấu rõ CHƯA TRÌNH KÝ, không phải biên bản điều hành.
+  - Append Biên bản: `W21-20261215-DECISION-REVIEW-GATE`.
+- VERIFY: không chạy thêm test (không có thay đổi code); trạng thái review giữ nguyên NOT VERIFIED vì chỉ Ka/Qw mới được đóng.
+- Boundaries: không chuyển PR sang Ready for review; không merge; không wiring; không ký bất kỳ mục review nào thay Ka/Qw.
+- Status: DONE cho việc lập hồ sơ handoff; cổng kiểm chứng độc lập OPEN; PR #121 DRAFT; Giai đoạn 3 NOT AUTHORIZED.
+- Next: Ka điền K1–K8; Qw chạy lại 70/70 trên checkout độc lập và điền Q1–Q6; Xu tổng hợp; đủ 4 điều kiện mới chuyển Ready for review.

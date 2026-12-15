@@ -70,3 +70,5 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 
 | WP-21-CONTRACT-05 Runtime Concurrency | AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md | Phase-1 mechanisms + Phase-2 verification criteria | Implemented; 33 runtime tests + execution log PASS in sandbox; wiring NOT AUTHORIZED |
 | WP-21-CONTRACT-05 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md | Test execution log (evidence) | 70/70 tests OK, exit 0, Python 3.12, run 2026-12-15 |
+
+| Review Handoff WP-21-CONTRACT-05 | AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md | Ka/Qw review checklist + wiring minutes draft | Authored 2026-12-15; all review items NOT VERIFIED; wiring draft NOT SIGNED |
