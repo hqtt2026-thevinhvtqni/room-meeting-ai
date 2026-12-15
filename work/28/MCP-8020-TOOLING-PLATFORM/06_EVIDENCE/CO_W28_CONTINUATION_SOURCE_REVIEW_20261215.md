@@ -112,3 +112,11 @@ Source review found a cursor-corruption edge case in `SQLiteUploadLedgerV2.accep
 Added a regression assertion to the Ledger V2 store contract test: an extra zero-length chunk after the declared chunks is rejected. The source/test were read back from GitHub after commit to verify the patch text is present. The test has **not** been executed in CI or on PC in this turn; this is not runtime evidence.
 
 Commits: code `48677bbe3b03b5ec12c028aec62e83c74458a508`; test `d99e3e45b5d8d842ab3cfdb7031a71d0a80f39b5`. Current continuation HEAD at readback: `d99e3e45b5d8d842ab3cfdb7031a71d0a80f39b5`. F02 remains candidate-only; Execution Gate CLOSED.
+
+
+## 15. F02 BEGIN destination-locator authority binding — 2026-12-15
+Source audit found that `commit_begin_intent` checked the session's destination parent/leaf fields only for presence, while the authorized intent carried a separate `destination` string. The persisted pair is consumed by the filesystem publication adapter, so a mismatched pair could make the actual publish target diverge from the authorized destination even though the session was bound to the intent's other fields. Hardened session commit to reject absolute paths, backslashes, empty/dot/dot-dot parent components, invalid leaves, and any normalized parent/leaf pair that does not exactly equal the intent's authorized destination. The transaction fails before the session becomes visible; the PREPARED intent/quota reservation remain intact for controlled recovery.
+
+Added regression tests for destination leaf substitution and parent traversal, asserting no session is created and quota remains consistent. GitHub readback verified source and both test names/content. Tests have **not** been executed in CI or on PC; no runtime PASS claimed.
+
+Commits: code `ad3720778c02af18fa5c121d5423dc75f8a2eb76`; tests `3eadaf2235a79916dfc69f3c4fcb3eeec3a469bb`. Readback HEAD: `3eadaf2235a79916dfc69f3c4fcb3eeec3a469bb`. F02 candidate-only; Execution Gate CLOSED.
