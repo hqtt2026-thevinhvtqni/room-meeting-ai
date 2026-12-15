@@ -50,6 +50,8 @@ class LedgerV2StoreContractTests(unittest.TestCase):
 
     def _authority(self, upload_id="UP-1", **changes):
         row = self.ledger.get(upload_id)
+        if row is None:
+            row = self.ledger.get_intent("INT-1") or self.intent
         keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
                 "mapping_id", "mapping_version", "policy_version",
                 "revocation_epoch", "expires_at")
@@ -58,73 +60,73 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         return context
 
     def test_begin_intent_reserves_quota_before_session_exists(self):
-        result = self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        result = self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         self.assertEqual(result["state"], "PREPARED")
         self.assertIsNone(self.ledger.by_key("P-1", "CW-1", self.intent["idempotency_key"]))
         self.assertEqual(self.ledger.intents("PREPARED")[0]["intent_id"], "INT-1")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_begin_commit_requires_durable_staging_identity(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
-            self.ledger.commit_begin_intent("INT-1", self._session())
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+            self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         intent = self.ledger.get_intent_by_key("P-1", "CW-1", self.intent["idempotency_key"])
         self.assertEqual((intent["upload_id"], intent["staging_parent"], intent["staging_leaf"]),
                          ("UP-1", ".upload-staging", "UP-1.part"))
         self.assertEqual((intent["staging_device"], intent["staging_inode"]), (1, 2))
 
     def test_begin_commit_rejects_destination_locator_mismatch(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
         session = self._session()
         session["destination_leaf"] = "other.bin"
         with self.assertRaisesRegex(LedgerV2Conflict, "differs from authorized destination"):
-            self.ledger.commit_begin_intent("INT-1", session)
+            self.ledger.commit_begin_intent("INT-1", session, authority_context=self._authority())
         self.assertIsNone(self.ledger.get("UP-1"))
         self.assertEqual(self.ledger.get_intent("INT-1")["state"], "PREPARED")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_begin_commit_rejects_traversal_in_destination_parent(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
         session = self._session()
         session["destination_parent"] = "../reports"
         with self.assertRaisesRegex(LedgerV2Conflict, "invalid destination"):
-            self.ledger.commit_begin_intent("INT-1", session)
+            self.ledger.commit_begin_intent("INT-1", session, authority_context=self._authority())
         self.assertIsNone(self.ledger.get("UP-1"))
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_begin_commit_transfers_intent_to_session_without_double_reserve(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         self.assertEqual(self.ledger.get("UP-1")["state"], "UPLOADING")
         self.assertEqual(self.ledger.intents("PREPARED"), [])
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_duplicate_begin_does_not_reserve_twice(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_begin_idempotency_binding_conflict_fails_closed(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         changed = dict(self.intent, destination="reports/other.bin")
         with self.assertRaises(LedgerV2Conflict):
             self.ledger.reserve_begin_intent(changed, 100, 3)
 
     def test_intent_abort_releases_exact_reservation(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.abort_begin_intent("INT-1", "RECOVERY_CLEANED")
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.abort_begin_intent("INT-1", "RECOVERY_CLEANED", authority_context=self._authority())
         self.assertEqual(self.ledger.intents("ABORTED")[0]["intent_id"], "INT-1")
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_chunk_geometry_and_terminal_quota_release(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest(), authority_context=self._authority())
         self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest(), authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
@@ -144,9 +146,9 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_terminal_transition_replay_cannot_release_quota_twice(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         self.ledger.transition_nonterminal("UP-1", "UPLOADING", "ABORTING", "ABORT", authority_context=self._authority())
         self.ledger.abort_upload("UP-1", authority_context=self._authority())
         with self.assertRaises(LedgerV2Conflict):
@@ -154,16 +156,16 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
 
     def test_reconcile_detects_missing_quota_row(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         with self.ledger._transaction() as conn:
             conn.execute("DELETE FROM quota WHERE canonical_work_id='CW-1'")
         with self.assertRaises(LedgerV2Conflict):
             self.ledger.reconcile_quota()
 
     def test_published_identity_is_durable_before_terminal_completion(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         self.ledger.accept_chunk("UP-1", 0, 0, 4, hashlib.sha256(b"abcd").hexdigest(), authority_context=self._authority())
         self.ledger.accept_chunk("UP-1", 1, 4, 3, hashlib.sha256(b"efg").hexdigest(), authority_context=self._authority())
         self.ledger.transition_nonterminal("UP-1", "UPLOADING", "FINALIZING", "FINALIZE", authority_context=self._authority())
@@ -179,9 +181,9 @@ class LedgerV2StoreContractTests(unittest.TestCase):
 
 
     def test_changed_revocation_epoch_is_rejected_before_chunk_cursor_mutation(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         stale = self._authority(revocation_epoch=1)
         with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
             self.ledger.accept_chunk(
@@ -192,9 +194,9 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.chunks("UP-1"), [])
 
     def test_grant_substitution_is_rejected_before_state_transition(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
-        self.ledger.commit_begin_intent("INT-1", self._session())
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
+        self.ledger.commit_begin_intent("INT-1", self._session(), authority_context=self._authority())
         forged = self._authority(grant_id="OTHER-GRANT")
         with self.assertRaisesRegex(LedgerV2Conflict, "differs from locked ledger row"):
             self.ledger.transition_nonterminal(
@@ -204,7 +206,7 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         self.assertEqual(self.ledger.get("UP-1")["state"], "UPLOADING")
 
     def test_audit_captures_event_time_authority_tuple(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         row = self.ledger.audit_rows("INT-1")[0]
         self.assertEqual(
             (row["grant_id"], row["session_id"], row["principal_id"],
@@ -214,7 +216,7 @@ class LedgerV2StoreContractTests(unittest.TestCase):
         )
 
     def test_audit_rejects_authority_identity_substitution(self):
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         before = len(self.ledger.audit_rows())
         with self.assertRaisesRegex(LedgerV2Conflict, "authority identity mismatch"):
             with self.ledger._transaction() as conn:
@@ -284,12 +286,12 @@ class LedgerV2StoreContractTests(unittest.TestCase):
 
     def test_schema_v3_persists_prepared_begin_locator_and_identity(self):
         self.assertEqual(SQLiteUploadLedgerV2.SCHEMA_VERSION, 4)
-        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        self.ledger.reserve_begin_intent(self.intent, 100, 3, authority_context=self._authority())
         intent = self.ledger.get_intent_by_key("P-1", "CW-1", self.intent["idempotency_key"])
         self.assertEqual(intent["upload_id"], "UP-1")
         self.assertEqual(intent["staging_leaf"], "UP-1.part")
         self.assertIsNone(intent["staging_inode"])
-        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2})
+        self.ledger.record_begin_staging_identity("INT-1", {"device": 1, "inode": 2}, authority_context=self._authority())
         intent = self.ledger.get_intent_by_key("P-1", "CW-1", self.intent["idempotency_key"])
         self.assertEqual((intent["staging_device"], intent["staging_inode"]), (1, 2))
 
