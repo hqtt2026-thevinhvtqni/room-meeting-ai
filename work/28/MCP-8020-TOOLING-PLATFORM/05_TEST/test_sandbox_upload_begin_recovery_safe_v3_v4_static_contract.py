@@ -34,6 +34,9 @@ def test_begin_v3_reserves_before_filesystem_create_and_records_identity_before_
     record = min(line for name, line in calls if name == "record_begin_staging_identity")
     commit = min(line for name, line in calls if name == "commit_begin_intent")
     assert reserve < create < record < commit
+    assert '"grant_row", "authority_context"' in source
+    assert "VerifiedUploadAuthorityContext.from_core_result" in source
+    assert "authority_context=authority" in source
 
 
 def test_begin_v3_exception_handlers_never_cleanup_or_terminalize_prepared_intent():
@@ -85,6 +88,10 @@ def test_recovery_v4_authorizes_before_opening_work_and_establishes_parent():
     assert "os.stat(leaf, dir_fd=parent_fd, follow_symlinks=False)" in source
     assert "work.unlink_regular(parent_fd, leaf, recorded)" in source
     assert "work.flush_directory(parent_fd)" in source
+    assert "VerifiedUploadAuthorityContext.from_core_result" in source
+    assert "authority.assert_matches_ledger_row(row)" in source
+    assert "authority_context=authority" in source
+    assert 'authorize_recovery(row, "recover_begin") is not True' not in source
 
 
 ABORT_RECOVERY = ROOT / "sandbox_upload_handle_abort_recovery_v3_store_candidate.py"
