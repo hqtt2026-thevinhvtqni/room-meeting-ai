@@ -1,8 +1,8 @@
 """Immutable handoff contract for fresh canonical-Core upload authorization.
 
-The Core adapter is the trusted producer. Consumers must compare every field
-against the locked durable ledger row before any filesystem or ledger mutation.
-This object is a typed transport contract, not a cryptographic signature.
+The Core adapter is the trusted producer. Consumers compare the persisted grant
+tuple against the locked ledger row and enforce a separate short-lived authorization
+response expiry. This object is a typed transport contract, not a cryptographic signature.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ class VerifiedUploadAuthorityContext:
     policy_version: str
     revocation_epoch: int
     expires_at: int
+    authority_expires_at: int
 
     @classmethod
     def from_core_result(cls, value):
@@ -33,7 +34,7 @@ class VerifiedUploadAuthorityContext:
         elif isinstance(value, dict) and set(value) == {
             "grant_id", "session_id", "principal_id", "canonical_work_id",
             "mapping_id", "mapping_version", "policy_version",
-            "revocation_epoch", "expires_at",
+            "revocation_epoch", "expires_at", "authority_expires_at",
         }:
             context = cls(**value)
         else:
@@ -43,12 +44,12 @@ class VerifiedUploadAuthorityContext:
             value = getattr(context, key)
             if not isinstance(value, str) or not value:
                 raise VerifiedUploadAuthorityError("invalid Core authority tuple")
-        for key in ("revocation_epoch", "expires_at"):
+        for key in ("revocation_epoch", "expires_at", "authority_expires_at"):
             value = getattr(context, key)
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise VerifiedUploadAuthorityError("invalid Core authority tuple")
-        if context.expires_at <= int(time.time()):
-            raise VerifiedUploadAuthorityError("Core upload authority has expired")
+        if context.authority_expires_at <= int(time.time()):
+            raise VerifiedUploadAuthorityError("fresh Core authorization context has expired")
         return context
 
     def as_dict(self):
