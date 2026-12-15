@@ -250,3 +250,23 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: không nạp skill vào runtime thật, không deploy openai.yaml, không ghi registry, không sửa lifecycle contracts, không cross-Work write. SKILL.md cấp quyền: không — skill chỉ mô tả phương pháp.
 - Status: DONE cho package + integrity tests RUN trong sandbox; runtime load/deploy NOT RUN; independent QE PENDING; acceptance/release NOT CLAIMED.
 - Next: binding tool://sandbox_read và tool://sandbox_append vào runtime ROOM-HOP thật; loader contract cho runtime; QE review SKILL.md và manifest; thêm adapter cho Gemini/Codex nếu cần.
+
+
+## W21-20261215-SKILL-RUNTIME-V01
+- Work: 21 — AI-SKILLS (runtime cho skill package; kế tiếp W21-20261215-SKILL-PACKAGE-WORK-RECORD-FILING).
+- Người thực hiện: Vibe (AI agent), thi công theo chỉ thị Vinh ("Runtime"); vai trò CODER tạm thời.
+- Thời gian: 2026-12-15T09:35+07:00 (UTC+07).
+- READ: room_hop_mcp (core_http_main, adapter), execution_host (host, models), skill package work-record-filing, lifecycle contracts v0.2 schema, verify_lifecycle_evidence_v02 (quy tắc path escape).
+- DECIDE: runtime đặt trong Work 21 (05_BUILD/runtime), stdlib-only, không sửa room_hop_mcp/execution_host; binding tool tường minh theo manifest permissions; executor thực thi đúng procedure 3 bước với read-back byte-for-byte; sinh rollout record draft đúng shape contracts v0.2.
+- BUILD:
+  - `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (loader, bind_file_tools, format_journal_entry, execute_work_record_filing, draft_rollout_record).
+  - `AI-SKILLS/05_BUILD/runtime/SKILL_RUNTIME_V0.1.md` (hợp đồng loader/runtime + biên giới tích hợp MCP).
+  - `AI-SKILLS/05_TEST/test_skill_runtime_v01.py` (20 tests).
+  - Append DOCUMENT_REGISTER.
+- VERIFY (RUN trong sandbox Python 3.12):
+  - `python -m unittest -v test_skill_runtime_v01.py` → 20/20 OK, exit 0.
+  - Phủ: load package (valid/invalid/frontmatter mismatch), binding (read/write, absolute path, traversal, missing file, read-only scope), format entry, executor (DONE + read-back, BLOCKED khi thiếu journal, MISMATCH khi tamper, PASS không evidence bị chặn, skill lạ bị chặn), rollout record shape v0.2.
+  - Regression: test_skill_manifest_v01 (15) + test_work_record_filing_skill (9) + test_lifecycle_evidence_v02 (13) → OK.
+- Boundaries: KHÔNG sửa room_hop_mcp/, execution_host/, core/; KHÔNG wire MCP 8030 thật; KHÔNG ghi registry; KHÔNG promote/rollback; rollout record chỉ là draft, chưa submit qua validator persists.
+- Status: DONE cho runtime offline + 20 tests RUN PASS trong sandbox; live MCP wiring NOT RUN (cần ủy quyền riêng vì chạm core); independent QE PENDING; acceptance/release NOT CLAIMED.
+- Next: ủy quyền và thực hiện wiring `bind_file_tools` semantics vào MCP sandbox adapter (8030) hoặc execution_host; QE review runtime; submit rollout record draft qua validate_lifecycle_contracts_v02 khi có persistence.

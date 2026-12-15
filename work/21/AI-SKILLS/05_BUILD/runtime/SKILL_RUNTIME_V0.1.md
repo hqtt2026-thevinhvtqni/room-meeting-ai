@@ -1,0 +1,50 @@
+# Skill Runtime v0.1 — Loader, Tool Binding, Executor (Work 21)
+
+Status: IMPLEMENTED OFFLINE / TESTED IN SANDBOX / NOT WIRED TO LIVE MCP
+Module: `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (standard library only)
+Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py` (20 tests, PASS)
+
+## What it does
+
+Turns a packaged skill (`SKILL.md` + `skill-manifest.json`) into a runnable
+unit for LLM-driven runtimes, with evidence-first guarantees:
+
+1. **Loader** — `load_skill_package(dir)`
+   - Reads and validates the manifest against the v0.1 contract (reuses `validate_skill_manifest_v01`).
+   - Parses `SKILL.md` frontmatter; rejects name/description mismatch.
+   - Computes `sha256` over `SKILL.md` bytes (source digest for lifecycle records).
+
+2. **Tool binding** — `bind_file_tools(root, manifest)`
+   - Binds logical refs to root-scoped file operations: `tool://sandbox_read`, `tool://sandbox_append`.
+   - Enforces the manifest's `permissions.filesystem_scope` (`none` → no binding; `read` → read only; `read-write` → both).
+   - Rejects absolute paths, `..` traversal and resolved escapes outside the root (mirrors the evidence-integrity rules).
+   - Binding is explicit: the runtime never discovers or auto-binds tools, and never touches the network.
+
+3. **Executor** — `execute_work_record_filing(package, ...)`
+   - Runs the packaged 3-step procedure: READ baseline tail → APPEND entry → READ-BACK verify byte for byte.
+   - Enforces status vocabulary (`DONE/PASS/BLOCKED/DECISION/CHƯA XÁC MINH`) and `PASS` requires VERIFY evidence (`pass_without_evidence`).
+   - Outcomes: `DONE` (exact read-back), `MISMATCH` (tamper detected), `BLOCKED` (canonical journal missing).
+   - Every outcome carries a **draft** lifecycle rollout record (contracts v0.2 shape, `outcome`/`failure_codes`/`evidence_refs`, `source_digest` = SKILL.md hash).
+
+## Loader contract (for any LLM runtime)
+
+A runtime supports Work 21 skills if it can, for a package directory:
+
+1. Parse `SKILL.md` frontmatter (`name`, `description`) and use the body as agent instructions.
+2. Read `skill-manifest.json` and reject it unless it validates against `SKILL_MANIFEST_V0.1.schema.json`.
+3. Map each logical `tools[].ref` to a concrete provider capability before execution; refuse unbound refs.
+4. Execute the procedure with read-after-write verification; treat write acknowledgements as non-evidence.
+5. Emit lifecycle records only as drafts; promotion/rollback stay governed by `SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2` and Work 70.
+
+## Integration boundary with ROOM-HOP MCP (not wired)
+
+- The MCP sandbox adapters (port 8030) can expose `sandbox_read` / `sandbox_append` as tool endpoints bound to the Work's evidence root; the runtime's `bind_file_tools` is the reference semantics (root-scoped, traversal-safe).
+- `room_hop_mcp/` and `execution_host/` are NOT modified in this change; wiring is a separate, explicitly authorized task.
+- `draft_rollout_record` output can be submitted to the lifecycle validator (`validate_lifecycle_contracts_v02.py`) once records are persisted.
+
+## Limits / non-claims
+
+- The executor implements only the `work-record-filing` procedure; generic procedure interpretation is NOT implemented.
+- No registry writes, no promotion, no rollback, no runtime network calls.
+- A `DONE` outcome proves the journal entry was appended and read back exactly; it does not verify the truth of the entry's content.
+- Local time in entries is the caller's responsibility; the runtime does not attest clocks.
