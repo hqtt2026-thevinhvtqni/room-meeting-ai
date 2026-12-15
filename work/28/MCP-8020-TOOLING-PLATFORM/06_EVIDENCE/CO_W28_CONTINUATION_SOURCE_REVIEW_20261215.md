@@ -263,3 +263,12 @@ A deeper reopen audit found that checking required column names and the presence
 Source commit: `b62dece39d2177d752fa4ad71dc9be80a833f8c5`. Test commit: `3ce2147970c14cb11ab8cbb6afb65c48596567f9`.
 
 This hardens the standalone permit persistence primitive only. It does not implement Core authentication, upload capability issuance, policy/revocation revalidation, cross-store recovery, Core :8000 mounting or MCP :8030 registration. F03 remains BLOCKED; Execution Gate CLOSED; Release NOT RELEASED.
+
+
+## 29. F04 quarantine-boundary regression guard — 2026-12-15
+
+The source audit confirms that the existing unified registry/factory and `mcp_tool_registration_v1.py` are legacy MCP :8020 registration surfaces, not the connected Build MCP :8030 provider seam. Added a static, side-effect-free regression guard asserting that the four upload operation names do not appear in the quarantined :8020 unified registry or the existing generic registration helper. This prevents a future patch from treating the legacy :8020 server as the upload deployment target. It does not discover or register any tool on :8030 and is not evidence of live tools/list parity.
+
+Test commit: `31b41a856fdb4eb02446ee982397e6608305a03c`. GitHub source readback only; test NOT EXECUTED.
+
+F04 remains BLOCKED pending canonical :8030 source/entrypoint, authenticated provider injection and live process identity/tools-list verification. F01/F03 remain BLOCKED; F02 CANDIDATE ONLY; Execution Gate CLOSED; Release NOT RELEASED.
