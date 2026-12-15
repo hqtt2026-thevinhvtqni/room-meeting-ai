@@ -119,3 +119,19 @@ def test_abort_and_finalize_recovery_do_not_swallow_parent_open_enoent():
         assert not broad
     assert source.count("work.parent(sp, create=False)") >= 3
     assert "_identity(src, sl)" in source
+
+
+def test_recovery_v4_rechecks_locked_row_matches_the_prelock_serialization_tuple():
+    source = RECOVERY.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    recovery = _function(tree, "recover_prepared_begin_intent_v4")
+    calls = [node for node in ast.walk(recovery)
+             if isinstance(node, ast.Call)
+             and isinstance(node.func, ast.Attribute)
+             and node.func.attr == "lock_upload"]
+    assert len(calls) == 1
+    locked_read = source.index('row = ledger.get_intent(intent_id)', source.index('with PosixWorkHandle.lock_upload'))
+    tuple_check = source.index('begin intent authority tuple changed before recovery lock')
+    authorize = source.index('authorize_recovery(row, "recover_begin")')
+    assert locked_read < tuple_check < authorize
+    assert '("principal_id", "canonical_work_id", "idempotency_key")' in source
