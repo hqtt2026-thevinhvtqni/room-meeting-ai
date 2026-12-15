@@ -42,3 +42,6 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 
 
 | Skill Learning & Optimization Lifecycle | AI-SKILLS/03_ARCHITECTURE/SKILL_LEARNING_OPTIMIZATION_LIFECYCLE_V0.1.md | Architecture extension | Created 2026-12-15; design only; implementation not authorized |
+
+| Skill Lifecycle Data Contracts v0.2 | AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json | Architecture / data contract | Proposed; new version; static JSON parse only; executable validation NOT VERIFIED |
+| Skill Lifecycle Data Contracts v0.2 Migration | AI-SKILLS/03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2_MIGRATION.md | Migration / verification plan | Proposed; v0.1 preserved; validator and semantic tests NOT VERIFIED |

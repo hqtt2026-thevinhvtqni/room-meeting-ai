@@ -1,0 +1,893 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://room-hop.local/work-21/skill-lifecycle-data-contracts-v0.2.schema.json",
+  "title": "ROOM-HOP Work 21 Skill Lifecycle Data Contracts",
+  "description": "Version 0.2.0 contracts for Skill lifecycle evidence. Records never grant execution authority.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/rollout_record"
+    },
+    {
+      "$ref": "#/$defs/reflection_proposal"
+    },
+    {
+      "$ref": "#/$defs/candidate_version"
+    },
+    {
+      "$ref": "#/$defs/evaluation_report"
+    },
+    {
+      "$ref": "#/$defs/gate_decision"
+    },
+    {
+      "$ref": "#/$defs/continuity_record"
+    },
+    {
+      "$ref": "#/$defs/promotion_event"
+    },
+    {
+      "$ref": "#/$defs/rollback_event"
+    }
+  ],
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": [
+        "record_type",
+        "schema_version",
+        "work_id",
+        "record_id",
+        "created_at"
+      ],
+      "properties": {
+        "record_type": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "0.2.0"
+        },
+        "work_id": {
+          "const": "21"
+        },
+        "record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "source_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "refArray": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "rollout_record": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "task_id",
+            "skill_id",
+            "skill_version",
+            "outcome",
+            "evidence_refs",
+            "redaction"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "rollout"
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill_id": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]*$"
+            },
+            "skill_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "outcome": {
+              "enum": [
+                "SUCCESS",
+                "PARTIAL",
+                "FAILED",
+                "ABORTED",
+                "UNKNOWN"
+              ]
+            },
+            "failure_codes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "evidence_refs": {
+              "$ref": "#/$defs/refArray"
+            },
+            "redaction": {
+              "type": "object",
+              "required": [
+                "secrets_removed",
+                "sensitive_data_removed"
+              ],
+              "properties": {
+                "secrets_removed": {
+                  "type": "boolean"
+                },
+                "sensitive_data_removed": {
+                  "type": "boolean"
+                },
+                "redaction_note": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "reflection_proposal": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "task_id",
+            "skill_id",
+            "base_version",
+            "hypothesis",
+            "proposed_change",
+            "supporting_rollout_refs",
+            "risk_level",
+            "proposal_status"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "reflection_proposal"
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "base_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "hypothesis": {
+              "type": "string",
+              "minLength": 1
+            },
+            "proposed_change": {
+              "type": "string",
+              "minLength": 1
+            },
+            "supporting_rollout_refs": {
+              "$ref": "#/$defs/refArray"
+            },
+            "risk_level": {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "CRITICAL"
+              ]
+            },
+            "proposal_status": {
+              "enum": [
+                "PROPOSED",
+                "AGGREGATED",
+                "SELECTED",
+                "REJECTED"
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "candidate_version": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "skill_id",
+            "candidate_version",
+            "parent_version",
+            "artifact_digest",
+            "source_ref",
+            "change_refs",
+            "contract_schema_version",
+            "manifest_schema_version",
+            "candidate_status"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "candidate_version"
+            },
+            "skill_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "candidate_version": {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+            },
+            "parent_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "artifact_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "source_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "change_refs": {
+              "$ref": "#/$defs/refArray"
+            },
+            "contract_schema_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "manifest_schema_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "compatibility": {
+              "enum": [
+                "COMPATIBLE",
+                "BREAKING",
+                "UNKNOWN"
+              ]
+            },
+            "supported_targets": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "uniqueItems": true
+            },
+            "candidate_status": {
+              "enum": [
+                "DRAFT",
+                "READY_FOR_EVALUATION",
+                "EVALUATED",
+                "ACCEPTED_FOR_STAGING",
+                "STAGED",
+                "PROMOTED",
+                "REJECTED",
+                "ON_HOLD",
+                "ROLLED_BACK",
+                "SUPERSEDED"
+              ]
+            },
+            "rollback_target": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "evaluation_report": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "candidate_ref",
+            "candidate_digest",
+            "baseline_version",
+            "baseline_digest",
+            "benchmark_id",
+            "benchmark_revision",
+            "benchmark_digest",
+            "benchmark_partitions",
+            "evaluator_id",
+            "evaluator_version",
+            "proposer_id",
+            "independence",
+            "environment",
+            "checks",
+            "case_results",
+            "baseline_case_results",
+            "gate_policy_version",
+            "overall_result"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "evaluation_report"
+            },
+            "candidate_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "candidate_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "baseline_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "baseline_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "benchmark_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "benchmark_revision": {
+              "type": "string",
+              "minLength": 1
+            },
+            "benchmark_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "benchmark_partitions": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "OPTIMIZATION",
+                  "VALIDATION",
+                  "REGRESSION",
+                  "SECURITY"
+                ]
+              }
+            },
+            "evaluator_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evaluator_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "proposer_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "independence": {
+              "type": "object",
+              "required": [
+                "independent_of_proposer",
+                "basis",
+                "limitations"
+              ],
+              "properties": {
+                "independent_of_proposer": {
+                  "type": "boolean"
+                },
+                "basis": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "limitations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            },
+            "environment": {
+              "type": "object",
+              "required": [
+                "runtime",
+                "provider",
+                "toolchain_ref"
+              ],
+              "properties": {
+                "runtime": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "provider": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "toolchain_ref": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "configuration_digest": {
+                  "$ref": "#/$defs/digest"
+                }
+              },
+              "additionalProperties": false
+            },
+            "checks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "check_id",
+                  "result",
+                  "evidence_refs"
+                ],
+                "properties": {
+                  "check_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "result": {
+                    "enum": [
+                      "PASS",
+                      "FAIL",
+                      "NOT_RUN",
+                      "NOT_VERIFIED"
+                    ]
+                  },
+                  "evidence_refs": {
+                    "$ref": "#/$defs/refArray"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "case_results": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": [
+                  "case_id",
+                  "partition",
+                  "result"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "partition": {
+                    "enum": [
+                      "VALIDATION",
+                      "REGRESSION",
+                      "SECURITY"
+                    ]
+                  },
+                  "result": {
+                    "enum": [
+                      "PASS",
+                      "FAIL",
+                      "NOT_RUN",
+                      "NOT_VERIFIED"
+                    ]
+                  },
+                  "evidence_refs": {
+                    "$ref": "#/$defs/refArray"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "baseline_case_results": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "case_id",
+                  "partition",
+                  "result"
+                ],
+                "properties": {
+                  "case_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "partition": {
+                    "enum": [
+                      "VALIDATION",
+                      "REGRESSION",
+                      "SECURITY"
+                    ]
+                  },
+                  "result": {
+                    "enum": [
+                      "PASS",
+                      "FAIL",
+                      "NOT_RUN",
+                      "NOT_VERIFIED"
+                    ]
+                  },
+                  "evidence_refs": {
+                    "$ref": "#/$defs/refArray"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "gate_policy_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "overall_result": {
+              "enum": [
+                "PASS",
+                "FAIL",
+                "NOT_VERIFIED"
+              ]
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "gate_decision": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "candidate_ref",
+            "decision",
+            "decision_owner",
+            "evaluation_ref",
+            "reason",
+            "approval_policy_ref"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "gate_decision"
+            },
+            "candidate_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "decision": {
+              "enum": [
+                "ACCEPT_FOR_STAGING",
+                "REJECT",
+                "HOLD"
+              ]
+            },
+            "decision_owner": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evaluation_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "approval_policy_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "continuity_record": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "task_id",
+            "plan_id",
+            "record_kind",
+            "checkpoint_state",
+            "next_actions"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "continuity"
+            },
+            "task_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "plan_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "record_kind": {
+              "enum": [
+                "PLAN",
+                "FINDINGS",
+                "PROGRESS"
+              ]
+            },
+            "checkpoint_state": {
+              "enum": [
+                "NOT_STARTED",
+                "IN_PROGRESS",
+                "BLOCKED",
+                "COMPLETE"
+              ]
+            },
+            "next_actions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "open_questions": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "integrity_digest": {
+              "$ref": "#/$defs/digest"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "promotion_event": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "event_id",
+            "skill_id",
+            "candidate_version",
+            "candidate_digest",
+            "baseline_pointer",
+            "new_pointer",
+            "target_environment",
+            "actor_id",
+            "approval_policy_ref",
+            "gate_decision_ref",
+            "evaluation_ref",
+            "timestamp",
+            "readback"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "promotion_event"
+            },
+            "event_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "candidate_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "candidate_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "baseline_pointer": {
+              "type": "string",
+              "minLength": 1
+            },
+            "new_pointer": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target_environment": {
+              "type": "string",
+              "minLength": 1
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "approval_policy_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gate_decision_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "evaluation_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "readback": {
+              "type": "object",
+              "required": [
+                "verified",
+                "observed_pointer",
+                "evidence_refs"
+              ],
+              "properties": {
+                "verified": {
+                  "const": true
+                },
+                "observed_pointer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence_refs": {
+                  "$ref": "#/$defs/refArray"
+                }
+              },
+              "additionalProperties": false
+            },
+            "health_evidence_refs": {
+              "$ref": "#/$defs/refArray"
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "rollback_event": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        },
+        {
+          "type": "object",
+          "required": [
+            "record_type",
+            "event_id",
+            "skill_id",
+            "from_version",
+            "from_digest",
+            "target_version",
+            "target_digest",
+            "reason",
+            "actor_id",
+            "approval_policy_ref",
+            "target_environment",
+            "pointer_before",
+            "pointer_after",
+            "timestamp",
+            "readback"
+          ],
+          "properties": {
+            "record_type": {
+              "const": "rollback_event"
+            },
+            "event_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skill_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "from_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "target_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target_digest": {
+              "$ref": "#/$defs/digest"
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1
+            },
+            "trigger_evidence_refs": {
+              "$ref": "#/$defs/refArray"
+            },
+            "actor_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "approval_policy_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target_environment": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointer_before": {
+              "type": "string",
+              "minLength": 1
+            },
+            "pointer_after": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "readback": {
+              "type": "object",
+              "required": [
+                "verified",
+                "observed_pointer",
+                "evidence_refs"
+              ],
+              "properties": {
+                "verified": {
+                  "const": true
+                },
+                "observed_pointer": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "evidence_refs": {
+                  "$ref": "#/$defs/refArray"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
