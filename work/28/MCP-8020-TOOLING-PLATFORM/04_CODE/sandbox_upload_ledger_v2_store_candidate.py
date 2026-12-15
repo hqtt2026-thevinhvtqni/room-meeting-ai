@@ -123,6 +123,16 @@ class SQLiteUploadLedgerV2:
                     actual_cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
                     if not required_cols.issubset(actual_cols):
                         raise LedgerV2Conflict(f"incompatible V2 table: {table}")
+                if version == self.SCHEMA_VERSION:
+                    audit_authority_columns = {
+                        "grant_id", "session_id", "mapping_id", "mapping_version",
+                        "policy_version", "revocation_epoch", "expires_at",
+                    }
+                    actual_audit_columns = {
+                        r[1] for r in conn.execute("PRAGMA table_info(audit)")
+                    }
+                    if not audit_authority_columns.issubset(actual_audit_columns):
+                        raise LedgerV2Conflict("incompatible V4 audit provenance schema")
             conn.executescript("""
                 BEGIN IMMEDIATE;
                 CREATE TABLE IF NOT EXISTS sessions (
