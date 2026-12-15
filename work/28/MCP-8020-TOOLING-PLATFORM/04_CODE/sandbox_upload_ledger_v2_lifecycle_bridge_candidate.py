@@ -63,28 +63,42 @@ def resolve_publish_plan_v2(
     if row.get("received_bytes") != expected_bytes or row.get("next_index") != row.get("chunk_count"):
         raise LedgerLifecycleBridgeError("upload is incomplete")
 
+    def fresh_for(operation, expected_state):
+        current = ledger.get(upload_id)
+        if not isinstance(current, dict) or current.get("state") != expected_state:
+            raise LedgerLifecycleBridgeError("upload state changed before " + operation)
+        try:
+            context = VerifiedUploadAuthorityContext.from_core_result(authorize(current, operation))
+            context.assert_matches_ledger_row(current)
+        except VerifiedUploadAuthorityError as exc:
+            raise LedgerLifecycleBridgeError("fresh Core " + operation + " authority context rejected") from exc
+        return context
+
     def persist_finalizing():
+        context = fresh_for("finalize", "UPLOADING")
         ledger.transition_nonterminal(
             upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZE_INTENT", expected_sha,
-            authority_context=authority,
+            authority_context=context,
         )
 
     def persist_published_identity(final_identity, digest, size):
+        context = fresh_for("finalize", "FINALIZING")
         ledger.record_published_identity(
             upload_id,
             {"device": final_identity[0], "inode": final_identity[1]},
             digest,
             size,
-            authority_context=authority,
+            authority_context=context,
         )
 
     def persist_completed(final_identity, digest, size):
+        context = fresh_for("finalize", "FINALIZING")
         ledger.complete_upload(
             upload_id,
             {"device": final_identity[0], "inode": final_identity[1]},
             digest,
             size,
-            authority_context=authority,
+            authority_context=context,
         )
 
     return PublishPlan(
