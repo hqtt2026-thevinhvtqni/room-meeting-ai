@@ -14,7 +14,9 @@ def test_finalize_bridge_uses_only_v2_nonterminal_and_terminal_apis():
 
 
 def test_finalize_requires_fresh_core_authorization_and_complete_chunks():
-    assert 'authorize(row, "finalize") is not True' in TEXT
+    assert 'VerifiedUploadAuthorityContext.from_core_result(authorize(row, "finalize"))' in TEXT
+    assert 'def fresh_for(operation, expected_state):' in TEXT
+    assert 'authority_context=context' in TEXT
     assert 'row.get("received_bytes") != expected_bytes' in TEXT
     assert 'row.get("next_index") != row.get("chunk_count")' in TEXT
 
@@ -27,13 +29,15 @@ def test_finalize_binds_retained_handle_location_and_inode():
 
 
 def test_abort_terminal_uses_dedicated_store_transaction():
-    assert 'ledger.abort_upload(upload_id, outcome)' in TEXT
+    assert 'ledger.abort_upload(upload_id, outcome, authority_context=authority)' in TEXT
+    assert 'def _fresh_authority(' in TEXT
     assert 'ledger.transition_nonterminal(' in TEXT
 
 
 def test_recovery_is_operation_scoped_and_state_scoped():
     assert '("recover_abort", "recover_finalize")' in TEXT
-    assert 'authorize(row, operation) is not True' in TEXT
+    assert 'VerifiedUploadAuthorityContext.from_core_result(authorize(row, operation))' in TEXT
+    assert 'return _fresh_authority(ledger, upload_id, authorize, operation, expected_state)' in TEXT
     assert 'row.get("state") != expected_state' in TEXT
 
 
