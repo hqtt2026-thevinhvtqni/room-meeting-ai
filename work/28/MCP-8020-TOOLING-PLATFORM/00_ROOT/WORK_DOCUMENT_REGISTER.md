@@ -147,3 +147,5 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261215-034 | 2026-12-15 | Exact-head workflow status readback | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §26 | Current PR #122 head is mergeable=true but draft/unmerged; exact-head push workflow query returned zero runs. No CI or test PASS. |
 
 | CO-W28-20261215-035 | 2026-12-15 | Final continuation SHA and workflow absence | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §27 | Pins final continuation head and confirms zero push workflow runs for that exact SHA; PR #122 remains draft/unmerged. |
+
+| CO-W28-20261215-036 | 2026-12-15 | F03 FINALIZE permit schema semantic-integrity checks | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §28 | Reopen validation now verifies grant/upload unique-index semantics and actual append-only trigger behavior, not just names; tamper regression tests authored/read back only. F03 remains blocked. |
