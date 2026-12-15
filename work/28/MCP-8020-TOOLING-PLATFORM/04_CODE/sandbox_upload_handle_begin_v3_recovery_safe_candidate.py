@@ -140,7 +140,8 @@ def begin_handle_upload_intent_first_v3(*, adapter, lock_directory_fd: int,
         })
 
         # This durable transaction must complete before any filesystem create.
-        ledger.reserve_begin_intent(intent, max_reserved_bytes, max_active_uploads,\n                                   authority_context=authority)
+        ledger.reserve_begin_intent(intent, max_reserved_bytes, max_active_uploads,
+                                   authority_context=authority)
 
         created_identity = None
         session_row = dict(grant_row)
