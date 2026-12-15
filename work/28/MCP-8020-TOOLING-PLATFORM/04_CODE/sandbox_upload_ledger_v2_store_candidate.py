@@ -250,12 +250,15 @@ class SQLiteUploadLedgerV2:
 
     @staticmethod
     def _require_verified_authority(row, authority_context):
-        if hasattr(authority_context, "as_dict"):
-            authority = authority_context.as_dict()
-        elif isinstance(authority_context, dict):
-            authority = dict(authority_context)
-        else:
-            raise LedgerV2Conflict("fresh verified Core authority context is required")
+        try:
+            # Re-validate even an already-constructed frozen object at the
+            # mutation boundary so a short-lived Core response cannot expire
+            # while waiting for the upload/SQLite lock.
+            authority = VerifiedUploadAuthorityContext.from_core_result(
+                authority_context
+            ).as_dict()
+        except VerifiedUploadAuthorityError as exc:
+            raise LedgerV2Conflict("fresh verified Core authority context is invalid or expired") from exc
         expected = SQLiteUploadLedgerV2._authority_context(row)
         if authority != expected:
             raise LedgerV2Conflict("fresh Core authority context differs from locked ledger row")
