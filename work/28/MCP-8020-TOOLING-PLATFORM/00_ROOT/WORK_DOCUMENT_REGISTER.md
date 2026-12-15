@@ -77,3 +77,79 @@ Assign controlled codes only to official Work documents. Supporting evidence may
 | CO-W28-20261214-020 | 06_EVIDENCE/CO_W28_F02_LEDGER_CONTRACT_DELTA_AUDIT_20261214.md | 2026-12-14 | Co | Static delta audit against Ka F02 Ledger API contract; records missing recovery API, replay audit omission and incomplete existing-schema validation | FINDINGS OPEN — NOT PATCHED / NOT TESTED |
 
 | `XU-W28-TAKEOVER-20261214-001` — `06_EVIDENCE/XU_W28_TAKEOVER_AND_CONTROLLED_RECOVERY_PLAN_20261214.md` | Governance / controlled recovery plan | Vinh's direct takeover by Xu; current roles, confirmed F01–F04 blockers, source/runner constraints and execution sequence | CURRENT — TAKEOVER ACCEPTED / RELEASE BLOCKED |
+
+
+| \`XU-W28-F02-ABORT-CRASH-ATOMICITY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\` | F02 behavioral SQLite ABORT crash/rollback evidence | Records process-exit/reopen, exactly-once quota release, injected transaction rollback and exact-SHA CI #557 (479 passed, 238 subtests) | CI PASS FOR TESTED SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-LEDGER-RECOVERY-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\` | F02 POSIX filesystem + SQLite lifecycle recovery integration evidence | Seven actual POSIX/SQLite ABORT/FINALIZE recovery cases; exact-SHA CI #562 full suite 486 passed / 238 subtests, immutable artifact retest 404 tests OK | CI PASS FOR TESTED TEMPORARY POSIX SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-POSIX-PROCESS-EXIT-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\` | F02 POSIX process-exit crash recovery evidence | Three subprocess exit boundaries while upload lock held: publish-before-identity, identity+staging cleanup-before-COMPLETED, and ABORT unlink-before-terminal commit; exact-SHA CI #567 full suite 489 passed / 238 subtests, artifact retest 407 tests OK | CI PASS FOR SELECTED TEMPORARY POSIX PROCESS-EXIT SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-DURABLE-ABSENCE-FSYNC-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\` | F02 durable-absence fsync remediation and fault-injection evidence | Recovery now fsyncs validated staging parent even after exact leaf ENOENT; ABORT/FINALIZE injected unlink-fsync failure tests; exact-SHA CI #572 full suite 491 passed / 238 subtests, artifact retest 409 tests OK | CI PASS FOR TESTED POSIX FAILURE WINDOWS ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-CROSS-PROCESS-LOCK-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\` | F02 cross-process upload lock serialization evidence | Two independent processes contend for same upload lock; exact-SHA CI #577 full suite 492 passed / 238 subtests, artifact retest 410 tests OK | CI PASS FOR TESTED TEMPORARY POSIX LOCK SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-BEGIN-RECOVERY-V4-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_RECOVERY_V4_CI_20261214.md\` | F02 PREPARED BEGIN v4 recovery and durable-absence fsync evidence | Five POSIX/SQLite behavioral tests including fsync-failure retry; exact-SHA CI #582 full suite 497 passed / 238 subtests, artifact retest 415 tests OK | CI PASS FOR TESTED BEGIN V4 RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| \`XU-W28-F02-BEGIN-INTENT-FIRST-CI-20261214-001\` — \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\` | F02 intent-first BEGIN v3 + recovery v4 integration evidence | Three live BEGIN cases (new session, idempotent retry, unbound staging quarantine) plus five recovery cases; exact-SHA CI #588 full suite 500 passed / 238 subtests, artifact retest 418 tests OK | CI PASS FOR TESTED BEGIN HANDLER/RECOVERY SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F02-CHUNK-LIFECYCLE-V2-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md` | F02 CHUNK V2 behavioral POSIX/SQLite evidence | Five behavioral cases for contiguous chunks, replay, geometry/size rejection, corrupted readback, commit-failure retry and auth-before-filesystem; exact CI #592 full pytest 505 passed / 238 subtests, artifact retest 423 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER SCOPE ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F02-FULL-LIFECYCLE-COMPOSITION-CI-20261214-001` — `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md` | F02 full candidate handler composition evidence | BEGIN→CHUNK→FINALIZE exact byte/SHA readback; BEGIN→partial CHUNK→ABORT cleanup/quota; incomplete chunks reject finalize; exact CI #595 full pytest 508 passed / 238 subtests, artifact retest 426 tests OK | CI PASS FOR TESTED TEMPORARY POSIX/SQLITE HANDLER COMPOSITION ONLY — F02 PARTIAL / NOT VERIFIED; deployed E2E BLOCKED |
+
+
+| `XU-W28-F03-UPLOAD-CAPABILITY-TRANSACTIONAL-DESIGN-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 source-traced capability and one-time permit design | Dedicated `sandbox.file.upload` contract, Core-derived principal, exact Work/destination/mapping/policy/revocation binding, transactional permit consume and crash-recovery design; no code or runtime route implemented | DESIGN ONLY — F03 BLOCKED / NOT IMPLEMENTED / NOT RUNTIME APPROVED |
+
+
+| `XU-W28-F03-DESIGN-CI-READBACK-20261214-001` — `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` | F03 design source trace and CI readback | Core source confirms generic grant/JSONL limitations; transactional upload capability design; exact CI #598 508 passed / 238 subtests, artifact retest 426 tests OK | DESIGN ONLY / CI VALIDATES BRANCH SNAPSHOT; F03 BLOCKED / NOT IMPLEMENTED |
+
+
+| `XU-W28-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214-001` — `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md` | F04 source-traced MCP 8030 registration gap audit | Reviewed repository tree and registry/factory sources: legacy factory is explicitly MCP :8020; four upload names absent; no MCP 8030 entrypoint/registry/registration source found in reviewed snapshot; CI #602 508 passed / 238 subtests, artifact retest 426 tests OK, Linux/Windows lifecycle SUCCESS | SOURCE GAP CONFIRMED IN REVIEWED SNAPSHOT — F04 BLOCKED; deployed E2E BLOCKED; Execution Gate CLOSED |
+
+
+| `XU-W28-F03-ATOMIC-FINALIZE-PERMIT-STORE-20261214-001` — `06_EVIDENCE/XU_W28_F03_ATOMIC_FINALIZE_PERMIT_STORE_CANDIDATE_20261214.md` | F03 isolated SQLite single-use FINALIZE permit persistence candidate | Token digest only; exact grant/principal/Work/upload/destination/mapping/policy/revocation/bytes/SHA binding; atomic ISSUED→CONSUMED transaction; append-only audit; eight new tests committed, exact-SHA CI pending | IMPLEMENTATION CANDIDATE ONLY — F03 overall BLOCKED / NOT CORE-INTEGRATED |
+
+| `CO-W28-20261215-001` — `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` | Continuation source review | Exact-SHA CI run/artifact reconciliation; source-traced F01 POSIX-only boundary, F02 candidate integration gap, F03 Core upload authority gap, F04 MCP :8030 registration gap; PC dependency and gate disposition | RECORDED — CANDIDATE CI VERIFIED; F01/F03/F04 BLOCKED; RELEASE NOT APPROVED |
+
+| CO-W28-20261215-021 | `06_EVIDENCE/CO_W28_F03_CORE8000_COMPOSITION_SEAM_AUDIT_20261215.md` | F03 Core composition seam audit | Traces current W28 branch Core HTTP/MCP entrypoints; records W1111 PR #48 :8000 composition as READ-ONLY unmerged reference only; distinguishes :8001 generic execution authority and isolated SQLite permit persistence | STATIC SOURCE AUDIT — F03 BLOCKED / NO PATCH / NO TEST |
+| CO-W28-20261215-022 | 2026-12-15 | F02 BEGIN recovery lock tuple revalidation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §13 | Source hardening + static regression guard; test execution pending; candidate only; no runtime acceptance. Code commit `c9ed4a1daad529e39ea70329eb5bc6451f493932`, test commit `019f47383781a13bc11ef70035be67482ddbb920`. |
+| CO-W28-20261215-023 | 2026-12-15 | F02 CHUNK forward-progress guard | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §14 | Rejects zero-length/excess CHUNK to protect cursor/completeness; static contract updated; execution pending; candidate only. Code `48677bbe3b03b5ec12c028aec62e83c74458a508`, test `d99e3e45b5d8d842ab3cfdb7031a71d0a80f39b5`. |
+| CO-W28-20261215-024 | 2026-12-15 | F02 BEGIN destination authority binding | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §15 | Session parent/leaf must resolve exactly to authorized destination; traversal/alternate separators rejected; static regression tests added, execution pending. Code `ad3720778c02af18fa5c121d5423dc75f8a2eb76`, tests `3eadaf2235a79916dfc69f3c4fcb3eeec3a469bb`. |
+
+| CO-W28-20261215-023 | 2026-12-15 | F02 audit provenance gap review | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §16 | Source review: event-time audit omits grant/session/mapping/policy/revocation tuple; migration and runtime authorization binding remain required. No PASS. |
+
+| CO-W28-20261215-025 | 2026-12-15 | F02 SQLite audit provenance schema V4 | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §17 | Adds transactional V3→V4 audit-column migration, event-time grant/session/mapping/policy/revocation tuple persistence, Python + SQLite insert enforcement, identity-substitution guard, and static migration/provenance tests. Test execution pending; fresh Core re-authorization binding remains unresolved; F02 candidate only, no PASS. Source `aafda919fc083bfb8831940810b2200a83c6fa42`, correction `cb80caa773999ae2aaae3542dc8b1bc64d68eeb6`, DB guard `44258a0d6852824e9ad345f986ad1e74560aa4fd`; tests `3b245c0e21ed1551cb9e7391ec1b1b96e757e8d0`, `a106cb9ca628a7fcbe0d75c8e7c35e1da5b69a22`, `6b672f4e9709feb2e33d33cd050cbe9c2eefda05`; evidence `2c937fedc0cb036c5a52f2d1ae45f56c7a00882e`. |
+
+| CO-W28-20261215-026 | 2026-12-15 | F02 verified Core authority-context handoff gap | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §18 | Traced boolean-only FINALIZE/recovery authorization and CHUNK row-only callback; V4 audit currently snapshots persisted ledger context, not a proven fresh Core decision. Typed immutable context handoff remains required; no PASS. |
+
+| CO-W28-20261215-027 | 2026-12-15 | F02 immutable Core authority-context handoff candidate | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §19 | Typed frozen, expiring Core authority tuple now required by CHUNK/FINALIZE/ABORT/recovery ledger mutations; context compared against locked DB row before mutation; CHUNK compares callback row with current ledger before file write. Static tests authored/read back, not executed. Trusted Core producer/service composition and runtime proof remain outstanding; F02 candidate only. |
+
+| CO-W28-20261215-028 | 2026-12-15 | F02 BEGIN authority closure and Core response TTL correction | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §20 | BEGIN reserve/staging/session/abort and PREPARED recovery now require typed fresh Core context and compare persisted authority tuple before mutation; authorization response TTL separated from grant expiry. Static/behavioral test fixtures updated but NOT EXECUTED. Core producer and active service composition remain unproven; F02 candidate only. |
+
+| CO-W28-20261215-029 | 2026-12-15 | F02 ABORT/FINALIZE recovery authority propagation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §21 | Updated V3 recovery consumers for tuple-returning fresh Core authorization, context-bound identity/terminal writes and FINALIZING retry-safe binding comparison; full POSIX test fixture and static contracts updated; three older handlers explicitly marked superseded. Tests NOT EXECUTED; Core producer/runtime still unproven. |
+
+| CO-W28-20261215-030 | 2026-12-15 | F02 V4 audit-schema reopen validation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §22 | Adds fail-closed V4 audit authority-column validation on reopen and static schema-contract tests. Not executed; migration/runtime still unverified. |
+
+| CO-W28-20261215-031 | 2026-12-15 | F03 FINALIZE permit-store reopen and clock validation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §23 | Permit store now fails closed on incomplete V1 table columns or missing append-only audit triggers; injected clock values validated; regression tests authored/read back only. Core authorization and route remain absent; F03 blocked. |
+
+| CO-W28-20261215-032 | 2026-12-15 | F02 FINALIZE recovery exact identity revalidation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §24 | Recovery revalidates immutable authority/publication binding and exact final device/inode before terminal completion; static regression assertion added. Not executed; F02 candidate only. |
+
+| CO-W28-20261215-033 | 2026-12-15 | Co continuation review handoff | Draft PR [#122](https://github.com/hqtt2026-thevinhvtqni/room-meeting-ai/pull/122) and `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §25 | Exposes 68-file W28 candidate delta for independent review only; GitHub reported draft, unmerged and mergeable=false at creation. No tests/runtime claimed; gate remains closed. |
+
+| CO-W28-20261215-034 | 2026-12-15 | Exact-head workflow status readback | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §26 | Current PR #122 head is mergeable=true but draft/unmerged; exact-head push workflow query returned zero runs. No CI or test PASS. |
+
+| CO-W28-20261215-035 | 2026-12-15 | Final continuation SHA and workflow absence | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §27 | Pins final continuation head and confirms zero push workflow runs for that exact SHA; PR #122 remains draft/unmerged. |
+
+| CO-W28-20261215-036 | 2026-12-15 | F03 FINALIZE permit schema semantic-integrity checks | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §28 | Reopen validation now verifies grant/upload unique-index semantics and actual append-only trigger behavior, not just names; tamper regression tests authored/read back only. F03 remains blocked. |
+
+| CO-W28-20261215-037 | 2026-12-15 | F04 MCP :8020 quarantine-boundary regression guard | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §29 | Adds static tests preventing upload operation names from entering legacy :8020 registry/helper; does not register :8030 tools. Not executed; F04 blocked. |
+
+| CO-W28-20261215-038 | 2026-12-15 | DEC-15/R4/R42/R23/R58 controlling-evidence reconciliation | `06_EVIDENCE/CO_W28_CONTINUATION_SOURCE_REVIEW_20261215.md` §30 | Reconciles latest Sandbox governance; PR #122 marked non-authoritative/do-not-merge; exact-byte R4 SHA blocked by newline normalization; no source edits after reconciliation. |

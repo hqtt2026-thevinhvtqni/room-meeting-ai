@@ -3817,3 +3817,144 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Safety boundaries unchanged: Core :8000 sole authority; MCP 8030 Build/Verification only; historical MCP 8020 quarantined/DO NOT USE; no OS ACL/root changes, service identity changes, deployment or runtime activation without authorized operator action; Execution Gate remains CLOSED.
 - No source code implementation, test execution, deployment, runtime activation or release was performed in this takeover checkpoint.
 - Status: ACTIVE / INTEGRATION BLOCKED / NOT RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; Execution Gate CLOSED.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-ABORT-CRASH-ATOMICITY-CI-20261214
+
+- Added behavioral SQLite Ledger V2 ABORT crash/atomicity tests in \`05_TEST/test_sandbox_upload_ledger_v2_abort_crash_atomicity.py\` (commit \`df816b9e0e13da3611ac593b2e82ac8e17f363c0\`).
+- The three tests cover: process exit after durable ABORTING intent followed by reopen/recovery and exactly-once quota release; process exit after terminal ABORTED commit; and injected quota-release failure proving transaction rollback keeps state/quota/audit consistent before successful retry.
+- Exact-SHA GitHub Actions run #557 (\`49198734595\`) on \`df816b9e0e13da3611ac593b2e82ac8e17f363c0\` completed SUCCESS. Jobs: unit/regression/full Work 28 pytest; Execution Host lifecycle Linux; Execution Host lifecycle Windows; immutable exact-SHA source artifact build/extract/retest; automatic E2E report. Full pytest log: 479 passed, 238 subtests passed. Each of the three new tests reported \`ok\`.
+- Source artifact SHA-256: \`207d0f4b49408d9a6b8228a06165b63898f5d55bf9438b24f57b174b9e382dbd\`. Auto E2E report SHA-256: \`0dd3ce4a6dc674ed3a0da046c689239e120b13095d55d134b1c1a5e9b8ad54d6\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_ABORT_CRASH_ATOMICITY_CI_20261214.md\`.
+- Scope limitation: these tests prove SQLite process-exit/reopen and transaction rollback only. They do not prove power-loss behavior, filesystem unlink/directory-flush durability, full filesystem crash/fault recovery, lock contention, MCP registration or deployed upload runtime.
+- Auto E2E report remains MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only and must not be merged.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-POSIX-LEDGER-RECOVERY-CI-20261214
+
+- Added \`05_TEST/test_sandbox_upload_posix_ledger_lifecycle_recovery.py\` to exercise actual POSIX directory/file-descriptor operations, no-replace hard-link publication, directory fsync, separate test lock root and SQLite Ledger V2 recovery callsites.
+- Seven integration cases passed: same-inode staging anchor adoption for unrecorded destination; completion after identity binding and staging cleanup; refusal to republish a ledger-bound missing destination; FINALIZE parent-unavailable fail-closed behavior; exact-inode ABORT cleanup; exact leaf ENOENT recovery; and ABORT parent-unavailable behavior retaining ABORTING/quota.
+- Exact-SHA GitHub Actions run #562 (\`49199300824\`) on \`37ee8bc35b43cbae2ae40f6212d315658128b876\` completed SUCCESS. Unit/regression/full suite, Linux lifecycle, Windows lifecycle, immutable source artifact build/extract/retest and Auto E2E report jobs all SUCCESS. Full pytest suite: 486 passed, 238 subtests passed. All seven new integration cases reported \`ok\`.
+- Extracted immutable source artifact retest: 404 unittest tests, OK. Source artifact SHA-256: \`18894e043dda7d6541e1578adf85f7d0ec88951b92e8280774f956f161de2173\`. Auto E2E report SHA-256: \`58e817c34eea7e30397477576b28d887014fc16d5fbf0e078feeb24bb2fd5d21\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_LEDGER_RECOVERY_CI_20261214.md\`.
+- Scope limitation: temporary POSIX test-root behavior only; no proof of deployed root ancestry/ACL trust, power-loss durability, adversarial filesystem races, native Windows filesystem backend, live Core authorization, MCP 8030 wiring or Grok/Manus binary E2E.
+- Automatic E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-POSIX-PROCESS-EXIT-CI-20261214
+
+- Extended POSIX + SQLite Ledger V2 recovery integration tests with three subprocess process-exit cases. Each child calls \`os._exit(0)\` while holding the per-upload flock, after a selected durable filesystem operation and before the corresponding terminal Ledger transition.
+- Verified: (1) exit after destination hard-link publication + destination directory fsync but before published-identity binding; recovery uses same-inode staging anchor, readback digest/size, identity binding and cleanup; (2) exit after identity binding and staging unlink/fsync but before COMPLETED; recovery completes from ledger-bound destination; (3) exit after ABORT staging unlink/fsync but before ABORTED/quota terminal transaction; recovery observes exact leaf ENOENT and releases quota once.
+- Exact-SHA GitHub Actions run #567 (\`49199856742\`) on \`c5b37e5f191caf5f16f42ae554c86bc1dd19af0d\` completed SUCCESS. Full pytest: 489 passed, 238 subtests passed. Linux and Windows lifecycle jobs SUCCESS. Immutable source artifact build/extract/retest SUCCESS (407 unittest tests, OK). Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`059d1c37d0c52fa2d24ead929a06c7f70aa017a993b8ffca2e18a8a4a04f224b\`. Auto E2E report SHA-256: \`fca9e7af459ede08975b0fcd9c1d9dbf625a3751f750b37732c2aaf862ec34f2\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_POSIX_PROCESS_EXIT_CI_20261214.md\`.
+- Scope limitation: selected process-exit boundaries on temporary POSIX filesystem only; not power-loss/hardware-cache proof, complete filesystem fault injection, hostile ACL/rename race proof, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-DURABLE-ABSENCE-FSYNC-CI-20261214
+
+- Closed a recovery durability gap: ABORT/FINALIZE recovery previously accepted exact leaf ENOENT under an opened staging parent without forcing that parent directory after a possible earlier unlink-fsync failure.
+- Updated both recovery paths to call \`work.flush_directory(src)\` after leaf inspection even when the leaf is already absent. Any flush error now prevents terminal state/quota release.
+- Added two fault-injection tests: fail staging-parent fsync after ABORT unlink and after FINALIZE staging unlink; first recovery must remain ABORTING/FINALIZING with quota reserved, and a subsequent recovery must fsync the same staging-parent inode before terminal commit.
+- Exact-SHA GitHub Actions run #572 (\`49200338070\`) on \`0be155cc07a9ff748858c97cc31e1581e433bde3\` completed SUCCESS. Full pytest: 491 passed, 238 subtests passed; both new fsync-failure tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (409 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`2576aed74b8f2f37f0982457c098b33f94a38c20366a8658aede2f63b5bb5b51\`. Auto E2E report SHA-256: \`5c391aa19c1ab8540b76e9c3ff20504255fdfba719749172f95b7d32953e12e5\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_DURABLE_ABSENCE_FSYNC_CI_20261214.md\`.
+- Scope limitation: selected POSIX unlink/fsync fault windows only; not proof of power-loss/hardware-cache behavior, complete filesystem fault matrix, hostile ACL/rename races, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-CROSS-PROCESS-LOCK-CI-20261214
+
+- Added \`test_same_upload_lock_serializes_two_independent_processes\` to the POSIX filesystem + SQLite lifecycle recovery integration suite. Two independent processes contend for the same upload ID under a separately provisioned test lock root; the second process is verified not to enter until the first releases the lock.
+- Exact-SHA GitHub Actions run #577 (\`49200940242\`) on \`1acd18208a9bf1e4909738af5736ed8b062f70cc\` completed SUCCESS. Full pytest: 492 passed, 238 subtests passed; cross-process lock test and fsync-failure recovery tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (410 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`10501cfbf372457db6973f7f96d37e6f63b9151a1dc2f8878d510cbc8c6efd10\`. Auto E2E report SHA-256: \`cd0b8e54a2efe74db28b03803020743379ccc22ea2a59f9830af0be7d0938027\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_CROSS_PROCESS_LOCK_CI_20261214.md\`.
+- Scope limitation: same-upload flock serialization on a temporary POSIX lock root only; no proof of adversarial lock-root replacement, distributed locking, production root/ACL trust, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-BEGIN-RECOVERY-V4-CI-20261214
+
+- Closed the PREPARED BEGIN v4 durable-absence gap: recovery now flushes the validated staging parent after leaf inspection whether the exact leaf is present or absent. Flush failure maps to \`PreparedBeginIoBlocked\` and leaves PREPARED intent/quota intact.
+- Added \`05_TEST/test_sandbox_upload_posix_begin_recovery_v4.py\` with five POSIX + SQLite behavioral tests: exact leaf absent; matching recorded staging inode cleanup; unbound staging object quarantine; authorization before Work open; and injected unlink-parent-fsync failure followed by retry that must fsync the same parent inode before quota release.
+- Exact-SHA GitHub Actions run #582 (\`49201445220\`) on \`a8c1e7e663f1dd5c6c0191eaa672bb29f958e290\` completed SUCCESS. Full pytest: 497 passed, 238 subtests passed. All five BEGIN v4 tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (415 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`9aeb4cf0df8a287102d10404be65a98757af5f84895f51dcf49a51108dac9db1\`. Auto E2E report SHA-256: \`a3628c72f97deb8ee67ea8c1049b2af368527556663217dd961d5086a3c43a65\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_BEGIN_RECOVERY_V4_CI_20261214.md\`.
+- Scope limitation: isolated BEGIN recovery v4 candidate on temporary POSIX root only; no proof of full BEGIN service integration, production root/ACL trust, power-loss/hardware-cache behavior, all filesystem faults, native Windows upload filesystem, live Core authorization or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-BEGIN-INTENT-FIRST-CI-20261214
+
+- Extended PREPARED BEGIN v4 test module with three actual intent-first BEGIN v3 handler integration cases against temporary POSIX adapter + SQLite Ledger V2.
+- Normal BEGIN creates empty staging placeholder and commits one UPLOADING session; CHUNK owns byte writes. Idempotent retry returns the same upload/session without duplicate staging. Injected identity-record failure after staging creation leaves PREPARED + unbound object; v4 recovery quarantines it and retains quota rather than deleting unknown data.
+- Exact-SHA GitHub Actions run #588 (\`49202042716\`) on \`675bead62a775460ea27b310a2e4aeb6da3015d7\` completed SUCCESS. Full pytest: 500 passed, 238 subtests passed. All three intent-first BEGIN tests and five PREPARED BEGIN v4 recovery tests reported \`ok\`. Linux and Windows lifecycle jobs SUCCESS; immutable artifact build/extract/retest SUCCESS (418 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source artifact SHA-256: \`9e9eca1dc6c384baefc615541eea5f8a56eae562be44b3fe13bb322db58b373f\`. Auto E2E report SHA-256: \`bc23c8de5d8b0195d4708ae1c58639fb9b99048e5dcf9df8e541cf68ceb0fc10\`.
+- Evidence report: \`06_EVIDENCE/XU_W28_F02_BEGIN_INTENT_FIRST_CI_20261214.md\`.
+- Scope limitation: isolated intent-first BEGIN v3 + recovery v4 candidate only; no proof of full CHUNK/service composition, deployed Core authority, production root/ACL trust, native Windows upload filesystem, power-loss/hardware-cache behavior or deployed MCP 8030 E2E.
+- Auto E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED. PR #108 remains Draft/review-only; do not merge.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-CHUNK-LIFECYCLE-V2-CI-20261214
+
+- Added behavioral POSIX + SQLite tests at `05_TEST/test_sandbox_upload_posix_chunk_lifecycle_v2.py` for V2 CHUNK: contiguous chunk geometry and short final chunk; identical replay with durable readback; rejection of out-of-order/wrong-length/oversize payloads; rejection of altered replay and corrupted durable bytes; retry after injected Ledger commit failure with uncommitted-tail truncation; and fresh authorization denial before Work filesystem open.
+- Exact CI run #592 / run ID `49206302712` completed SUCCESS. PR head `8047a0c8c5926e10ae5b57000479b8f2bf50131c`; base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`; exact tested GitHub PR merge commit `3c541f3e2df818327d82fab65c0773059fd4914b`. The workflow fetched, tested and archived the merge commit, which contains that head and base.
+- Unit/regression unittest discovery: 423 tests, OK. Full pytest: 505 passed, 238 subtests passed. Linux lifecycle SUCCESS; Windows lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS (423 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source archive SHA-256: `ebf66b15154f247f8fdd074c186efd51749035ce124b4640967e0ab2309c9077`. Uploaded source artifact ZIP SHA-256: `3cc77a9f3823ed27141c46b764aeeaa3ff41d330fc3b0daf8e5b5a126ee5217b`. Auto E2E report ZIP SHA-256: `cfedec4e64de1b30e4c02bc24fd06a44157e22b6ce083375569c3980874616d7`.
+- Evidence: `06_EVIDENCE/XU_W28_F02_CHUNK_LIFECYCLE_V2_CI_20261214.md`; artifact and journal/register are recorded on candidate branch.
+- Scope: temporary POSIX filesystem + SQLite handler tests only. No proof of complete deployed service composition, production root/ACL trust, power-loss durability, native Windows upload filesystem, live Core upload authority, MCP 8030 registration or Grok/Manus E2E. CI preconditions PASS, but deployed MCP 8030 → Core → Runtime E2E remains BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status: CHUNK V2 BEHAVIORAL CI PASS FOR TESTED SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 remains Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F02-FULL-LIFECYCLE-COMPOSITION-CI-20261214
+
+- Added `05_TEST/test_sandbox_upload_posix_full_lifecycle_v2.py` to compose candidate BEGIN v3, CHUNK v2, durable FINALIZE and ABORT handlers over one temporary POSIX Sandbox root + SQLite Ledger V2.
+- Three behavioral paths passed: BEGIN → multiple CHUNK → FINALIZE with exact byte/SHA readback, same-inode publication, staging cleanup, COMPLETED and quota reconciliation; BEGIN → partial CHUNK → ABORT with exact staging cleanup and quota reconciliation; incomplete CHUNK ledger rejected before FINALIZE publication with UPLOADING/quota preserved.
+- Exact CI run #595 / run ID `49206652044` completed SUCCESS. PR head `beba6c665fee4e4459ac80be692e183a8a10cd45`; base `a07ceae5f702faf20ca7deefb91b2b5477c7a7f7`; exact tested PR merge commit `21b55743f8d22a646f9bb2c951b817ab09cb4e04`.
+- Unit/regression unittest discovery: 426 tests, OK. Full pytest: 508 passed, 238 subtests passed. Linux lifecycle SUCCESS; Windows lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS (426 unittest tests, OK); Auto E2E report job SUCCESS.
+- Source archive SHA-256: `9880e80931fbab51d66dbb15dcae517c78733ea75e5b993623188d528d6cc15e`. Uploaded source artifact ZIP SHA-256: `a810d0c037a457a8de561170540e5f5635b0befe0f9cf948a4006afa523d734a`. Auto E2E report ZIP SHA-256: `eeabc7810d1d9c55e13b62a49db68f103f3dc1c48fcd81a4441078be3236d9e9`.
+- Evidence: `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`; source test, evidence report and canonical journal/register are persisted on candidate branch.
+- Scope limitation: test-side authorization callbacks and test-provisioned destination parent only; no active MCP 8030 wiring, deployed Core grant/revocation or one-time FINALIZE permit, production root/ACL trust, native Windows upload backend, power-loss proof or Grok/Manus E2E. Automatic report keeps deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status: CANDIDATE HANDLER COMPOSITION CI PASS FOR TESTED TEMPORARY POSIX/SQLITE SCOPE ONLY; F02 PARTIAL / NOT VERIFIED; F01/F03/F04 BLOCKED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-UPLOAD-CAPABILITY-DESIGN-20261214
+
+- Read canonical Core authority sources on `work/28-mcp-tooling-platform`: `core/execution_authority/authority.py` (blob `bfb052fed0fde69767dd219f17a0b14ae6383560`), `store.py` (blob `a628dc578c68c05bb875318d1b74528b26f0e4eb`) and `http_server.py` (blob `6363c277ce410d3f5465f449b730199e06e5024c`).
+- Confirmed generic Work/purpose grants are not a dedicated upload capability. Existing JSONL append-only store has no transaction/CAS/atomic consume primitive for a single-use FINALIZE permit. Existing separate port-8001 authority routes do not prove a capability route mounted in Core :8000.
+- Created source-traced design `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md`: dedicated `sandbox.file.upload` capability, Core-derived principal, exact destination/mapping/policy/revocation binding, per-operation revalidation, transactional permit consume, and crash-recovery semantics.
+- No F03 code, Core route, MCP registration or runtime activation was changed. This is design only; F03 remains BLOCKED until implementation, route/transport integration, adversarial tests and independent review.
+- F02 latest candidate-handler composition evidence remains CI #595 / run `49206652044`: 508 passed, 238 subtests; Linux/Windows lifecycle SUCCESS; immutable artifact retest 426 tests OK. Evidence file `06_EVIDENCE/XU_W28_F02_FULL_LIFECYCLE_COMPOSITION_CI_20261214.md`.
+- Latest documentation-only CI #596 / run `49206943171` completed SUCCESS on merge commit associated with PR head `3b75dedac185fc0194741edf216c0a3a6d96485e`; 508 passed, 238 subtests; Linux/Windows lifecycle and artifact retest SUCCESS; Auto E2E report SUCCESS. It verifies the documentation/evidence snapshot, not live deployment.
+- Status remains F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-DESIGN-CI-READBACK-20261214
+
+- Persisted F03 design evidence `06_EVIDENCE/XU_W28_F03_UPLOAD_CAPABILITY_TRANSACTIONAL_DESIGN_20261214.md` (design only; no implementation or route).
+- Exact CI run #598 / run ID `49207230410` completed SUCCESS on PR merge commit `75133a0ff149b127c5b4fed141df00d25e2d4cb0` (PR head at that run: `8eff3e2a08d07eee6e615d91a635b3ce6228fc0c`). Full pytest 508 passed, 238 subtests passed; unittest discovery 426 tests OK; Linux and Windows lifecycle SUCCESS; immutable source artifact retest 426 tests OK; Auto E2E report job SUCCESS.
+- Source archive SHA-256: `51679f2548b22607b9058d248ae878ea27111eb0f5c147cad388029e1a6a40ba`. Uploaded source artifact ZIP SHA-256: `b97952d86a0905a9c77679eb045c494a61057e8fd0e35afba79c6e68daad3b53`. Auto E2E report ZIP SHA-256: `c9745386b9e9fcfbe50fa27f25afea9c481f5278be3b81cb733ce417388477de`.
+- CI verifies the candidate branch snapshot and docs, not F03 implementation or deployed Core/MCP behavior. The machine report remains deployed MCP 8030 → Core → Runtime E2E BLOCKED; Execution Gate CLOSED; Release NOT_RELEASED.
+- Status unchanged: F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; F04 BLOCKED; PR #108 Draft/unmerged.
+
+
+## 2026-12-14 — JRN-W28-XU-F04-MCP8030-REGISTRATION-GAP-AUDIT-20261214
+
+- Created source gap audit: `06_EVIDENCE/XU_W28_F04_MCP8030_REGISTRATION_GAP_AUDIT_20261214.md`.
+- Reviewed candidate source tree at `b724848e9dea5384d64dcb24d1349fc1bd9f6b2d`: existing unified registry/factory is explicitly MCP :8020 (`mcp8020_unified_registry_v1.py`, `mcp8020_unified_server_v1.py`) and server identity `room-hop-work28-mcp8020`; it does not declare the four upload tool names. Existing `mcp_tool_registration_v1.py` has no upload provider or upload handlers.
+- No MCP 8030 server entrypoint/registry/factory or registration source for the four upload operations was found in the reviewed repository tree. This is a source-tree finding, not a claim about any uninspected external deployment repository.
+- CI #602 / run `49221222813` completed SUCCESS on PR head `b724848e9dea5384d64dcb24d1349fc1bd9f6b2d`: full pytest 508 passed / 238 subtests; unittest discovery 426 tests OK; Linux and Windows Execution Host lifecycle SUCCESS; immutable source artifact build/extract/retest SUCCESS; Auto E2E report job SUCCESS.
+- The CI report itself says deployed MCP → Core → Runtime E2E BLOCKED: no verified live MCP 8030 process identity/tools-list parity, trusted Core principal/WorkContext, approved Runtime/Execution Host attestation or protected-evidence readback chain.
+- Status: F04 BLOCKED / registration absent in reviewed repository snapshot; F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED / DESIGN ONLY; Execution Gate CLOSED; Release NOT_RELEASED. MCP :8020 remains quarantined / DO NOT USE. PR #108 remains Draft/unmerged. No service or production state changed.
+
+
+## 2026-12-14 — JRN-W28-XU-F03-ATOMIC-FINALIZE-PERMIT-STORE-CANDIDATE-20261214
+
+- Added isolated SQLite permit persistence candidate: `04_CODE/sandbox_upload_finalize_permit_store_v1.py`; tests: `05_TEST/test_sandbox_upload_finalize_permit_store_v1.py`.
+- The store binds grant/principal/Work/upload/destination/mapping and policy versions/revocation epoch/byte count/SHA-256; stores only a token digest; enforces one permit per grant/upload; atomically consumes `ISSUED → CONSUMED` under `BEGIN IMMEDIATE`; and writes an append-only audit event in the same transaction. Audit UPDATE/DELETE are blocked by triggers.
+- Eight tests cover exact consume, replay, wrong binding/token, expiry, duplicate grant/upload, token non-disclosure, unknown schema version and two-process single-winner consumption.
+- Evidence: `06_EVIDENCE/XU_W28_F03_ATOMIC_FINALIZE_PERMIT_STORE_CANDIDATE_20261214.md`.
+- This is a persistence primitive only. It does not authenticate principals, issue/revoke Core grants, read current policy, mount Core :8000 route, prove cross-store recovery with the upload ledger, authorize filesystem publication, or register MCP 8030 tools.
+- Exact-SHA CI for these new files is pending. No PASS claim is made before logs/artifact readback.
+- Status: F03 PARTIAL IMPLEMENTATION CANDIDATE; overall F03 BLOCKED / NOT CORE-INTEGRATED; F04 BLOCKED; F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; Execution Gate CLOSED; Release NOT_RELEASED; PR #108 Draft/unmerged.
