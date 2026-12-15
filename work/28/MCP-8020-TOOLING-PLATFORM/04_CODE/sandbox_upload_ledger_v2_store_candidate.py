@@ -350,6 +350,20 @@ class SQLiteUploadLedgerV2:
                                 "location_migration_state","staging_device","staging_inode")
             if any(k not in session_row for k in required_session):
                 raise LedgerV2Error("incomplete V2 session location")
+            # The separately persisted parent/leaf pair is the path the
+            # filesystem adapter will publish. Bind it to the exact
+            # Core-authorized destination string; reject traversal and
+            # alternate separators before the session becomes visible.
+            parent = session_row["destination_parent"]
+            leaf = session_row["destination_leaf"]
+            if (not isinstance(parent, str) or not isinstance(leaf, str)
+                    or not leaf or leaf in (".", "..") or "/" in leaf or "\\" in leaf
+                    or "\\" in parent or parent.startswith("/")
+                    or any(part in ("", ".", "..") for part in parent.split("/") if parent not in ("", "."))):
+                raise LedgerV2Conflict("invalid destination parent/leaf locator")
+            resolved_destination = leaf if parent in ("", ".") else f"{parent}/{leaf}"
+            if resolved_destination != intent["destination"]:
+                raise LedgerV2Conflict("session destination locator differs from authorized destination")
             now = self._now()
             fields = binding + locator + required_session + ("received_bytes","next_index","state","final_device",
                                                    "final_inode","completed_sha256","created_at","updated_at")
