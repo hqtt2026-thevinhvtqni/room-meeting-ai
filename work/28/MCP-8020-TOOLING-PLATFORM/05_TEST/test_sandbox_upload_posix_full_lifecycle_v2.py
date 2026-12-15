@@ -56,13 +56,22 @@ class PosixFullUploadLifecycleV2Tests(unittest.TestCase):
         self.adapter.close()
         self.tmp.cleanup()
 
+    def _core_context(self, row):
+        keys = ("grant_id", "session_id", "principal_id", "canonical_work_id",
+                "mapping_id", "mapping_version", "policy_version",
+                "revocation_epoch", "expires_at")
+        return {**{key: row[key] for key in keys}, "authority_expires_at": 1900000300}
+
     def _begin(self, request=None):
         request = self.request if request is None else request
         result = begin_handle_upload_intent_first_v3(
             adapter=self.adapter,
             lock_directory_fd=self.lock_fd,
             request=request,
-            authorize_begin=lambda req: dict(req),
+            authorize_begin=lambda req: {
+                "grant_row": dict(req),
+                "authority_context": self._core_context(req),
+            },
             ledger=self.ledger,
             max_reserved_bytes=1024 * 1024,
             max_active_uploads=8,
@@ -79,7 +88,10 @@ class PosixFullUploadLifecycleV2Tests(unittest.TestCase):
             chunk_index=index,
             payload=payload,
             lock_directory_fd=self.lock_fd,
-            load_and_authorize=lambda: self._row(upload_id),
+            load_and_authorize=lambda: {
+                "row": self._row(upload_id),
+                "authority_context": self._core_context(self._row(upload_id)),
+            },
             ledger=self.ledger,
             max_chunk_bytes=8,
         )
@@ -108,13 +120,16 @@ class PosixFullUploadLifecycleV2Tests(unittest.TestCase):
                 expected_sha256=row["expected_sha256"],
                 expected_bytes=row["expected_bytes"],
                 persist_finalizing=lambda: self.ledger.transition_nonterminal(
-                    upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZING", row["expected_sha256"]
+                    upload_id, "UPLOADING", "FINALIZING", "UPLOAD_FINALIZING", row["expected_sha256"],
+                    authority_context=self._core_context(self._row(upload_id)),
                 ),
                 persist_published_identity=lambda final_identity, digest, size: self.ledger.record_published_identity(
-                    upload_id, {"device": final_identity[0], "inode": final_identity[1]}, digest, size
+                    upload_id, {"device": final_identity[0], "inode": final_identity[1]}, digest, size,
+                    authority_context=self._core_context(self._row(upload_id)),
                 ),
                 persist_completed=lambda final_identity, digest, size: self.ledger.complete_upload(
-                    upload_id, {"device": final_identity[0], "inode": final_identity[1]}, digest, size
+                    upload_id, {"device": final_identity[0], "inode": final_identity[1]}, digest, size,
+                    authority_context=self._core_context(self._row(upload_id)),
                 ),
             )
 
@@ -152,7 +167,7 @@ class PosixFullUploadLifecycleV2Tests(unittest.TestCase):
             lock_directory_fd=self.lock_fd,
             upload_id=upload_id,
             ledger=self.ledger,
-            authorize_abort=lambda fresh_row, operation: operation == "abort",
+            authorize_abort=lambda fresh_row, operation: self._core_context(fresh_row),
         )
         self.assertEqual(result["state"], "ABORTED")
         self.assertTrue(result["cleanup_verified"])
