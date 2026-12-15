@@ -6,6 +6,7 @@ import hashlib
 import os
 import tempfile
 import unittest
+import sqlite3
 
 from sandbox_upload_ledger_v2_store_candidate import (
     LedgerV2Conflict,
@@ -166,6 +167,78 @@ class LedgerV2StoreContractTests(unittest.TestCase):
             self.ledger.record_published_identity("UP-1", {"device": 1, "inode": 10}, self.digest, 7)
         self.ledger.complete_upload("UP-1", identity, self.digest, 7)
         self.assertEqual(self.ledger.reconcile_quota()["status"], "CONSISTENT")
+
+
+    def test_audit_captures_event_time_authority_tuple(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        row = self.ledger.audit_rows("INT-1")[0]
+        self.assertEqual(
+            (row["grant_id"], row["session_id"], row["principal_id"],
+             row["canonical_work_id"], row["mapping_id"], row["mapping_version"],
+             row["policy_version"], row["revocation_epoch"], row["expires_at"]),
+            ("G-1", "S-1", "P-1", "CW-1", "M-1", "1", "PV1", 0, 1900000000),
+        )
+
+    def test_audit_rejects_authority_identity_substitution(self):
+        self.ledger.reserve_begin_intent(self.intent, 100, 3)
+        before = len(self.ledger.audit_rows())
+        with self.assertRaisesRegex(LedgerV2Conflict, "authority identity mismatch"):
+            with self.ledger._transaction() as conn:
+                self.ledger._audit(
+                    conn, "FORGED", "UP-1", "OTHER-PRINCIPAL", "CW-1",
+                    authority_context=self.ledger._authority_context(self.intent),
+                )
+        self.assertEqual(len(self.ledger.audit_rows()), before)
+
+    def test_schema_v3_migration_preserves_legacy_audit_and_adds_v4_columns(self):
+        with self.ledger._transaction() as conn:
+            conn.execute(
+                """INSERT INTO audit(event,object_id,principal_id,canonical_work_id,
+                   destination,byte_count,digest,outcome,created_at)
+                   VALUES('LEGACY_EVENT','OLD-1','P-OLD','CW-OLD',NULL,NULL,NULL,'OK',1)"""
+            )
+        conn = sqlite3.connect(self.db_path)
+        try:
+            conn.execute("DROP TRIGGER audit_no_update")
+            conn.execute("DROP TRIGGER audit_no_delete")
+            conn.execute("ALTER TABLE audit RENAME TO audit_v4_temp")
+            conn.execute(
+                """CREATE TABLE audit (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event TEXT NOT NULL, object_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL, canonical_work_id TEXT NOT NULL,
+                    destination TEXT, byte_count INTEGER, digest TEXT,
+                    outcome TEXT NOT NULL, created_at INTEGER NOT NULL
+                )"""
+            )
+            conn.execute(
+                """INSERT INTO audit(sequence,event,object_id,principal_id,canonical_work_id,
+                   destination,byte_count,digest,outcome,created_at)
+                   SELECT sequence,event,object_id,principal_id,canonical_work_id,
+                   destination,byte_count,digest,outcome,created_at FROM audit_v4_temp"""
+            )
+            conn.execute("DROP TABLE audit_v4_temp")
+            conn.execute("PRAGMA user_version=3")
+            conn.commit()
+        finally:
+            conn.close()
+
+        self.ledger.initialize_schema()
+        conn = sqlite3.connect(self.db_path)
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(audit)")}
+        finally:
+            conn.close()
+        self.assertEqual(version, 4)
+        self.assertTrue({
+            "grant_id", "session_id", "mapping_id", "mapping_version",
+            "policy_version", "revocation_epoch", "expires_at",
+        }.issubset(columns))
+        legacy = self.ledger.audit_rows("OLD-1")[0]
+        self.assertEqual(legacy["event"], "LEGACY_EVENT")
+        self.assertIsNone(legacy["grant_id"])
+        self.assertIsNone(legacy["revocation_epoch"])
 
     def test_schema_v3_persists_prepared_begin_locator_and_identity(self):
         self.assertEqual(SQLiteUploadLedgerV2.SCHEMA_VERSION, 3)
