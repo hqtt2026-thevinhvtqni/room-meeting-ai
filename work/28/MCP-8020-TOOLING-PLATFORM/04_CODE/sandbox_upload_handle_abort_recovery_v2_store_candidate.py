@@ -1,4 +1,9 @@
-"""Handle-only abort/recovery adapter using SQLite Ledger V2 dedicated APIs.
+"""Legacy ABORT/FINALIZE recovery V2 — SUPERSEDED / NOT COMPATIBLE WITH LEDGER AUTHORITY V2.
+
+Do not call this module. Current terminal and publication mutations require
+fresh typed Core authority context. Use
+sandbox_upload_handle_abort_recovery_v3_store_candidate.py.
+"""
 
 Isolated POSIX candidate. Caller supplies fresh Core authorization callbacks.
 """
