@@ -398,13 +398,17 @@ class SQLiteUploadLedgerV2:
     def accept_chunk(self, upload_id: str, index: int, offset: int, length: int, digest: str):
         index = self._positive_int(index, "chunk index", allow_zero=True)
         offset = self._positive_int(offset, "chunk offset", allow_zero=True)
-        length = self._positive_int(length, "chunk length", allow_zero=True)
+        # Every accepted chunk must make positive forward progress. Empty
+        # uploads have chunk_count=0 and are finalized without CHUNK calls.
+        length = self._positive_int(length, "chunk length")
         self._sha(digest)
         with self._transaction() as conn:
             row = conn.execute("SELECT * FROM sessions WHERE upload_id=?", (upload_id,)).fetchone()
             if row is None or row["state"] != "UPLOADING":
                 raise LedgerV2Conflict("upload is not accepting chunks")
-            expected_offset = min(row["next_index"] * row["chunk_size"], row["expected_bytes"])
+            if row["next_index"] >= row["chunk_count"]:
+                raise LedgerV2Conflict("all declared chunks have already been accepted")
+            expected_offset = row["next_index"] * row["chunk_size"]
             expected_length = min(row["chunk_size"], row["expected_bytes"] - expected_offset)
             if index != row["next_index"] or offset != expected_offset or length != expected_length:
                 raise LedgerV2Conflict("chunk geometry or cursor mismatch")
