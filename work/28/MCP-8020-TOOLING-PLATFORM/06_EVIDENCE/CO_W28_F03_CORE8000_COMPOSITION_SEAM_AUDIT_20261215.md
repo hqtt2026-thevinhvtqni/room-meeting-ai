@@ -43,3 +43,17 @@ The SQLite finalize permit store is useful as a persistence primitive, but it ca
 - F04: **BLOCKED** pending verified MCP 8030 provider seam.
 - Execution Gate: **CLOSED**.
 - Release: **NOT RELEASED**.
+
+
+## 1A. Cross-branch reference check — W1111 PR #48 candidate
+A separate read-only inspection of branch `work/w1111-core-execution-authority-v1-2` at HEAD `c70eb2b82f54a000a81263dc519078ddf105f075` found a candidate Core composition seam:
+
+| Path | Blob SHA | Observation |
+|---|---|---|
+| `room_hop_mcp/core_http_main.py` | `d990dd2e152e487c678f67e27add4c0ac94fef53` | `build_app()` builds MeetingService and calls `create_http_app(service)`; module binds the Core HTTP process to 127.0.0.1:8000 by default. |
+| `room_hop_mcp/adapter/http_server.py` | `48e05c0f5d8121e35ba9bea01ebd8f338529073c` | Optional ExecutionAuthority is loaded and passed to `mount_execution_authority_routes`; it is the additive mount seam. |
+| `room_hop_mcp/adapter/execution_authority_http.py` | `8cb21fadf6bf2318f4884d368b77f2abf796b807` | Candidate generic execution-grant HTTP routes; no dedicated `sandbox.file.upload` capability or upload policy/permit operations. |
+
+This is a **cross-Work candidate reference only**. It is on W1111 branch / PR #48, not the inspected Work 28 branch, and is not established as merged or deployed. Existing project governance identifies PR #48 as READ-ONLY reference; do not merge, cherry-pick, or transplant its files as an implementation shortcut. It can guide the later integration design only after the canonical Core source revision and ownership are reconciled by the authorized W1111/W14 process.
+
+Accordingly, the precise finding is: **no verified Core :8000 composition seam exists in the current Work 28 branch snapshot; a separate unmerged W1111 candidate contains a possible seam, but is not an approved integration base.** F03 remains BLOCKED.
