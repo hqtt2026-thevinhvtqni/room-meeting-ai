@@ -46,3 +46,7 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 | Lifecycle Contracts v0.2 Validator | AI-SKILLS/05_TEST/validate_lifecycle_contracts_v02.py | Test / validation utility | Authored; execution NOT RUN |
 | Lifecycle Contracts v0.2 Validation Dependency | AI-SKILLS/05_TEST/requirements-validation.txt | Test dependency | Optional jsonschema dependency; installation NOT VERIFIED |
 | Lifecycle Contracts v0.2 Validator README | AI-SKILLS/05_TEST/LIFECYCLE_CONTRACTS_V0.2_VALIDATOR_README.md | Test instructions / limitations | Authored; execution NOT RUN |
+
+| Lifecycle Evidence Integrity Verifier | AI-SKILLS/05_TEST/verify_lifecycle_evidence_v02.py | Offline evidence verification utility | Authored; execution NOT RUN |
+| Lifecycle Evidence Integrity Tests | AI-SKILLS/05_TEST/test_lifecycle_evidence_v02.py | Unit tests | 13 test methods authored; execution NOT RUN |
+| WP-21-CONTRACT-04 Evidence Integrity | AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md | Scope and limitations | Authored; execution NOT RUN |

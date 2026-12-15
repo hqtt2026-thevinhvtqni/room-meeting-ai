@@ -209,6 +209,19 @@
         "AI-SKILLS/05_TEST/LIFECYCLE_CONTRACTS_V0.2_VALIDATOR_README.md"
       ],
       "note_vi": "Bộ kiểm thử đã được soạn; chờ chạy trên Python có jsonschema. Không tuyên bố PASS khi chưa thực thi."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-04",
+      "title": "Evidence integrity and lifecycle reference verification",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_TEST/verify_lifecycle_evidence_v02.py",
+        "AI-SKILLS/05_TEST/test_lifecycle_evidence_v02.py",
+        "AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md"
+      ],
+      "note_vi": "Đã tạo công cụ kiểm tra SHA-256 trên bytes, đường dẫn evidence an toàn và liên kết candidate/evaluation/gate/promotion/rollback. Chưa thực thi test; kết quả NOT VERIFIED."
     }
   ],
   "blockers": [
