@@ -61,7 +61,14 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
             "chunk_count": (len(self.payload) + 7) // 8,
             "idempotency_key": "idem-begin-v4-0001",
         }
-        self.ledger.reserve_begin_intent(self.intent, 1024 * 1024, 8)
+        self.authority = {key: self.intent[key] for key in (
+            "grant_id", "session_id", "principal_id", "canonical_work_id",
+            "mapping_id", "mapping_version", "policy_version",
+            "revocation_epoch", "expires_at",
+        )}
+        self.ledger.reserve_begin_intent(
+            self.intent, 1024 * 1024, 8, authority_context=self.authority
+        )
         with self.adapter.work("SW-BEGIN-V4", create=True):
             pass
 
@@ -82,12 +89,13 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
                 work.flush_directory(parent_fd)
         if record_identity:
             self.ledger.record_begin_staging_identity(
-                self.intent_id, {"device": identity[0], "inode": identity[1]}
+                self.intent_id, {"device": identity[0], "inode": identity[1]},
+                authority_context=self.authority,
             )
         return identity
 
     def _authorize(self, row, operation):
-        return operation == "recover_begin"
+        return self.authority if operation == "recover_begin" else None
 
     def _recover(self, adapter=None, authorize=None):
         return recover_prepared_begin_intent_v4(
@@ -128,7 +136,7 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
             def work(self, *args, **kwargs):
                 raise AssertionError("filesystem opened before Core authorization")
 
-        with self.assertRaisesRegex(PreparedBeginRecoveryError, "authorization denied"):
+        with self.assertRaisesRegex(PreparedBeginRecoveryError, "authority context rejected"):
             self._recover(
                 adapter=ExplodingAdapter(),
                 authorize=lambda row, operation: False,
@@ -194,7 +202,14 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
             adapter=self.adapter,
             lock_directory_fd=self.lock_fd,
             request=request,
-            authorize_begin=lambda value: dict(value),
+            authorize_begin=lambda value: {
+                "grant_row": dict(value),
+                "authority_context": {key: value[key] for key in (
+                    "grant_id", "session_id", "principal_id", "canonical_work_id",
+                    "mapping_id", "mapping_version", "policy_version",
+                    "revocation_epoch", "expires_at",
+                )},
+            },
             ledger=self.ledger if ledger is None else ledger,
             max_reserved_bytes=1024 * 1024,
             max_active_uploads=8,
@@ -230,7 +245,7 @@ class PosixPreparedBeginRecoveryV4Tests(unittest.TestCase):
         request = self._begin_request()
         original = self.ledger.record_begin_staging_identity
 
-        def fail_identity_record(intent_id, identity):
+        def fail_identity_record(intent_id, identity, *, authority_context):
             raise RuntimeError("injected identity-record failure")
 
         self.ledger.record_begin_staging_identity = fail_identity_record
