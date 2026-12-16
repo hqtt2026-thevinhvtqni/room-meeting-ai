@@ -47,3 +47,11 @@ Requires a separate biên bản with Ka (security/write-permission review), Qw (
 ## Current-head verification gate (2026-12-16)
 
 Follow-up changes and regression tests are authored but **NOT EXECUTED** in this session. Qw must run the complete current branch-head suite, then run a separate multi-process contention test against one shared journal path. The multi-process test must demonstrate that only one writer holds the lock at a time, the other receives `LOCKED` or waits then proceeds, the final journal has no interleaving, and `verify_journal` returns no errors. Capture interpreter/version, commands, full output, exit code and test artifact digest. Ka must review lock recovery and filesystem assumptions. Until then the current branch head remains NOT VERIFIED.
+
+
+## K14 regression cases added (AUTHORED / NOT EXECUTED)
+- DONE without task evidence refs → reject with task_evidence_refs_missing.
+- PASS without task evidence refs → reject with task_evidence_refs_missing.
+- Blank/non-string evidence ref → reject with evidence_refs_invalid.
+- Runtime outcome DONE with task status PASS → expose runtime status and task_status separately.
+- Journal persists caller-declared Evidence Refs separately from evidence://journal-readback.
