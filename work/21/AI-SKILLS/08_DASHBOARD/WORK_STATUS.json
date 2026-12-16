@@ -299,7 +299,7 @@
       "severity": "HIGH",
       "status": "OPEN",
       "owner": "Xu / AI-01",
-      "detail_vi": "Executor yêu cầu tool://sandbox_append được bind nhưng ghi journal bằng local temp file + os.replace; cần chốt capability boundary và test đúng write path."
+      "detail_vi": "Executor đã được sửa để gọi tool://sandbox_append; adapter thực hiện ghi nguyên tử bằng temp file + fsync + os.replace. Đã thêm regression tests; source/test AUTHORED nhưng chưa chạy, K12/K3 vẫn NOT VERIFIED chờ Qw và Ka."
     },
     {
       "id": "B-21-05",
@@ -335,5 +335,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có hardening được ghi nhận nhưng chưa chạy test. Ka/Qw review PENDING; K11 path TOCTOU, K12 writer capability mismatch, K13 partial lock recovery là finding mở. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có hardening được ghi nhận nhưng chưa chạy test. K12 writer path đã được sửa ở source để gọi bound atomic append, nhưng chưa được thực thi/xác minh; K11 TOCTOU và K13 partial lock recovery vẫn là finding mở. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
