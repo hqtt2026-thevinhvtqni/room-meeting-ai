@@ -192,3 +192,10 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Regression tests authored:** DONE with empty refs rejected; PASS with empty refs rejected; blank/malformed refs rejected; runtime DONE vs task PASS explicitly distinguished; journal contains supplied refs.
 - **Limits:** references are not dereferenced, authenticated, or proven accessible by this offline runtime. Evidence truth/acceptance remains an independent review responsibility.
 - **Status:** K14 implementation AUTHORED / NOT EXECUTED. K14/Q11 remain NOT VERIFIED until Qw executes current-head tests and Ka reviews the evidence boundary.
+
+
+### K14 follow-up — strict verification-summary type and reference serialization
+- Runtime now rejects a non-string `verify` value with `verification_summary_invalid`; PASS requires a non-empty string.
+- Journal serializes evidence refs as a compact JSON array, preserving boundaries even if a reference contains commas.
+- Added regression test for non-string PASS verification summary.
+- AUTHORED / NOT EXECUTED; K14/Q11 remain NOT VERIFIED pending Qw and Ka.
