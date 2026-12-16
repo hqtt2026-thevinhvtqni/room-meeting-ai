@@ -47,6 +47,7 @@ Checklist:
 | Q4 | Idempotency: same `run_id` twice → 1 entry; distinct run_ids → 2 entries | journal counts | NOT VERIFIED |
 | Q5 | Traversal/symlink rejections incl. symlinked package directory, package files and rollout record files | explicit rejection codes | NOT VERIFIED |
 | Q6 | Multi-process spot check (two OS processes contending the same journal); confirm crashed lock fails closed and document manual recovery | no interleaving; expected `LOCKED` on retained lock | NOT VERIFIED |
+| Q7 | Least-privilege tool binding and duplicate Skill identity collision | undeclared tool ref is absent from bindings; every package sharing a duplicate `skill_id` is rejected | NOT VERIFIED |
 
 Note: Q6 (multi-process) is beyond the automated thread tests and is exactly the area the runtime doc flags for wiring-time verification.
 
@@ -111,3 +112,11 @@ python3 -m unittest -v test_skill_runtime_v01.py test_work_record_filing_skill.p
 ```
 
 Record the actual test count and result; do not assume 80/80. All Q items remain NOT VERIFIED until Qw supplies independent evidence. PR remains DRAFT; Phase-3 wiring remains NOT AUTHORIZED.
+
+## Addendum — manifest/discovery/runtime boundary hardening (2026-12-16)
+
+- `discover_skills` now groups valid packages by `skill_id`; all packages in a collision group are rejected with `duplicate_skill_id`. It does not silently choose a package based on directory order.
+- `bind_file_tools` now requires both a permitted `filesystem_scope` and an explicitly declared logical tool ref. `read-write` no longer implies that every file tool is bindable; an undeclared `tool://sandbox_append` remains unbound.
+- Regression tests were added for a two-package duplicate-ID collision and for an undeclared append tool. Existing read-only scope test remains.
+- These edits are AUTHORED / NOT EXECUTED on current head. The historical 70/80 logs predate them. Qw must execute the complete suite including `test_skill_runtime_v01.py` and `test_skill_discovery_persistence_v01.py`; Ka must review the least-privilege binding and collision policy.
+- No generic procedure interpreter, live MCP binding, Registry integration, promotion/rollback, or Phase-3 wiring is introduced. PR remains DRAFT; no merge or deployment action taken.
