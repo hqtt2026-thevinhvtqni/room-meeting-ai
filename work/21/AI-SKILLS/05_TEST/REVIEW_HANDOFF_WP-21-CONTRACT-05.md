@@ -215,3 +215,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Correction authored:** executor now uses the bound reader for both baseline and read-back. Adapter maps read OSError to `journal_read_failed`; baseline read failure returns BLOCKED without write; read-back failure returns MISMATCH and never DONE.
 - **Regression tests authored:** reader callback called twice; baseline read failure leaves journal untouched; read-back failure returns MISMATCH.
 - **Status:** K16/Q13 NOT VERIFIED; current-head tests not run; Ka/Qw review pending.
+
+
+## Addendum — K17 persisted record filename/identity binding (2026-12-16)
+
+- **Finding:** `load_rollout_records` accepted any JSON object stored under a `rec-*.json` filename without checking that its embedded `record_id` was valid and matched the filename. A file could therefore be indexed under a different name from its claimed identity.
+- **Correction authored:** loader validates the embedded ID against `RECORD_ID` and requires exact filename equality `<record_id>.json`.
+- **Regression tests authored:** mismatched filename and invalid embedded ID both fail closed.
+- **Status:** K17/Q14 NOT VERIFIED; Qw execution and Ka review pending.
