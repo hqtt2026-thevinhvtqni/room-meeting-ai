@@ -159,3 +159,11 @@ NOT VERIFIED until that review and the deployment assumptions are recorded.
 - The offline adapter maps file read failures to `journal_read_failed`. An unavailable baseline read returns runtime `BLOCKED` without writing; an unavailable read-back returns `MISMATCH`, never `DONE`.
 - Regression tests cover bound-reader invocation, baseline read failure and post-write read-back failure.
 - Status: AUTHORED / NOT EXECUTED on current PR head.
+
+
+## K17 — persisted record filename/identity binding
+
+- When loading a persisted rollout record, require a valid `record_id` and require the filename to equal `<record_id>.json`.
+- This prevents a record stored under one filename from claiming another identity, which could obscure duplicate detection or mislead operators inspecting the append-only store.
+- Regression tests cover mismatched filename and invalid embedded record_id.
+- Status: AUTHORED / NOT EXECUTED on current PR head.
