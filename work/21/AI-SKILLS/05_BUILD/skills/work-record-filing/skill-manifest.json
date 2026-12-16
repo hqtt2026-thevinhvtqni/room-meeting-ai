@@ -25,7 +25,7 @@
       "name": "entry",
       "type": "object",
       "required": true,
-      "description": "Journal entry content: reason, action, result, status, evidence and next steps."
+      "description": "Journal entry content including task status, verification summary, and evidence_refs (one or more non-empty reference strings when task status is DONE or PASS)."
     }
   ],
   "outputs": [
@@ -38,7 +38,7 @@
   "preconditions": [
     "The canonical journal file of the target Work is known and readable.",
     "The caller has write access to the Work records area.",
-    "The entry content already lists concrete evidence references."
+    "For task status DONE or PASS, entry.evidence_refs contains concrete evidence references. The runtime records but does not resolve or authenticate these references."
   ],
   "tools": [
     {
@@ -54,20 +54,32 @@
     {
       "step": 1,
       "action": "Read the target Work manifest and canonical journal file to confirm file identity and current tail.",
-      "uses": ["tool://sandbox_read"],
-      "produces": ["baseline_tail"]
+      "uses": [
+        "tool://sandbox_read"
+      ],
+      "produces": [
+        "baseline_tail"
+      ]
     },
     {
       "step": 2,
       "action": "Append the prepared journal entry to the canonical journal file.",
-      "uses": ["tool://sandbox_append"],
-      "produces": ["write_acknowledgement"]
+      "uses": [
+        "tool://sandbox_append"
+      ],
+      "produces": [
+        "write_acknowledgement"
+      ]
     },
     {
       "step": 3,
       "action": "Read the journal file again and compare the appended entry against the prepared content byte for byte.",
-      "uses": ["tool://sandbox_read"],
-      "produces": ["journal_entry_ref"]
+      "uses": [
+        "tool://sandbox_read"
+      ],
+      "produces": [
+        "journal_entry_ref"
+      ]
     }
   ],
   "verification": {
@@ -78,12 +90,12 @@
         "evidence_ref": "evidence://journal-readback"
       },
       {
-        "check_id": "evidence-present",
+        "check_id": "evidence-refs-declared",
         "kind": "field_check",
-        "evidence_ref": "evidence://entry-evidence-fields"
+        "evidence_ref": "evidence://entry-evidence-refs"
       }
     ],
-    "evidence_policy": "A journal entry is DONE only after an exact read-back; write acknowledgements alone are not evidence."
+    "evidence_policy": "For task status DONE or PASS, entry.evidence_refs must contain one or more non-empty reference strings; PASS also requires a non-empty verification summary. The runtime records these references but does not dereference, authenticate, or establish their accessibility. Runtime outcome DONE means only journal append, exact read-back, and journal-integrity verification succeeded; it is not the task status."
   },
   "failure_handling": [
     {
