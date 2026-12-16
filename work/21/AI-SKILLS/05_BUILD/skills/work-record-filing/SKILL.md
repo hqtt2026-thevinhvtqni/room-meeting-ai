@@ -20,7 +20,7 @@ timeline; never create a competing journal file.
 ## Inputs
 
 - `work_id`: identifier of the target Work.
-- `entry`: journal entry content (reason, action, result, status, evidence, next steps).
+- `entry`: journal entry content (reason, action, result, task status, verification summary, `evidence_refs`, next steps). For task status `DONE` or `PASS`, `evidence_refs` must be a non-empty list of non-empty reference strings; `PASS` also requires a non-empty verification summary.
 
 ## Preconditions
 
@@ -46,9 +46,15 @@ timeline; never create a competing journal file.
 - A journal entry is DONE only after an exact read-back. Tool write
   acknowledgements alone are never evidence. The bound append capability is
   the physical writer; the executor must not bypass it with a second write path.
-- Statuses must match reality: use `DONE`, `PASS`, `BLOCKED`, `DECISION`, or
-  `CHƯA XÁC MINH`. Never write `PASS` without matching verification evidence.
-- Distinguish clearly: performed, checked, tested, and accepted are different.
+- Task statuses must match reality: use `DONE`, `PASS`, `BLOCKED`, `DECISION`, or
+  `CHƯA XÁC MINH`. For `DONE`/`PASS`, declare one or more concrete `evidence_refs`;
+  `PASS` also requires a verification summary.
+- The runtime validates only that references are declared as non-empty strings. It
+  does not dereference, authenticate, or prove their accessibility or truth.
+- Distinguish task status from runtime status. Runtime `DONE` means the journal
+  append, exact read-back and journal-integrity check succeeded; it does not mean
+  the underlying task is DONE or PASS. Distinguish performed, checked, tested,
+  and accepted as separate claims.
 
 ## Failure handling
 
@@ -70,7 +76,7 @@ timeline; never create a competing journal file.
 | check_id | kind | evidence |
 |---|---|---|
 | readback-match | exact_readback | evidence://journal-readback |
-| evidence-present | field_check | evidence://entry-evidence-fields |
+| evidence-refs-declared | field_check | evidence://entry-evidence-refs |
 
 ## Portability notes
 
