@@ -1,8 +1,8 @@
 # Skill Runtime v0.1 — Loader, Tool Binding, Executor (Work 21)
 
-Status: IMPLEMENTED OFFLINE / TESTED IN SANDBOX / NOT WIRED TO LIVE MCP
+Status: IMPLEMENTED OFFLINE / FOLLOW-UP HARDENING AUTHORED / CURRENT HEAD NOT RE-TESTED / NOT WIRED TO LIVE MCP
 Module: `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (standard library only)
-Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py` (33 tests, PASS); execution log `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md` (70/70 OK)
+Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py`; historical execution log `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md` (70/70 OK before follow-up hardening). Current branch-head tests are NOT RUN after the 2026-12-16 changes; see `AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md`.
 Concurrency & write-integrity hardening: `AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md`
 
 ## What it does
@@ -22,10 +22,10 @@ unit for LLM-driven runtimes, with evidence-first guarantees:
    - Binding is explicit: the runtime never discovers or auto-binds tools, and never touches the network.
 
 3. **Executor** — `execute_work_record_filing(package, ..., run_id, agent_id, root)`
-   - Runs the packaged 3-step procedure under an **exclusive file lock** with **atomic append** (temp file + fsync + `os.replace`); a crash mid-write leaves the journal untouched (`FAILED`).
+   - Runs the packaged 3-step procedure under an **exclusive lock directory** (atomic `mkdir`) with owner-token release and **atomic append** (temp file + fsync + `os.replace`); a crash mid-write leaves the journal untouched (`FAILED`). Age-based stale-lock reclamation is intentionally disabled.
    - **Idempotency**: retries with the same `run_id` are skipped, never duplicated.
    - Enforces status vocabulary (`DONE/PASS/BLOCKED/DECISION/CHƯA XÁC MINH`) and `PASS` requires VERIFY evidence (`pass_without_evidence`).
-   - Each entry records `Run ID`, `Agent ID`, `Entry Time`, `Entry Digest` (SHA-256); `verify_journal` re-checks digests and run_id uniqueness after every write.
+   - Each entry records `Run ID`, `Agent ID`, `Entry Time`, `Entry Digest` (SHA-256); `verify_journal` re-checks digests and run_id uniqueness after every write; digest must occur exactly once as the final line of each entry.
    - Outcomes: `DONE` (byte-exact read-back + journal verification, or duplicate skipped), `MISMATCH`, `LOCKED`, `FAILED`, `BLOCKED` (canonical journal missing).
    - Every outcome carries a **draft** lifecycle rollout record (contracts v0.2 shape, `outcome`/`failure_codes`/`evidence_refs`, `source_digest` = SKILL.md hash).
 
@@ -51,3 +51,28 @@ A runtime supports Work 21 skills if it can, for a package directory:
 - No registry writes, no promotion, no rollback, no runtime network calls.
 - A `DONE` outcome proves the journal entry was appended and read back exactly; it does not verify the truth of the entry's content.
 - Local time in entries is the caller's responsibility; the runtime does not attest clocks.
+
+
+## Lock recovery and failure policy
+
+The lock is a sibling directory named `<journal-name>.lock`. Its `owner`
+file contains a random ownership token. A process that cannot create the
+directory returns `LOCKED`; it never reclaims a lock based on modification
+time or presumed process age. This is deliberate: time-based reclamation
+cannot distinguish a crashed process from a slow but live process.
+
+If a process crashes while holding the lock, the directory may remain. Recovery
+is an operator action and must be conservative:
+
+1. Stop new runtime attempts against the affected journal.
+2. Identify the exact lock directory and journal path; do not use broad wildcard
+   deletion.
+3. Establish from process/service supervision that no writer for that journal
+   is still alive or able to resume.
+4. Preserve the lock directory (including `owner`) as evidence before removal.
+5. Remove only that exact stale lock directory, then verify it is absent.
+6. Re-run journal integrity verification before allowing another append.
+
+If the operator cannot establish that no writer remains, do not remove the
+lock; keep the journal blocked and escalate. This recovery procedure is not an
+automated runtime capability and does not grant execution authority.
