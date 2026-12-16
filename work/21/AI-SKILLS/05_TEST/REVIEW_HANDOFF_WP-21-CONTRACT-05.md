@@ -79,7 +79,7 @@ Fill after Ka + Qw finish. Ready-for-review requires all four conditions in the 
 
 ## Addendum — follow-up hardening on current PR head (2026-12-16)
 
-The PR now contains 11 commits (6 original scope commits + 5 follow-up commits). The branch is 11 commits ahead of main and 0 behind at the time of this addendum.
+The PR now contains 12 commits (6 original scope commits + 6 follow-up commits). The branch is 12 commits ahead of main and 0 behind at the time of this update.
 
 ### Changes authored after Xu's preliminary static findings
 
@@ -92,7 +92,7 @@ The PR now contains 11 commits (6 original scope commits + 5 follow-up commits).
 ### Current validation state
 
 - These follow-up source and test changes are **AUTHORED / NOT EXECUTED**. No Python runtime was available to execute the patched head in this session.
-- Historical 70/70 and 80/80 author logs predate these follow-up changes. They are not evidence that the current 11-commit head passes.
+- Historical 70/70 and 80/80 author logs predate these follow-up changes. They are not evidence that the current 12-commit head passes.
 - Qw must run the complete current suite, including `test_skill_discovery_persistence_v01.py`, and record actual test count, interpreter/version, output and exit code.
 - Qw must also run a multi-process contention check. The existing automated concurrency test uses threads; it is not a substitute for OS-process verification.
 - Ka must review the new fail-closed stale-lock behavior, operator recovery procedure, exclusive record creation, symlink handling and digest parser.
