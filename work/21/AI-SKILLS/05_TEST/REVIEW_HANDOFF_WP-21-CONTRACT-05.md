@@ -15,13 +15,14 @@ Current branch head is recorded in the latest addendum below. Scope: files under
 | K1 | Lock exclusivity: `O_CREAT\|O_EXCL` semantics, TOCTOU on stale reclaim | `skill_runtime_v01.py` → `JournalFileLock` | NOT VERIFIED | |
 | K2 | Crash recovery policy: stale lock is not auto-reclaimed; manual recovery preserves lock directory even if owner metadata is missing/partial | `JournalFileLock` + runtime recovery doc | NOT VERIFIED | K13 test/docs authored; execution pending |
 | K3 | Atomic append: bound `sandbox_append` performs temp+fsync+`os.replace` in same directory; executor verifies exact read-back | `bind_file_tools` + executor callback | NOT VERIFIED | K12 source correction authored; current-head tests pending |
-| K4 | Path containment: absolute, `..`, symlink escape; package and package-file containment | `resolve_scoped_path`, discovery | NOT VERIFIED | Follow-up adds package symlink checks |
+| K4 | Path containment: absolute, `..`, symlink escape; package and package-file containment | `resolve_scoped_path`, discovery | NOT VERIFIED | Static checks exist; they do not close TOCTOU races |
 | K5 | Idempotency: `run_id` uniqueness scan under lock; retry cannot duplicate or overwrite | executor | NOT VERIFIED | |
 | K6 | Digest integrity: SHA-256 over block; exactly one final digest line; trailing bytes rejected | `format_journal_entry`, `verify_journal` | NOT VERIFIED | Follow-up tightens parser |
 | K7 | Authority boundary: `authority.grants_execution` const false; draft rollout records never executed | schema + `draft_rollout_record` | NOT VERIFIED | |
 | K9 | Least-privilege binding: only declared tool refs are bound, additionally constrained by filesystem scope | `bind_file_tools` | NOT VERIFIED | Follow-up authored; test added for undeclared append ref |
 | K12 | Executor invokes the declared append callback; adapter owns atomic physical write and read-back verifies result | executor + `bind_file_tools` | NOT VERIFIED | Source correction and regression tests authored; Qw must execute |
 | K13 | Owner-file initialization failure leaves a fail-closed lock; recovery preserves missing/partial owner metadata as evidence | `JournalFileLock` + recovery doc | NOT VERIFIED | Ownerless-lock regression test and recovery wording authored; Qw/Ka pending |
+| K11 | TOCTOU threat model is explicit; no claim of race-proof containment; restricted trusted-root assumption accepted or implementation blocked | runtime trust-model section | NOT VERIFIED | Restricted-root assumption documented; Ka must decide suitability |
 | K10 | Manifest validator rejects malformed nested types without crashing and never returns PASS when Draft 2020-12 engine is missing | `validate_skill_manifest_v01.py` | NOT VERIFIED | New malformed-shape + missing-dependency tests authored |
 | K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED |
 
@@ -164,3 +165,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Decision:** retain fail-closed behavior. Never automatically remove this directory. Recovery must preserve the exact lock directory state, including missing/empty/partial `owner`, establish independently that no writer can resume, then remove only the exact directory and verify journal integrity.
 - **Changes authored:** added `test_lock_owner_initialization_failure_retains_ownerless_lock`; clarified K2 and recovery instructions in `SKILL_RUNTIME_V0.1.md`; added Q10.
 - **Status:** K13/Q10 NOT VERIFIED; test not executed. Ka must approve recovery assumptions and Qw must execute the test on the current head.
+
+
+## Addendum — K11 filesystem trust model (2026-12-16)
+
+- **Finding:** the adapter resolves and checks path containment, then performs later operations by pathname. This rejects static traversal/symlink escapes but does not eliminate a concurrent symlink/reparse-point swap race.
+- **Decision recorded (not security approval):** until OS-specific handle-relative/no-follow operations are implemented, restrict the offline adapter to an operator-controlled workspace whose root, parents and relevant components cannot be modified by untrusted concurrent actors. This is an environmental assumption, not an enforced property.
+- **Hard boundary:** do not use this adapter as a security boundary for shared multi-user or hostile-writable directories. Those deployments remain BLOCKED pending stronger implementation and review.
+- **Review request:** Ka must decide whether this restricted trust model is acceptable for Work 21's intended offline scope. K11/K4 remain NOT VERIFIED; static symlink tests do not close TOCTOU.
