@@ -199,3 +199,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - Journal serializes evidence refs as a compact JSON array, preserving boundaries even if a reference contains commas.
 - Added regression test for non-string PASS verification summary.
 - AUTHORED / NOT EXECUTED; K14/Q11 remain NOT VERIFIED pending Qw and Ka.
+
+
+## Addendum — K15 journal line-injection hardening (2026-12-16)
+
+- **Finding:** `format_journal_entry` interpolated caller-controlled heading, identity and text values directly into a line-oriented journal. CR/LF inside a field could inject another `## ` heading or metadata line, corrupting the block structure before digest verification.
+- **Correction authored:** heading, run/agent identity, entry time and all rendered text fields now reject CR/LF; identity/work IDs must be non-empty strings; evidence refs reject CR/LF and remain JSON-array encoded.
+- **Regression tests authored:** multiline heading, multiline verify field and multiline run ID are rejected before journal write.
+- **Status:** K15/Q12 NOT VERIFIED; no current-head test execution. Qw must execute; Ka should review journal parsing/injection boundary.
