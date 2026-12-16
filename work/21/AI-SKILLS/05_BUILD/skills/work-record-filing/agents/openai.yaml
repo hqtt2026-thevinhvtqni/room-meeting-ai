@@ -1,0 +1,46 @@
+# OpenAI-based agent adapter for the work-record-filing skill.
+# Maps the portable SKILL.md contract onto OpenAI Agents SDK configuration.
+# Tool refs are logical; bind them to your sandbox file tools at deploy time.
+
+skill:
+  id: work-record-filing
+  version: 0.1.0
+  entry_point: SKILL.md
+  manifest: skill-manifest.json
+
+agent:
+  name: work-record-filer
+  instructions_file: SKILL.md
+  model: gpt-4.1
+  temperature: 0.2
+
+tools:
+  - logical_ref: tool://sandbox_read
+    type: function
+    function:
+      name: sandbox_read
+      description: Read a file from the workspace and return its text content.
+      parameters:
+        type: object
+        properties:
+          path:
+            type: string
+        required: [path]
+  - logical_ref: tool://sandbox_append
+    type: function
+    function:
+      name: sandbox_append
+      description: Append text to a file in the workspace.
+      parameters:
+        type: object
+        properties:
+          path:
+            type: string
+          content:
+            type: string
+        required: [path, content]
+
+guardrails:
+  - The skill never grants runtime, registry or lifecycle authority.
+  - Claim DONE only after an exact read-back of the appended entry.
+  - Never write PASS without matching verification evidence.

@@ -50,3 +50,29 @@ This register is an initial inventory, not a complete numbered DOC register. Doc
 | Lifecycle Evidence Integrity Verifier | AI-SKILLS/05_TEST/verify_lifecycle_evidence_v02.py | Offline evidence verification utility | Authored; execution NOT RUN |
 | Lifecycle Evidence Integrity Tests | AI-SKILLS/05_TEST/test_lifecycle_evidence_v02.py | Unit tests | 13 test methods authored; execution NOT RUN |
 | WP-21-CONTRACT-04 Evidence Integrity | AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md | Scope and limitations | Authored; execution NOT RUN |
+
+| Skill Manifest v0.1 Schema | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json | Architecture / data contract | Authored 2026-12-15; schema check PASS (jsonschema 4.26, sandbox) |
+| Skill Manifest v0.1 Spec | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md | Design / verification contract | Authored 2026-12-15; design only; runtime loading NOT IMPLEMENTED |
+| Skill Manifest v0.1 Example | AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json | Bundled example manifest | Validates with zero errors in sandbox |
+| Skill Manifest v0.1 Validator | AI-SKILLS/05_TEST/validate_skill_manifest_v01.py | Validation utility | Authored; CLI PASS on bundled example in sandbox |
+| Skill Manifest v0.1 Tests | AI-SKILLS/05_TEST/test_skill_manifest_v01.py | Unit tests | 15 test methods; PASS in sandbox (Python 3.12, jsonschema 4.26) |
+| WP-21-SKILL-05 Skill Manifest | AI-SKILLS/05_TEST/WP-21-SKILL-05_SKILL_MANIFEST_V0.1.md | Scope and limitations | Authored; validation RUN in sandbox; runtime NOT RUN |
+
+| Skill Package work-record-filing | AI-SKILLS/05_BUILD/skills/work-record-filing/SKILL.md | Portable skill entry point (LLM-loadable) | Authored 2026-12-15; package integrity tests PASS in sandbox; runtime load NOT RUN |
+| Skill Package Manifest | AI-SKILLS/05_BUILD/skills/work-record-filing/skill-manifest.json | Manifest conforming to v0.1 schema | Validates with zero errors in sandbox |
+| Skill Package Journal Template | AI-SKILLS/05_BUILD/skills/work-record-filing/references/journal-entry-template.md | Reference template | Authored |
+| Skill Package OpenAI Adapter | AI-SKILLS/05_BUILD/skills/work-record-filing/agents/openai.yaml | Model adapter config | Authored; NOT deployed |
+| Skill Package Tests | AI-SKILLS/05_TEST/test_work_record_filing_skill.py | Package integrity unit tests | 9 test methods; PASS in sandbox |
+
+| Skill Runtime v0.1 | AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py | Offline skill loader, tool binding, executor | Authored 2026-12-15; 20 unit tests PASS in sandbox; live MCP wiring NOT RUN |
+| Skill Runtime v0.1 Contract | AI-SKILLS/05_BUILD/runtime/SKILL_RUNTIME_V0.1.md | Loader/tool-binding/executor contract and MCP boundary | Authored; runtime NOT WIRED to live MCP |
+| Skill Runtime v0.1 Tests | AI-SKILLS/05_TEST/test_skill_runtime_v01.py | Runtime unit tests | 33 test methods; PASS in sandbox |
+
+| WP-21-CONTRACT-05 Runtime Concurrency | AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md | Phase-1 mechanisms + Phase-2 verification criteria | Implemented; 33 runtime tests + execution log PASS in sandbox; wiring NOT AUTHORIZED |
+| WP-21-CONTRACT-05 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md | Test execution log (evidence) | 70/70 tests OK, exit 0, Python 3.12, run 2026-12-15 |
+
+| Review Handoff WP-21-CONTRACT-05 | AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md | Ka/Qw review checklist + wiring minutes draft | Authored 2026-12-15; all review items NOT VERIFIED; wiring draft NOT SIGNED |
+
+| Skill Discovery & Persistence v0.1 | AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py | Discovery index + append-only rollout record store + contracts v0.2 bridge | Authored 2026-12-15 under delegated build; 10 unit tests + E2E PASS in sandbox |
+| WP-21-CONTRACT-06 Discovery & Persistence | AI-SKILLS/05_TEST/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_V0.1.md | Scope, mechanisms, review note (K9/Q7 added to open gate) | Authored; wiring NOT AUTHORIZED |
+| WP-21-CONTRACT-06 Execution Log | AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md | Test execution log (evidence) | 80/80 tests OK, exit 0, Python 3.12, run 2026-12-15 |

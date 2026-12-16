@@ -1,2 +1,2 @@
-# Optional validation dependency for Work 21 lifecycle contracts
+# Required for full Draft 2020-12 Skill Manifest validation; validator fails closed when unavailable.
 jsonschema>=4.23,<5

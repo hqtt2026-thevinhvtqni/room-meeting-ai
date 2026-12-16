@@ -116,3 +116,31 @@ Quyết định: Lưu toàn bộ phân tích và khuyến nghị Hybrid vào Wor
 - Status: DESIGN ARTIFACT CREATED (pending readback); implementation NOT AUTHORIZED; runtime NOT VERIFIED; Work NOT ACCEPTED / NOT RELEASED.
 - Review: Ka / AI-02 architecture review PENDING; Qw / AI-05 independent QE PENDING.
 - Next: exact readback; review schema/state transitions/security; sau đó mới quyết định có lập implementation WP hay không.
+
+
+## W21-20261215-DECISION-RUNTIME-PHASES (Vinh — Product Owner)
+- Quyết định: APPROVED WITHIN WORK 21 — Skill Runtime offline hoàn thiện trước; wiring vào ROOM-HOP Core CHƯA ĐƯỢC PHÉP TRIỂN KHAI.
+- Giai đoạn 1 (Skill Runtime offline): append-only, root containment, read-after-write, File Lock độc quyền, atomic append, idempotency key chống ghi trùng, journal entry có run_id/agent_id/timestamp/digest, lỗi ghi trả MISMATCH/LOCKED/FAILED — không báo DONE.
+- Giai đoạn 2 (Kiểm chứng độc lập): một Agent ghi; nhiều Agent ghi đồng thời; mất tiến trình giữa lúc ghi; path traversal và symlink; retry và ghi trùng; kiểm tra journal sau mỗi lần ghi. PASS chỉ khi có log chạy thật và bằng chứng đọc lại.
+- Giai đoạn 3 (Wiring): phải có Biên bản riêng với Ka (bảo mật/quyền ghi), Qw (kiểm thử độc lập), Xu (điều phối, xác nhận bằng chứng), Work 70 (quyền thực thi). Không sửa room_hop_mcp/, execution_host/, không thêm MCP tool dùng chung, không restart Core trong phạm vi Work 21 hiện tại.
+- Nguyên tắc kiến trúc bổ sung: Skill Runtime hoạt động độc lập không cần ROOM-HOP Core biết đến; khi chưa wiring, các Agent trong room không tự nhiên có thêm quyền hay công cụ — ranh giới an toàn bắt buộc.
+- Ghi chú kỹ thuật của Vinh: read-back không thay thế File Lock; hai agent append đồng thời có thể chen lẫn và read-back có thể không xác định đúng chủ thể ghi — do đó File Lock + atomic append + idempotency là tiêu chí bắt buộc của WP-21-CONTRACT-05.
+- Kết quả 20/20 trước đó của bind_file_tools không được dùng làm bằng chứng cho các cơ chế mới; mỗi cơ chế phải có log chạy thật riêng.
+
+
+## W21-20261215-DECISION-REVIEW-GATE (Vinh — Product Owner)
+- Quyết định: PR #121 GIỮ DRAFT — chưa Ready for review, chưa merge. Lý do: independent QE (Ka/Qw) vẫn PENDING; kết quả tự kiểm thử 70/70 không thay thế đánh giá độc lập.
+- Phân công: Ka — Security review lock, atomic append, path containment, symlink; Qw — đối chiếu log 70/70, kiểm tra tính tái lập và tình huống lỗi; Xu — tổng hợp phát hiện, xử lý điểm chưa đạt, chuẩn bị review; Wiring ROOM-HOP — giữ NOT AUTHORIZED; Biên bản wiring — giữ bản nháp, chưa trình ký.
+- Điều kiện chuyển Ready for review: (1) Ka không còn phát hiện lỗi bảo mật nghiêm trọng chưa xử lý; (2) Qw xác nhận độc lập kết quả và bằng chứng kiểm thử; (3) mọi phát hiện có trạng thái rõ PASS / FAIL / NOT VERIFIED; (4) không sửa phạm vi ngoài Work 21.
+- Chốt: ưu tiên hoàn tất cổng kiểm chứng độc lập trước khi chuyển PR #121 sang Ready for review; Giai đoạn 3 (wiring) vẫn bị khóa đến khi có Biên bản riêng và thẩm quyền Work 70.
+
+
+## W21-20261215-DECISION-DELEGATED-BUILD (Vinh — Product Owner)
+- Quyết định: ỦY QUYỀN cho Vibe (AI agent) TIẾP TỤC XÂY trong phạm vi Work 21 trong khi Ka và Xu đang theo dự án khác, chưa view được.
+- Ranh giới ủy quyền:
+  - Chỉ xây trong Work 21 (work/21/**); không sửa room_hop_mcp/, execution_host/, core/; không thêm MCP tool dùng chung; không restart Core.
+  - Wiring Giai đoạn 3 GIỮ NOT AUTHORIZED; biên bản wiring giữ bản nháp, chưa trình ký.
+  - Cổng kiểm chứng độc lập GIỮ OPEN: các mục K1–K8 (Ka) và Q1–Q6 (Qw) trong REVIEW_HANDOFF_WP-21-CONTRACT-05.md vẫn NOT VERIFIED; ủy quyền xây không thay thế review.
+  - Mỗi hạng mục xây mới phải có: code/test chạy thật + log bằng chứng trong 06_EVIDENCE + cập nhật register/nhật ký; không tự đóng trạng thái PASS của reviewer.
+  - PR #121 giữ DRAFT cho đến khi đủ 4 điều kiện Ready-for-review đã chốt.
+- Phạm vi tiếp theo được xây (theo backlog NOW và next-step của WP-21-CONTRACT-05): Skill Discovery v0.1, persistence cho rollout record drafts kèm bridge sang validator contracts v0.2, và các adapter portability cho skill package.

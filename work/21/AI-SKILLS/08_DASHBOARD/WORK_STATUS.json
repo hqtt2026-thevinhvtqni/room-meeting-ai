@@ -2,7 +2,7 @@
   "work_id": "21",
   "work_name": "AI-SKILLS",
   "work_status": "ACTIVE",
-  "summary": "Nghiên cứu, thiết kế và chuẩn hóa AI Skills/Agent Skills cho ROOM-HOP; bổ sung lifecycle contracts v0.2 (thiết kế, chưa kiểm chứng validator/runtime).",
+  "summary": "Work 21 AI-SKILLS: K14 evidence contract, K15 journal line-injection, K16 bound-reader và K17 persisted-record identity corrections đã được author; PR #121 DRAFT. Current-head test/review gate còn mở.",
   "standard": {
     "id": "WORK-70",
     "version": "1.2",
@@ -222,6 +222,50 @@
         "AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md"
       ],
       "note_vi": "Đã tạo công cụ kiểm tra SHA-256 trên bytes, đường dẫn evidence an toàn và liên kết candidate/evaluation/gate/promotion/rollback. Chưa thực thi test; kết quả NOT VERIFIED."
+    },
+    {
+      "wp_id": "WP-21-SKILL-05",
+      "title": "Skill Manifest v0.1 schema, example and validator",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json",
+        "AI-SKILLS/05_TEST/validate_skill_manifest_v01.py",
+        "AI-SKILLS/05_TEST/test_skill_manifest_v01.py"
+      ],
+      "note_vi": "Validator được gia cố: malformed nested types trả lỗi có kiểm soát; thiếu jsonschema thì fail-closed dependency_missing, không thể PASS bằng structural checks đơn thuần. Test follow-up đã viết nhưng chưa chạy trên head hiện tại; Ka/Qw review PENDING."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-05",
+      "title": "Offline Skill Runtime — append-only, lock, atomicity and idempotency",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02; Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py",
+        "AI-SKILLS/05_BUILD/runtime/SKILL_RUNTIME_V0.1.md",
+        "AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md",
+        "AI-SKILLS/05_TEST/test_skill_runtime_v01.py",
+        "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md"
+      ],
+      "note_vi": "Runtime offline và hardening đã được viết; log 70/70 là bằng chứng lịch sử trước các sửa đổi 2026-12-16. Head hiện tại chưa chạy lại; Ka/Qw review và kiểm thử đa tiến trình PENDING."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-06",
+      "title": "Offline Skill Discovery and Rollout Record persistence",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02; Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py",
+        "AI-SKILLS/05_TEST/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_V0.1.md",
+        "AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py",
+        "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md"
+      ],
+      "note_vi": "Discovery/persistence offline; fail-closed cho JSON record không phải object, lỗi containment/path-read và trùng skill_id (loại toàn bộ gói xung đột). Runtime tool binding được siết theo cả filesystem_scope và tools[].ref đã khai báo; test undeclared append không được bind đã viết. Các sửa đổi và test follow-up chưa chạy trên head hiện tại; log 80/80 là bằng chứng lịch sử trước sửa đổi. Ka/Qw review PENDING."
     }
   ],
   "blockers": [
@@ -248,6 +292,62 @@
       "status": "OPEN",
       "owner": "Xu / AI-01",
       "detail_vi": "Chưa tích hợp Core read projection; không phải dữ liệu realtime."
+    },
+    {
+      "id": "B-21-04",
+      "title": "Runtime writer capability does not match declared tool binding",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Xu / AI-01",
+      "detail_vi": "Executor đã được sửa để gọi tool://sandbox_append; adapter thực hiện ghi nguyên tử bằng temp file + fsync + os.replace. Đã thêm regression tests; source/test AUTHORED nhưng chưa chạy, K12/K3 vẫn NOT VERIFIED chờ Qw và Ka."
+    },
+    {
+      "id": "B-21-05",
+      "title": "Filesystem path containment TOCTOU threat model unresolved",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Ka / AI-02",
+      "detail_vi": "Đã ghi rõ giới hạn TOCTOU: resolve/check rồi mở lại theo pathname không chống được symlink/reparse-point swap đồng thời. Chỉ cho phép giả định root/parent do operator kiểm soát, không writable bởi actor không tin cậy; shared/hostile-writable bị BLOCKED. Chờ Ka chấp thuận threat model."
+    },
+    {
+      "id": "B-21-06",
+      "title": "Lock initialization partial-failure recovery untested",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "Đã bổ sung hai test mô phỏng owner file không tạo được và ghi owner bị lỗi giữa chừng; yêu cầu giữ lock directory cùng metadata thiếu/partial làm bằng chứng. Tests chưa chạy; K13 NOT VERIFIED chờ Qw/Ka."
+    },
+    {
+      "id": "B-21-07",
+      "title": "Evidence references are declarations, not independently validated evidence",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "K14 source correction authored: DONE/PASS require non-empty evidence_refs; PASS also requires non-empty string verify; refs serialized as JSON array; task_status tách khỏi runtime status. Offline runtime chỉ kiểm tra định dạng/hiện diện, không dereference/authenticate evidence. Tests chưa chạy; Qw/Ka review pending."
+    },
+    {
+      "id": "B-21-08",
+      "title": "Caller-controlled journal fields could inject line breaks",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05; Ka / AI-02",
+      "detail_vi": "K15 source correction authored: heading, identity, timestamp, rendered fields và evidence refs từ chối CR/LF trước khi ghi journal. Bổ sung test multiline heading/field/run_id; chưa chạy, Q12 NOT VERIFIED chờ Qw/Ka."
+    },
+    {
+      "id": "B-21-09",
+      "title": "Executor bypassed the declared reader capability for baseline read",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05; Ka / AI-02",
+      "detail_vi": "K16 source correction authored: baseline và read-back đều qua tool://sandbox_read; adapter map OSError; baseline read fail → BLOCKED không ghi; read-back fail → MISMATCH. Regression tests đã thêm nhưng chưa chạy; Q13 NOT VERIFIED chờ Qw/Ka."
+    },
+    {
+      "id": "B-21-10",
+      "title": "Persisted rollout filename could disagree with embedded record identity",
+      "severity": "LOW",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "K17 source correction authored: loader kiểm tra record_id đúng regex và filename phải chính xác <record_id>.json. Có test mismatch filename và invalid embedded ID; chưa chạy, Q14 NOT VERIFIED chờ Qw."
     }
   ],
   "risks": [
@@ -266,6 +366,6 @@
   ],
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
-  "as_of": "2026-12-15",
-  "warning_vi": "Dashboard là local_snapshot; các WP mở rộng mới ở trạng thái PLANNED. Thiết kế chưa được review độc lập; implementation NOT AUTHORIZED; không suy diễn PASS, acceptance hoặc release."
+  "as_of": "2026-12-16",
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. K14: K14 đã có source correction: khai báo evidence_refs và tách task_status/runtime status; reference truth/accessibility chưa được runtime xác minh, tests chưa chạy. K15: line-injection hardening mới AUTHORED, chưa chạy test; journal root TOCTOU K11 vẫn cần Ka chốt. K16: reader capability correction mới AUTHORED, chưa chạy test; K11 TOCTOU trust model vẫn chờ Ka. K17 filename/record_id binding mới AUTHORED, chưa chạy test."
 }

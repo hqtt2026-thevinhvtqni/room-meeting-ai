@@ -1,0 +1,95 @@
+# WP-21-CONTRACT-06 — Discovery & Persistence test execution log
+
+- Run time (UTC): 2026-12-15T10:52:40Z
+- Environment: Python 3.12.14, Linux sandbox, jsonschema 4.26
+- Command: `python3 -m unittest -v test_skill_discovery_persistence_v01.py test_skill_runtime_v01.py test_work_record_filing_skill.py test_skill_manifest_v01.py test_lifecycle_evidence_v02.py`
+- Exit code: 0
+
+```
+PASS
+test_broken_package_reported_not_fatal (test_skill_discovery_persistence_v01.DiscoverSkillsTests.test_broken_package_reported_not_fatal) ... ok
+test_discovers_bundled_skill (test_skill_discovery_persistence_v01.DiscoverSkillsTests.test_discovers_bundled_skill) ... ok
+test_missing_root_rejected (test_skill_discovery_persistence_v01.DiscoverSkillsTests.test_missing_root_rejected) ... ok
+test_no_duplicate_skill_ids_across_packages (test_skill_discovery_persistence_v01.DiscoverSkillsTests.test_no_duplicate_skill_ids_across_packages) ... ok
+test_bad_record_id_rejected (test_skill_discovery_persistence_v01.RolloutRecordPersistenceTests.test_bad_record_id_rejected) ... ok
+test_non_rollout_rejected (test_skill_discovery_persistence_v01.RolloutRecordPersistenceTests.test_non_rollout_rejected) ... ok
+test_overwrite_refused (test_skill_discovery_persistence_v01.RolloutRecordPersistenceTests.test_overwrite_refused) ... ok
+test_save_load_roundtrip (test_skill_discovery_persistence_v01.RolloutRecordPersistenceTests.test_save_load_roundtrip) ... ok
+test_validation_reports_schema_and_duplicates (test_skill_discovery_persistence_v01.RolloutRecordPersistenceTests.test_validation_reports_schema_and_duplicates) ... ok
+test_executed_rollout_record_passes_contract_validation (test_skill_discovery_persistence_v01.RuntimeToPersistenceIntegrationTests.test_executed_rollout_record_passes_contract_validation) ... ok
+test_append_within_root (test_skill_runtime_v01.BindFileToolsTests.test_append_within_root) ... ok
+test_read_only_scope_has_no_append (test_skill_runtime_v01.BindFileToolsTests.test_read_only_scope_has_no_append) ... ok
+test_read_within_root (test_skill_runtime_v01.BindFileToolsTests.test_read_within_root) ... ok
+test_rejects_absolute_path (test_skill_runtime_v01.BindFileToolsTests.test_rejects_absolute_path) ... ok
+test_rejects_missing_file (test_skill_runtime_v01.BindFileToolsTests.test_rejects_missing_file) ... ok
+test_rejects_parent_traversal (test_skill_runtime_v01.BindFileToolsTests.test_rejects_parent_traversal) ... ok
+test_rejects_symlink_escape (test_skill_runtime_v01.BindFileToolsTests.test_rejects_symlink_escape) ... ok
+test_many_agents_write_without_interleaving (test_skill_runtime_v01.ConcurrentMultiAgentTests.test_many_agents_write_without_interleaving) ... ok
+test_crash_during_write_returns_failed_and_journal_untouched (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_crash_during_write_returns_failed_and_journal_untouched) ... ok
+test_draft_never_claims_execution_authority (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_draft_never_claims_execution_authority) ... ok
+test_existing_preamble_gets_separator (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_existing_preamble_gets_separator) ... ok
+test_invalid_status_rejected (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_invalid_status_rejected) ... ok
+test_lock_timeout_returns_locked (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_lock_timeout_returns_locked) ... ok
+test_missing_journal_blocked (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_missing_journal_blocked) ... ok
+test_missing_run_id_rejected (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_missing_run_id_rejected) ... ok
+test_pass_without_evidence_rejected (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_pass_without_evidence_rejected) ... ok
+test_rollout_record_shape (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_rollout_record_shape) ... ok
+test_single_agent_done_with_readback_and_journal_check (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_single_agent_done_with_readback_and_journal_check) ... ok
+test_stale_lock_reclaimed_and_write_succeeds (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_stale_lock_reclaimed_and_write_succeeds) ... ok
+test_tampered_readback_returns_mismatch (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_tampered_readback_returns_mismatch) ... ok
+test_unknown_skill_rejected (test_skill_runtime_v01.ExecuteWorkRecordFilingTests.test_unknown_skill_rejected) ... ok
+test_detects_tampered_entry_digest (test_skill_runtime_v01.FormatJournalEntryTests.test_detects_tampered_entry_digest) ... ok
+test_formats_identity_timestamp_and_digest (test_skill_runtime_v01.FormatJournalEntryTests.test_formats_identity_timestamp_and_digest) ... ok
+test_rejects_bad_heading (test_skill_runtime_v01.FormatJournalEntryTests.test_rejects_bad_heading) ... ok
+test_rejects_missing_identity (test_skill_runtime_v01.FormatJournalEntryTests.test_rejects_missing_identity) ... ok
+test_distinct_run_ids_both_written (test_skill_runtime_v01.IdempotencyTests.test_distinct_run_ids_both_written) ... ok
+test_retry_with_same_run_id_skips_second_write (test_skill_runtime_v01.IdempotencyTests.test_retry_with_same_run_id_skips_second_write) ... ok
+test_exclusive_acquisition (test_skill_runtime_v01.JournalFileLockTests.test_exclusive_acquisition) ... ok
+test_stale_lock_is_reclaimed (test_skill_runtime_v01.JournalFileLockTests.test_stale_lock_is_reclaimed) ... ok
+test_loads_bundled_package (test_skill_runtime_v01.LoadSkillPackageTests.test_loads_bundled_package) ... ok
+test_rejects_frontmatter_name_mismatch (test_skill_runtime_v01.LoadSkillPackageTests.test_rejects_frontmatter_name_mismatch) ... ok
+test_rejects_invalid_manifest (test_skill_runtime_v01.LoadSkillPackageTests.test_rejects_invalid_manifest) ... ok
+test_rejects_missing_manifest (test_skill_runtime_v01.LoadSkillPackageTests.test_rejects_missing_manifest) ... ok
+test_declared_tool_refs_match_skill_md (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_declared_tool_refs_match_skill_md) ... ok
+test_manifest_validates_against_v01 (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_manifest_validates_against_v01) ... ok
+test_no_execution_authority_in_package (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_no_execution_authority_in_package) ... ok
+test_package_files_exist (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_package_files_exist) ... ok
+test_procedure_steps_appear_in_skill_md (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_procedure_steps_appear_in_skill_md) ... ok
+test_skill_md_covers_required_sections (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_skill_md_covers_required_sections) ... ok
+test_skill_md_frontmatter_matches_manifest (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_skill_md_frontmatter_matches_manifest) ... ok
+test_template_documents_status_vocabulary (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_template_documents_status_vocabulary) ... ok
+test_verification_checks_appear_in_skill_md (test_work_record_filing_skill.WorkRecordFilingPackageTests.test_verification_checks_appear_in_skill_md) ... ok
+test_bundled_example_is_valid (test_skill_manifest_v01.SkillManifestTests.test_bundled_example_is_valid) ... ok
+test_rejects_bad_semver (test_skill_manifest_v01.SkillManifestTests.test_rejects_bad_semver) ... ok
+test_rejects_bad_skill_id (test_skill_manifest_v01.SkillManifestTests.test_rejects_bad_skill_id) ... ok
+test_rejects_duplicate_check_id (test_skill_manifest_v01.SkillManifestTests.test_rejects_duplicate_check_id) ... ok
+test_rejects_empty_failure_handling (test_skill_manifest_v01.SkillManifestTests.test_rejects_empty_failure_handling) ... ok
+test_rejects_empty_portability_targets (test_skill_manifest_v01.SkillManifestTests.test_rejects_empty_portability_targets) ... ok
+test_rejects_empty_verification_checks (test_skill_manifest_v01.SkillManifestTests.test_rejects_empty_verification_checks) ... ok
+test_rejects_execution_authority (test_skill_manifest_v01.SkillManifestTests.test_rejects_execution_authority) ... ok
+test_rejects_non_sequential_steps (test_skill_manifest_v01.SkillManifestTests.test_rejects_non_sequential_steps) ... ok
+test_rejects_undeclared_tool_use (test_skill_manifest_v01.SkillManifestTests.test_rejects_undeclared_tool_use) ... ok
+test_rejects_unknown_top_level_property (test_skill_manifest_v01.SkillManifestTests.test_rejects_unknown_top_level_property) ... ok
+test_schema_definition (test_skill_manifest_v01.SkillManifestTests.test_schema_definition) ... ok
+test_schema_rejects_execution_authority (test_skill_manifest_v01.SkillManifestTests.test_schema_rejects_execution_authority) ... ok
+test_structural_mirror_matches_schema_rejections_without_jsonschema (test_skill_manifest_v01.SkillManifestTests.test_structural_mirror_matches_schema_rejections_without_jsonschema) ... ok
+test_validator_cli_passes_example (test_skill_manifest_v01.SkillManifestTests.test_validator_cli_passes_example) ... ok
+test_absolute_path_rejected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_absolute_path_rejected) ... ok
+test_duplicate_record_id_detected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_duplicate_record_id_detected) ... ok
+test_evaluation_candidate_digest_linked (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_evaluation_candidate_digest_linked) ... ok
+test_file_digest_matches (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_file_digest_matches) ... ok
+test_file_digest_mismatch_detected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_file_digest_mismatch_detected) ... ok
+test_gate_requires_matching_candidate (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_gate_requires_matching_candidate) ... ok
+test_missing_file_detected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_missing_file_detected) ... ok
+test_parent_traversal_rejected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_parent_traversal_rejected) ... ok
+test_promotion_requires_accepted_gate (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_promotion_requires_accepted_gate) ... ok
+test_rollback_requires_known_good_digest (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_rollback_requires_known_good_digest) ... ok
+test_sha256_uses_file_bytes (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_sha256_uses_file_bytes) ... ok
+test_unsupported_scheme_rejected (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_unsupported_scheme_rejected) ... ok
+test_valid_file_reference_resolves (test_lifecycle_evidence_v02.EvidenceIntegrityTests.test_valid_file_reference_resolves) ... ok
+
+----------------------------------------------------------------------
+Ran 80 tests in 0.679s
+
+OK
+```
