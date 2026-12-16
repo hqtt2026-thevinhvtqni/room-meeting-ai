@@ -136,7 +136,7 @@ NOT VERIFIED until that review and the deployment assumptions are recorded.
 ## K14 — task evidence declaration versus runtime verification
 
 - The entry field `evidence_refs` is a list of reference strings supplied by the caller.
-- For task status `DONE` or `PASS`, the executor rejects an empty list and rejects non-string/blank members. `PASS` also requires a non-empty `verify` summary.
+- For task status `DONE` or `PASS`, the executor rejects an empty list and rejects non-string/blank members. `PASS` also requires a non-empty string `verify` summary. Evidence references are serialized as a JSON array in the journal to preserve item boundaries.
 - The runtime records these references; it does **not** dereference, authenticate, or prove their accessibility or truth. Independent evidence review remains external.
 - Runtime `ExecutionOutcome.status == "DONE"` means only that journal append, exact read-back and journal-integrity verification succeeded. `ExecutionOutcome.task_status` separately carries the task status recorded in the entry.
 - The runtime evidence marker `evidence://journal-readback` is distinct from caller-supplied task evidence references. Neither value alone establishes task acceptance.
