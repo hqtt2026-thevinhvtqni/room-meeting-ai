@@ -2,7 +2,7 @@
   "work_id": "21",
   "work_name": "AI-SKILLS",
   "work_status": "ACTIVE",
-  "summary": "Work 21 AI-SKILLS: K14 evidence contract, K15 journal line-injection và K16 bound-reader corrections đã được author; PR #121 DRAFT. Current-head tests và independent review vẫn mở.",
+  "summary": "Work 21 AI-SKILLS: K14 evidence contract, K15 journal line-injection, K16 bound-reader và K17 persisted-record identity corrections đã được author; PR #121 DRAFT. Current-head test/review gate còn mở.",
   "standard": {
     "id": "WORK-70",
     "version": "1.2",
@@ -340,6 +340,14 @@
       "status": "OPEN",
       "owner": "Xu / AI-01; Qw / AI-05; Ka / AI-02",
       "detail_vi": "K16 source correction authored: baseline và read-back đều qua tool://sandbox_read; adapter map OSError; baseline read fail → BLOCKED không ghi; read-back fail → MISMATCH. Regression tests đã thêm nhưng chưa chạy; Q13 NOT VERIFIED chờ Qw/Ka."
+    },
+    {
+      "id": "B-21-10",
+      "title": "Persisted rollout filename could disagree with embedded record identity",
+      "severity": "LOW",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "K17 source correction authored: loader kiểm tra record_id đúng regex và filename phải chính xác <record_id>.json. Có test mismatch filename và invalid embedded ID; chưa chạy, Q14 NOT VERIFIED chờ Qw."
     }
   ],
   "risks": [
@@ -359,5 +367,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. K14: K14 đã có source correction: khai báo evidence_refs và tách task_status/runtime status; reference truth/accessibility chưa được runtime xác minh, tests chưa chạy. K15: line-injection hardening mới AUTHORED, chưa chạy test; journal root TOCTOU K11 vẫn cần Ka chốt. K16: reader capability correction mới AUTHORED, chưa chạy test; K11 TOCTOU trust model vẫn chờ Ka."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. K14: K14 đã có source correction: khai báo evidence_refs và tách task_status/runtime status; reference truth/accessibility chưa được runtime xác minh, tests chưa chạy. K15: line-injection hardening mới AUTHORED, chưa chạy test; journal root TOCTOU K11 vẫn cần Ka chốt. K16: reader capability correction mới AUTHORED, chưa chạy test; K11 TOCTOU trust model vẫn chờ Ka. K17 filename/record_id binding mới AUTHORED, chưa chạy test."
 }
