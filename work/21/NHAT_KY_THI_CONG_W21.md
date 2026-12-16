@@ -430,3 +430,20 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 ### K13 test extension — partial owner metadata
 - Added `test_lock_owner_partial_write_failure_preserves_partial_metadata`: simulates owner-file creation followed by a partial write and OSError; expects `LOCKED`, retained lock directory and preserved partial owner content.
 - This supplements the owner-file creation failure test. Both tests are AUTHORED / NOT EXECUTED on current head.
+
+
+## W21-20261216-K14-EVIDENCE-CONTRACT-GAP
+- Work: 21 — AI-SKILLS (PR #121; WP-21-SKILL-05 / WP-21-CONTRACT-05).
+- Người thực hiện: Xu / AI-01 — static review.
+- READ: current PR head abc73d3651b1c8135f182811e1ecea3e6bd2df9d; work-record-filing manifest, skill_runtime_v01.py, tests, review handoff và Dashboard.
+- FINDING:
+  - Manifest khai báo verification check `evidence-present` và precondition rằng entry có concrete evidence references.
+  - Executor chỉ bắt `verify` không rỗng khi entry status là PASS; status DONE vẫn được chấp nhận khi không có evidence/verify.
+  - Executor không validate evidence-reference field; `evidence://journal-readback` là marker chung, chỉ chứng minh journal được đọc lại, không chứng minh evidence của công việc tồn tại.
+  - Runtime outcome DONE là kết quả ghi journal + exact read-back + integrity check, không phải bằng chứng underlying Work task DONE/PASS.
+- DECIDE: ghi nhận K14/Q11; yêu cầu hoặc thu hẹp manifest/spec wording về journal-record completeness/read-back, hoặc định nghĩa và enforce evidence-ref input contract cùng giới hạn kiểm chứng offline. Bổ sung regression tests cho evidence rỗng theo từng task status.
+- BUILD: đăng PR comment #7759290492; cập nhật review handoff và Dashboard blocker B-21-07.
+- VERIFY: read-after-write GitHub update; không chạy Python; K14/Q11 NOT VERIFIED.
+- BOUNDARIES: chỉ work/21/**; PR vẫn DRAFT; không Ready, merge, wiring, Registry promotion, Work 70/Core changes.
+- STATUS: DONE cho static finding và cập nhật hồ sơ; implementation/test/security review NOT VERIFIED.
+- NEXT: xử lý contract K14; Qw chạy full current-head suite + Q11; Ka review ranh giới evidence/status.
