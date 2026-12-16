@@ -487,3 +487,11 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BUILD: adapter map OSError thành journal_read_failed; baseline read fail trả BLOCKED không ghi; read-back fail trả MISMATCH, không DONE. Thêm 3 regression tests.
 - VERIFY: source/test/docs update authored; chưa chạy Python trên current head. K16/Q13 NOT VERIFIED.
 - BOUNDARIES: chỉ work/21/**; PR DRAFT; không merge, wiring, Registry, Work70/Core.
+
+
+## W21-20261216-K17-PERSISTED-RECORD-IDENTITY-BINDING
+- FINDING: load_rollout_records đọc JSON từ file rec-*.json nhưng không đối chiếu filename với record_id bên trong; record có thể mang tên file khác identity.
+- DECIDE: yêu cầu record_id hợp lệ theo RECORD_ID và filename phải đúng chính xác <record_id>.json; mismatch fail-closed.
+- BUILD: cập nhật loader và thêm test filename mismatch + invalid embedded ID; cập nhật runtime contract, handoff, Dashboard B-21-10.
+- VERIFY: GitHub write acknowledgement; chưa chạy Python current-head suite. K17/Q14 NOT VERIFIED.
+- BOUNDARIES: chỉ work/21/**; PR DRAFT; không merge/wiring/Registry/Work70/Core.
