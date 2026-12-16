@@ -158,10 +158,30 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
 
     if scope == "read-write" and "tool://sandbox_append" in declared_refs:
         def sandbox_append(path: str, content: str) -> int:
+            """Atomically append UTF-8 content using a same-directory temp file.
+
+            The executor holds JournalFileLock while invoking this capability.
+            The callback, not the executor, owns the physical write operation.
+            """
             target = resolve_scoped_path(root, path)
+            if not target.is_file():
+                raise SkillRuntimeError("file_missing")
             data = content.encode("utf-8")
-            with target.open("ab") as stream:
-                stream.write(data)
+            temp_path = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex}")
+            try:
+                existing = target.read_bytes()
+                with temp_path.open("xb") as stream:
+                    stream.write(existing)
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp_path, target)
+            except OSError as exc:
+                try:
+                    temp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                raise SkillRuntimeError("journal_write_failed") from exc
             return len(data)
 
         tools["tool://sandbox_append"] = sandbox_append
@@ -391,19 +411,19 @@ def execute_work_record_filing(
                                 journal_entry_ref=journal_path, duplicate_skipped=True)
 
             separator = "" if (not current or current.endswith("\n")) else "\n"
-            updated = current + separator + block
-            temp_path = target.with_name(f"{target.name}.tmp-{uuid.uuid4().hex}")
+            suffix = separator + block
+            updated = current + suffix
             try:
-                with temp_path.open("w", encoding="utf-8") as stream:
-                    stream.write(updated)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.replace(temp_path, target)
+                # The declared, root-scoped append capability performs the
+                # physical atomic write; the executor only coordinates lock,
+                # idempotency and read-after-write verification.
+                append(journal_path, suffix)
+            except SkillRuntimeError as exc:
+                if exc.code != "journal_write_failed":
+                    raise
+                return _outcome("FAILED", package, work_id, task_id, run_id,
+                                ["journal_write_failed"], ["evidence://journal-write-failure"])
             except OSError:
-                try:
-                    temp_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
                 return _outcome("FAILED", package, work_id, task_id, run_id,
                                 ["journal_write_failed"], ["evidence://journal-write-failure"])
 
