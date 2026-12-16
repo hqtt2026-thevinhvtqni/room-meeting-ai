@@ -47,14 +47,14 @@ Beyond the JSON Schema:
 
 `AI-SKILLS/05_TEST/validate_skill_manifest_v01.py` provides:
 
-- `validate_manifest(manifest)`: JSON Schema (Draft 2020-12) via `jsonschema` when installed, plus semantic rules 1–6 above (stdlib-only).
-- Structural mirror of the schema for environments without `jsonschema`.
+- `validate_manifest(manifest)`: full JSON Schema (Draft 2020-12) validation via `jsonschema`, plus semantic rules 1–6.
+- The standard-library structural mirror provides diagnostic shape checks only; it is NOT equivalent to full JSON Schema validation. If `jsonschema` is unavailable, validation fails closed with `dependency_missing:jsonschema` and cannot return PASS.
 - CLI mode: `python validate_skill_manifest_v01.py <manifest.json>`; exit 0 on PASS, 1 on failure, prints error codes.
 
 ## Verification status
 
 - Schema validated with `jsonschema` 4.26 (`Draft202012Validator.check_schema`) in a controlled Python 3.12 sandbox.
-- Unit tests in `AI-SKILLS/05_TEST/test_skill_manifest_v01.py`: PASS (13 tests, including the bundled example manifest).
+- Unit tests in `AI-SKILLS/05_TEST/test_skill_manifest_v01.py`: historical author run only; current-head tests, including malformed nested types and missing-validator fail-closed behavior, are NOT RUN.
 - Runtime skill loading, registry integration and lifecycle execution: NOT IMPLEMENTED, NOT AUTHORIZED.
 
 ## Limits / non-claims
