@@ -335,6 +335,46 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertTrue(lock_path.is_dir())
         self.assertFalse((lock_path / "owner").exists())
 
+    def test_lock_owner_partial_write_failure_preserves_partial_metadata(self) -> None:
+        lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
+        original_open = Path.open
+
+        class PartialOwnerWriter:
+            def __init__(self, stream):
+                self.stream = stream
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                self.stream.close()
+
+            def write(self, value: str) -> None:
+                self.stream.write("partial-owner")
+                self.stream.flush()
+                raise OSError("simulated owner metadata write failure")
+
+            def flush(self) -> None:
+                self.stream.flush()
+
+        def fail_owner_write(path: Path, *args: object, **kwargs: object):
+            stream = original_open(path, *args, **kwargs)
+            if path.name == "owner" and args and args[0] == "x":
+                return PartialOwnerWriter(stream)
+            return stream
+
+        Path.open = fail_owner_write  # type: ignore[assignment]
+        try:
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                with JournalFileLock(self.root / self.journal, timeout_seconds=0.01):
+                    self.fail("lock acquisition must fail when owner metadata write fails")
+        finally:
+            Path.open = original_open  # type: ignore[assignment]
+
+        self.assertEqual(ctx.exception.code, "locked")
+        self.assertTrue(lock_path.is_dir())
+        self.assertEqual((lock_path / "owner").read_text(encoding="utf-8"), "partial-owner")
+
     def test_crash_during_write_returns_failed_and_journal_untouched(self) -> None:
         original_replace = runtime.os.replace
 
