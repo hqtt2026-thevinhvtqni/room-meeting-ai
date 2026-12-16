@@ -71,6 +71,21 @@ class DiscoverSkillsTests(unittest.TestCase):
                 discover_skills(Path(tmp) / "nope")
             self.assertEqual(ctx.exception.code, "skills_root_missing")
 
+    def test_duplicate_skill_id_rejects_every_conflicting_package(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for package_name in ("copy-a", "copy-b"):
+                package_dir = root / package_name
+                package_dir.mkdir()
+                for name in ("skill-manifest.json", "SKILL.md"):
+                    (package_dir / name).write_bytes((PACKAGE_DIR / name).read_bytes())
+            packages, errors = discover_skills(root)
+            self.assertEqual(packages, [])
+            self.assertEqual(errors, [
+                {"skill_dir": "copy-a", "code": "duplicate_skill_id"},
+                {"skill_dir": "copy-b", "code": "duplicate_skill_id"},
+            ])
+
     def test_no_duplicate_skill_ids_across_packages(self) -> None:
         packages, _ = discover_skills(SKILLS_ROOT)
         ids = [p.skill_id for p in packages]
