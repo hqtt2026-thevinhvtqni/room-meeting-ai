@@ -101,6 +101,12 @@ class SkillManifestTests(unittest.TestCase):
         self.assertIn("missing_required:procedure", codes)
         self.assertIn("unsupported_schema_version", codes)
 
+    def test_validator_fails_closed_without_jsonschema(self) -> None:
+        from unittest.mock import patch
+        with patch("validate_skill_manifest_v01.Draft202012Validator", None):
+            errors = validate_manifest(copy.deepcopy(self.manifest))
+        self.assertIn("dependency_missing:jsonschema", errors)
+
     def test_malformed_nested_types_return_errors_not_exceptions(self) -> None:
         malformed_cases = [
             {"tools": 7},
