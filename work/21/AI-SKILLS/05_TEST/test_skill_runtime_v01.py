@@ -170,6 +170,15 @@ class FormatJournalEntryTests(unittest.TestCase):
             format_journal_entry(sample_entry())
         self.assertEqual(ctx.exception.code, "entry_identity_missing")
 
+    def test_rejects_trailing_bytes_after_digest(self) -> None:
+        block = format_journal_entry({**sample_entry(), "run_id": "run-1", "agent_id": "agent-1"})
+        self.assertTrue(any(e == "entry_digest_not_final_line" for e in verify_journal(block + "extra\n")))
+
+    def test_rejects_duplicate_digest_lines(self) -> None:
+        block = format_journal_entry({**sample_entry(), "run_id": "run-1", "agent_id": "agent-1"})
+        digest_line = next(line for line in block.splitlines() if line.startswith("- Entry Digest:"))
+        self.assertTrue(any(e == "entry_digest_line_count_invalid" for e in verify_journal(block + digest_line + "\n")))
+
     def test_detects_tampered_entry_digest(self) -> None:
         block = format_journal_entry({**sample_entry(), "run_id": "run-1", "agent_id": "agent-1"})
         tampered = block.replace("- Status: DONE", "- Status: PASS")
@@ -194,16 +203,19 @@ class JournalFileLockTests(unittest.TestCase):
                 thread.join()
             self.assertEqual(acquired, ["locked"])
 
-    def test_stale_lock_is_reclaimed(self) -> None:
+    def test_stale_lock_is_not_reclaimed_by_age(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             target = Path(tmp) / "journal.md"
             lock_path = target.with_name(target.name + ".lock")
-            lock_path.write_text("pid=dead\n", encoding="utf-8")
+            lock_path.mkdir()
+            (lock_path / "owner").write_text("other-owner", encoding="utf-8")
             old = os.path.getmtime(lock_path) - 120
             os.utime(lock_path, (old, old))
-            with JournalFileLock(target, stale_seconds=30):
-                self.assertTrue(lock_path.exists())
-            self.assertFalse(lock_path.exists())
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                with JournalFileLock(target, timeout_seconds=0.05, stale_seconds=0.01):
+                    pass
+            self.assertEqual(ctx.exception.code, "locked")
+            self.assertTrue((lock_path / "owner").exists())
 
 
 class ExecuteWorkRecordFilingTests(unittest.TestCase):
@@ -258,14 +270,13 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.errors, ["locked"])
         self.assertEqual(outcome.rollout_record["outcome"], "FAILURE")
 
-    def test_stale_lock_reclaimed_and_write_succeeds(self) -> None:
+    def test_existing_lock_is_not_reclaimed_and_write_is_locked(self) -> None:
         lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
-        lock_path.write_text("pid=dead\n", encoding="utf-8")
-        old = os.path.getmtime(lock_path) - 120
-        os.utime(lock_path, (old, old))
-        outcome = self.execute(sample_entry(), stale_lock_seconds=30)
-        self.assertEqual(outcome.status, "DONE")
-        self.assertFalse(lock_path.exists())
+        lock_path.mkdir()
+        (lock_path / "owner").write_text("other-owner", encoding="utf-8")
+        outcome = self.execute(sample_entry(), lock_timeout_seconds=0.05, stale_lock_seconds=0.01)
+        self.assertEqual(outcome.status, "LOCKED")
+        self.assertTrue((lock_path / "owner").exists())
 
     def test_crash_during_write_returns_failed_and_journal_untouched(self) -> None:
         original_replace = runtime.os.replace
