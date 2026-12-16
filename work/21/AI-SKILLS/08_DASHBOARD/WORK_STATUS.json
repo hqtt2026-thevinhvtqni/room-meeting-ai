@@ -236,7 +236,7 @@
         "AI-SKILLS/05_TEST/validate_skill_manifest_v01.py",
         "AI-SKILLS/05_TEST/test_skill_manifest_v01.py"
       ],
-      "note_vi": "Schema, ví dụ và validator đã được đưa vào PR #121; kết quả test 15/15 là log lịch sử do tác giả cung cấp, chưa thay thế review độc lập."
+      "note_vi": "Validator được gia cố: malformed nested types trả lỗi có kiểm soát; thiếu jsonschema thì fail-closed dependency_missing, không thể PASS bằng structural checks đơn thuần. Test follow-up đã viết nhưng chưa chạy trên head hiện tại; Ka/Qw review PENDING."
     },
     {
       "wp_id": "WP-21-CONTRACT-05",
@@ -311,5 +311,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; hardening follow-up (duplicate skill_id rejection + least-privilege tool binding) đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; hardening follow-up gồm duplicate skill_id, least-privilege tool binding và manifest validator fail-closed đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
