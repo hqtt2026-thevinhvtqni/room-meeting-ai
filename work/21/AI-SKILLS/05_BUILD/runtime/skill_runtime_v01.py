@@ -268,7 +268,7 @@ def format_journal_entry(entry: dict[str, Any]) -> str:
         lines.append(f"- {label}: {value}")
     evidence_refs = entry.get("evidence_refs", [])
     if evidence_refs:
-        lines.append("- Evidence Refs: " + ", ".join(evidence_refs))
+        lines.append("- Evidence Refs (JSON): " + json.dumps(evidence_refs, ensure_ascii=False, separators=(",", ":")))
     block = "\n".join(lines) + "\n"
     return block + f"{DIGEST_LINE_PREFIX}{_entry_digest(block)[7:]}\n"
 
@@ -384,7 +384,10 @@ def execute_work_record_filing(
     status = entry.get("status")
     if status not in STATUS_VOCABULARY:
         raise SkillRuntimeError("entry_status_invalid")
-    verify = str(entry.get("verify", "")).strip()
+    verify_value = entry.get("verify", "")
+    if not isinstance(verify_value, str):
+        raise SkillRuntimeError("verification_summary_invalid")
+    verify = verify_value.strip()
     if status == "PASS" and not verify:
         raise SkillRuntimeError("pass_without_evidence")
     raw_evidence_refs = entry.get("evidence_refs", [])
