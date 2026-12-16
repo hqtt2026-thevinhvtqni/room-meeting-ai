@@ -135,10 +135,18 @@ class BindFileToolsTests(unittest.TestCase):
             tools["tool://sandbox_read"]("missing.md")
         self.assertEqual(ctx.exception.code, "file_missing")
 
+    def test_undeclared_tool_is_not_bound_even_when_scope_allows_it(self) -> None:
+        manifest = json.loads((PACKAGE_DIR / "skill-manifest.json").read_text(encoding="utf-8"))
+        manifest["tools"] = [tool for tool in manifest["tools"] if tool["ref"] != "tool://sandbox_append"]
+        tools = bind_file_tools(self.root, manifest)
+        self.assertIn("tool://sandbox_read", tools)
+        self.assertNotIn("tool://sandbox_append", tools)
+
     def test_read_only_scope_has_no_append(self) -> None:
         manifest = json.loads((PACKAGE_DIR / "skill-manifest.json").read_text(encoding="utf-8"))
         manifest["permissions"]["filesystem_scope"] = "read"
         tools = bind_file_tools(self.root, manifest)
+        self.assertIn("tool://sandbox_read", tools)
         self.assertNotIn("tool://sandbox_append", tools)
         with self.assertRaises(SkillRuntimeError) as ctx:
             bind_file_tools(self.root, {**manifest, "permissions": {"filesystem_scope": "none"}})
