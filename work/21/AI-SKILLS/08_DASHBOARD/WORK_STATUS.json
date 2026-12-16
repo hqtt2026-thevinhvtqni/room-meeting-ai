@@ -265,7 +265,7 @@
         "AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py",
         "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md"
       ],
-      "note_vi": "Discovery/persistence offline; bổ sung xử lý fail-closed cho JSON record không phải object và lỗi containment/path-read. Các sửa đổi và test mới đã viết nhưng chưa chạy trên head hiện tại; log 80/80 là bằng chứng lịch sử trước sửa đổi. Ka/Qw review và kiểm thử độc lập PENDING."
+      "note_vi": "Discovery/persistence offline; bổ sung fail-closed cho JSON record không phải object, lỗi containment/path-read và trùng skill_id (loại toàn bộ gói xung đột). Test hồi quy hai gói trùng ID đã viết; toàn bộ follow-up chưa chạy trên head hiện tại. Log 80/80 là bằng chứng lịch sử trước sửa đổi. Ka/Qw review và kiểm thử độc lập PENDING."
     }
   ],
   "blockers": [
