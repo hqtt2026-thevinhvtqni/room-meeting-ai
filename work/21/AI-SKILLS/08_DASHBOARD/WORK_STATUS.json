@@ -2,7 +2,7 @@
   "work_id": "21",
   "work_name": "AI-SKILLS",
   "work_status": "ACTIVE",
-  "summary": "Nghiên cứu, thiết kế và chuẩn hóa AI Skills/Agent Skills cho ROOM-HOP; bổ sung lifecycle contracts v0.2 (thiết kế, chưa kiểm chứng validator/runtime).",
+  "summary": "Work 21 AI-SKILLS: lifecycle contracts, Skill Manifest, offline runtime, discovery/persistence và continuity design đã có; PR #121 DRAFT. Current-head test/review gate chưa đóng.",
   "standard": {
     "id": "WORK-70",
     "version": "1.2",
@@ -292,6 +292,30 @@
       "status": "OPEN",
       "owner": "Xu / AI-01",
       "detail_vi": "Chưa tích hợp Core read projection; không phải dữ liệu realtime."
+    },
+    {
+      "id": "B-21-04",
+      "title": "Runtime writer capability does not match declared tool binding",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Xu / AI-01",
+      "detail_vi": "Executor yêu cầu tool://sandbox_append được bind nhưng ghi journal bằng local temp file + os.replace; cần chốt capability boundary và test đúng write path."
+    },
+    {
+      "id": "B-21-05",
+      "title": "Filesystem path containment TOCTOU threat model unresolved",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Ka / AI-02",
+      "detail_vi": "Resolve/check rồi mở lại theo pathname có thể bị symlink swap nếu evidence root bị actor không tin cậy sửa đồng thời; cần biện pháp descriptor/no-follow hoặc ràng buộc threat model."
+    },
+    {
+      "id": "B-21-06",
+      "title": "Lock initialization partial-failure recovery untested",
+      "severity": "MEDIUM",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "Nếu tạo lock directory thành công nhưng tạo owner file thất bại, lock directory có thể còn lại; cần test và quy trình recovery cho owner thiếu/partial."
     }
   ],
   "risks": [
@@ -311,5 +335,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; hardening follow-up gồm duplicate skill_id, least-privilege tool binding và manifest validator fail-closed đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có hardening được ghi nhận nhưng chưa chạy test. Ka/Qw review PENDING; K11 path TOCTOU, K12 writer capability mismatch, K13 partial lock recovery là finding mở. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
