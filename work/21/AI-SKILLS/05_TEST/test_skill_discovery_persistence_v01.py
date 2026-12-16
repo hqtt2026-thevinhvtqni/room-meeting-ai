@@ -137,6 +137,25 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
             load_rollout_records(self.records_dir)
         self.assertEqual(load_ctx.exception.code, "record_symlink_rejected")
 
+    def test_record_filename_must_match_embedded_record_id(self) -> None:
+        record = self.make_record("rec-rollout-embedded")
+        (self.records_dir / "rec-different-name.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            load_rollout_records(self.records_dir)
+        self.assertEqual(ctx.exception.code, "record_filename_mismatch")
+
+    def test_loaded_record_id_must_match_record_id_pattern(self) -> None:
+        record = self.make_record()
+        record["record_id"] = "../outside"
+        (self.records_dir / "rec-malformed.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            load_rollout_records(self.records_dir)
+        self.assertEqual(ctx.exception.code, "invalid_record_id")
+
     def test_non_object_json_record_fails_closed(self) -> None:
         (self.records_dir / "rec-malformed.json").write_text("[1, 2, 3]", encoding="utf-8")
         with self.assertRaises(SkillRuntimeError) as ctx:
