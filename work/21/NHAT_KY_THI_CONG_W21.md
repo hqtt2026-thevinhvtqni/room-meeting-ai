@@ -403,3 +403,15 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: only `work/21/**`; no MCP wiring, Registry promotion, merge, Work 70/Core changes. PR remains DRAFT.
 - STATUS: DONE for source and documentation authoring; K12/K3/Q9 NOT VERIFIED pending Qw and Ka.
 - NEXT: Qw executes full suite on exact head including new callback tests and multi-process contention; Ka reviews atomic writer semantics, path trust model and lock recovery.
+
+
+## W21-20261216-K13-OWNERLESS-LOCK-RECOVERY
+- Work: 21 — AI-SKILLS (WP-21-CONTRACT-05; PR #121).
+- READ: `JournalFileLock.__enter__`, runtime lock recovery documentation and current runtime test suite.
+- FINDING: lock directory can be created before owner-file creation fails; current fail-closed behavior leaves an owner-less or partial lock directory.
+- DECIDE: preserve fail-closed behavior; do not auto-delete or reclaim by age. Recovery must preserve exact directory state (including absent/partial owner), establish no writer can resume, remove only the exact lock directory and verify journal integrity.
+- BUILD: added regression test `test_lock_owner_initialization_failure_retains_ownerless_lock`; updated runtime recovery documentation; added K13/Q10 to independent review handoff.
+- VERIFY: GitHub write acknowledgements received; read-after-write and test execution pending. No Python test executed in this session.
+- BOUNDARIES: only `work/21/**`; no MCP wiring, merge, Registry promotion, Work 70/Core changes.
+- STATUS: DONE for test/document authoring; K13/Q10 NOT VERIFIED.
+- NEXT: Qw runs the current-head suite and Q10; Ka reviews the manual recovery threat model.
