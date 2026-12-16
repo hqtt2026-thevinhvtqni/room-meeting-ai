@@ -444,6 +444,25 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertIn("evidence://test-fixture/runtime-tests", outcome.evidence_refs)
         self.assertIn("evidence://journal-readback", outcome.evidence_refs)
 
+    def test_multiline_heading_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry() | {"heading": "## valid heading\n## injected heading"})
+        self.assertEqual(ctx.exception.code, "entry_heading_invalid")
+
+    def test_multiline_entry_field_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry() | {"verify": "verified\n## injected heading"})
+        self.assertEqual(ctx.exception.code, "entry_field_invalid")
+
+    def test_multiline_identity_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            execute_work_record_filing(
+                self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+                tools=self.tools, task_id="task-1", run_id="run-1\n- Status: PASS",
+                agent_id="agent-1", root=self.root,
+            )
+        self.assertEqual(ctx.exception.code, "entry_identity_invalid")
+
     def test_invalid_status_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
             self.execute(sample_entry(status="OK"))
