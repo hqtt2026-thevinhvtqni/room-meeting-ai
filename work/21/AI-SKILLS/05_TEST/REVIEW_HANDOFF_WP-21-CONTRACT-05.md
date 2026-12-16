@@ -19,6 +19,7 @@ PR head currently contains six original commits plus follow-up hardening commits
 | K5 | Idempotency: `run_id` uniqueness scan under lock; retry cannot duplicate or overwrite | executor | NOT VERIFIED | |
 | K6 | Digest integrity: SHA-256 over block; exactly one final digest line; trailing bytes rejected | `format_journal_entry`, `verify_journal` | NOT VERIFIED | Follow-up tightens parser |
 | K7 | Authority boundary: `authority.grants_execution` const false; draft rollout records never executed | schema + `draft_rollout_record` | NOT VERIFIED | |
+| K9 | Least-privilege binding: only declared tool refs are bound, additionally constrained by filesystem scope | `bind_file_tools` | NOT VERIFIED | Follow-up authored; test added for undeclared append ref |
 | K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED |
 
 Ka rule: any unresolved CRITICAL/HIGH finding blocks Ready-for-review.
@@ -88,12 +89,13 @@ The PR now contains 12 commits (6 original scope commits + 6 follow-up commits).
 3. **Skill Discovery:** rejects symlinked package directories and symlinked manifest/SKILL files; resolved package paths must remain beneath the resolved skills root.
 4. **Rollout persistence:** uses exclusive file creation (`O_EXCL`, and `O_NOFOLLOW` where available); record loading rejects symlink files.
 5. **Tests:** updated stale-lock expectations and added tests for final-digest enforcement, symlinked package escape and symlinked rollout record files.
+6. **Tool binding:** `bind_file_tools` now limits returned bindings to explicitly declared `tools[].ref`, in addition to `filesystem_scope`; an undeclared append ref is not bound. A regression test was added.
 
 ### Current validation state
 
 - These follow-up source and test changes are **AUTHORED / NOT EXECUTED**. No Python runtime was available to execute the patched head in this session.
 - Historical 70/70 and 80/80 author logs predate these follow-up changes. They are not evidence that the current 12-commit head passes.
-- Qw must run the complete current suite, including `test_skill_discovery_persistence_v01.py`, and record actual test count, interpreter/version, output and exit code.
+- Qw must run the complete current suite, including `test_skill_discovery_persistence_v01.py`, and record actual test count, interpreter/version, output and exit code. The new tool-binding least-privilege test must be included.
 - Qw must also run a multi-process contention check. The existing automated concurrency test uses threads; it is not a substitute for OS-process verification.
 - Ka must review the new fail-closed stale-lock behavior, operator recovery procedure, exclusive record creation, symlink handling and digest parser.
 
