@@ -11,7 +11,7 @@ Historical author execution log: `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOV
 1. **Skill Discovery** — `discover_skills(skills_root)`
    - Backlog item 2 (Skill discovery), manifest-side: indexes every `*/skill-manifest.json` + `SKILL.md` package under a root.
    - Broken packages are reported (`{skill_dir, code}`), never fatal; directories without a manifest are not packages.
-   - Guarantees no duplicate `skill_id` across discovered packages (tested).
+   - Groups valid packages by `skill_id`; every package in a collision group is excluded with `duplicate_skill_id` (fail-closed, independent of directory ordering). A regression test creates two valid packages with the same ID.
 
 2. **Rollout record persistence** — `save_rollout_record` / `load_rollout_records`
    - One JSON file per record (`<record_id>.json`), append-only store: overwrite refused (`record_exists`).
@@ -30,7 +30,7 @@ Historical author execution log: `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOV
 
 ## Review note (gate OPEN)
 
-These mechanisms are author-tested only; they add review surface K9 (persistence append-only store, path-safe record ids) and Q7 (re-run E2E persistence test) to the open Ka/Qw checklists in `REVIEW_HANDOFF_WP-21-CONTRACT-05.md`. Statuses remain NOT VERIFIED until Ka/Qw review.
+These mechanisms are author-tested only; current-head changes add duplicate `skill_id` collision rejection and a two-package regression test. They add review surface K9 (persistence append-only store, path-safe record ids, duplicate Skill identity rejection) and Q7 (re-run E2E persistence test) to the open Ka/Qw checklists in `REVIEW_HANDOFF_WP-21-CONTRACT-05.md`. Statuses remain NOT VERIFIED until current-head execution and review.
 
 ## Limits / non-claims
 
@@ -42,8 +42,9 @@ These mechanisms are author-tested only; they add review surface K9 (persistence
 ## Current-head validation boundary (2026-12-16)
 
 Follow-up source and test changes add explicit handling for path-containment
-errors and malformed non-object JSON records. These changes are AUTHORED but
-NOT EXECUTED on the current branch head. The historical 80/80 author log is
+errors, malformed non-object JSON records, and duplicate `skill_id` collisions
+(all colliding packages fail closed). These changes are AUTHORED but NOT
+EXECUTED on the current branch head. The historical 80/80 author log is
 not evidence for these changes. Qw must rerun the complete current suite and
-include the new malformed-record test before this package can be marked
+include the malformed-record and duplicate-skill-id collision tests before this package can be marked
 verified. Ka should review path-resolution and malformed-record handling.
