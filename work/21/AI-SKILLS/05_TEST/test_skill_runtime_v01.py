@@ -314,6 +314,27 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.status, "LOCKED")
         self.assertTrue((lock_path / "owner").exists())
 
+    def test_lock_owner_initialization_failure_retains_ownerless_lock(self) -> None:
+        lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
+        original_open = Path.open
+
+        def fail_owner_open(path: Path, *args: object, **kwargs: object):
+            if path.name == "owner" and args and args[0] == "x":
+                raise OSError("simulated owner-file creation failure")
+            return original_open(path, *args, **kwargs)
+
+        Path.open = fail_owner_open  # type: ignore[assignment]
+        try:
+            with self.assertRaises(SkillRuntimeError) as ctx:
+                with JournalFileLock(self.root / self.journal, timeout_seconds=0.01):
+                    self.fail("lock acquisition must fail when owner metadata cannot be created")
+        finally:
+            Path.open = original_open  # type: ignore[assignment]
+
+        self.assertEqual(ctx.exception.code, "locked")
+        self.assertTrue(lock_path.is_dir())
+        self.assertFalse((lock_path / "owner").exists())
+
     def test_crash_during_write_returns_failed_and_journal_untouched(self) -> None:
         original_replace = runtime.os.replace
 
