@@ -101,6 +101,20 @@ class SkillManifestTests(unittest.TestCase):
         self.assertIn("missing_required:procedure", codes)
         self.assertIn("unsupported_schema_version", codes)
 
+    def test_malformed_nested_types_return_errors_not_exceptions(self) -> None:
+        malformed_cases = [
+            {"tools": 7},
+            {"procedure": [{"step": 1, "action": "x", "uses": 7}]},
+            {"verification": {"checks": 7}},
+            {"portability": {"targets": [{"unhashable": "object"}]}},
+        ]
+        for patch in malformed_cases:
+            with self.subTest(patch=patch):
+                manifest = copy.deepcopy(self.manifest)
+                manifest.update(patch)
+                errors = validate_manifest(manifest)
+                self.assertTrue(errors)
+
     def test_validator_cli_passes_example(self) -> None:
         from validate_skill_manifest_v01 import main
         self.assertEqual(main(["validate_skill_manifest_v01.py", str(EXAMPLE_PATH)]), 0)
