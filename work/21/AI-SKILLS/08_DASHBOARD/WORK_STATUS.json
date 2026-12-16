@@ -307,7 +307,7 @@
       "severity": "HIGH",
       "status": "OPEN",
       "owner": "Ka / AI-02",
-      "detail_vi": "Resolve/check rồi mở lại theo pathname có thể bị symlink swap nếu evidence root bị actor không tin cậy sửa đồng thời; cần biện pháp descriptor/no-follow hoặc ràng buộc threat model."
+      "detail_vi": "Đã ghi rõ giới hạn TOCTOU: resolve/check rồi mở lại theo pathname không chống được symlink/reparse-point swap đồng thời. Chỉ cho phép giả định root/parent do operator kiểm soát, không writable bởi actor không tin cậy; shared/hostile-writable bị BLOCKED. Chờ Ka chấp thuận threat model."
     },
     {
       "id": "B-21-06",
@@ -335,5 +335,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có source/test hardening cho K12 (bound atomic append) và K13 (ownerless lock recovery), nhưng chưa chạy test. K11 TOCTOU threat model vẫn mở. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED."
 }
