@@ -122,6 +122,12 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
             load_rollout_records(self.records_dir)
         self.assertEqual(load_ctx.exception.code, "record_symlink_rejected")
 
+    def test_non_object_json_record_fails_closed(self) -> None:
+        (self.records_dir / "rec-malformed.json").write_text("[1, 2, 3]", encoding="utf-8")
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            load_rollout_records(self.records_dir)
+        self.assertEqual(ctx.exception.code, "record_shape_invalid")
+
     def test_non_rollout_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
             save_rollout_record({"record_type": "gate_decision"}, self.records_dir)
