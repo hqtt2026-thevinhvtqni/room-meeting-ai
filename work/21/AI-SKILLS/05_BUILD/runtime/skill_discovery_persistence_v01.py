@@ -46,7 +46,7 @@ def discover_skills(skills_root: Path) -> tuple[list[SkillPackage], list[dict[st
     if not skills_root.is_dir():
         raise SkillRuntimeError("skills_root_missing")
     skills_root = skills_root.resolve(strict=True)
-    packages: list[SkillPackage] = []
+    candidates: list[tuple[str, SkillPackage]] = []
     errors: list[dict[str, str]] = []
     for manifest_path in sorted(skills_root.glob("*/skill-manifest.json")):
         package_dir = manifest_path.parent
@@ -60,13 +60,26 @@ def discover_skills(skills_root: Path) -> tuple[list[SkillPackage], list[dict[st
                 if candidate.is_symlink():
                     raise SkillRuntimeError("skill_file_symlink_rejected")
                 candidate.resolve(strict=True).relative_to(skills_root)
-            packages.append(load_skill_package(resolved_package))
+            candidates.append((package_dir.name, load_skill_package(resolved_package)))
         except SkillRuntimeError as exc:
             errors.append({"skill_dir": package_dir.name, "code": exc.code})
         except ValueError:
             errors.append({"skill_dir": package_dir.name, "code": "skill_path_escape_rejected"})
         except (json.JSONDecodeError, OSError) as exc:
             errors.append({"skill_dir": package_dir.name, "code": f"unreadable:{exc}"})
+
+    # Reject every package in an identity collision; never select by path order.
+    by_skill_id: dict[str, list[str]] = {}
+    for package_name, package in candidates:
+        by_skill_id.setdefault(package.skill_id, []).append(package_name)
+    duplicate_ids = {skill_id for skill_id, names in by_skill_id.items() if len(names) > 1}
+    packages: list[SkillPackage] = []
+    for package_name, package in candidates:
+        if package.skill_id in duplicate_ids:
+            errors.append({"skill_dir": package_name, "code": "duplicate_skill_id"})
+        else:
+            packages.append(package)
+    errors.sort(key=lambda item: (item["skill_dir"], item["code"]))
     return packages, errors
 
 
