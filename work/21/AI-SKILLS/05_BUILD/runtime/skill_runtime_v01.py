@@ -140,6 +140,11 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
     scope = permissions.get("filesystem_scope", "none")
     if scope not in ("read", "read-write"):
         raise SkillRuntimeError("filesystem_access_not_granted")
+    declared_refs = {
+        item.get("ref")
+        for item in manifest.get("tools", [])
+        if isinstance(item, dict) and isinstance(item.get("ref"), str)
+    }
 
     def sandbox_read(path: str) -> str:
         target = resolve_scoped_path(root, path)
@@ -147,9 +152,11 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
             raise SkillRuntimeError("file_missing")
         return target.read_text(encoding="utf-8")
 
-    tools: dict[str, Callable[..., Any]] = {"tool://sandbox_read": sandbox_read}
+    tools: dict[str, Callable[..., Any]] = {}
+    if "tool://sandbox_read" in declared_refs:
+        tools["tool://sandbox_read"] = sandbox_read
 
-    if scope == "read-write":
+    if scope == "read-write" and "tool://sandbox_append" in declared_refs:
         def sandbox_append(path: str, content: str) -> int:
             target = resolve_scoped_path(root, path)
             data = content.encode("utf-8")
