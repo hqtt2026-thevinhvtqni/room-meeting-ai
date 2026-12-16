@@ -425,3 +425,8 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - VERIFY: documentation write acknowledgement received; read-after-write pending. This is a declared assumption, not a code-enforced control or security PASS.
 - STATUS: DONE for threat-model documentation; K11/K4 NOT VERIFIED pending Ka decision.
 - NEXT: Ka confirms whether restricted trust model is acceptable; if not, design OS-specific handle-relative/no-follow path operations before use in any hostile-writable environment.
+
+
+### K13 test extension — partial owner metadata
+- Added `test_lock_owner_partial_write_failure_preserves_partial_metadata`: simulates owner-file creation followed by a partial write and OSError; expects `LOCKED`, retained lock directory and preserved partial owner content.
+- This supplements the owner-file creation failure test. Both tests are AUTHORED / NOT EXECUTED on current head.
