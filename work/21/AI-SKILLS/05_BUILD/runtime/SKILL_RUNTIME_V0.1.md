@@ -17,7 +17,7 @@ unit for LLM-driven runtimes, with evidence-first guarantees:
 
 2. **Tool binding** — `bind_file_tools(root, manifest)`
    - Binds logical refs to root-scoped file operations: `tool://sandbox_read`, `tool://sandbox_append`.
-   - Enforces the manifest's `permissions.filesystem_scope` (`none` → no binding; `read` → read only; `read-write` → both).
+   - Enforces both `permissions.filesystem_scope` and the declared `tools[].ref`: only explicitly declared `tool://sandbox_read` / `tool://sandbox_append` refs are bound; `read` cannot bind append, and `read-write` does not imply undeclared tools.
    - Rejects absolute paths, `..` traversal and resolved escapes outside the root (mirrors the evidence-integrity rules).
    - Binding is explicit: the runtime never discovers or auto-binds tools, and never touches the network.
 
