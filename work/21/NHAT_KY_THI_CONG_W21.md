@@ -479,3 +479,11 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BUILD: cập nhật skill_runtime_v01.py; thêm test multiline heading, multiline verify và multiline run_id; cập nhật runtime contract, handoff, Dashboard B-21-08.
 - VERIFY: GitHub write acknowledgement/read-after-write pending; chưa chạy Python test. K15/Q12 NOT VERIFIED.
 - BOUNDARIES: chỉ work/21/**; PR DRAFT; không merge/wiring/Registry/Work70/Core.
+
+
+## W21-20261216-K16-BOUND-READER-CAPABILITY
+- FINDING: executor yêu cầu tool://sandbox_read nhưng baseline read vẫn gọi target.read_text() trực tiếp; chỉ read-back mới qua callback. Đây là contract bypass.
+- DECIDE: tool://sandbox_read là đường đọc duy nhất của executor cho baseline và read-back.
+- BUILD: adapter map OSError thành journal_read_failed; baseline read fail trả BLOCKED không ghi; read-back fail trả MISMATCH, không DONE. Thêm 3 regression tests.
+- VERIFY: source/test/docs update authored; chưa chạy Python trên current head. K16/Q13 NOT VERIFIED.
+- BOUNDARIES: chỉ work/21/**; PR DRAFT; không merge, wiring, Registry, Work70/Core.
