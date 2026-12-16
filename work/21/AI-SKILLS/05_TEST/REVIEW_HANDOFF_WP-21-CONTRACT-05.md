@@ -6,7 +6,7 @@ Decision reference: `BIEN_BAN_W21.md` → `W21-20261215-DECISION-REVIEW-GATE`.
 
 ## Scope under review
 
-PR head currently contains six original commits plus follow-up hardening commits on the same branch. Scope: files under `work/21/` only. No changes to `room_hop_mcp/`, `execution_host/`, or `core/` (Phase 3 NOT AUTHORIZED).
+Current branch head is recorded in the latest addendum below. Scope: files under `work/21/` only. No changes to `room_hop_mcp/`, `execution_host/`, or `core/` (Phase 3 NOT AUTHORIZED).
 
 ## Ka — Security review checklist (all NOT VERIFIED)
 
@@ -20,13 +20,14 @@ PR head currently contains six original commits plus follow-up hardening commits
 | K6 | Digest integrity: SHA-256 over block; exactly one final digest line; trailing bytes rejected | `format_journal_entry`, `verify_journal` | NOT VERIFIED | Follow-up tightens parser |
 | K7 | Authority boundary: `authority.grants_execution` const false; draft rollout records never executed | schema + `draft_rollout_record` | NOT VERIFIED | |
 | K9 | Least-privilege binding: only declared tool refs are bound, additionally constrained by filesystem scope | `bind_file_tools` | NOT VERIFIED | Follow-up authored; test added for undeclared append ref |
+| K10 | Manifest validator rejects malformed nested types without crashing and never returns PASS when Draft 2020-12 engine is missing | `validate_skill_manifest_v01.py` | NOT VERIFIED | New malformed-shape + missing-dependency tests authored |
 | K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED |
 
 Ka rule: any unresolved CRITICAL/HIGH finding blocks Ready-for-review.
 
 ## Qw — Independent QE reproduction (all NOT VERIFIED)
 
-Environment: Python 3.12, `jsonschema>=4.23,<5` optional (tests skip schema-only checks without it; log below used 4.26).
+Environment: Python 3.12, install `jsonschema>=4.23,<5` (required for full manifest schema validation; the manifest validator now fails closed if unavailable).
 
 ```bash
 git fetch origin vibe/skill-manifest-v01-954559
@@ -34,7 +35,7 @@ git checkout vibe/skill-manifest-v01-954559
 cd work/21/AI-SKILLS/05_TEST
 python3 -m unittest -v test_skill_runtime_v01.py test_work_record_filing_skill.py \
     test_skill_manifest_v01.py test_lifecycle_evidence_v02.py
-# Expected: 70 tests, OK, exit 0
+# Record actual test count, interpreter/version, output and exit code; do not assume historical counts.
 ```
 
 Checklist:
@@ -48,6 +49,7 @@ Checklist:
 | Q5 | Traversal/symlink rejections incl. symlinked package directory, package files and rollout record files | explicit rejection codes | NOT VERIFIED |
 | Q6 | Multi-process spot check (two OS processes contending the same journal); confirm crashed lock fails closed and document manual recovery | no interleaving; expected `LOCKED` on retained lock | NOT VERIFIED |
 | Q7 | Least-privilege tool binding and duplicate Skill identity collision | undeclared tool ref is absent from bindings; every package sharing a duplicate `skill_id` is rejected | NOT VERIFIED |
+| Q8 | Manifest validator robustness | malformed nested types return validation errors (not exceptions); missing `jsonschema` returns `dependency_missing:jsonschema`, never PASS | NOT VERIFIED |
 
 Note: Q6 (multi-process) is beyond the automated thread tests and is exactly the area the runtime doc flags for wiring-time verification.
 
