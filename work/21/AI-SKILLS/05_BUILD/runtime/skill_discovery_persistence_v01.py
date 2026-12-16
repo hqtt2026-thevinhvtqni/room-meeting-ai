@@ -63,6 +63,8 @@ def discover_skills(skills_root: Path) -> tuple[list[SkillPackage], list[dict[st
             packages.append(load_skill_package(resolved_package))
         except SkillRuntimeError as exc:
             errors.append({"skill_dir": package_dir.name, "code": exc.code})
+        except ValueError:
+            errors.append({"skill_dir": package_dir.name, "code": "skill_path_escape_rejected"})
         except (json.JSONDecodeError, OSError) as exc:
             errors.append({"skill_dir": package_dir.name, "code": f"unreadable:{exc}"})
     return packages, errors
@@ -119,9 +121,16 @@ def load_rollout_records(records_dir: Path) -> list[dict[str, Any]]:
             if path.is_symlink():
                 raise SkillRuntimeError("record_symlink_rejected", path.name)
             path.resolve(strict=True).relative_to(records_dir)
-            records.append(json.loads(path.read_text(encoding="utf-8")))
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(record, dict):
+                raise SkillRuntimeError("record_shape_invalid", path.name)
+            records.append(record)
+        except ValueError as exc:
+            raise SkillRuntimeError("record_path_escape_rejected", path.name) from exc
         except json.JSONDecodeError as exc:
             raise SkillRuntimeError("corrupt_record", f"{path.name}: {exc}") from exc
+        except OSError as exc:
+            raise SkillRuntimeError("record_read_failed", f"{path.name}: {exc}") from exc
     return records
 
 
