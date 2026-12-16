@@ -1,7 +1,7 @@
 # Skill Runtime v0.1 — Loader, Tool Binding, Executor (Work 21)
 
 Status: IMPLEMENTED OFFLINE / FOLLOW-UP HARDENING AUTHORED / CURRENT HEAD NOT RE-TESTED / NOT WIRED TO LIVE MCP
-Module: `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (standard library only)
+Module: `AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py` (runtime logic uses the standard library; full Manifest Draft 2020-12 validation requires `jsonschema>=4.23,<5`)
 Tests: `AI-SKILLS/05_TEST/test_skill_runtime_v01.py`; historical execution log `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md` (70/70 OK before follow-up hardening). Current branch-head tests are NOT RUN after the 2026-12-16 changes; see `AI-SKILLS/05_TEST/REVIEW_HANDOFF_WP-21-CONTRACT-05.md`.
 Concurrency & write-integrity hardening: `AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md`
 
