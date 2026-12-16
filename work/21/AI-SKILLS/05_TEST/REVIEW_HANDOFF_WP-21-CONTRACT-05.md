@@ -173,3 +173,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Decision recorded (not security approval):** until OS-specific handle-relative/no-follow operations are implemented, restrict the offline adapter to an operator-controlled workspace whose root, parents and relevant components cannot be modified by untrusted concurrent actors. This is an environmental assumption, not an enforced property.
 - **Hard boundary:** do not use this adapter as a security boundary for shared multi-user or hostile-writable directories. Those deployments remain BLOCKED pending stronger implementation and review.
 - **Review request:** Ka must decide whether this restricted trust model is acceptable for Work 21's intended offline scope. K11/K4 remain NOT VERIFIED; static symlink tests do not close TOCTOU.
+
+
+## Addendum — K14 evidence-contract enforcement gap (2026-12-16)
+
+- **Finding:** the bundled `work-record-filing` manifest declares an `evidence-present` verification check and states that entry content already lists concrete evidence references. The runtime does not enforce that contract: it only requires non-empty `verify` when the entry status is `PASS`; it accepts `DONE` with no verification/evidence content; it does not validate an evidence-reference field; and its generic `evidence://journal-readback` marker proves journal read-back only, not the existence or validity of task evidence.
+- **Boundary clarification:** runtime outcome `DONE` means journal append + exact read-back + journal-integrity verification succeeded. It is not proof that the underlying Work task is DONE/PASS.
+- **Required resolution:** either narrow manifest/spec check wording to journal-record completeness/read-back and explicitly separate task status from runtime write status, or define and enforce a concrete evidence-ref input contract with clear offline-verification limits. Add regression tests for empty evidence under each task status.
+- **Status:** K14 / Q11 NOT VERIFIED. Static review only; no Python tests executed on current head. PR comment #7759290492 records the finding. No security sign-off or PASS implied.
