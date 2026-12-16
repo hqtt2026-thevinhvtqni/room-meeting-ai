@@ -9,10 +9,10 @@ Scope: standardize the Skill manifest schema, ship one bundled example and a val
 - Semver `version` and kebab-case `skill_id` patterns.
 - Required sections per Work 21 principles: inputs, outputs (≥ 1), preconditions, tools, procedure (≥ 1 step), verification (≥ 1 check), failure_handling (≥ 1 rule), portability (≥ 1 target).
 - Semantic guardrails: sequential procedure steps from 1; every `uses` ref declared in `tools`; unique `check_id`.
-- Standard-library structural mirror of the schema for environments without `jsonschema`.
+- Diagnostic standard-library structural checks remain available, but they are not treated as full schema validation. If `jsonschema` is unavailable, `validate_manifest` fails closed with `dependency_missing:jsonschema`; it never reports PASS on structural checks alone.
 
 ## Run
-From this directory, with the optional `jsonschema` dependency installed (see `requirements-validation.txt`):
+From this directory, with the required `jsonschema` dependency installed for full Draft 2020-12 validation (see `requirements-validation.txt`):
 
     python -m unittest -v test_skill_manifest_v01.py
 
@@ -21,8 +21,8 @@ CLI mode against any manifest file:
     python validate_skill_manifest_v01.py ../03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json
 
 ## Verification status
-- Validated with `jsonschema` 4.26 in a controlled Python 3.12 sandbox; unit tests PASS.
-- The bundled example manifest validates with zero errors.
+- Historical author run used `jsonschema` 4.26; it does not verify current-head changes.
+- Current-head regression tests for malformed nested types and missing-validator fail-closed behavior are AUTHORED / NOT RUN.
 
 ## Limits / non-claims
 - A valid manifest certifies structure only, never that the Skill works; certification requires executed `verification` checks with evidence.
