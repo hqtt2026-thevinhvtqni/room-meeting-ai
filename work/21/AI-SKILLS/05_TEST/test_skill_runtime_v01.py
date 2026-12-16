@@ -266,6 +266,57 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.status, "DONE")
         self.assertIn("preamble without newline\n## W21-20261215-RUNTIME-TEST", (self.root / self.journal).read_text(encoding="utf-8"))
 
+    def test_executor_invokes_bound_read_for_baseline_and_readback(self) -> None:
+        original_read = self.tools["tool://sandbox_read"]
+        calls: list[str] = []
+
+        def tracking_read(path: str) -> str:
+            calls.append(path)
+            return original_read(path)
+
+        tools = dict(self.tools)
+        tools["tool://sandbox_read"] = tracking_read
+        outcome = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        self.assertEqual(outcome.status, "DONE")
+        self.assertEqual(calls, [self.journal, self.journal])
+
+    def test_baseline_read_failure_blocks_without_writing(self) -> None:
+        tools = dict(self.tools)
+
+        def failed_read(path: str) -> str:
+            raise SkillRuntimeError("journal_read_failed")
+
+        tools["tool://sandbox_read"] = failed_read
+        outcome = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        self.assertEqual(outcome.status, "BLOCKED")
+        self.assertEqual((self.root / self.journal).read_text(encoding="utf-8"), "")
+
+    def test_readback_failure_never_returns_done(self) -> None:
+        original_read = self.tools["tool://sandbox_read"]
+        calls = 0
+
+        def fail_second_read(path: str) -> str:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise SkillRuntimeError("journal_read_failed")
+            return original_read(path)
+
+        tools = dict(self.tools)
+        tools["tool://sandbox_read"] = fail_second_read
+        outcome = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        self.assertEqual(outcome.status, "MISMATCH")
+        self.assertIn("readback_unavailable", outcome.errors)
+
     def test_executor_invokes_bound_append_capability(self) -> None:
         original_append = self.tools["tool://sandbox_append"]
         calls: list[tuple[str, str]] = []
