@@ -386,3 +386,20 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: chỉ work/21/**; PR giữ DRAFT; không Ready, merge, MCP wiring, Registry promotion, Work 70/Core changes.
 - STATUS: DONE cho static review và handoff; K11–K13 NOT VERIFIED; current-head tests/Qw multi-process/Ka review NOT VERIFIED.
 - NEXT: xử lý contract mismatch K12; bổ sung K13 test/recovery; Ka chốt K11 threat model và biện pháp; Qw chạy full suite trên đúng head và OS-process contention.
+
+
+## W21-20261216-K12-BOUND-APPEND-CAPABILITY
+- Work: 21 — AI-SKILLS (WP-21-CONTRACT-05; PR #121).
+- Người thực hiện: Xu / AI-01.
+- READ: executor, bind_file_tools, manifest, SKILL.md, runtime documentation and runtime tests at current PR branch.
+- FINDING: executor previously checked that `tool://sandbox_append` was bound but performed the physical journal write itself, bypassing the declared capability.
+- DECIDE: the declared bound append capability is the single physical writer. Executor retains lock, duplicate detection and read-after-write verification responsibilities. The local adapter must preserve atomic append semantics.
+- BUILD:
+  - `skill_runtime_v01.py`: bound `sandbox_append` now performs same-directory temp write + fsync + atomic replace; executor invokes callback with only the appended suffix.
+  - Added regression tests for callback invocation and preservation of existing bytes / suffix byte count.
+  - Updated manifest purpose, portable Skill procedure and runtime capability documentation.
+  - Updated review handoff K3/K12/Q9.
+- VERIFY: GitHub update acknowledgements returned for source/test/docs; independent read-after-write and execution still pending. No Python tests executed in this session. Current-head test status NOT VERIFIED.
+- BOUNDARIES: only `work/21/**`; no MCP wiring, Registry promotion, merge, Work 70/Core changes. PR remains DRAFT.
+- STATUS: DONE for source and documentation authoring; K12/K3/Q9 NOT VERIFIED pending Qw and Ka.
+- NEXT: Qw executes full suite on exact head including new callback tests and multi-process contention; Ka reviews atomic writer semantics, path trust model and lock recovery.
