@@ -33,15 +33,19 @@ timeline; never create a competing journal file.
 
 1. **READ baseline.** Read the target Work manifest and the canonical journal
    file to confirm file identity and capture the current tail.
-2. **APPEND entry.** Append the prepared journal entry to the canonical journal
-   file, using the template in `references/journal-entry-template.md`.
+2. **APPEND entry.** Invoke the declared `tool://sandbox_append` capability to
+   atomically append the prepared journal entry to the canonical journal file.
+   The offline adapter implements this with a same-directory temporary file,
+   `fsync`, and atomic replace while the executor holds the journal lock. Use
+   the template in `references/journal-entry-template.md`.
 3. **READ-BACK verify.** Read the journal file again and compare the appended
    entry against the prepared content byte for byte.
 
 ## Evidence rules (mandatory)
 
 - A journal entry is DONE only after an exact read-back. Tool write
-  acknowledgements alone are never evidence.
+  acknowledgements alone are never evidence. The bound append capability is
+  the physical writer; the executor must not bypass it with a second write path.
 - Statuses must match reality: use `DONE`, `PASS`, `BLOCKED`, `DECISION`, or
   `CHƯA XÁC MINH`. Never write `PASS` without matching verification evidence.
 - Distinguish clearly: performed, checked, tested, and accepted are different.
