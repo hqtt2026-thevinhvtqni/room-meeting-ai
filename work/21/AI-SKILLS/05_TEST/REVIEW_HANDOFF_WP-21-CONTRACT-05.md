@@ -207,3 +207,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Correction authored:** heading, run/agent identity, entry time and all rendered text fields now reject CR/LF; identity/work IDs must be non-empty strings; evidence refs reject CR/LF and remain JSON-array encoded.
 - **Regression tests authored:** multiline heading, multiline verify field and multiline run ID are rejected before journal write.
 - **Status:** K15/Q12 NOT VERIFIED; no current-head test execution. Qw must execute; Ka should review journal parsing/injection boundary.
+
+
+## Addendum — K16 bound-reader contract mismatch (2026-12-16)
+
+- **Finding:** executor required the declared `tool://sandbox_read` binding but used direct `target.read_text()` for its baseline read. Only the post-append read-back invoked the bound reader. This was a capability-contract bypass analogous to the earlier K12 writer mismatch.
+- **Correction authored:** executor now uses the bound reader for both baseline and read-back. Adapter maps read OSError to `journal_read_failed`; baseline read failure returns BLOCKED without write; read-back failure returns MISMATCH and never DONE.
+- **Regression tests authored:** reader callback called twice; baseline read failure leaves journal untouched; read-back failure returns MISMATCH.
+- **Status:** K16/Q13 NOT VERIFIED; current-head tests not run; Ka/Qw review pending.
