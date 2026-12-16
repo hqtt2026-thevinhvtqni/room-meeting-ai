@@ -47,7 +47,7 @@
     },
     {
       "ref": "tool://sandbox_append",
-      "purpose": "Append the journal entry to the canonical journal file."
+      "purpose": "Atomically append the journal entry through the root-scoped writer capability while the executor holds the journal lock."
     }
   ],
   "procedure": [
