@@ -323,7 +323,7 @@
       "severity": "MEDIUM",
       "status": "OPEN",
       "owner": "Xu / AI-01; Qw / AI-05",
-      "detail_vi": "K14 source correction authored: DONE/PASS require non-empty evidence_refs; PASS also requires verify summary; runtime task_status tách khỏi runtime status; manifest check đổi thành evidence-refs-declared. Offline runtime chỉ kiểm tra định dạng/hiện diện, không dereference/authenticate evidence. Tests chưa chạy; Qw/Ka review pending."
+      "detail_vi": "K14 source correction authored: DONE/PASS require non-empty evidence_refs; PASS also requires non-empty string verify; refs serialized as JSON array; task_status tách khỏi runtime status. Offline runtime chỉ kiểm tra định dạng/hiện diện, không dereference/authenticate evidence. Tests chưa chạy; Qw/Ka review pending."
     }
   ],
   "risks": [
