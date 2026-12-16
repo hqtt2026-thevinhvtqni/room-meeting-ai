@@ -151,7 +151,10 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
         target = resolve_scoped_path(root, path)
         if not target.is_file():
             raise SkillRuntimeError("file_missing")
-        return target.read_text(encoding="utf-8")
+        try:
+            return target.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise SkillRuntimeError("journal_read_failed") from exc
 
     tools: dict[str, Callable[..., Any]] = {}
     if "tool://sandbox_read" in declared_refs:
@@ -429,11 +432,18 @@ def execute_work_record_filing(
             target, timeout_seconds=lock_timeout_seconds,
             stale_seconds=stale_lock_seconds,
         ):
-            if not target.is_file():
+            try:
+                current = read(journal_path)
+            except SkillRuntimeError as exc:
+                if exc.code in ("file_missing", "journal_read_failed"):
+                    return _outcome("BLOCKED", package, work_id, task_id, run_id,
+                                    [exc.code], ["evidence://canonical-journal-unreadable"],
+                                    task_status=status)
+                raise
+            except OSError:
                 return _outcome("BLOCKED", package, work_id, task_id, run_id,
-                                ["file_missing"], ["evidence://canonical-journal-missing"],
+                                ["journal_read_failed"], ["evidence://canonical-journal-unreadable"],
                                 task_status=status)
-            current = target.read_text(encoding="utf-8")
             if f"- Run ID: {run_id}\n" in current:
                 return _outcome("DONE", package, work_id, task_id, run_id,
                                 [], task_evidence_refs + ["evidence://duplicate-run-skipped"],
@@ -456,7 +466,12 @@ def execute_work_record_filing(
                                 ["journal_write_failed"], ["evidence://journal-write-failure"],
                                 task_status=status)
 
-            after = read(journal_path)
+            try:
+                after = read(journal_path)
+            except (SkillRuntimeError, OSError):
+                return _outcome("MISMATCH", package, work_id, task_id, run_id,
+                                ["readback_unavailable"], task_evidence_refs + ["evidence://journal-readback-failed"],
+                                task_status=status)
             if after != updated:
                 return _outcome("MISMATCH", package, work_id, task_id, run_id,
                                 ["readback_mismatch"], task_evidence_refs + runtime_evidence_refs,
