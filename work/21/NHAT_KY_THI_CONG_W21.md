@@ -347,3 +347,26 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: PR giữ DRAFT; không merge, không wiring MCP, không Registry/lifecycle promotion, không sửa Core/Work 70.
 - STATUS: DONE cho static review, hardening source/test và cập nhật hồ sơ; runtime test/review/acceptance NOT VERIFIED. GitHub hiện báo `mergeable=false` tại lần đọc cuối, dù compare báo 0 behind; chưa kết luận nguyên nhân.
 - NEXT: Qw chạy toàn bộ test suite trên current head, bao gồm hai regression test mới và kiểm tra multi-process; Ka review least-privilege binding, duplicate identity policy, lock/path safety. Sau đó Xu tổng hợp gate, không tự chuyển PR sang Ready.
+
+## W21-20261216-MANIFEST-VALIDATOR-FAIL-CLOSED
+- Work: 21 — AI-SKILLS (WP-21-SKILL-05; PR #121).
+- Người thực hiện: Xu — static review, hardening và hồ sơ.
+- READ: Manifest schema v0.1, validator, test suite, Skill Runtime loader, spec, Dashboard và review handoff.
+- FINDINGS:
+  - Validator semantic pass giả định tools, procedure, uses, verification.checks luôn có kiểu đúng; malformed nested types có thể gây exception thay vì trả validation errors.
+  - Khi thiếu jsonschema, validator dùng structural mirror chưa đầy đủ nhưng có thể trả danh sách lỗi rỗng; điều này có thể bị hiểu nhầm là full Draft 2020-12 PASS.
+- DECIDE:
+  - Harden semantic validator để malformed nested types không làm crash.
+  - Full schema validation phải fail-closed khi thiếu jsonschema; structural mirror chỉ dùng diagnostic, không được coi là tương đương schema engine.
+- BUILD:
+  - validate_skill_manifest_v01.py: guard list/object shapes; bỏ bool khỏi step integer sequence; portability fallback tránh set() trên unhashable values; thiếu Draft202012Validator trả dependency_missing:jsonschema.
+  - test_skill_manifest_v01.py: thêm malformed nested type regression và missing-dependency fail-closed test.
+  - Cập nhật Manifest spec, WP-21-SKILL-05, runtime doc, requirements-validation, review handoff (K10/Q8), Dashboard.
+- VERIFY:
+  - GitHub read-after-write xác nhận 6 file cập nhật; Dashboard JSON parse được.
+  - Test file hiện có 17 test methods (đếm tĩnh từ source), chưa thực thi trên current head.
+  - PR head: a466866fa29f95f9595b040aec6a9a3f3d591e25; PR #121 OPEN/DRAFT/MERGEABLE; 41 commits ahead / 0 behind main; 27 changed files.
+  - Không có Python test run trên head này; mọi regression mới AUTHORED / NOT RUN. Log cũ không xác minh các sửa đổi hiện tại.
+- BOUNDARIES: chỉ work/21/**; không merge, không Ready-for-review, không wiring, không Registry, không Work 70/Core changes.
+- STATUS: DONE cho static hardening và hồ sơ; runtime verification/Ka security review/Qw independent QE NOT VERIFIED.
+- NEXT: Qw cài requirements-validation.txt, chạy toàn bộ test suite current head và multi-process contention; Ka review lock, path handling, tool binding và validator fail-closed.
