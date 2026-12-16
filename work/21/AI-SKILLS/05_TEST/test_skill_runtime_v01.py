@@ -262,6 +262,34 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.status, "DONE")
         self.assertIn("preamble without newline\n## W21-20261215-RUNTIME-TEST", (self.root / self.journal).read_text(encoding="utf-8"))
 
+    def test_executor_invokes_bound_append_capability(self) -> None:
+        original_append = self.tools["tool://sandbox_append"]
+        calls: list[tuple[str, str]] = []
+
+        def tracking_append(path: str, content: str) -> int:
+            calls.append((path, content))
+            return original_append(path, content)
+
+        tools = dict(self.tools)
+        tools["tool://sandbox_append"] = tracking_append
+        outcome = execute_work_record_filing(
+            self.package, work_id="21", entry=sample_entry(), journal_path=self.journal,
+            tools=tools, task_id="task-1", run_id="run-1", agent_id="agent-1", root=self.root,
+        )
+        self.assertEqual(outcome.status, "DONE")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], self.journal)
+        self.assertIn("- Run ID: run-1", calls[0][1])
+
+    def test_bound_append_preserves_existing_bytes_and_returns_suffix_size(self) -> None:
+        target = self.root / self.journal
+        target.write_bytes(b"existing\r\n")
+        suffix = "## appended\n"
+        written = self.tools["tool://sandbox_append"](self.journal, suffix)
+        self.assertEqual(written, len(suffix.encode("utf-8")))
+        self.assertEqual(target.read_bytes(), b"existing\r\n" + suffix.encode("utf-8"))
+        self.assertEqual(list(self.root.glob("journal.md.tmp-*")), [])
+
     def test_missing_journal_blocked(self) -> None:
         (self.root / self.journal).unlink()
         outcome = self.execute(sample_entry())
