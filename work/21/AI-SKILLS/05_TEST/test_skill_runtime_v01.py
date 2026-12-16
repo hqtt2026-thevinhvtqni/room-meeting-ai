@@ -255,7 +255,7 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.run_id, "run-1")
         text = (self.root / self.journal).read_text(encoding="utf-8")
         self.assertIn("- Status: DONE", text)
-        self.assertIn("- Evidence Refs: evidence://test-fixture/runtime-tests", text)
+        self.assertIn('- Evidence Refs (JSON): ["evidence://test-fixture/runtime-tests"]', text)
         self.assertEqual(verify_journal(text), [])
         lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
         self.assertFalse(lock_path.exists())
@@ -416,6 +416,11 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         with self.assertRaises(SkillRuntimeError) as ctx:
             self.execute(sample_entry(status="PASS", verify_text=""))
         self.assertEqual(ctx.exception.code, "pass_without_evidence")
+
+    def test_non_string_verification_summary_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry(status="PASS") | {"verify": ["not", "a", "string"]})
+        self.assertEqual(ctx.exception.code, "verification_summary_invalid")
 
     def test_done_without_task_evidence_refs_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
