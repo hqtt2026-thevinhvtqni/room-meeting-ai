@@ -49,6 +49,22 @@ class DiscoverSkillsTests(unittest.TestCase):
             self.assertEqual([p.skill_id for p in packages], ["work-record-filing"])
             self.assertEqual([e["skill_dir"] for e in errors], ["bad"])
 
+    def test_symlinked_package_escape_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as outside:
+            root = Path(tmp) / "skills"
+            root.mkdir()
+            external = Path(outside) / "external-skill"
+            external.mkdir()
+            for name in ("skill-manifest.json", "SKILL.md"):
+                (external / name).write_bytes((PACKAGE_DIR / name).read_bytes())
+            try:
+                (root / "escaped").symlink_to(external, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("directory symlinks unavailable")
+            packages, errors = discover_skills(root)
+            self.assertEqual(packages, [])
+            self.assertTrue(any(e["code"] == "skill_package_symlink_rejected" for e in errors))
+
     def test_missing_root_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(SkillRuntimeError) as ctx:
@@ -89,6 +105,22 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
             save_rollout_record(self.make_record(), self.records_dir)
         self.assertEqual(ctx.exception.code, "record_exists")
         self.assertEqual(len(load_rollout_records(self.records_dir)), 1)
+
+    def test_symlink_record_target_is_rejected(self) -> None:
+        outside = Path(self.tmp.name) / "outside.json"
+        outside.write_text("{}", encoding="utf-8")
+        link = self.records_dir / "rec-rollout-task-1.json"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("file symlinks unavailable")
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            save_rollout_record(self.make_record(), self.records_dir)
+        self.assertIn(ctx.exception.code, {"record_exists", "record_create_failed"})
+        self.assertEqual(outside.read_text(encoding="utf-8"), "{}")
+        with self.assertRaises(SkillRuntimeError) as load_ctx:
+            load_rollout_records(self.records_dir)
+        self.assertEqual(load_ctx.exception.code, "record_symlink_rejected")
 
     def test_non_rollout_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
