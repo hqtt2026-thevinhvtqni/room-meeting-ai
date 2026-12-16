@@ -322,3 +322,28 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Boundaries: chỉ work/21/**; không wiring; không registry; không MCP tool; review gate OPEN — K1–K8/Q1–Q6 giữ NOT VERIFIED, thêm K9/Q7 NOT VERIFIED.
 - Status: DONE cho discovery + persistence + bridge (author-tested, có log); review độc lập PENDING (Ka/Qw); PR #121 DRAFT; Giai đoạn 3 NOT AUTHORIZED.
 - Next: Ka/Qw review khi rảnh (K1–K9, Q1–Q7); portability adapters (Gemini/Codex) cho skill package; Skill ↔ Memory boundary research.
+
+
+## W21-20261216-STATIC-HARDENING-IDENTITY-TOOLS
+- Work: 21 — AI-SKILLS (PR #121; WP-21-CONTRACT-05/06).
+- Người thực hiện: Xu (điều phối, static review và cập nhật hồ sơ).
+- READ: PR #121, Manifest v0.1 schema/validator/example, offline Skill Loader/Runtime, Discovery/Persistence, test suites, dashboard và review handoff.
+- FINDINGS:
+  - Discovery trước đó chỉ có test xác nhận tập package hiện tại không trùng ID; code chưa phát hiện hai package hợp lệ cùng khai báo một `skill_id`.
+  - Tool binding trước đó dựa vào `filesystem_scope`, chưa giới hạn tiếp theo các `tools[].ref` được khai báo.
+- DECIDE:
+  - Duplicate identity: fail-closed; loại toàn bộ package trong nhóm trùng `skill_id`, không chọn package thắng theo thứ tự thư mục.
+  - Least privilege: chỉ bind `tool://sandbox_read` / `tool://sandbox_append` khi ref được khai báo và filesystem scope cho phép.
+- BUILD:
+  - `skill_discovery_persistence_v01.py`: bổ sung grouping và `duplicate_skill_id` cho mọi package xung đột.
+  - `test_skill_discovery_persistence_v01.py`: thêm test hai package hợp lệ trùng ID; cả hai đều bị loại.
+  - `skill_runtime_v01.py`: bind file tool theo cả khai báo ref và permission scope.
+  - `test_skill_runtime_v01.py`: thêm test undeclared append không được bind.
+  - Cập nhật WP-21-CONTRACT-06, SKILL_RUNTIME_V0.1.md, review handoff, Dashboard và PR comment #7759073627.
+- VERIFY:
+  - Read-after-write GitHub xác nhận các file nguồn/test/hồ sơ đã tồn tại trên branch.
+  - PR head tại thời điểm handoff: `c3cb242c9472b9d0088ae22f6da5811fb47ce693`; compare `main...branch`: 30 ahead / 0 behind; 26 changed files, tất cả dưới `work/21/`.
+  - Không có Python execution trên head mới. Các test mới AUTHORED / NOT RUN; log 70/80 cũ không chứng minh các thay đổi này. Ka/Qw review vẫn NOT VERIFIED.
+- BOUNDARIES: PR giữ DRAFT; không merge, không wiring MCP, không Registry/lifecycle promotion, không sửa Core/Work 70.
+- STATUS: DONE cho static review, hardening source/test và cập nhật hồ sơ; runtime test/review/acceptance NOT VERIFIED. GitHub hiện báo `mergeable=false` tại lần đọc cuối, dù compare báo 0 behind; chưa kết luận nguyên nhân.
+- NEXT: Qw chạy toàn bộ test suite trên current head, bao gồm hai regression test mới và kiểm tra multi-process; Ka review least-privilege binding, duplicate identity policy, lock/path safety. Sau đó Xu tổng hợp gate, không tự chuyển PR sang Ready.
