@@ -471,3 +471,11 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - Evidence Refs được serialize thành JSON array trong journal để giữ ranh giới phần tử, tránh mơ hồ nếu ref chứa dấu phẩy.
 - Bổ sung regression test cho PASS có verify không phải string.
 - Status: AUTHORED / NOT EXECUTED; K14/Q11 NOT VERIFIED.
+
+
+## W21-20261216-K15-JOURNAL-LINE-INJECTION
+- FINDING: format_journal_entry từng chèn heading, identity và text field caller-controlled trực tiếp vào journal line-based; CR/LF có thể tạo heading/metadata giả, làm vỡ ranh giới block trước khi digest verifier kiểm tra.
+- DECIDE: từ chối CR/LF ở heading, run_id, agent_id, entry_time, các text field và evidence_refs; bắt buộc work_id/run_id/agent_id là string không rỗng; evidence_refs giữ JSON array.
+- BUILD: cập nhật skill_runtime_v01.py; thêm test multiline heading, multiline verify và multiline run_id; cập nhật runtime contract, handoff, Dashboard B-21-08.
+- VERIFY: GitHub write acknowledgement/read-after-write pending; chưa chạy Python test. K15/Q12 NOT VERIFIED.
+- BOUNDARIES: chỉ work/21/**; PR DRAFT; không merge/wiring/Registry/Work70/Core.
