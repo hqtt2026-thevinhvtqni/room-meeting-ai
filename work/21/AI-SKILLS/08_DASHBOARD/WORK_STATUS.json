@@ -315,7 +315,7 @@
       "severity": "MEDIUM",
       "status": "OPEN",
       "owner": "Xu / AI-01; Qw / AI-05",
-      "detail_vi": "Nếu tạo lock directory thành công nhưng tạo owner file thất bại, lock directory có thể còn lại; cần test và quy trình recovery cho owner thiếu/partial."
+      "detail_vi": "Đã bổ sung test mô phỏng tạo owner file thất bại; tài liệu yêu cầu giữ nguyên lock directory thiếu/partial owner làm bằng chứng và phục hồi thủ công có kiểm soát. Test chưa chạy; K13 NOT VERIFIED chờ Qw/Ka."
     }
   ],
   "risks": [
@@ -335,5 +335,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có hardening được ghi nhận nhưng chưa chạy test. K12 writer path đã được sửa ở source để gọi bound atomic append, nhưng chưa được thực thi/xác minh; K11 TOCTOU và K13 partial lock recovery vẫn là finding mở. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 current head có source/test hardening cho K12 (bound atomic append) và K13 (ownerless lock recovery), nhưng chưa chạy test. K11 TOCTOU threat model vẫn mở. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
