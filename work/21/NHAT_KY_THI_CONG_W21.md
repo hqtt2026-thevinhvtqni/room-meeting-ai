@@ -370,3 +370,19 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: chỉ work/21/**; không merge, không Ready-for-review, không wiring, không Registry, không Work 70/Core changes.
 - STATUS: DONE cho static hardening và hồ sơ; runtime verification/Ka security review/Qw independent QE NOT VERIFIED.
 - NEXT: Qw cài requirements-validation.txt, chạy toàn bộ test suite current head và multi-process contention; Ka review lock, path handling, tool binding và validator fail-closed.
+
+
+## W21-20261216-STATIC-REVIEW-TOCTOU-WRITER-LOCK
+- Work: 21 — AI-SKILLS (PR #121; WP-21-CONTRACT-05/06).
+- Người thực hiện: Xu — static review và cập nhật hồ sơ.
+- READ: current PR head b1539fdb; runtime, discovery/persistence, manifest validator, tests, review handoff, dashboard và runtime doc.
+- FINDINGS:
+  - K11: path containment check/use race — resolve/check pathname rồi mới is_file/read_text/open/os.replace; static symlink tests không chứng minh chống symlink swap race nếu evidence root có actor không tin cậy có quyền ghi.
+  - K12: execute_work_record_filing yêu cầu sandbox_append binding tồn tại nhưng thực tế ghi journal bằng temp file + os.replace; readback mới dùng bound sandbox_read. Provider append không phải write path thực tế.
+  - K13: lock mkdir thành công nhưng tạo/ghi owner thất bại có thể để lại lock directory thiếu/partial owner; fail-closed nhưng cần test và hướng dẫn recovery cụ thể.
+- DECIDE: không tự tuyên bố các finding đã khắc phục; ghi nhận thành mục review mới, yêu cầu Ka quyết định threat model/mitigation và Qw kiểm tra thực thi.
+- BUILD: cập nhật REVIEW_HANDOFF_WP-21-CONTRACT-05.md với K11–K13; đăng PR comment #7759167382 mô tả findings và evidence boundary.
+- VERIFY: read-after-write cần xác nhận commit và comment; chưa chạy Python; không có workflow run trên current head; chưa có formal reviews/threads.
+- BOUNDARIES: chỉ work/21/**; PR giữ DRAFT; không Ready, merge, MCP wiring, Registry promotion, Work 70/Core changes.
+- STATUS: DONE cho static review và handoff; K11–K13 NOT VERIFIED; current-head tests/Qw multi-process/Ka review NOT VERIFIED.
+- NEXT: xử lý contract mismatch K12; bổ sung K13 test/recovery; Ka chốt K11 threat model và biện pháp; Qw chạy full suite trên đúng head và OS-process contention.
