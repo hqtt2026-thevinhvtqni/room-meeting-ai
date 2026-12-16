@@ -36,7 +36,7 @@ REPO_ROOT = Path(__file__).parents[4]
 PACKAGE_DIR = REPO_ROOT / "work" / "21" / "AI-SKILLS" / "05_BUILD" / "skills" / "work-record-filing"
 
 
-def sample_entry(status: str = "DONE", verify_text: str = "python -m unittest → 20/20 OK") -> dict[str, str]:
+def sample_entry(status: str = "DONE", verify_text: str = "python -m unittest → 20/20 OK", evidence_refs: list[str] | None = None) -> dict[str, Any]:
     return {
         "heading": "## W21-20261215-RUNTIME-TEST",
         "work": "21 — AI-SKILLS",
@@ -45,6 +45,7 @@ def sample_entry(status: str = "DONE", verify_text: str = "python -m unittest �
         "read": "work/21 README",
         "build": "test fixture",
         "verify": verify_text,
+        "evidence_refs": evidence_refs if evidence_refs is not None else ["evidence://test-fixture/runtime-tests"],
         "status": status,
         "next": "QE review",
     }
@@ -248,6 +249,7 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
     def test_single_agent_done_with_readback_and_journal_check(self) -> None:
         outcome = self.execute(sample_entry())
         self.assertEqual(outcome.status, "DONE")
+        self.assertEqual(outcome.task_status, "DONE")
         self.assertEqual(outcome.errors, [])
         self.assertEqual(outcome.run_id, "run-1")
         text = (self.root / self.journal).read_text(encoding="utf-8")
@@ -408,10 +410,25 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertIn("readback_mismatch", outcome.errors)
         self.assertEqual(outcome.rollout_record["outcome"], "FAILURE")
 
-    def test_pass_without_evidence_rejected(self) -> None:
+    def test_pass_without_verification_summary_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
             self.execute(sample_entry(status="PASS", verify_text=""))
         self.assertEqual(ctx.exception.code, "pass_without_evidence")
+
+    def test_done_without_task_evidence_refs_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry(status="DONE", evidence_refs=[]))
+        self.assertEqual(ctx.exception.code, "task_evidence_refs_missing")
+
+    def test_pass_without_task_evidence_refs_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry(status="PASS", evidence_refs=[]))
+        self.assertEqual(ctx.exception.code, "task_evidence_refs_missing")
+
+    def test_malformed_task_evidence_refs_rejected(self) -> None:
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            self.execute(sample_entry(status="DONE", evidence_refs=["evidence://valid", "  "]))
+        self.assertEqual(ctx.exception.code, "evidence_refs_invalid")
 
     def test_invalid_status_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
