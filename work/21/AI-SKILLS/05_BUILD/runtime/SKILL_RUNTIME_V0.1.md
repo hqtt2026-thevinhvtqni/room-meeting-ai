@@ -76,3 +76,20 @@ is an operator action and must be conservative:
 If the operator cannot establish that no writer remains, do not remove the
 lock; keep the journal blocked and escalate. This recovery procedure is not an
 automated runtime capability and does not grant execution authority.
+
+
+## Bound writer capability — K12 follow-up (2026-12-16)
+
+The executor now calls the manifest-declared `tool://sandbox_append` callback for
+the physical journal write. The executor no longer writes the journal directly.
+The offline `bind_file_tools` adapter implements that callback as an atomic
+append: read existing bytes, write existing bytes plus the supplied suffix to
+a unique same-directory temporary file, flush + `fsync`, then `os.replace`.
+The executor holds `JournalFileLock` across the callback and verifies the
+result through the separately bound `tool://sandbox_read` callback.
+
+This is an explicit capability contract: any future adapter replacing the local
+file adapter must preserve root scoping and atomic append semantics, or must use
+a separately versioned capability contract. A generic non-atomic append API
+must not be substituted. The source and regression tests are authored on the
+current PR head; they are NOT EXECUTED until Qw runs the current-head suite.
