@@ -15,6 +15,7 @@ Standard-library only; ``jsonschema`` is required for contract validation.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -44,12 +45,22 @@ def discover_skills(skills_root: Path) -> tuple[list[SkillPackage], list[dict[st
     skills_root = Path(skills_root)
     if not skills_root.is_dir():
         raise SkillRuntimeError("skills_root_missing")
+    skills_root = skills_root.resolve(strict=True)
     packages: list[SkillPackage] = []
     errors: list[dict[str, str]] = []
     for manifest_path in sorted(skills_root.glob("*/skill-manifest.json")):
         package_dir = manifest_path.parent
         try:
-            packages.append(load_skill_package(package_dir))
+            if package_dir.is_symlink():
+                raise SkillRuntimeError("skill_package_symlink_rejected")
+            resolved_package = package_dir.resolve(strict=True)
+            resolved_package.relative_to(skills_root)
+            for filename in ("skill-manifest.json", "SKILL.md"):
+                candidate = package_dir / filename
+                if candidate.is_symlink():
+                    raise SkillRuntimeError("skill_file_symlink_rejected")
+                candidate.resolve(strict=True).relative_to(skills_root)
+            packages.append(load_skill_package(resolved_package))
         except SkillRuntimeError as exc:
             errors.append({"skill_dir": package_dir.name, "code": exc.code})
         except (json.JSONDecodeError, OSError) as exc:
@@ -59,9 +70,9 @@ def discover_skills(skills_root: Path) -> tuple[list[SkillPackage], list[dict[st
 
 def _records_dir(records_dir: Path) -> Path:
     records_dir = Path(records_dir)
-    if not records_dir.is_dir():
-        raise SkillRuntimeError("records_dir_missing")
-    return records_dir
+    if not records_dir.is_dir() or records_dir.is_symlink():
+        raise SkillRuntimeError("records_dir_missing_or_symlink")
+    return records_dir.resolve(strict=True)
 
 
 def save_rollout_record(record: dict[str, Any], records_dir: Path) -> Path:
@@ -75,9 +86,27 @@ def save_rollout_record(record: dict[str, Any], records_dir: Path) -> Path:
     if not isinstance(record_id, str) or not RECORD_ID.match(record_id):
         raise SkillRuntimeError("invalid_record_id")
     target = records_dir / f"{record_id}.json"
-    if target.exists():
-        raise SkillRuntimeError("record_exists")
-    target.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    payload = (json.dumps(record, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    try:
+        fd = os.open(target, flags, 0o600)
+    except FileExistsError as exc:
+        raise SkillRuntimeError("record_exists") from exc
+    except OSError as exc:
+        raise SkillRuntimeError("record_create_failed", str(exc)) from exc
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except OSError as exc:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise SkillRuntimeError("record_write_failed", str(exc)) from exc
     return target
 
 
@@ -87,6 +116,9 @@ def load_rollout_records(records_dir: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     for path in sorted(records_dir.glob("rec-*.json")):
         try:
+            if path.is_symlink():
+                raise SkillRuntimeError("record_symlink_rejected", path.name)
+            path.resolve(strict=True).relative_to(records_dir)
             records.append(json.loads(path.read_text(encoding="utf-8")))
         except json.JSONDecodeError as exc:
             raise SkillRuntimeError("corrupt_record", f"{path.name}: {exc}") from exc
