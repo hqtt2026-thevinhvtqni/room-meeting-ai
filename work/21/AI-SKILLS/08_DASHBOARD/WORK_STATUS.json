@@ -265,7 +265,7 @@
         "AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py",
         "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md"
       ],
-      "note_vi": "Discovery/persistence offline; bổ sung fail-closed cho JSON record không phải object, lỗi containment/path-read và trùng skill_id (loại toàn bộ gói xung đột). Test hồi quy hai gói trùng ID đã viết; toàn bộ follow-up chưa chạy trên head hiện tại. Log 80/80 là bằng chứng lịch sử trước sửa đổi. Ka/Qw review và kiểm thử độc lập PENDING."
+      "note_vi": "Discovery/persistence offline; fail-closed cho JSON record không phải object, lỗi containment/path-read và trùng skill_id (loại toàn bộ gói xung đột). Runtime tool binding được siết theo cả filesystem_scope và tools[].ref đã khai báo; test undeclared append không được bind đã viết. Các sửa đổi và test follow-up chưa chạy trên head hiện tại; log 80/80 là bằng chứng lịch sử trước sửa đổi. Ka/Qw review PENDING."
     }
   ],
   "blockers": [
@@ -311,5 +311,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; hardening follow-up đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; hardening follow-up (duplicate skill_id rejection + least-privilege tool binding) đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
