@@ -162,11 +162,12 @@ def bind_file_tools(root: Path, manifest: dict[str, Any]) -> dict[str, Callable[
 
 
 class JournalFileLock:
-    """Exclusive, stale-safe lock file next to the journal target.
+    """Crash-conservative inter-process lock.
 
-    Acquisition uses O_CREAT|O_EXCL so only one holder exists at a time on any
-    platform. A lock file older than `stale_seconds` is treated as abandoned
-    (crashed holder) and removed. Timeout expiry raises `locked`.
+    Atomic directory creation provides exclusivity. Locks are never reclaimed
+    by age: a slow live holder must not be evicted. A crashed holder may leave
+    a stale directory and require explicit operator recovery. Release verifies
+    the ownership token before removing the lock.
     """
 
     def __init__(self, target: Path, timeout_seconds: float = DEFAULT_LOCK_TIMEOUT_SECONDS,
@@ -175,45 +176,42 @@ class JournalFileLock:
         self.target = Path(target)
         self.lock_path = self.target.with_name(self.target.name + ".lock")
         self.timeout_seconds = timeout_seconds
-        self.stale_seconds = stale_seconds
         self.poll_seconds = poll_seconds
         self._acquired = False
+        self._owner_token = uuid.uuid4().hex
 
     def __enter__(self) -> "JournalFileLock":
         deadline = time.monotonic() + self.timeout_seconds
         while True:
             try:
-                fd = os.open(self.lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                self.lock_path.mkdir()
             except FileExistsError:
-                if self._lock_is_stale():
-                    try:
-                        self.lock_path.unlink()
-                    except OSError:
-                        pass
-                    continue
                 if time.monotonic() >= deadline:
                     raise SkillRuntimeError("locked")
                 time.sleep(self.poll_seconds)
                 continue
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.write(f"pid={os.getpid()} acquired_at={datetime.now(timezone.utc).isoformat()}\n")
+            try:
+                owner = self.lock_path / "owner"
+                with owner.open("x", encoding="utf-8") as stream:
+                    stream.write(self._owner_token)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            except OSError:
+                # Do not remove a lock whose ownership cannot be established.
+                raise SkillRuntimeError("locked")
             self._acquired = True
             return self
 
-    def _lock_is_stale(self) -> bool:
-        try:
-            age = time.time() - self.lock_path.stat().st_mtime
-        except OSError:
-            return False
-        return age > self.stale_seconds
-
     def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
-        if self._acquired:
-            try:
-                self.lock_path.unlink()
-            finally:
-                self._acquired = False
-
+        if not self._acquired:
+            return
+        try:
+            owner = self.lock_path / "owner"
+            if owner.is_file() and owner.read_text(encoding="utf-8") == self._owner_token:
+                owner.unlink()
+                self.lock_path.rmdir()
+        finally:
+            self._acquired = False
 
 def _entry_digest(block_without_digest: str) -> str:
     return "sha256:" + hashlib.sha256(block_without_digest.encode("utf-8")).hexdigest()
@@ -262,12 +260,20 @@ def verify_journal(text: str) -> list[str]:
         elif run_id in seen_run_ids:
             errors.append("duplicate_run_id:" + run_id)
         seen_run_ids.add(run_id)
-        body, _, digest_line = block.rpartition(DIGEST_LINE_PREFIX)
-        if not body:
-            errors.append("entry_digest_line_misplaced")
+        # Exactly one digest marker, and it must terminate the entry.
+        if block.count(DIGEST_LINE_PREFIX) != 1:
+            errors.append("entry_digest_line_count_invalid")
+            continue
+        body, _, digest_tail = block.rpartition(DIGEST_LINE_PREFIX)
+        if not body or not digest_tail.endswith("\n") or digest_tail.count("\n") != 1:
+            errors.append("entry_digest_not_final_line")
+            continue
+        digest_value = digest_tail[:-1]
+        if not re.fullmatch(r"[0-9a-f]{64}", digest_value):
+            errors.append("entry_digest_format_invalid")
             continue
         expected = _entry_digest(body.rstrip("\n") + "\n")
-        recorded = "sha256:" + digest_line.splitlines()[0].strip()
+        recorded = "sha256:" + digest_value
         if expected != recorded:
             errors.append("entry_digest_mismatch:" + (run_id or "?"))
     return errors
