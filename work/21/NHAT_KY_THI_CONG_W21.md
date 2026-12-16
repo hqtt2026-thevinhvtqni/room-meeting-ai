@@ -464,3 +464,10 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - VERIFY: GitHub write acknowledgements and read-back pending; no Python tests executed on current head. K14/Q11 NOT VERIFIED.
 - BOUNDARIES: only work/21/**; PR remains DRAFT; no merge, wiring, Registry promotion, Work 70/Core changes.
 - NEXT: Qw executes complete current-head suite and Q11; Ka reviews evidence declaration vs authenticity boundary.
+
+
+## W21-20261216-K14-STRICT-VERIFY-TYPE-AND-REF-SERIALIZATION
+- Runtime bổ sung kiểm tra verify phải là string; PASS yêu cầu string không rỗng. Giá trị kiểu list/object không còn bị ép thành chuỗi rồi chấp nhận.
+- Evidence Refs được serialize thành JSON array trong journal để giữ ranh giới phần tử, tránh mơ hồ nếu ref chứa dấu phẩy.
+- Bổ sung regression test cho PASS có verify không phải string.
+- Status: AUTHORED / NOT EXECUTED; K14/Q11 NOT VERIFIED.
