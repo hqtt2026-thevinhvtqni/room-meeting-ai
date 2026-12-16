@@ -255,6 +255,7 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         self.assertEqual(outcome.run_id, "run-1")
         text = (self.root / self.journal).read_text(encoding="utf-8")
         self.assertIn("- Status: DONE", text)
+        self.assertIn("- Evidence Refs: evidence://test-fixture/runtime-tests", text)
         self.assertEqual(verify_journal(text), [])
         lock_path = (self.root / self.journal).with_name(self.journal + ".lock")
         self.assertFalse(lock_path.exists())
@@ -430,6 +431,13 @@ class ExecuteWorkRecordFilingTests(unittest.TestCase):
         with self.assertRaises(SkillRuntimeError) as ctx:
             self.execute(sample_entry(status="DONE", evidence_refs=["evidence://valid", "  "]))
         self.assertEqual(ctx.exception.code, "evidence_refs_invalid")
+
+    def test_runtime_done_is_separate_from_task_pass(self) -> None:
+        outcome = self.execute(sample_entry(status="PASS"))
+        self.assertEqual(outcome.status, "DONE")
+        self.assertEqual(outcome.task_status, "PASS")
+        self.assertIn("evidence://test-fixture/runtime-tests", outcome.evidence_refs)
+        self.assertIn("evidence://journal-readback", outcome.evidence_refs)
 
     def test_invalid_status_rejected(self) -> None:
         with self.assertRaises(SkillRuntimeError) as ctx:
