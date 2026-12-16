@@ -73,3 +73,39 @@ Fill after Ka + Qw finish. Ready-for-review requires all four conditions in the 
 
 - This handoff does not self-certify any review item; statuses change only with named evidence (reviewer, date, finding).
 - Author-provided logs are evidence of execution, not of correctness; only Qw's independent run closes Q1–Q6.
+
+
+---
+
+## Addendum — follow-up hardening on current PR head (2026-12-16)
+
+The PR now contains 11 commits (6 original scope commits + 5 follow-up commits). The branch is 11 commits ahead of main and 0 behind at the time of this addendum.
+
+### Changes authored after Xu's preliminary static findings
+
+1. **Journal lock:** replaced mtime-based stale reclaim with atomic lock-directory creation and owner-token release. Age-based reclaim is removed. A crashed process may leave a retained lock; this deliberately fails closed as `LOCKED` and requires explicit operator recovery. This avoids evicting a slow live holder or deleting a successor's lock.
+2. **Journal digest:** verification requires exactly one digest marker on the final line; trailing bytes and duplicate digest markers are rejected.
+3. **Skill Discovery:** rejects symlinked package directories and symlinked manifest/SKILL files; resolved package paths must remain beneath the resolved skills root.
+4. **Rollout persistence:** uses exclusive file creation (`O_EXCL`, and `O_NOFOLLOW` where available); record loading rejects symlink files.
+5. **Tests:** updated stale-lock expectations and added tests for final-digest enforcement, symlinked package escape and symlinked rollout record files.
+
+### Current validation state
+
+- These follow-up source and test changes are **AUTHORED / NOT EXECUTED**. No Python runtime was available to execute the patched head in this session.
+- Historical 70/70 and 80/80 author logs predate these follow-up changes. They are not evidence that the current 11-commit head passes.
+- Qw must run the complete current suite, including `test_skill_discovery_persistence_v01.py`, and record actual test count, interpreter/version, output and exit code.
+- Qw must also run a multi-process contention check. The existing automated concurrency test uses threads; it is not a substitute for OS-process verification.
+- Ka must review the new fail-closed stale-lock behavior, operator recovery procedure, exclusive record creation, symlink handling and digest parser.
+
+### Updated Qw reproduction command
+
+```bash
+git fetch origin vibe/skill-manifest-v01-954559
+git checkout vibe/skill-manifest-v01-954559
+cd work/21/AI-SKILLS/05_TEST
+python3 -m unittest -v test_skill_runtime_v01.py test_work_record_filing_skill.py \
+    test_skill_manifest_v01.py test_lifecycle_evidence_v02.py \
+    test_skill_discovery_persistence_v01.py
+```
+
+Record the actual test count and result; do not assume 80/80. All Q items remain NOT VERIFIED until Qw supplies independent evidence. PR remains DRAFT; Phase-3 wiring remains NOT AUTHORIZED.
