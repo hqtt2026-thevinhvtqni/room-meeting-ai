@@ -13,7 +13,7 @@ Current branch head is recorded in the latest addendum below. Scope: files under
 | # | Item | Where | Status | Finding |
 |---|---|---|---|---|
 | K1 | Lock exclusivity: `O_CREAT\|O_EXCL` semantics, TOCTOU on stale reclaim | `skill_runtime_v01.py` → `JournalFileLock` | NOT VERIFIED | |
-| K2 | Crash recovery policy: stale lock is not auto-reclaimed; manual recovery procedure required | `JournalFileLock` | NOT VERIFIED |
+| K2 | Crash recovery policy: stale lock is not auto-reclaimed; manual recovery preserves lock directory even if owner metadata is missing/partial | `JournalFileLock` + runtime recovery doc | NOT VERIFIED | K13 test/docs authored; execution pending |
 | K3 | Atomic append: bound `sandbox_append` performs temp+fsync+`os.replace` in same directory; executor verifies exact read-back | `bind_file_tools` + executor callback | NOT VERIFIED | K12 source correction authored; current-head tests pending |
 | K4 | Path containment: absolute, `..`, symlink escape; package and package-file containment | `resolve_scoped_path`, discovery | NOT VERIFIED | Follow-up adds package symlink checks |
 | K5 | Idempotency: `run_id` uniqueness scan under lock; retry cannot duplicate or overwrite | executor | NOT VERIFIED | |
@@ -21,6 +21,7 @@ Current branch head is recorded in the latest addendum below. Scope: files under
 | K7 | Authority boundary: `authority.grants_execution` const false; draft rollout records never executed | schema + `draft_rollout_record` | NOT VERIFIED | |
 | K9 | Least-privilege binding: only declared tool refs are bound, additionally constrained by filesystem scope | `bind_file_tools` | NOT VERIFIED | Follow-up authored; test added for undeclared append ref |
 | K12 | Executor invokes the declared append callback; adapter owns atomic physical write and read-back verifies result | executor + `bind_file_tools` | NOT VERIFIED | Source correction and regression tests authored; Qw must execute |
+| K13 | Owner-file initialization failure leaves a fail-closed lock; recovery preserves missing/partial owner metadata as evidence | `JournalFileLock` + recovery doc | NOT VERIFIED | Ownerless-lock regression test and recovery wording authored; Qw/Ka pending |
 | K10 | Manifest validator rejects malformed nested types without crashing and never returns PASS when Draft 2020-12 engine is missing | `validate_skill_manifest_v01.py` | NOT VERIFIED | New malformed-shape + missing-dependency tests authored |
 | K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED |
 
@@ -51,7 +52,8 @@ Checklist:
 | Q6 | Multi-process spot check (two OS processes contending the same journal); confirm crashed lock fails closed and document manual recovery | no interleaving; expected `LOCKED` on retained lock | NOT VERIFIED |
 | Q7 | Least-privilege tool binding and duplicate Skill identity collision | undeclared tool ref is absent from bindings; every package sharing a duplicate `skill_id` is rejected | NOT VERIFIED |
 | Q8 | Manifest validator robustness | malformed nested types return validation errors (not exceptions); missing `jsonschema` returns `dependency_missing:jsonschema`, never PASS | NOT VERIFIED |
-| Q9 | Bound writer capability | prove executor invokes `tool://sandbox_append`; atomic adapter preserves existing bytes, removes temp files on failure, and read-back mismatch is never DONE | NOT VERIFIED | New regression tests authored; run on current head |
+| Q9 | Bound writer capability | prove executor invokes `tool://sandbox_append`; atomic adapter preserves existing bytes, removes temp files on failure, and read-back mismatch is never DONE | NOT VERIFIED |
+| Q10 | Lock initialization failure | simulate owner-file creation failure; expect `LOCKED`, retained lock directory, no false cleanup; inspect manual recovery evidence policy | NOT VERIFIED | New regression tests authored; run on current head |
 
 Note: Q6 (multi-process) is beyond the automated thread tests and is exactly the area the runtime doc flags for wiring-time verification.
 
@@ -154,3 +156,11 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Source changes:** `skill_runtime_v01.py` now invokes the bound append callback; `skill-manifest.json`, `SKILL.md` and `SKILL_RUNTIME_V0.1.md` define the capability semantics.
 - **Regression tests authored:** executor must invoke the bound append callback; adapter must preserve existing bytes and return the suffix byte count. Existing simulated `os.replace` failure test now exercises the adapter path.
 - **Status:** K12 implementation AUTHORED / NOT EXECUTED. K3 and Q9 remain NOT VERIFIED until Qw runs the current-head suite and Ka reviews the adapter contract. No claim of atomicity/PASS is made from source inspection alone.
+
+
+## Addendum — K13 ownerless lock recovery (2026-12-16)
+
+- **Finding:** lock-directory creation can succeed while owner-file creation/write fails. Runtime returns `LOCKED` and leaves a lock directory without reliable owner metadata.
+- **Decision:** retain fail-closed behavior. Never automatically remove this directory. Recovery must preserve the exact lock directory state, including missing/empty/partial `owner`, establish independently that no writer can resume, then remove only the exact directory and verify journal integrity.
+- **Changes authored:** added `test_lock_owner_initialization_failure_retains_ownerless_lock`; clarified K2 and recovery instructions in `SKILL_RUNTIME_V0.1.md`; added Q10.
+- **Status:** K13/Q10 NOT VERIFIED; test not executed. Ka must approve recovery assumptions and Qw must execute the test on the current head.
