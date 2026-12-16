@@ -122,3 +122,24 @@ Record the actual test count and result; do not assume 80/80. All Q items remain
 - Regression tests were added for a two-package duplicate-ID collision and for an undeclared append tool. Existing read-only scope test remains.
 - These edits are AUTHORED / NOT EXECUTED on current head. The historical 70/80 logs predate them. Qw must execute the complete suite including `test_skill_runtime_v01.py` and `test_skill_discovery_persistence_v01.py`; Ka must review the least-privilege binding and collision policy.
 - No generic procedure interpreter, live MCP binding, Registry integration, promotion/rollback, or Phase-3 wiring is introduced. PR remains DRAFT; no merge or deployment action taken.
+
+
+## Addendum — Xu static follow-up review (2026-12-16, head b1539fdb)
+
+Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_discovery_persistence_v01.py`, `validate_skill_manifest_v01.py`, relevant tests, Dashboard and runtime documentation. This is Xu's static review only; it is NOT Ka's security sign-off and NOT Qw's executed test evidence.
+
+### New findings — all NOT VERIFIED
+
+| ID | Finding | Risk / required follow-up |
+|---|---|---|
+| K11 | Path containment has a check/use race: `resolve_scoped_path()` resolves and checks a pathname, but callers later use `is_file/read_text/open/os.replace` by pathname. Discovery and record loading also validate then reopen paths. A concurrent actor able to mutate the evidence root may swap a checked component for a symlink between check and use. | Potential HIGH if evidence roots are writable by untrusted actors. Static symlink tests do not prove race resistance. Use descriptor-relative/no-follow operations on supported OSes, or explicitly constrain and document the threat model (root and parents are not writable by untrusted actors). Ka must decide. |
+| K12 | Executor requires `tools["tool://sandbox_append"]` to exist but does not invoke it; journal writes use local `temp_path.open()` + `os.replace()`. Read-back uses the bound read tool. | Contract mismatch: provider append binding is a presence gate, not the actual write capability. Define/use an explicit atomic journal-write capability, or document the executor as a local filesystem primitive and revise provider-binding claims. Add a regression test for the intended writer path. |
+| K13 | If lock directory creation succeeds but creating/writing its `owner` file fails, `JournalFileLock.__enter__` raises `LOCKED` and leaves an owner-less/partial lock directory. | Fail-closed, but recovery procedure and tests must explicitly cover missing/partial owner metadata; preserve the lock as evidence before exact-path manual recovery. |
+
+### Evidence boundary and next actions
+
+- Current PR head: `b1539fdb4e701b8d72f6ada4efad1011a2ef769c`; 42 commits ahead / 0 behind; 27 changed files, all under `work/21/`; OPEN / DRAFT / MERGEABLE.
+- No GitHub Actions workflow run was returned for this head. No formal PR reviews or inline review threads were present at this read.
+- Historical 70/80 logs predate follow-up edits. Current-head full suite and Qw multi-process contention test remain NOT RUN / NOT VERIFIED.
+- Ka review remains NOT VERIFIED. Do not mark K4 PASS from static symlink tests alone; add K11–K13 to security review.
+- PR remains DRAFT. No Ready transition, merge, MCP wiring, Registry promotion, or Work 70/Core change.
