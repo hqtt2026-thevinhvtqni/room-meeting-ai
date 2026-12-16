@@ -142,3 +142,12 @@ NOT VERIFIED until that review and the deployment assumptions are recorded.
 - The runtime evidence marker `evidence://journal-readback` is distinct from caller-supplied task evidence references. Neither value alone establishes task acceptance.
 - Regression coverage authored: DONE with no task evidence refs rejected; PASS with no task evidence refs rejected; malformed/blank references rejected; runtime and task status exposed separately.
 - Status: AUTHORED / NOT EXECUTED on current PR head.
+
+
+## K15 — journal record single-line integrity
+
+- Journal headings, identity fields, timestamps, and rendered text fields must be single-line strings; CR/LF injection is rejected before the write capability is invoked.
+- Evidence references must also be single-line strings. They are encoded as a JSON array to preserve boundaries.
+- This prevents caller-controlled text from injecting a new `## ` heading that would split the journal into a forged block and invalidate or confuse digest verification.
+- Regression tests cover multiline heading, text field and run identity rejection.
+- Status: AUTHORED / NOT EXECUTED on current PR head.
