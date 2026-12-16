@@ -151,3 +151,11 @@ NOT VERIFIED until that review and the deployment assumptions are recorded.
 - This prevents caller-controlled text from injecting a new `## ` heading that would split the journal into a forged block and invalidate or confuse digest verification.
 - Regression tests cover multiline heading, text field and run identity rejection.
 - Status: AUTHORED / NOT EXECUTED on current PR head.
+
+
+## K16 — bound reader capability is the only read path
+
+- The executor must use the declared `tool://sandbox_read` capability for both baseline reads and post-append read-back; it must not bypass the binding with direct pathname reads.
+- The offline adapter maps file read failures to `journal_read_failed`. An unavailable baseline read returns runtime `BLOCKED` without writing; an unavailable read-back returns `MISMATCH`, never `DONE`.
+- Regression tests cover bound-reader invocation, baseline read failure and post-write read-back failure.
+- Status: AUTHORED / NOT EXECUTED on current PR head.
