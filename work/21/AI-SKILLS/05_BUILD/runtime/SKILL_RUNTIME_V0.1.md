@@ -69,7 +69,7 @@ is an operator action and must be conservative:
    deletion.
 3. Establish from process/service supervision that no writer for that journal
    is still alive or able to resume.
-4. Preserve the lock directory (including `owner`) as evidence before removal.
+4. Preserve the exact lock directory as evidence before removal. If `owner` is missing, empty or partial, preserve that state as evidence too; never infer that an owner-less lock is safe to delete.
 5. Remove only that exact stale lock directory, then verify it is absent.
 6. Re-run journal integrity verification before allowing another append.
 
@@ -93,3 +93,17 @@ file adapter must preserve root scoping and atomic append semantics, or must use
 a separately versioned capability contract. A generic non-atomic append API
 must not be substituted. The source and regression tests are authored on the
 current PR head; they are NOT EXECUTED until Qw runs the current-head suite.
+
+
+## Partial lock initialization — K13 follow-up (2026-12-16)
+
+If atomic lock-directory creation succeeds but creation or writing of the
+`owner` file fails, acquisition returns `LOCKED` and intentionally leaves the
+lock directory in place. The directory may have no `owner` file or a partial
+one. This is fail-closed, not an automatically recoverable stale lock.
+
+Operator recovery must preserve the exact lock directory and its contents (or
+the absence of `owner`) as evidence, establish independently that no writer
+is alive or can resume, then remove only that exact lock directory and verify
+journal integrity. The new owner-file creation failure regression test is
+AUTHORED / NOT EXECUTED on the current PR head.
