@@ -1,4 +1,4 @@
-# Review Handoff — WP-21-CONTRACT-05 (PR #121, DRAFT)
+# Review Handoff — WP-21-CONTRACT-05/06 (PR #121, DRAFT)
 
 Status: HANDOFF FOR INDEPENDENT REVIEW / ALL REVIEW ITEMS NOT VERIFIED
 PR: #121 (`vibe/skill-manifest-v01-954559` → `main`), intentionally kept DRAFT until this gate completes.
@@ -6,20 +6,20 @@ Decision reference: `BIEN_BAN_W21.md` → `W21-20261215-DECISION-REVIEW-GATE`.
 
 ## Scope under review
 
-Commits `8efcf6e`, `c0f3cdd`, `5a94369`, `e4d5b06` — files under `work/21/AI-SKILLS/03_ARCHITECTURE/`, `05_BUILD/`, `05_TEST/`, `06_EVIDENCE/` only. No changes to `room_hop_mcp/`, `execution_host/`, `core/` (Phase 3 NOT AUTHORIZED).
+PR head currently contains six original commits plus follow-up hardening commits on the same branch. Scope: files under `work/21/` only. No changes to `room_hop_mcp/`, `execution_host/`, or `core/` (Phase 3 NOT AUTHORIZED).
 
 ## Ka — Security review checklist (all NOT VERIFIED)
 
 | # | Item | Where | Status | Finding |
 |---|---|---|---|---|
 | K1 | Lock exclusivity: `O_CREAT\|O_EXCL` semantics, TOCTOU on stale reclaim | `skill_runtime_v01.py` → `JournalFileLock` | NOT VERIFIED | |
-| K2 | Stale-lock policy: mtime-based reclaim cannot detect a slow live holder; window = `stale_lock_seconds` | `JournalFileLock._lock_is_stale` | NOT VERIFIED | |
+| K2 | Crash recovery policy: stale lock is not auto-reclaimed; manual recovery procedure required | `JournalFileLock` | NOT VERIFIED |
 | K3 | Atomic append: temp+fsync+`os.replace` in same directory; failure cleanup; no partial state | executor write block | NOT VERIFIED | |
-| K4 | Path containment: `resolve_scoped_path` — absolute, `..`, symlink escape | `resolve_scoped_path`, `bind_file_tools` | NOT VERIFIED | |
+| K4 | Path containment: absolute, `..`, symlink escape; package and package-file containment | `resolve_scoped_path`, discovery | NOT VERIFIED | Follow-up adds package symlink checks |
 | K5 | Idempotency: `run_id` uniqueness scan under lock; retry cannot duplicate or overwrite | executor | NOT VERIFIED | |
-| K6 | Digest integrity: SHA-256 over block without digest line; tamper detection | `format_journal_entry`, `verify_journal` | NOT VERIFIED | |
+| K6 | Digest integrity: SHA-256 over block; exactly one final digest line; trailing bytes rejected | `format_journal_entry`, `verify_journal` | NOT VERIFIED | Follow-up tightens parser |
 | K7 | Authority boundary: `authority.grants_execution` const false; draft rollout records never executed | schema + `draft_rollout_record` | NOT VERIFIED | |
-| K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED | |
+| K8 | No scope creep: diff touches only Work 21 files | PR diff | NOT VERIFIED |
 
 Ka rule: any unresolved CRITICAL/HIGH finding blocks Ready-for-review.
 
@@ -40,16 +40,16 @@ Checklist:
 
 | # | Item | Expected evidence | Status |
 |---|---|---|---|
-| Q1 | Reproduce 70/70 on an independent checkout | own run log | NOT VERIFIED |
-| Q2 | Compare against author log `06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md` | match (counts, OK, exit 0) | NOT VERIFIED |
+| Q1 | Re-run the complete current suite on an independent checkout (includes WP-21-CONTRACT-06 and follow-up fixes) | own run log | NOT VERIFIED |
+| Q2 | Treat historical author logs (70/70 and 80/80) as pre-follow-up evidence only; execute the patched head afresh | new run log + comparison | NOT VERIFIED |
 | Q3 | Error-path behavior: `LOCKED` (hold lock, timeout), `FAILED` (simulated crash), `MISMATCH` (tampered read-back / tampered journal) | statuses match spec, never `DONE` | NOT VERIFIED |
 | Q4 | Idempotency: same `run_id` twice → 1 entry; distinct run_ids → 2 entries | journal counts | NOT VERIFIED |
-| Q5 | Traversal/symlink rejections incl. symlinked directory pointing outside root | `path_escape_rejected` | NOT VERIFIED |
-| Q6 | Multi-process spot check (two OS processes contending the same journal) | one succeeds, other retries/`LOCKED`; no interleaving | NOT VERIFIED |
+| Q5 | Traversal/symlink rejections incl. symlinked package directory, package files and rollout record files | explicit rejection codes | NOT VERIFIED |
+| Q6 | Multi-process spot check (two OS processes contending the same journal); confirm crashed lock fails closed and document manual recovery | no interleaving; expected `LOCKED` on retained lock | NOT VERIFIED |
 
 Note: Q6 (multi-process) is beyond the automated thread tests and is exactly the area the runtime doc flags for wiring-time verification.
 
-## Verdict aggregation (Xu)
+## Follow-up hardening status (authoring only — NOT EXECUTED)\n\n- Journal lock changed to atomic lock-directory creation with owner-token release. Age-based stale reclaim was removed to prevent evicting a slow live holder or deleting a successor's lock. A crash may leave a retained lock; it fails closed as `LOCKED` and requires explicit operator recovery.\n- Journal digest verification now requires exactly one digest marker on the final line and rejects trailing bytes.\n- Discovery rejects symlinked package directories and symlinked manifest/SKILL files; resolved package paths must remain under the skills root.\n- Rollout record persistence uses exclusive file creation (`O_EXCL`, `O_NOFOLLOW` when available), and loading rejects symlink record files.\n- New/updated tests were authored for these conditions. No Python runtime execution has been performed on this patched head; all follow-up behavior remains NOT VERIFIED. Historical 70/70 and 80/80 logs predate these changes and must not be used as proof for the patched head.\n\n## Verdict aggregation (Xu)
 
 Fill after Ka + Qw finish. Ready-for-review requires all four conditions in the decision above.
 
