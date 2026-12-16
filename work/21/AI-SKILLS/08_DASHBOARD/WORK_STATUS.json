@@ -2,7 +2,7 @@
   "work_id": "21",
   "work_name": "AI-SKILLS",
   "work_status": "ACTIVE",
-  "summary": "Work 21 AI-SKILLS: lifecycle contracts, Skill Manifest, offline runtime, discovery/persistence và continuity design đã có; PR #121 DRAFT. Current-head test/review gate chưa đóng.",
+  "summary": "Work 21 AI-SKILLS: lifecycle contracts, Skill Manifest, offline runtime, discovery/persistence và continuity design đã có; PR #121 DRAFT. Current-head test/review gate chưa đóng; K14 evidence contract mới được ghi nhận.",
   "standard": {
     "id": "WORK-70",
     "version": "1.2",
@@ -316,6 +316,14 @@
       "status": "OPEN",
       "owner": "Xu / AI-01; Qw / AI-05",
       "detail_vi": "Đã bổ sung hai test mô phỏng owner file không tạo được và ghi owner bị lỗi giữa chừng; yêu cầu giữ lock directory cùng metadata thiếu/partial làm bằng chứng. Tests chưa chạy; K13 NOT VERIFIED chờ Qw/Ka."
+    },
+    {
+      "id": "B-21-07",
+      "title": "Manifest evidence-present check is not enforced by runtime",
+      "severity": "HIGH",
+      "status": "OPEN",
+      "owner": "Xu / AI-01; Qw / AI-05",
+      "detail_vi": "Manifest khai báo evidence-present và yêu cầu evidence refs cụ thể, nhưng executor chỉ bắt verify không rỗng khi status PASS; DONE vẫn có thể thiếu evidence và evidence://journal-readback chỉ chứng minh đọc lại journal. Cần thu hẹp wording hoặc định nghĩa/enforce evidence-ref contract; K14/Q11 NOT VERIFIED."
     }
   ],
   "risks": [
@@ -335,5 +343,5 @@
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
   "as_of": "2026-12-16",
-  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED."
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. PR #121 có source/test hardening K12 (bound atomic append) và K13 (ownerless lock recovery), chưa chạy test. K11 chỉ có trust-model giới hạn được ghi nhận; chưa có biện pháp chống TOCTOU trong code, chờ Ka chấp thuận. Ka/Qw review PENDING. Wiring ROOM-HOP NOT AUTHORIZED. K14: manifest evidence-present check chưa được runtime enforce; task DONE/PASS không được suy ra từ journal read-back."
 }
