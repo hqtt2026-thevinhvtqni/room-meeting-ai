@@ -107,3 +107,27 @@ the absence of `owner`) as evidence, establish independently that no writer
 is alive or can resume, then remove only that exact lock directory and verify
 journal integrity. The new owner-file creation failure regression test is
 AUTHORED / NOT EXECUTED on the current PR head.
+
+
+## Filesystem trust model and TOCTOU limitation — K11 (2026-12-16)
+
+The current offline adapter validates that a resolved path is beneath the
+configured root and rejects absolute paths, parent traversal and symlink
+escapes observed during resolution. It then performs later file operations by
+pathname. This does **not** eliminate a time-of-check/time-of-use (TOCTOU)
+race if an untrusted concurrent actor can replace a checked path component
+with a symlink or reparse point between validation and use.
+
+Until a descriptor/handle-relative implementation with no-follow semantics is
+implemented and independently verified, the adapter's supported trust model
+is restricted to an operator-controlled workspace: the evidence root, every
+parent directory, package directories and relevant path components must not be
+writable or replaceable by untrusted actors during execution. This is an
+environmental assumption, not a property enforced by the current Python code.
+
+Do not use this adapter as a security boundary for shared multi-user,
+hostile-writable or otherwise attacker-controlled directories. In those
+environments, execution remains BLOCKED pending an OS-specific handle-relative
+implementation and security review. Ka must confirm whether this restricted
+trust model is acceptable for Work 21's intended offline use. K11 remains
+NOT VERIFIED until that review and the deployment assumptions are recorded.
