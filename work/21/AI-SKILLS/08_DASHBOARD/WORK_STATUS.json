@@ -315,7 +315,7 @@
       "severity": "MEDIUM",
       "status": "OPEN",
       "owner": "Xu / AI-01; Qw / AI-05",
-      "detail_vi": "Đã bổ sung test mô phỏng tạo owner file thất bại; tài liệu yêu cầu giữ nguyên lock directory thiếu/partial owner làm bằng chứng và phục hồi thủ công có kiểm soát. Test chưa chạy; K13 NOT VERIFIED chờ Qw/Ka."
+      "detail_vi": "Đã bổ sung hai test mô phỏng owner file không tạo được và ghi owner bị lỗi giữa chừng; yêu cầu giữ lock directory cùng metadata thiếu/partial làm bằng chứng. Tests chưa chạy; K13 NOT VERIFIED chờ Qw/Ka."
     }
   ],
   "risks": [
