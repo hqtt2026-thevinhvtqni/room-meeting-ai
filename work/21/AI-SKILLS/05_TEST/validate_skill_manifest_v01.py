@@ -71,8 +71,12 @@ def _structural_errors(manifest: Any) -> list[str]:
         targets = manifest["portability"].get("targets")
         if not _is_list(targets) or not targets:
             errors.append("portability_targets_required")
-        elif len(targets) != len(set(targets)):
-            errors.append("duplicate_portability_target")
+        else:
+            if any(not isinstance(item, str) or not item for item in targets):
+                errors.append("invalid_portability_target")
+            valid_targets = [item for item in targets if isinstance(item, str)]
+            if len(valid_targets) != len(set(valid_targets)):
+                errors.append("duplicate_portability_target")
     if "verification" in manifest and _is_object(manifest["verification"]):
         checks = manifest["verification"].get("checks")
         if not _is_list(checks) or not checks:
@@ -92,21 +96,38 @@ def _semantic_errors(manifest: dict[str, Any]) -> list[str]:
     if not _is_object(authority) or authority.get("grants_execution") is not False:
         errors.append("skill_manifest_must_not_grant_execution")
 
-    steps = manifest.get("procedure", [])
-    numbers = [s.get("step") for s in steps if _is_object(s) and isinstance(s.get("step"), int)]
+    steps_value = manifest.get("procedure", [])
+    steps = steps_value if _is_list(steps_value) else []
+    numbers = [
+        step.get("step") for step in steps
+        if _is_object(step) and isinstance(step.get("step"), int)
+        and not isinstance(step.get("step"), bool)
+    ]
     if numbers and numbers != list(range(1, len(numbers) + 1)):
         errors.append("procedure_steps_must_be_sequential_from_1")
 
-    declared = {t.get("ref") for t in manifest.get("tools", []) if _is_object(t)}
+    tools_value = manifest.get("tools", [])
+    tools = tools_value if _is_list(tools_value) else []
+    declared = {
+        item.get("ref") for item in tools
+        if _is_object(item) and isinstance(item.get("ref"), str)
+    }
     for step in steps:
         if not _is_object(step):
             continue
-        for ref in step.get("uses", []) or []:
-            if ref not in declared:
-                errors.append("undeclared_tool_use:" + str(ref))
+        uses_value = step.get("uses", [])
+        uses = uses_value if _is_list(uses_value) else []
+        for ref in uses:
+            if isinstance(ref, str) and ref not in declared:
+                errors.append("undeclared_tool_use:" + ref)
 
-    checks = manifest.get("verification", {}).get("checks", []) if _is_object(manifest.get("verification")) else []
-    check_ids = [c.get("check_id") for c in checks if _is_object(c)]
+    verification = manifest.get("verification", {})
+    checks_value = verification.get("checks", []) if _is_object(verification) else []
+    checks = checks_value if _is_list(checks_value) else []
+    check_ids = [
+        item.get("check_id") for item in checks
+        if _is_object(item) and isinstance(item.get("check_id"), str)
+    ]
     if len(check_ids) != len(set(check_ids)):
         errors.append("duplicate_check_id")
     return errors
