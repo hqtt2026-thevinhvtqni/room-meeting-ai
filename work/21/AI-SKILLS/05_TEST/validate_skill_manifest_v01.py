@@ -136,10 +136,14 @@ def _semantic_errors(manifest: dict[str, Any]) -> list[str]:
 def validate_manifest(manifest: Any) -> list[str]:
     """Return a list of error codes; empty list means valid."""
     errors: list[str] = []
-    if Draft202012Validator is not None:
-        errors.extend(f"schema:{e.message}" for e in Draft202012Validator(SCHEMA, format_checker=FormatChecker()).iter_errors(manifest))
-    else:
+    if Draft202012Validator is None:
+        # The structural mirror is intentionally not treated as equivalent to
+        # full Draft 2020-12 validation. Never report a manifest as valid when
+        # the authoritative schema engine is unavailable.
+        errors.append("dependency_missing:jsonschema")
         errors.extend(_structural_errors(manifest))
+    else:
+        errors.extend(f"schema:{e.message}" for e in Draft202012Validator(SCHEMA, format_checker=FormatChecker()).iter_errors(manifest))
     if _is_object(manifest):
         errors.extend(_semantic_errors(manifest))
     return errors
