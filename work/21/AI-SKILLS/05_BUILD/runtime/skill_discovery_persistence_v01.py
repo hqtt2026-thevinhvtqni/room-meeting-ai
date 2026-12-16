@@ -137,6 +137,11 @@ def load_rollout_records(records_dir: Path) -> list[dict[str, Any]]:
             record = json.loads(path.read_text(encoding="utf-8"))
             if not isinstance(record, dict):
                 raise SkillRuntimeError("record_shape_invalid", path.name)
+            record_id = record.get("record_id")
+            if not isinstance(record_id, str) or not RECORD_ID.fullmatch(record_id):
+                raise SkillRuntimeError("invalid_record_id", path.name)
+            if path.name != f"{record_id}.json":
+                raise SkillRuntimeError("record_filename_mismatch", path.name)
             records.append(record)
         except ValueError as exc:
             raise SkillRuntimeError("record_path_escape_rejected", path.name) from exc
