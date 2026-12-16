@@ -54,7 +54,7 @@ Checklist:
 | Q7 | Least-privilege tool binding and duplicate Skill identity collision | undeclared tool ref is absent from bindings; every package sharing a duplicate `skill_id` is rejected | NOT VERIFIED |
 | Q8 | Manifest validator robustness | malformed nested types return validation errors (not exceptions); missing `jsonschema` returns `dependency_missing:jsonschema`, never PASS | NOT VERIFIED |
 | Q9 | Bound writer capability | prove executor invokes `tool://sandbox_append`; atomic adapter preserves existing bytes, removes temp files on failure, and read-back mismatch is never DONE | NOT VERIFIED |
-| Q10 | Lock initialization failure | simulate owner-file creation failure; expect `LOCKED`, retained lock directory, no false cleanup; inspect manual recovery evidence policy | NOT VERIFIED | New regression tests authored; run on current head |
+| Q10 | Lock initialization failure | simulate owner-file creation and partial-write failures; expect `LOCKED`, retained lock directory, missing/partial owner metadata preserved, no false cleanup; inspect manual recovery evidence policy | NOT VERIFIED | New regression tests authored; run on current head |
 
 Note: Q6 (multi-process) is beyond the automated thread tests and is exactly the area the runtime doc flags for wiring-time verification.
 
@@ -163,7 +163,7 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 
 - **Finding:** lock-directory creation can succeed while owner-file creation/write fails. Runtime returns `LOCKED` and leaves a lock directory without reliable owner metadata.
 - **Decision:** retain fail-closed behavior. Never automatically remove this directory. Recovery must preserve the exact lock directory state, including missing/empty/partial `owner`, establish independently that no writer can resume, then remove only the exact directory and verify journal integrity.
-- **Changes authored:** added `test_lock_owner_initialization_failure_retains_ownerless_lock`; clarified K2 and recovery instructions in `SKILL_RUNTIME_V0.1.md`; added Q10.
+- **Changes authored:** added `test_lock_owner_initialization_failure_retains_ownerless_lock` and `test_lock_owner_partial_write_failure_preserves_partial_metadata`; clarified K2 and recovery instructions in `SKILL_RUNTIME_V0.1.md`; added Q10.
 - **Status:** K13/Q10 NOT VERIFIED; test not executed. Ka must approve recovery assumptions and Qw must execute the test on the current head.
 
 
