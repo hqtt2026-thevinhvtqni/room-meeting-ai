@@ -222,6 +222,50 @@
         "AI-SKILLS/05_TEST/WP-21-CONTRACT-04_EVIDENCE_INTEGRITY.md"
       ],
       "note_vi": "Đã tạo công cụ kiểm tra SHA-256 trên bytes, đường dẫn evidence an toàn và liên kết candidate/evaluation/gate/promotion/rollback. Chưa thực thi test; kết quả NOT VERIFIED."
+    },
+    {
+      "wp_id": "WP-21-SKILL-05",
+      "title": "Skill Manifest v0.1 schema, example and validator",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02",
+      "evidence_refs": [
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_SPEC_V0.1.md",
+        "AI-SKILLS/03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json",
+        "AI-SKILLS/05_TEST/validate_skill_manifest_v01.py",
+        "AI-SKILLS/05_TEST/test_skill_manifest_v01.py"
+      ],
+      "note_vi": "Schema, ví dụ và validator đã được đưa vào PR #121; kết quả test 15/15 là log lịch sử do tác giả cung cấp, chưa thay thế review độc lập."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-05",
+      "title": "Offline Skill Runtime — append-only, lock, atomicity and idempotency",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02; Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_BUILD/runtime/skill_runtime_v01.py",
+        "AI-SKILLS/05_BUILD/runtime/SKILL_RUNTIME_V0.1.md",
+        "AI-SKILLS/05_TEST/WP-21-CONTRACT-05_RUNTIME_CONCURRENCY_V0.1.md",
+        "AI-SKILLS/05_TEST/test_skill_runtime_v01.py",
+        "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-05_RUNTIME_TESTS_LOG_20261215.md"
+      ],
+      "note_vi": "Runtime offline và hardening đã được viết; log 70/70 là bằng chứng lịch sử trước các sửa đổi 2026-12-16. Head hiện tại chưa chạy lại; Ka/Qw review và kiểm thử đa tiến trình PENDING."
+    },
+    {
+      "wp_id": "WP-21-CONTRACT-06",
+      "title": "Offline Skill Discovery and Rollout Record persistence",
+      "status": "IN_PROGRESS",
+      "owner": "Xu / AI-01",
+      "reviewer": "Ka / AI-02; Qw / AI-05",
+      "evidence_refs": [
+        "AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py",
+        "AI-SKILLS/05_TEST/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_V0.1.md",
+        "AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py",
+        "AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md"
+      ],
+      "note_vi": "Discovery và persistence offline; hardening symlink/exclusive-create đã viết nhưng chưa chạy lại trên head hiện tại. Không ghi Registry, không promote/rollback."
     }
   ],
   "blockers": [
@@ -266,6 +310,6 @@
   ],
   "source_mode": "local_snapshot",
   "freshness": "UNKNOWN",
-  "as_of": "2026-12-15",
-  "warning_vi": "Dashboard là local_snapshot; các WP mở rộng mới ở trạng thái PLANNED. Thiết kế chưa được review độc lập; implementation NOT AUTHORIZED; không suy diễn PASS, acceptance hoặc release."
+  "as_of": "2026-12-16",
+  "warning_vi": "Dashboard là local_snapshot, không phải dữ liệu realtime. WP-21-SKILL-05/CONTRACT-05/CONTRACT-06 đang IN_PROGRESS; follow-up hardening đã viết nhưng NOT EXECUTED trên head hiện tại. Ka/Qw review PENDING. Implementation chỉ offline; wiring ROOM-HOP NOT AUTHORIZED. Không suy diễn PASS, acceptance hoặc release."
 }
