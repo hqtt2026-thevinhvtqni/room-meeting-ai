@@ -447,3 +447,20 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: chỉ work/21/**; PR vẫn DRAFT; không Ready, merge, wiring, Registry promotion, Work 70/Core changes.
 - STATUS: DONE cho static finding và cập nhật hồ sơ; implementation/test/security review NOT VERIFIED.
 - NEXT: xử lý contract K14; Qw chạy full current-head suite + Q11; Ka review ranh giới evidence/status.
+
+
+## W21-20261216-K14-EVIDENCE-REFERENCE-ENFORCEMENT
+- Work: 21 — AI-SKILLS (PR #121; WP-21-SKILL-05 / WP-21-CONTRACT-05).
+- READ: K14 finding; current runtime, bundled manifest, portable Skill instructions, runtime test suite and Dashboard.
+- DECIDE:
+  - For task status DONE/PASS, require a non-empty evidence_refs list containing only non-empty strings; PASS also requires a non-empty verification summary.
+  - Distinguish runtime persistence status from task status: ExecutionOutcome.status is runtime result; ExecutionOutcome.task_status is caller-declared task status.
+  - Rename manifest check evidence-present → evidence-refs-declared. Do not claim offline runtime authenticates or dereferences evidence.
+- BUILD:
+  - skill_runtime_v01.py: validate refs, serialize Evidence Refs into journal, return task_status separately, preserve task refs alongside runtime read-back marker in successful rollout evidence.
+  - test_skill_runtime_v01.py: tests for empty DONE/PASS refs, malformed refs, task/runtime status separation and journal serialization.
+  - work-record-filing manifest + SKILL.md + SKILL_RUNTIME_V0.1.md updated to state limits.
+  - REVIEW_HANDOFF and Dashboard blocker B-21-07 updated.
+- VERIFY: GitHub write acknowledgements and read-back pending; no Python tests executed on current head. K14/Q11 NOT VERIFIED.
+- BOUNDARIES: only work/21/**; PR remains DRAFT; no merge, wiring, Registry promotion, Work 70/Core changes.
+- NEXT: Qw executes complete current-head suite and Q11; Ka reviews evidence declaration vs authenticity boundary.
