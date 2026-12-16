@@ -181,3 +181,14 @@ Review scope: current PR diff and read-back of `skill_runtime_v01.py`, `skill_di
 - **Boundary clarification:** runtime outcome `DONE` means journal append + exact read-back + journal-integrity verification succeeded. It is not proof that the underlying Work task is DONE/PASS.
 - **Required resolution:** either narrow manifest/spec check wording to journal-record completeness/read-back and explicitly separate task status from runtime write status, or define and enforce a concrete evidence-ref input contract with clear offline-verification limits. Add regression tests for empty evidence under each task status.
 - **Status:** K14 / Q11 NOT VERIFIED. Static review only; no Python tests executed on current head. PR comment #7759290492 records the finding. No security sign-off or PASS implied.
+
+
+## Addendum — K14 evidence contract implementation (2026-12-16)
+
+- **Decision:** enforce declaration of task evidence references without pretending the offline runtime can validate their existence or truth. For task status `DONE`/`PASS`, `entry.evidence_refs` must be a non-empty list of non-empty strings. `PASS` also requires a non-empty verification summary.
+- **Status separation:** `ExecutionOutcome.status` is the runtime persistence result (`DONE`, `MISMATCH`, `LOCKED`, etc.); `ExecutionOutcome.task_status` separately carries the caller's task status. Runtime `DONE` is never task acceptance.
+- **Evidence separation:** caller-supplied task evidence refs are written into the journal and carried into the rollout draft. `evidence://journal-readback` remains a runtime-only marker and does not prove task evidence validity.
+- **Changes authored:** runtime validates evidence-ref shape and non-emptiness for DONE/PASS, writes an `Evidence Refs` journal line, returns task status separately; manifest check renamed from `evidence-present` to `evidence-refs-declared`; Skill instructions and runtime contract updated.
+- **Regression tests authored:** DONE with empty refs rejected; PASS with empty refs rejected; blank/malformed refs rejected; runtime DONE vs task PASS explicitly distinguished; journal contains supplied refs.
+- **Limits:** references are not dereferenced, authenticated, or proven accessible by this offline runtime. Evidence truth/acceptance remains an independent review responsibility.
+- **Status:** K14 implementation AUTHORED / NOT EXECUTED. K14/Q11 remain NOT VERIFIED until Qw executes current-head tests and Ka reviews the evidence boundary.
