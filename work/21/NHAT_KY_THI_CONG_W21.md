@@ -415,3 +415,13 @@ READ: liệt kê Work 21; đọc manifest, transcript và metadata mẫu. BUILD:
 - BOUNDARIES: only `work/21/**`; no MCP wiring, merge, Registry promotion, Work 70/Core changes.
 - STATUS: DONE for test/document authoring; K13/Q10 NOT VERIFIED.
 - NEXT: Qw runs the current-head suite and Q10; Ka reviews the manual recovery threat model.
+
+
+## W21-20261216-K11-FILESYSTEM-TRUST-MODEL
+- Work: 21 — AI-SKILLS (WP-21-CONTRACT-05/06; PR #121).
+- FINDING: path containment resolves and checks paths but later opens/reads/replaces by pathname; a concurrent untrusted actor may swap a component for a symlink/reparse point between check and use.
+- DECIDE: do not claim race-proof path containment. Until handle-relative/no-follow operations are implemented, restrict the offline adapter to operator-controlled roots and parents not writable/replaceable by untrusted concurrent actors. Shared multi-user or hostile-writable directories are BLOCKED.
+- BUILD: documented trust model and explicit limitation in `SKILL_RUNTIME_V0.1.md`; added K11 to Ka handoff checklist.
+- VERIFY: documentation write acknowledgement received; read-after-write pending. This is a declared assumption, not a code-enforced control or security PASS.
+- STATUS: DONE for threat-model documentation; K11/K4 NOT VERIFIED pending Ka decision.
+- NEXT: Ka confirms whether restricted trust model is acceptable; if not, design OS-specific handle-relative/no-follow path operations before use in any hostile-writable environment.
