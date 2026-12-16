@@ -246,15 +246,18 @@ def _entry_digest(block_without_digest: str) -> str:
 
 
 def format_journal_entry(entry: dict[str, Any]) -> str:
-    """Render a journal entry block with run_id, agent_id, timestamp, digest."""
+    """Render a single-line-safe journal entry with digest protection."""
     heading = entry.get("heading")
-    if not isinstance(heading, str) or not heading.startswith("## "):
+    if not isinstance(heading, str) or not heading.startswith("## ") or "\n" in heading or "\r" in heading:
         raise SkillRuntimeError("entry_heading_invalid")
     run_id = entry.get("run_id")
     agent_id = entry.get("agent_id")
-    if not run_id or not agent_id:
-        raise SkillRuntimeError("entry_identity_missing")
+    if any(not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value
+           for value in (run_id, agent_id)):
+        raise SkillRuntimeError("entry_identity_invalid")
     entry_time = entry.get("entry_time") or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    if not isinstance(entry_time, str) or not entry_time.strip() or "\n" in entry_time or "\r" in entry_time:
+        raise SkillRuntimeError("entry_time_invalid")
     lines = [heading, f"- Run ID: {run_id}", f"- Agent ID: {agent_id}", f"- Entry Time: {entry_time}"]
     for key, label in (
         ("work", "Work"), ("actor", "Người thực hiện"), ("time", "Thời gian"),
@@ -265,8 +268,15 @@ def format_journal_entry(entry: dict[str, Any]) -> str:
         value = entry.get(key)
         if value in (None, ""):
             continue
+        if not isinstance(value, str) or "\n" in value or "\r" in value:
+            raise SkillRuntimeError("entry_field_invalid")
         lines.append(f"- {label}: {value}")
     evidence_refs = entry.get("evidence_refs", [])
+    if not isinstance(evidence_refs, list) or any(
+        not isinstance(ref, str) or not ref.strip() or "\n" in ref or "\r" in ref
+        for ref in evidence_refs
+    ):
+        raise SkillRuntimeError("evidence_refs_invalid")
     if evidence_refs:
         lines.append("- Evidence Refs (JSON): " + json.dumps(evidence_refs, ensure_ascii=False, separators=(",", ":")))
     block = "\n".join(lines) + "\n"
@@ -377,10 +387,11 @@ def execute_work_record_filing(
     """
     if package.skill_id != "work-record-filing":
         raise SkillRuntimeError("skill_not_supported_by_executor")
-    if not work_id:
+    if not isinstance(work_id, str) or not work_id.strip():
         raise SkillRuntimeError("work_id_missing")
-    if not run_id or not agent_id:
-        raise SkillRuntimeError("entry_identity_missing")
+    if any(not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value
+           for value in (run_id, agent_id)):
+        raise SkillRuntimeError("entry_identity_invalid")
     status = entry.get("status")
     if status not in STATUS_VOCABULARY:
         raise SkillRuntimeError("entry_status_invalid")
@@ -392,7 +403,7 @@ def execute_work_record_filing(
         raise SkillRuntimeError("pass_without_evidence")
     raw_evidence_refs = entry.get("evidence_refs", [])
     if not isinstance(raw_evidence_refs, list) or any(
-        not isinstance(ref, str) or not ref.strip() for ref in raw_evidence_refs
+        not isinstance(ref, str) or not ref.strip() or "\n" in ref or "\r" in ref for ref in raw_evidence_refs
     ):
         raise SkillRuntimeError("evidence_refs_invalid")
     task_evidence_refs = [ref.strip() for ref in raw_evidence_refs]
