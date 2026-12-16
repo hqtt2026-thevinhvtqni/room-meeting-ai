@@ -1,10 +1,10 @@
 # WP-21-CONTRACT-06 — Skill Discovery & Rollout Record Persistence
 
-Status: IMPLEMENTED OFFLINE / TESTED WITH EXECUTION LOG / WIRING STILL NOT AUTHORIZED
+Status: IMPLEMENTED OFFLINE / FOLLOW-UP HARDENING AUTHORED / CURRENT HEAD NOT RE-TESTED / WIRING STILL NOT AUTHORIZED
 Authorized by: `BIEN_BAN_W21.md` → `W21-20261215-DECISION-DELEGATED-BUILD` (Vinh delegates continued build to Vibe; Ka/Qw review gate stays OPEN; Phase 3 stays locked).
 Module: `AI-SKILLS/05_BUILD/runtime/skill_discovery_persistence_v01.py` (stdlib only; `jsonschema` required for contract validation)
-Tests: `AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py` (10 tests, PASS)
-Execution log: `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md` (80/80 tests OK across the full suite, exit 0)
+Tests: `AI-SKILLS/05_TEST/test_skill_discovery_persistence_v01.py` (current suite includes an additional malformed-record fail-closed test; current head NOT RUN)
+Historical author execution log: `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TESTS_LOG_20261215.md` (80/80 tests OK across the earlier full suite, exit 0; predates 2026-12-16 follow-up hardening and does not verify current head)
 
 ## Mechanisms
 
@@ -21,6 +21,7 @@ Execution log: `AI-SKILLS/06_EVIDENCE/WP-21-CONTRACT-06_DISCOVERY_PERSISTENCE_TE
 3. **Contract bridge** — `validate_rollout_records(records_dir)`
    - Validates every persisted draft against `SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json` (Draft 2020-12 via jsonschema).
    - Cross-record duplicate `record_id` detection across the store.
+   - Non-object JSON records fail closed with `record_shape_invalid`; path-resolution escapes and record read failures are surfaced as controlled errors rather than uncaught exceptions.
    - Per-record error report; valid record → empty list.
 
 ## End-to-end guarantee (tested)
@@ -36,3 +37,13 @@ These mechanisms are author-tested only; they add review surface K9 (persistence
 - The store has no concurrency lock: it is designed for single-writer evidence folders; multi-writer persistence is wiring-time scope.
 - Validation proves schema/shape only, not the truth of outcomes.
 - No registry, no promotion/rollback, no MCP exposure, no Core changes.
+
+
+## Current-head validation boundary (2026-12-16)
+
+Follow-up source and test changes add explicit handling for path-containment
+errors and malformed non-object JSON records. These changes are AUTHORED but
+NOT EXECUTED on the current branch head. The historical 80/80 author log is
+not evidence for these changes. Qw must rerun the complete current suite and
+include the new malformed-record test before this package can be marked
+verified. Ka should review path-resolution and malformed-record handling.
