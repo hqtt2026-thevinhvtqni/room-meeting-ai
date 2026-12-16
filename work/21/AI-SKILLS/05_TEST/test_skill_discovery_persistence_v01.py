@@ -192,6 +192,7 @@ class RuntimeToPersistenceIntegrationTests(unittest.TestCase):
                     "actor": "Vibe (AI agent)",
                     "build": "e2e fixture",
                     "verify": "python -m unittest → OK",
+                    "evidence_refs": ["evidence://test-fixture/e2e"],
                     "status": "DONE",
                 },
                 journal_path="journal.md", tools=tools, task_id="task-e2e",
