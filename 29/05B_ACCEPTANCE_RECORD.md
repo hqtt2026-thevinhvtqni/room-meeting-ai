@@ -4,7 +4,7 @@
 - **Baseline tham chiếu:** `<baseline_sha>` *(chưa kiểm chứng — lấy trực tiếp tại thời điểm chốt trên repo)*
 - **Commit `HEAD` đối chiếu:** `<head_sha>`
 - **Đối số Git tại thời điểm lập:** `ahead=<N>`, `behind=<M>`, `branch_mode=[BRANCH | DETACHED_HEAD]`, `main_untouched=[YES | NO]`, `dirty_working_tree=[CLEAN | DIRTY]`
-- **Trạng thái tài liệu:** `DRAFT_STRUCTURE_ACCEPTED` *(nội dung được tạo trên nhánh; cập nhật `COMMITTED_IN_REPO` sau khi xác minh commit tạo tệp)*
+- **Trạng thái tài liệu:** `COMMITTED_IN_REPO` *(tệp đã được tạo và xác minh tồn tại trên nhánh; commit tạo tệp được ghi trong lịch sử Git)*
 - **Mã phiếu ủy quyền runtime:** `NONE — NO_RUNTIME_AUTH`
 - **Thời điểm lập (UTC+07:00):** `2026-12-18` *(ngày lập; giờ cần ghi theo timestamp commit thực tế)*
 - **Phán quyết hiện tại:** `HOLD_NO_RUNTIME_PASS` · `NO_RELEASE`
