@@ -4,7 +4,9 @@ from pathlib import Path
 from .models import JobState, VideoBrief, VideoProject
 from .planner import plan_shots
 from .renderer import render_project
-from .qc import run_qc
+from .qc import run_qc, run_storyboard_qc
+from .storyboard import BoundStoryboard
+from .storyboard_renderer import render_storyboard
 
 class MockProvider:
     """Deterministic test provider. Never spends credits or calls external services."""
@@ -75,4 +77,38 @@ def run_offline_e2e(project_id: str, brief: VideoBrief, output_dir: Path) -> Vid
     run_mock_generation(project, output_dir / "shots")
     run_render(project, output_dir / "render")
     run_quality_gate(project)
+    return project
+
+
+def run_bound_storyboard_pipeline(
+    project: VideoProject,
+    storyboard: BoundStoryboard,
+    output_dir: str | Path,
+) -> VideoProject:
+    """Run the offline Slice-05B path with one bound contract shared by render and QC.
+
+    The legacy run_render/run_quality_gate path remains unchanged. This path
+    accepts only a previously bound local storyboard; it never invokes a
+    generation provider, Core, MCP, or network service.
+    """
+    if project.project_id != storyboard.project_id:
+        raise ValueError("project_id must match the bound storyboard project_id")
+    if project.state not in {JobState.DRAFT, JobState.PLANNED}:
+        raise ValueError(
+            f"bound storyboard pipeline requires DRAFT or PLANNED, got {project.state.value}"
+        )
+
+    try:
+        # render_storyboard performs verify_bound_assets before tool lookup,
+        # output-directory creation, temp files, or any FFmpeg invocation.
+        render_storyboard(project, storyboard, output_dir)
+    except Exception:
+        # Preserve BLOCKED when local FFmpeg/FFprobe tools are unavailable;
+        # integrity/render/concat errors are FAILED in the renderer itself.
+        if project.state not in {JobState.BLOCKED, JobState.FAILED}:
+            project.state = JobState.FAILED
+        raise
+
+    # Pass the exact same immutable BoundStoryboard instance used for render.
+    run_storyboard_qc(project, storyboard)
     return project
