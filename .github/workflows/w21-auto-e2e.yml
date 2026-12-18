@@ -11,6 +11,7 @@ on:
       - "vibe/**"
       - "w21/**"
       - "work/21/**"
+      - "work/21-*"
     paths:
       - "work/21/**"
       - ".github/workflows/w21-auto-e2e.yml"
