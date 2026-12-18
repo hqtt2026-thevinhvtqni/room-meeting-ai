@@ -175,6 +175,7 @@ def _is_structural_evidence_block(errors):
         or ".missing_field:" in error and error.startswith("render_failed[")
         or error.startswith("summary_missing_namespace:")
         or error == "summary_missing_evidence_namespaces"
+        or error.startswith("evidence_ndjson_parse_error:")
         for error in errors
     )
 
@@ -200,7 +201,7 @@ def verify(run_dir: Path) -> dict:
     run_dir = run_dir.resolve()
     logs = run_dir / "logs"
     runner = _read(logs / "runner.json")
-    evidence = _read(logs / "project-evidence.json")
+    evidence, evidence_load_errors = _load_evidence_events(logs / "project-evidence.json")
     state = _read(logs / "project-state.json")
     mode = runner["mode"]
     summary = next((item for item in reversed(evidence)
@@ -223,6 +224,8 @@ def verify(run_dir: Path) -> dict:
         logs / "project-evidence.json", mode, bool(bound.get("audio_required", True)),
         state.get("state") if isinstance(state, dict) else None,
     )
+    if evidence_load_errors:
+        event_errors = evidence_load_errors
     all_ok = True
     for error in event_errors:
         all_ok &= check("two_layer_event_contract", False, error, "valid raw and summary evidence")
@@ -258,6 +261,10 @@ def verify(run_dir: Path) -> dict:
                     "same successful preflight SHA and HEAD")
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
+    expected_fps_record = float(bound.get("fps", 12.0))
+    all_ok &= check("runner_fps_matches_bound",
+                    abs(float(runner.get("smoke_fps", expected_fps_record)) - expected_fps_record) < 1e-8,
+                    runner.get("smoke_fps", expected_fps_record), expected_fps_record)
     declared_duration = sum(item["declared_duration_seconds"] for item in bound["shots"])
     normalized_duration = sum(item["effective_duration_seconds"] for item in bound["shots"])
     all_ok &= check("brief_duration_kept_separate",
