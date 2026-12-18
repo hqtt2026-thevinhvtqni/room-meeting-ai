@@ -242,7 +242,13 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         raise StoryboardError("fade transition is reserved; Slice 06 must add overlap-aware rendering")
     timeline_duration = sum(shot.effective_duration_seconds for shot in shots)
     expected_duration = brief.get("duration_seconds")
-    if expected_duration is not None and abs(float(expected_duration) - timeline_duration) > 0.001:
+    declared_timeline_duration = sum(durations)
+    if expected_duration is not None and (
+        not isinstance(expected_duration, (int, float))
+        or isinstance(expected_duration, bool)
+        or not math.isfinite(float(expected_duration))
+        or abs(float(expected_duration) - declared_timeline_duration) > 0.001
+    ):
         raise StoryboardError("brief duration must equal sum of shot durations for cut transitions")
 
     return BoundStoryboard(
