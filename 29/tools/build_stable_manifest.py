@@ -1,0 +1,114 @@
+"""Build a stable, run-scoped SHA-256 manifest for Work29 evidence."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+UTC7 = timezone(timedelta(hours=7))
+
+
+def _identity(path: Path) -> tuple[int, int, int, int]:
+    info = path.stat(follow_symlinks=False)
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
+def _hash(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _safe_files(root: Path, excluded: set[Path]) -> list[Path]:
+    files = []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            raise RuntimeError(f"symlink_not_allowed: {path}")
+        if path.is_dir():
+            continue
+        resolved = path.resolve()
+        if root not in resolved.parents:
+            raise RuntimeError(f"path_escape: {path}")
+        if resolved not in excluded:
+            files.append(path)
+    return files
+
+
+def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
+    root = root.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("evidence root must be a directory")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", run_id):
+        raise ValueError("invalid run_id")
+    if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
+        raise ValueError("head_sha must be a full lowercase commit SHA")
+
+    logs = root / "logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    manifest_path = logs / "manifest.json"
+    digest_path = logs / "manifest.sha256"
+    excluded = {manifest_path.resolve(), digest_path.resolve()}
+
+    entries = []
+    snapshots = {}
+    for path in _safe_files(root, excluded):
+        before = _identity(path)
+        digest_first = _hash(path)
+        middle = _identity(path)
+        digest_second = _hash(path)
+        after = _identity(path)
+        if before != middle or middle != after or digest_first != digest_second:
+            raise RuntimeError(f"file_changed_during_manifest: {path}")
+        relative = path.relative_to(root).as_posix()
+        entries.append({"path": relative, "size_bytes": after[2], "sha256": digest_second, "run_id": run_id})
+        snapshots[relative] = (after, digest_second)
+
+    # Final whole-set pass catches changes made while other files were hashed.
+    for relative, (identity, digest) in snapshots.items():
+        path = root / relative
+        if _identity(path) != identity or _hash(path) != digest or _identity(path) != identity:
+            raise RuntimeError(f"file_changed_before_manifest_commit: {relative}")
+
+    document = {
+        "schema_version": "1.0",
+        "run_id": run_id,
+        "head_sha": head_sha,
+        "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
+        "root": str(root),
+        "stable": True,
+        "manifest_excludes": ["logs/manifest.json", "logs/manifest.sha256"],
+        "files": entries,
+    }
+    payload = (json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    temporary = manifest_path.with_suffix(".json.tmp")
+    temporary.write_bytes(payload)
+    os.replace(temporary, manifest_path)
+    manifest_hash = hashlib.sha256(payload).hexdigest()
+    digest_path.write_text(f"{manifest_hash}  manifest.json\n", encoding="ascii")
+    if _hash(manifest_path) != manifest_hash:
+        raise RuntimeError("manifest_changed_after_write")
+    return document
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--head-sha", required=True)
+    args = parser.parse_args()
+    result = build_manifest(args.root, args.run_id, args.head_sha)
+    print(json.dumps({"run_id": result["run_id"], "files": len(result["files"]),
+                      "manifest": str(args.root / "logs" / "manifest.json"),
+                      "sha256": (args.root / "logs" / "manifest.sha256").read_text().strip()},
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
