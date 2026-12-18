@@ -50,6 +50,8 @@ def _base_run(tmp_path, mode):
         "owner_decision": "APPROVED", "owner_signature": "owner-approved-test-attestation",
         "branch": "work/29-hqtt-ai-video-studio", "head_sha": "a" * 40,
         "target_machine": machine, "evidence_root": str((tmp_path / "w29-evidence").resolve()),
+        "valid_from_utc7": "2026-12-18T07:00:00+07:00",
+        "valid_until_utc7": "2026-12-18T08:00:00+07:00",
         "allowed_modes": ["smoke-a", "smoke-b", "negative-sha256"],
         "allowlist": ["pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"],
         "denylist": ["paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"],
@@ -64,6 +66,8 @@ def _base_run(tmp_path, mode):
     }), encoding="utf-8")
     runner = {
         "run_id": "run-001", "head_sha": "a" * 40, "mode": mode,
+        "started_at_utc7": "2026-12-18T07:10:00+07:00",
+        "finished_at_utc7": "2026-12-18T07:11:00+07:00",
         "output_dir": str(output_dir), "brief_duration_seconds": 5,
         "bound_storyboard": bound, "renderer_run_id": "renderer-001",
         "authorization_file": str(auth_file),
