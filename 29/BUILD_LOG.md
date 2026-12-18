@@ -156,3 +156,6 @@
 - Added read-only `preflight_runtime.py` to snapshot whole-repo dirty status, branch/HEAD, local main and origin/main refs, baseline ahead/behind, tool versions, and required entrypoints. It writes only to the external evidence root. Added `verify_git_boundary.py` to compare post-run refs/status with preflight.
 - Added `verify_junit.py` to count leaf suites only, reject ambiguous nested aggregate structures, require tests>0, and reconcile test counts/failures/errors/skipped with pytest exit code. Tests added; NOT RUN.
 - Added `RUNTIME_PREPARATION.md` with the external evidence-root layout, preflight, Owner authorization gate, execution sequence, manifest, and post-run Git boundary commands. No target-PC preflight has been run.
+
+- RT-002 runner gate was tightened to require a hash-bound successful preflight snapshot and exact target-machine/evidence-root/HEAD. Before any run folder is created it rechecks the local Work29 branch, HEAD, branch ref, and whole-repository clean status; after the run it rechecks the authorization/preflight hashes and time window. Tests added; NOT RUN.
+- Intentional negative verifier now checks the post-bind asset SHA actually differs from the Binder SHA, the original render_failed expected contract is exact, the run_id matches the pipeline summary, and QC remains NOT_RUN with no failures.
