@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import sys
@@ -56,6 +57,39 @@ def _write_ppm(path: Path, width: int = 320, height: int = 180) -> None:
     path.write_bytes(header + pixels)
 
 
+def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root: Path) -> dict:
+    authorization = json.loads(path.read_text(encoding="utf-8"))
+    required_actions = {"synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}
+    allowed_actions = set(authorization.get("allowlist", []))
+    if authorization.get("code") != "AUTH-W29-05B-RT-002":
+        raise PermissionError("authorization code must be AUTH-W29-05B-RT-002")
+    if authorization.get("owner") != "Vinh" or authorization.get("owner_decision") != "APPROVED":
+        raise PermissionError("Owner approval is not APPROVED")
+    if not authorization.get("owner_signature"):
+        raise PermissionError("Owner approval attestation is missing")
+    if authorization.get("branch") != "work/29-hqtt-ai-video-studio":
+        raise PermissionError("authorization branch mismatch")
+    if authorization.get("head_sha") != head_sha:
+        raise PermissionError("authorization HEAD mismatch")
+    if authorization.get("target_machine") != platform.node():
+        raise PermissionError("authorization target machine mismatch")
+    if Path(authorization.get("evidence_root", "")).expanduser().resolve() != evidence_root:
+        raise PermissionError("authorization evidence root mismatch")
+    if mode not in authorization.get("allowed_modes", []):
+        raise PermissionError("requested runtime mode is not allow-listed")
+    if not required_actions.issubset(allowed_actions):
+        raise PermissionError("authorization allowlist is incomplete")
+    try:
+        starts = datetime.fromisoformat(authorization["valid_from_utc7"])
+        ends = datetime.fromisoformat(authorization["valid_until_utc7"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PermissionError("authorization validity window is invalid") from exc
+    now = datetime.now(UTC7)
+    if starts.tzinfo is None or ends.tzinfo is None or not starts <= now <= ends:
+        raise PermissionError("authorization is outside its validity window")
+    return authorization
+
+
 def _tool_version(name: str, process_log: Path) -> dict:
     executable = shutil.which(name)
     if not executable:
@@ -79,6 +113,8 @@ def run(args: argparse.Namespace) -> int:
     checkout = Path(__file__).resolve().parents[2]
     if evidence_root == checkout or checkout in evidence_root.parents:
         raise ValueError("evidence_root must be outside the Git checkout")
+    authorization_path = Path(args.authorization_file).expanduser().resolve()
+    authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root)
     run_root = evidence_root / args.run_id
     if run_root.exists():
         raise FileExistsError(f"run evidence directory already exists: {run_root}")
@@ -176,6 +212,10 @@ def run(args: argparse.Namespace) -> int:
         "schema_version": "1.0",
         "run_id": args.run_id,
         "head_sha": args.head_sha,
+        "authorization_code": authorization["code"],
+        "authorization_file": str(authorization_path),
+        "authorization_file_sha256": _sha256(authorization_path),
+        "authorization_target_machine": authorization["target_machine"],
         "mode": args.mode,
         "started_at_utc7": started,
         "finished_at_utc7": _timestamp(),
@@ -220,6 +260,7 @@ def main() -> int:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--head-sha", required=True)
     parser.add_argument("--evidence-root", required=True)
+    parser.add_argument("--authorization-file", required=True)
     parser.add_argument("--mode", choices=sorted(MODES), required=True)
     return run(parser.parse_args())
 
