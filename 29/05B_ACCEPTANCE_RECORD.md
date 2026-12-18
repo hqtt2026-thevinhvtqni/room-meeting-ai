@@ -166,3 +166,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Read-only preflight and post-run Git boundary scripts, plus a JUnit leaf-suite parser, have been added. They are source-only; no preflight has been run on the target PC.
 
 - Runtime runner authorization is now bound to a SHA-256-stable `PREFLIGHT_READY_CANDIDATE` record. It requires preflight `head_sha`, branch, clean whole-repo status, target machine, evidence root, local main/origin-main snapshots, baseline, and behind=0; it rechecks the local clean branch/HEAD before creating a run folder and rechecks authorization/preflight file hashes and time window after each run.
+
+- Evidence verifier source update: original `render_failed` and namespaced `bound_storyboard_pipeline_result` are independently checked. The summary must contain `binding`, `render`, and `qc`; missing evidence/event/stage/namespace yields BLOCKED. Smoke FPS defaults to 12.0 and is checked against the actual BoundStoryboard; Smoke A requires AAC and Smoke B requires no audio stream. This is source-only preparation; tests/runtime NOT RUN and HOLD remains.
