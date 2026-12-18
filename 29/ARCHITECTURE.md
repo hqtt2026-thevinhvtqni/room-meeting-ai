@@ -122,3 +122,15 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Before concat, each clip is probed and checked for one H.264 video stream, expected dimensions/FPS/SAR/pixel format/frame count, and the required AAC stream parameters. A stream-signature comparison rejects mismatched clips before the concat process starts.
 - Concat runs only after all shot checks pass, with a per-run concat list and stream copy. Intermediate clips/manifests/list are isolated and removed with the temporary directory. The final evidence is explicitly `render_complete_pending_qc` with `qc_status=NOT_RUN`; it is not a QC PASS.
 - `render_storyboard()` is a new standalone entrypoint. It is not yet wired into `pipeline.py` or the existing project persistence path. Runtime tests and a real MP4 render remain NOT RUN.
+
+
+## 16. Slice 05B-4 storyboard QC and evidence contract
+`qc.run_storyboard_qc(project, bound_storyboard)` is the explicit QC entrypoint for Slice 05B; it does not infer mode or expected values from the legacy brief.
+- It evaluates five criteria: `codec`, `dimensions_sar`, `duration`, `pixel_format`, and `decode_frames`.
+- Every failure is a structured object with `criterion`, `reason`, `actual`, and `expected`. Missing metadata, invalid/N/A values, ffprobe execution/parse errors, and ffmpeg decode errors are failures, never implicit PASS.
+- Codec contract: at least one H.264 video stream; AAC audio is mandatory only when `BoundStoryboard.audio_required` is true. If optional audio exists, the full-file FFmpeg decode still validates that stream.
+- Geometry contract: exact bound width/height and SAR 1:1. Pixel format is exactly yuv420p.
+- Duration expected is `BoundStoryboard.timeline_duration_seconds`; both container and video stream duration are checked with 0.5-second tolerance, and container/video drift is checked separately.
+- Decode contract: FFmpeg must exit 0 and FFprobe `-count_frames` must report exactly `sum(shot.num_frames)` decoded video frames.
+- On complete pass, evidence includes `qc_passed=true`, empty failures, and verified measured values; state becomes READY_FOR_REVIEW. Any failure records the full failure list and sets FAILED.
+- Legacy `run_qc(project)` remains unchanged. Pipeline dispatch/wiring of the bound storyboard entrypoint is intentionally a later integration task; runtime tests remain NOT RUN.
