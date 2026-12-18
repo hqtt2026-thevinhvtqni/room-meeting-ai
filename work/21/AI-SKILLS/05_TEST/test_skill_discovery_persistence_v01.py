@@ -172,7 +172,7 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
             save_rollout_record(self.make_record("../evil"), self.records_dir)
         self.assertEqual(ctx.exception.code, "invalid_record_id")
 
-    def test_validation_reports_schema_and_duplicates(self) -> None:
+    def test_validation_reports_schema_and_rejects_filename_id_alias(self) -> None:
         save_rollout_record(self.make_record(), self.records_dir)
         tampered = self.make_record("rec-rollout-task-2")
         tampered["outcome"] = "MAYBE"
