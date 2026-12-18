@@ -1,12 +1,24 @@
 """Bounded subprocess execution with best-effort process-tree cleanup."""
 from __future__ import annotations
 
+import math
 import os
 import signal
 import subprocess
 from typing import Sequence
 
-COMMAND_TIMEOUT_SECONDS = 300.0
+def _load_timeout_seconds() -> float:
+    raw = os.environ.get("W29_SUBPROCESS_TIMEOUT_SECONDS", "300")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("W29_SUBPROCESS_TIMEOUT_SECONDS must be a positive finite number") from exc
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError("W29_SUBPROCESS_TIMEOUT_SECONDS must be a positive finite number")
+    return value
+
+
+COMMAND_TIMEOUT_SECONDS = _load_timeout_seconds()
 
 
 class CommandTimeoutError(TimeoutError):
