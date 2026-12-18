@@ -138,3 +138,13 @@
 - Additional stale-output guard (source only): clear the active final_video artifact pointer before each bound render; retain prior files on disk but prevent a failed new run from leaving an old MP4 eligible for QC/export. Added a pipeline test for this behavior. Commits: 73d2ceb0a9f57893aad437b25ca5039431a30d6f (code); 4e3bed652688ad2f76cf26000eac263aed2ecfeb (test). Tests remain NOT RUN.
 - Final 05B-7 hardening: output-directory creation failures are now caught as structured render failures with run_id/output_dir/temp policy; added a source test. Commits: `3d181c45a89b95c2684d6891ef1abd0c05ded1d8` (code); `ef111586a0b3a05049a108c766499cf1b5184418` (test). NOT RUN.
 - Final Git boundary check: compare against baseline `2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5` returned branch comparison confirms the feature branch remains ahead of the same baseline with no behind commits; the exact current count is checked separately from this log. This is Git metadata, not runtime evidence. All 53 commits are on `work/29-hqtt-ai-video-studio`; no `main` update was performed. This is a Git branch comparison, not runtime evidence.
+
+
+## Runtime preparation — subprocess timeout hardening
+
+- Added `29/src/video_studio/process_runner.py`: shared subprocess runner with 300-second default timeout, structured `CommandTimeoutError`, POSIX process-group termination, Windows `taskkill /T /F` tree termination, and direct-child fallback.
+- Renderer and Image Motion Adapter now route FFmpeg/FFprobe commands through the bounded runner. Renderer records render timeout as `render_failed` with `criterion=render_timeout`, `reason=subprocess_timeout`; Image Motion encoder-discovery timeout is classified as preflight `BLOCKED`.
+- Slice-05B QC probe/decode and legacy ffprobe path use the bounded runner. Probe/decode timeout is retained in failure evidence; QC does not pass on timeout.
+- Added unit tests for timeout exception, cleanup path, renderer/adapter/QC timeout handling, and preflight BLOCKED classification. **Tests added; NOT RUN.**
+- Smoke profile is `1920x1080, 12fps, 5s, 60 frames`; general release profile remains 24fps. Evidence root is external to checkout: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`.
+- No runtime, FFmpeg smoke, PC test, provider call, Core/MCP call, merge, or release was performed. Current gate remains `HOLD` / `NO_RELEASE`.
