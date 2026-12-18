@@ -406,3 +406,47 @@ def test_runtime_runner_rechecks_main_refs_against_preflight_snapshot(tmp_path, 
     monkeypatch.setattr(runtime_runner, "run_command", changed_main)
     with pytest.raises(PermissionError, match="main refs changed"):
         runtime_runner._validate_git_checkout(tmp_path, head, snapshot)
+
+
+
+def test_verifier_returns_blocked_when_required_run_evidence_is_missing(tmp_path):
+    result = verifier.verify(tmp_path / "missing-run")
+    assert result["verdict"] == "BLOCKED"
+    assert result["checks"][0]["name"] == "verifier_input_integrity"
+
+
+def test_verifier_blocks_output_directory_escape(tmp_path):
+    run_dir, logs, _ = _base_run(tmp_path, "smoke-b")
+    runner_path = logs / "runner.json"
+    runner = json.loads(runner_path.read_text(encoding="utf-8"))
+    runner["output_dir"] = str(tmp_path / "outside-output")
+    _write(runner_path, runner)
+    _write(logs / "project-evidence.json", [
+        {"event": "bound_storyboard_pipeline_result",
+         "binding": {"status": "BOUND"},
+         "render": {"status": "COMPLETED", "run_id": "renderer-001"},
+         "qc": {"status": "PASSED", "qc_passed": True, "actual": {"decoded_frames": 60}}},
+    ])
+    _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW"})
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "BLOCKED"
+    assert not next(item for item in result["checks"]
+                    if item["name"] == "output_directory_bound_to_run")["passed"]
+
+
+def test_verifier_blocks_authorization_file_hash_drift(tmp_path):
+    run_dir, logs, _ = _base_run(tmp_path, "smoke-b")
+    runner = json.loads((logs / "runner.json").read_text(encoding="utf-8"))
+    auth_path = Path(runner["authorization_file"])
+    auth_path.write_text(auth_path.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    _write(logs / "project-evidence.json", [
+        {"event": "bound_storyboard_pipeline_result",
+         "binding": {"status": "BOUND"},
+         "render": {"status": "COMPLETED", "run_id": "renderer-001"},
+         "qc": {"status": "PASSED", "qc_passed": True, "actual": {"decoded_frames": 60}}},
+    ])
+    _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW"})
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "BLOCKED"
+    assert not next(item for item in result["checks"]
+                    if item["name"] == "authorization_file_binding")["passed"]
