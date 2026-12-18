@@ -343,11 +343,11 @@ def render_storyboard(
         })
         raise StoryboardRenderError("ffmpeg and ffprobe are required")
 
-    destination.mkdir(parents=True, exist_ok=True)
     project.state = JobState.RENDERING
     signatures: list[tuple] = []
     clip_names: list[str] = []
     try:
+        destination.mkdir(parents=True, exist_ok=True)
         # TemporaryDirectory is unique per invocation and removed on both
         # success and failure. No shot_id or project_id is used as a path.
         with tempfile.TemporaryDirectory(prefix=".work29-", dir=destination) as temporary:
