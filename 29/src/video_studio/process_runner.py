@@ -39,8 +39,6 @@ class CommandTimeoutError(TimeoutError):
 
 def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
     """Terminate the process group/tree; fall back to killing the direct child."""
-    if proc.poll() is not None:
-        return
     if os.name == "nt":
         try:
             subprocess.run(
@@ -101,9 +99,26 @@ def run_command(
         _terminate_process_tree(proc)
         try:
             stdout, stderr = proc.communicate(timeout=10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            stdout, stderr = proc.communicate()
+        except subprocess.TimeoutExpired as final_timeout:
+            for pipe in (proc.stdout, proc.stderr):
+                if pipe is not None:
+                    try:
+                        pipe.close()
+                    except OSError:
+                        pass
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+            stdout = final_timeout.output or exc.output or ""
+            stderr = final_timeout.stderr or exc.stderr or ""
         stdout_text = stdout if isinstance(stdout, str) else ""
         stderr_text = stderr if isinstance(stderr, str) else ""
         _write_process_record({
