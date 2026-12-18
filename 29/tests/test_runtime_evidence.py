@@ -106,7 +106,9 @@ def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, mo
         }, *audio],
     }
     evidence = [
-        {"event": "render_complete_pending_qc", "run_id": "renderer-001", "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()},
+        {"event": "render_complete_pending_qc", "run_id": "renderer-001",
+         "path": str(mp4), "bytes": mp4.stat().st_size,
+         "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()},
         {"event": "bound_storyboard_pipeline_result", "render": {"status": "COMPLETED"},
          "qc": {"status": "PASSED", "qc_passed": True}},
     ]
