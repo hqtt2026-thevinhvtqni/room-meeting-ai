@@ -30,3 +30,7 @@ Use a provider-neutral orchestration core with adapters. Start with a local/mock
 
 ## Build rule
 No claim of PASS without runtime evidence. No paid generation in tests. External generation must be opt-in and cost-limited. Do not mark Work 29 COMPLETED or LOCKED until full E2E verification is real.
+
+## Runtime acceptance preparation
+
+See [RUNTIME_PREPARATION.md](RUNTIME_PREPARATION.md) for the read-only preflight, RT-002 Owner authorization gate, smoke A/B + negative runner, evidence verifier, stable manifest, JUnit parser, and post-run Git boundary verification. Current status remains HOLD; no runtime or release has been executed.
