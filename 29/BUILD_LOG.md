@@ -102,3 +102,13 @@
 - NOT RUN: pytest, FFmpeg/FFprobe, real MP4 QC, PC acceptance, and full E2E. No runtime PASS is claimed.
 - NOT WIRED: Pipeline does not yet dispatch the BoundStoryboard into this QC entrypoint; 05B-5 integration/handoff remains pending.
 - STATUS: `05B-4_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `PIPELINE_NOT_WIRED` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## 2026-12-18 — 05B-4 duration-deviation evidence hardening
+- DONE (source only): QC failure evidence now records the measured container/video duration, signed and absolute deviation from `BoundStoryboard.timeline_duration_seconds`, and the explicit +/-0.5s tolerance. Container/video stream drift is recorded separately.
+- DONE (source only): Successful QC evidence records container and video-stream deviations plus their measured drift and the configured tolerance.
+- DONE: Updated QC tests to assert the measured deviation and tolerance fields.
+- COMMITS: `e5591733c3ab672edab9f7ec436266b434cf7d75` (code); `02dafaa9086e2ed56d83e6ce87e2294f16f091cb` (test); `2cc57a93e110d6f7f3f804b22c15099226dfa210` (architecture correction: current H.264-only adapter and duration evidence).
+- NOT RUN: pytest, FFmpeg/FFprobe execution, real MP4 render/QC, PC acceptance, and full E2E. No runtime PASS is claimed.
+- NOT WIRED: Pipeline still does not bind the storyboard renderer and storyboard QC to the production project lifecycle.
+- STATUS: `DURATION_DEVIATION_EVIDENCE_ADDED` · `TESTS_ADDED_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
