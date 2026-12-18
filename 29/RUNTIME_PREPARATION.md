@@ -89,6 +89,7 @@ First run pytest from the Work29 package directory so pytest cache and JUnit out
 ```powershell
 $BatchRoot = Join-Path $EvidenceRoot "_pytest_<batch_id>"
 New-Item -ItemType Directory -Force -Path "$BatchRoot\logs" | Out-Null
+$env:PYTHONDONTWRITEBYTECODE = "1"
 Push-Location .\29
 python -m pytest -p no:cacheprovider --junitxml "$BatchRoot\logs\pytest.xml" *> "$BatchRoot\logs\pytest-console.log"
 $PytestExit = $LASTEXITCODE
