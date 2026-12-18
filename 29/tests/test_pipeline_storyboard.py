@@ -242,3 +242,61 @@ def test_legacy_qc_uses_brief_duration_not_slice_05b_timeline(tmp_path: Path, mo
     assert project.state == JobState.READY_FOR_REVIEW
     assert project.evidence[-1]["expected"] == 17.0
     assert project.evidence[-1]["duration"] == 17.0
+
+
+
+def test_pipeline_qc_failure_is_recorded_separately_from_render_failure(
+    tmp_path: Path, monkeypatch
+):
+    storyboard = _bound_storyboard(tmp_path, audio_required=True)
+    project = VideoProject(
+        project_id=storyboard.project_id,
+        brief=VideoBrief("Pipeline test", "Offline storyboard", duration_seconds=5),
+    )
+
+    def fake_render(received_project, received_storyboard, output_dir):
+        received_project.artifacts["final_video"] = str(tmp_path / "rendered.mp4")
+        received_project.evidence.append({
+            "event": "render_complete_pending_qc",
+            "run_id": "qc-failure-run",
+            "output_dir": str(output_dir),
+            "path": str(tmp_path / "rendered.mp4"),
+            "temp_policy": "cleanup_on_exit; successful_final_retained",
+        })
+        received_project.state = JobState.QC_PENDING
+
+    def fake_qc(received_project, received_storyboard):
+        assert received_storyboard is storyboard
+        received_project.evidence.append({
+            "event": "qc_result",
+            "mode": "slice_05b",
+            "qc_passed": False,
+            "verified": {"video_codec": None},
+            "failures": [{
+                "criterion": "codec",
+                "reason": "video_codec_mismatch",
+                "actual": "hevc",
+                "expected": "h264",
+            }],
+        })
+        received_project.state = JobState.FAILED
+        return received_project
+
+    monkeypatch.setattr(pipeline, "render_storyboard", fake_render)
+    monkeypatch.setattr(pipeline, "run_storyboard_qc", fake_qc)
+
+    result = pipeline.run_bound_storyboard_pipeline(
+        project, storyboard, tmp_path / "render"
+    )
+
+    assert result.state == JobState.FAILED
+    summary = project.evidence[-1]
+    assert summary["render"]["status"] == "COMPLETED"
+    assert summary["qc"]["status"] == "FAILED"
+    assert summary["qc"]["qc_passed"] is False
+    assert summary["qc"]["failures"] == [{
+        "criterion": "codec",
+        "reason": "video_codec_mismatch",
+        "actual": "hevc",
+        "expected": "h264",
+    }]
