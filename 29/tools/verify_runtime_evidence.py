@@ -269,6 +269,12 @@ def _verify_impl(run_dir: Path) -> dict:
         all_ok &= check("two_layer_event_contract", False, error, "valid raw and summary evidence")
     check("two_layer_event_metadata", not event_errors, event_meta, "all required event layers and namespaces")
     expected_frames = sum(item["num_frames"] for item in bound["shots"])
+    all_ok &= check("project_id_bound_to_run",
+                    bound.get("project_id") == f"w29-{runner.get('run_id')}",
+                    bound.get("project_id"), f"w29-{runner.get('run_id')}")
+    all_ok &= check("runner_mode_supported",
+                    mode in {"smoke-a", "smoke-b", "negative-sha256"},
+                    mode, ["smoke-a", "smoke-b", "negative-sha256"])
     all_ok &= check("run_id_matches_directory", run_dir.name == runner["run_id"],
                     run_dir.name, runner["run_id"])
     all_ok &= check("head_sha_format", len(runner["head_sha"]) == 40
@@ -431,7 +437,10 @@ def _verify_impl(run_dir: Path) -> dict:
                 videos = [item for item in streams if item.get("codec_type") == "video"]
                 audios = [item for item in streams if item.get("codec_type") == "audio"]
                 video_meta = videos[0] if len(videos) == 1 else {}
-                actual_frames = int(video_meta.get("nb_read_frames", -1))
+                try:
+                    actual_frames = int(video_meta.get("nb_read_frames", -1))
+                except (TypeError, ValueError):
+                    actual_frames = -1
                 try:
                     duration = float((metadata.get("format") or {}).get("duration", "nan"))
                 except (TypeError, ValueError):
@@ -510,6 +519,34 @@ def _verify_impl(run_dir: Path) -> dict:
         result["verdict"] = "BLOCKED" if structural else ("SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED")
     _write(logs / "verifier.json", result)
     return result
+
+
+
+def verify(run_dir: Path) -> dict:
+    """Return BLOCKED evidence instead of crashing on incomplete/malformed run folders."""
+    try:
+        return _verify_impl(run_dir)
+    except Exception as exc:
+        result = {
+            "run_id": Path(run_dir).name,
+            "head_sha": None,
+            "mode": None,
+            "checked_at_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
+            "checks": [{
+                "name": "verifier_input_integrity",
+                "passed": False,
+                "actual": {"type": type(exc).__name__, "detail": str(exc)},
+                "expected": "complete, regular, parseable runtime evidence files",
+            }],
+            "verdict": "BLOCKED",
+        }
+        try:
+            logs = Path(run_dir) / "logs"
+            if logs.is_dir() and not logs.is_symlink():
+                _write(logs / "verifier.json", result)
+        except OSError:
+            pass
+        return result
 
 
 def main() -> int:
