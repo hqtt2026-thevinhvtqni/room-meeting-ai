@@ -29,3 +29,12 @@
 - NOT DONE: No live provider, MCP gateway, Core, Workspace, PC runtime, or paid generation was enabled.
 - Next: inspect the existing test/validation entrypoint, run offline contract tests when a trusted runtime is available, then design the FFmpeg image-to-video adapter using capability detection and encoder fallback. Wan/ComfyUI remains blocked until its real workflow/API mapping is implemented.
 - Status: PROVIDER_CONTRACT_DRAFTED · TESTS_ADDED_NOT_RUN · INTEGRATION_BLOCKED · NO_RELEASE.
+
+
+## 2026-12-18 — Offline FFmpeg image-motion adapter
+- DONE: Added `src/video_studio/image_motion.py` with input validation, 4 output ratios, 5 camera-motion modes, FFmpeg encoder capability detection, H.264-to-MPEG-4 fallback, FFprobe verification, SHA-256, and sidecar manifest.
+- DONE: Added `tests/test_image_motion.py` for encoder preference/fallback/fail-closed behavior, ratio coverage, camera filter generation, and invalid camera rejection.
+- SAFETY: Local FFmpeg only. No provider API, credentials, MCP registration, or paid credits. Explicitly camera motion over a still image; no subject animation claim.
+- NOT RUN: pytest and a real MP4 render have not been executed in a trusted runtime. No runtime PASS is claimed.
+- Next: run Work 29 validation entrypoint; if unit tests pass, perform one local fixture render and inspect the MP4/manifest before considering pipeline integration.
+- Status: IMAGE_MOTION_ADAPTER_DRAFTED · TESTS_ADDED_NOT_RUN · INTEGRATION_NOT_WIRED · NO_RELEASE.
