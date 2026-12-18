@@ -209,7 +209,10 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError("run_id contains unsupported characters")
     if not re.fullmatch(r"[0-9a-f]{40}", args.head_sha):
         raise ValueError("head_sha must be a full 40-character lowercase commit SHA")
-    evidence_root = Path(args.evidence_root).expanduser().resolve()
+    evidence_root_input = Path(args.evidence_root).expanduser()
+    if evidence_root_input.is_symlink():
+        raise ValueError("evidence_root_symlink_not_allowed")
+    evidence_root = evidence_root_input.resolve()
     checkout = Path(__file__).resolve().parents[2]
     if evidence_root == checkout or checkout in evidence_root.parents:
         raise ValueError("evidence_root must be outside the Git checkout")
