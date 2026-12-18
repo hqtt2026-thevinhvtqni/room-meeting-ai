@@ -310,3 +310,5 @@ Runtime commands and execution authorization remain separate from this source-le
 - Canonical runtime evidence root is external to checkout: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`, with `input/`, `output/`, and `logs/`. No parallel `runtime-evidence/` root.
 - The earlier runtime slip is invalidated by the HEAD change. Replacement `AUTH-W29-05B-RT-002` is still pending; no runtime is authorized.
 - Tests are added but NOT RUN. Runner/verifier implementation and target-machine preflight remain pending. `HOLD` · `RUNTIME_NOT_RUN` · `NO_RELEASE`.
+
+- Runtime runner and verifier source have been added under `29/tools/`; they are not executed. Runner records all three time contracts independently. Verifier checks both negative event layers and independent smoke metadata/decode. Stable manifest builder remains pending.
