@@ -174,3 +174,10 @@ The post-run verifier compares branch/HEAD, local main, origin/main, and whole-r
 ### Process runner API correction
 
 - Replaced unsupported `Popen(capture_output=True)` with `Popen(stdout=PIPE, stderr=PIPE)` and added a focused API-contract test. The legacy renderer path also now uses the shared timeout runner. No tests or runtime have been executed.
+
+### Evidence-root and authorization-window hardening
+
+- Reject symlinked evidence-root inputs in preflight and runtime runner.
+- Reject symlinked manifest root/logs/artifact paths, including dangling temporary artifact links.
+- Verifier rejects symlinked run roots and checks the complete recorded runtime interval against timezone-aware RT-002 validity bounds.
+- Tests added, NOT RUN. No runtime execution is authorized.
