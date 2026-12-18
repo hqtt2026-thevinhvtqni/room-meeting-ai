@@ -168,3 +168,6 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Timeout defaults and evidence root are centralized: `COMMAND_TIMEOUT_SECONDS=300`; runtime artifacts belong outside the Git checkout at `<acceptance_root>/artifacts/w29_runtime/<run_id>/`. Do not create runtime evidence under the checkout because it contaminates the whole-repository dirty-tree preflight.
 - Smoke-only contract: `1920x1080`, `12fps`, one 5-second shot, 60 expected frames. This is not a change to the general 24fps release profile.
 - Source and tests are not runtime evidence. Target-machine tests and process-tree cleanup remain unverified until separately authorized and executed.
+
+- The offline runtime runner writes `runner.json`, `bound-storyboard.json`, `project-evidence.json`, `project-state.json`, and `processes.jsonl`; the verifier checks the original failure event plus pipeline summary for the intentional asset-hash negative case, and independently probes/decodes smoke MP4s. Both are source-only until runtime authorization.
+- Timeout configuration may be overridden with `W29_SUBPROCESS_TIMEOUT_SECONDS`; default remains 300 seconds. Set `W29_PROCESS_LOG` to capture each subprocess command, timestamps, elapsed time, exit/timeout status, stdout, and stderr.
