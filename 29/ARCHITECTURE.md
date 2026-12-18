@@ -173,3 +173,5 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Timeout configuration may be overridden with `W29_SUBPROCESS_TIMEOUT_SECONDS`; default remains 300 seconds. Set `W29_PROCESS_LOG` to capture each subprocess command, timestamps, elapsed time, exit/timeout status, stdout, and stderr.
 
 - Runtime support tools are isolated under `29/tools/`: read-only preflight, owner-authorization-gated runner, two-layer evidence verifier, JUnit parser, stable manifest builder, and post-run Git boundary verifier. All evidence roots are external to the checkout; these scripts are not executed as part of source build.
+
+- Runtime authorization is hash-bound to a successful preflight snapshot and rechecked against the actual local branch/HEAD/clean tree before execution. After each run, both preflight and authorization hashes plus the validity window are rechecked. The runner cannot start without RT-002 Owner approval and a successful preflight record.
