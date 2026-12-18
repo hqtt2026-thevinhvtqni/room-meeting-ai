@@ -123,3 +123,15 @@
 - NOT RUN: pytest, FFmpeg/FFprobe smoke, real Bind→Render→Concat→QC, negative runtime scenario, PC acceptance, full E2E.
 - NOT ENABLED: paid providers, Core, MCP, release. No PC execution.
 - STATUS: `PIPELINE_WIRING_SOURCE_DONE` · `TESTS_ADDED_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+## 2026-12-18 — 05B-7 Pipeline Contract Audit & Test Hardening
+- DONE (source only): Added a namespaced bound_storyboard_pipeline_result evidence event containing binding, render, and qc, while preserving VideoProject.evidence as the legacy append-only list.
+- DONE (source only): QC summary records status, qc_passed, actual, expected, and the unchanged four-field failures objects.
+- DONE (source only): Renderer now creates a UUID run_id, writes a unique render-<run_id>.mp4, and no longer uses untrusted project/shot IDs in output/temp paths. This prevents stale final-file reuse across runs and path traversal through project IDs.
+- DONE (source only): Temporary clips/concat list are always cleaned by TemporaryDirectory; successful final MP4 is retained; partial final MP4 is removed after render/concat failure. Evidence records run/output/temp policy.
+- DONE (source only): Pipeline short-circuits QC after bind-asset/render failure and records QC as NOT_RUN; QC failures remain distinct from render failures.
+- TESTS ADDED (NOT RUN): legacy entrypoint/evidence compatibility; legacy QC brief-duration semantics; actual post-bind asset mutation stopping before tool lookup/QC; same BoundStoryboard object; both audio modes and default audio_required=True; QC failure branch; complete four-field QC failures; unique per-run outputs; unsafe project ID not affecting output path; temporary cleanup on success/failure.
+- COMMITS: 6cdefb0fe0f619bee4b982d2d04b8b9bc0d6d161 (pipeline code); db162ba755e385b3bb43e24a62d0034b44d9b817 (renderer code); a009af105d5890c0e57b413a68d24872efe62c9e (renderer correction); dba263c0a37f4cc911e9253bb542c22e5ba8c4ee (pipeline tests); b19ba4cf1ec9c0848eba15cf9fdc4cd221ce360e (renderer tests); 4f4f85c1d6c40eafbf1eb5075136bed04c2fd7f7 (QC tests); b3608b9e4a7b2da0cb3cf50a4bbe0c21c5b34eef (pipeline QC-failure test); b218a2616e8deec5d029f0fcb3b9077c6156ff46 (Binder default-audio test).
+- NOT RUN: pytest, FFmpeg/FFprobe smoke, real MP4 render/QC, negative runtime E2E, PC acceptance, full runtime E2E.
+- NOT ENABLED: paid providers, Core, MCP, Workspace integration, PC execution, release.
+- STATUS: 05B-7_SOURCE_HARDENED · TESTS_ADDED_NOT_RUN · RUNTIME_NOT_RUN · NO_RUNTIME_PASS · NO_RELEASE.
