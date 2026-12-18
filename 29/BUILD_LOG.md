@@ -148,3 +148,6 @@
 - Added unit tests for timeout exception, cleanup path, renderer/adapter/QC timeout handling, and preflight BLOCKED classification. **Tests added; NOT RUN.**
 - Smoke profile is `1920x1080, 12fps, 5s, 60 frames`; general release profile remains 24fps. Evidence root is external to checkout: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`.
 - No runtime, FFmpeg smoke, PC test, provider call, Core/MCP call, merge, or release was performed. Current gate remains `HOLD` / `NO_RELEASE`.
+
+- Added offline runner/verifier source and unit tests: smoke-a, smoke-b, and negative-sha256; verifier validates both original `render_failed` and namespaced pipeline summary. It independently checks MP4 H.264/geometry/12fps/60 frames/duration/audio/decode and preserves three separate duration values. **Tests NOT RUN.**
+- Process runner records command/exit/timeout/stdout/stderr to the `W29_PROCESS_LOG` JSONL path supplied by the runtime runner.
