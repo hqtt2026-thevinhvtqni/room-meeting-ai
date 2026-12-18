@@ -70,3 +70,18 @@
 - NOT RUN: pytest, FFmpeg rendering, QC, E2E, and PC validation. No runtime PASS is claimed.
 - NOT WIRED: `renderer.py` / `pipeline.py` still do not consume `BoundStoryboard`; 05B-3 must invoke `verify_bound_assets` immediately before rendering and record failures in project evidence.
 - Status: `05B-2_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `05B-3_PENDING` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## 2026-12-18 — Slice 05B-3 bound-asset rendering and concat preflight
+- DONE: Added `src/video_studio/storyboard_renderer.py` as an isolated Slice-05B renderer; legacy fixture rendering remains unchanged.
+- DONE: The first operation is `verify_bound_assets()`. Missing, unreadable, or hash-changed assets stop the render before output/temp file creation or FFmpeg invocation and add structured evidence.
+- DONE: Image shots delegate to the 05B-2 adapter with explicit Binder width/height/FPS/`num_frames`. Video shots are normalized to the same H.264, dimensions, FPS, SAR 1:1, yuv420p, and exact frame count.
+- DONE: With `audio_required=true`, each shot receives its own AAC track from its bound audio asset or a finite silent source; audio is normalized to 48 kHz stereo and padded/trimmed to the shot's normalized duration. With `audio_required=false`, no audio stream is emitted.
+- DONE: Added per-shot FFprobe validation and a concat stream-signature gate. Concat is not invoked when stream parameters differ. Intermediate files and concat list are isolated in a unique temporary directory.
+- DONE: Final evidence is recorded as `render_complete_pending_qc`, including expected frame count and normalized timeline duration; QC remains `NOT_RUN`.
+- DONE: Added `tests/test_storyboard_renderer.py` for stream compatibility, required AAC, finite silence inputs, bound audio inputs, pre-render asset-integrity blocking, temporary cleanup, concat gating, and pending-QC evidence.
+- COMMITS: `ffa2da086b06e27b20d50ad11036b1a944b013f4` (renderer), `c994728f53a9a1cf17ecd50af1866c4c6dbfb58f` (tests), `e8214d4fedf52101078f3428f79645d079c4bc6a` (AAC filter mapping correction).
+- NOT RUN: pytest, FFmpeg/FFprobe, real MP4 rendering, PC validation, full E2E. No runtime PASS is claimed.
+- NOT WIRED: The new `render_storyboard()` entrypoint is not yet connected to `pipeline.py`, project persistence, or 05B-4 QC.
+- SAFETY: No provider, network, paid generation, Core/MCP/Workspace integration, PC execution, or release.
+- STATUS: `05B-3_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `PIPELINE_NOT_WIRED` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
