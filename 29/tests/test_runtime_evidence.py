@@ -43,10 +43,22 @@ def _base_run(tmp_path, mode):
     }
     output_dir = run_dir / "output"
     auth_file = tmp_path / "authorization.json"
-    auth_file.write_text(json.dumps({"code": "AUTH-W29-05B-RT-002", "owner_decision": "APPROVED"}), encoding="utf-8")
+    main_snapshot = {"refs_heads_main": "1" * 40, "refs_remotes_origin_main": "2" * 40}
+    machine = "test-machine"
+    auth_file.write_text(json.dumps({
+        "code": "AUTH-W29-05B-RT-002", "owner": "Vinh",
+        "owner_decision": "APPROVED", "owner_signature": "owner-approved-test-attestation",
+        "branch": "work/29-hqtt-ai-video-studio", "head_sha": "a" * 40,
+        "target_machine": machine, "evidence_root": str((tmp_path / "w29-evidence").resolve()),
+        "allowed_modes": ["smoke-a", "smoke-b", "negative-sha256"],
+        "allowlist": ["pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"],
+        "denylist": ["paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"],
+    }), encoding="utf-8")
     preflight_file = tmp_path / "preflight.json"
     preflight_file.write_text(json.dumps({
         "verdict": "PREFLIGHT_READY_CANDIDATE", "head_sha": "a" * 40,
+        "branch": "work/29-hqtt-ai-video-studio", "target_machine": machine,
+        "main_snapshot": main_snapshot,
     }), encoding="utf-8")
     runner = {
         "run_id": "run-001", "head_sha": "a" * 40, "mode": mode,
@@ -56,6 +68,8 @@ def _base_run(tmp_path, mode):
         "authorization_file_sha256": hashlib.sha256(auth_file.read_bytes()).hexdigest(),
         "authorization_file_unchanged_after_run": True,
         "authorization_still_in_window_after_run": True,
+        "authorization_target_machine": machine,
+        "git_context": {"main_snapshot": main_snapshot},
         "preflight_json": str(preflight_file),
         "preflight_json_sha256": hashlib.sha256(preflight_file.read_bytes()).hexdigest(),
         "preflight_file_unchanged_after_run": True,
