@@ -311,6 +311,7 @@ def render_storyboard(
         project.evidence.append({
             "event": "render_failed",
             "stage": "asset_integrity_preflight",
+            "criterion": "asset_integrity",
             "reason": "bound_asset_missing_or_hash_mismatch",
             "actual": str(exc),
             "expected": "all_bound_assets_exist_and_match_sha256",
