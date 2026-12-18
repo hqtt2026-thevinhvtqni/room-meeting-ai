@@ -212,3 +212,8 @@
 - Runtime verifier rejects a symlinked run root and independently checks that recorded start/finish timestamps fall within the RT-002 timezone-aware validity window. Both smoke and negative verdict paths classify authorization hash/preflight/window failures as BLOCKED.
 - Preflight and runtime runner reject symlinked evidence-root arguments before canonicalizing paths.
 - Added focused tests for manifest symlink cases, verifier run-root symlink and authorization-window expiry, and preflight evidence-root symlink. Tests NOT RUN.
+
+### Post-run Git boundary verifier hardening
+
+- `verify_git_boundary.py` now rejects symlinked or non-object preflight evidence and returns a machine-readable BLOCKED record for missing/malformed/unsafe input instead of crashing without a verdict.
+- Added tests for missing and symlinked preflight inputs. Tests NOT RUN.
