@@ -90,7 +90,8 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
     }
     required_refs_present = all((local_branch_head, local_main, origin_main, baseline))
     branch_ok = branch == EXPECTED_BRANCH and head == local_branch_head
-    tools_ok = all(tools[name].get("path") and tools[name].get("exit_code", 0) == 0
+    tools_ok = all(tools[name].get("path") and tools[name].get("version")
+                   and tools[name].get("exit_code") == 0
                    for name in ("pytest", "ffmpeg", "ffprobe"))
     clean = len(dirty_entries) == 0
     ready = branch_ok and required_refs_present and clean and not missing_files and tools_ok
@@ -99,6 +100,7 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
         "preflight_id": preflight_id,
         "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
         "repository": str(repo),
+        "target_machine": __import__("platform").node(),
         "expected_branch": EXPECTED_BRANCH,
         "branch": branch,
         "branch_mode": "BRANCH" if branch else "DETACHED_HEAD",
