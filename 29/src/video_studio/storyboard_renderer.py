@@ -196,7 +196,7 @@ def _render_one_shot(
     if video_filter:
         cmd += ["-vf", video_filter]
     cmd += [
-        "-map", "0:v:0", "-map", "1:a:0",
+        "-map", "0:v:0", "-map", "[shot_audio]",
         "-filter_complex", audio_filter,
         "-frames:v", str(shot.num_frames),
         "-t", f"{duration:.9f}",
