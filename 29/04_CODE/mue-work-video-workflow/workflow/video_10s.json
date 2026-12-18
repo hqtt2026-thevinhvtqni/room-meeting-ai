@@ -1,0 +1,14 @@
+{
+  "name": "video_10s",
+  "version": 1,
+  "nodes": [
+    {"id": 1, "type": "LoadImage", "inputs": {"image": "{{image}}"}},
+    {"id": 2, "type": "PromptMotion", "inputs": {"motion": "{{prompt_motion}}", "camera": "{{prompt_camera}}"}},
+    {"id": 3, "type": "ModelImageToVideo", "inputs": {"model": "wan2.2-i2v", "seed": "{{seed}}", "duration": "{{duration}}"}},
+    {"id": 4, "type": "FrameGenerate", "inputs": {"fps": 24}},
+    {"id": 5, "type": "VideoCombine", "inputs": {"format": "mp4"}},
+    {"id": 6, "type": "PostProcessFFmpeg", "inputs": {"ratio": "{{ratio}}"}},
+    {"id": 7, "type": "SaveOutput", "inputs": {"via": "Adapter"}}
+  ],
+  "edges": [[1,3],[2,3],[3,4],[4,5],[5,6],[6,7]]
+}

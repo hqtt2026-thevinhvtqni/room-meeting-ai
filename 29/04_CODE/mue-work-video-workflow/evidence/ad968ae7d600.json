@@ -1,0 +1,13 @@
+{
+  "job_id": "ad968ae7d600",
+  "status": "DONE",
+  "image": "evidence/input_test.png",
+  "prompt_motion": "robot vay tay",
+  "prompt_camera": "zoom_in",
+  "duration": 3,
+  "ratio": "9:16",
+  "seed": 42,
+  "started": 1797550915.4781249,
+  "video": "evidence/ad968ae7d600.mp4",
+  "elapsed": 0.59
+}
