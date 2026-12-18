@@ -4,7 +4,7 @@
 - Người lập: Xu — tổng hợp source và bằng chứng Git; chưa có log runtime.
 - Nhánh: `work/29-hqtt-ai-video-studio`
 - Baseline: `2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5`
-- Git compare sau các cập nhật duration-evidence: `ahead 23`, `behind 0`; merge-base đúng baseline.
+- Git compare sau các cập nhật duration-evidence: `ahead 26`, `behind 0`; merge-base đúng baseline.
 - Phạm vi: Work 29, Slice 05B-1 → 05B-4 và tài liệu handoff.
 - Phán quyết: `IMPLEMENTATION_PENDING_PIPELINE_WIRE` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
 
@@ -60,7 +60,7 @@ GitHub compare xác nhận:
 | 05B-4 | arch | `2cc57a93e110d6f7f3f804b22c15099226dfa210` | Correct adapter and duration evidence contract docs |
 | 05B-5 | log | `33548c9bb60e0b47f135d1dd3756490c192dcc31` | Record duration deviation hardening in Build Log |
 
-**Traceability limitation — NOT VERIFIED:** Git compare confirms 23 commits ahead, but the currently available compare response does not enumerate all 23 commit records. Some earlier 05B-1 frame-normalization / contract-fix references were retained only as abbreviated hashes in working notes (`cc5d666`, `dc0f0bc`, `7c5471b`, `9c61902`) and are intentionally not expanded or guessed here. Before calling the commit inventory exhaustive, retrieve the full local history with `git log --format="%H %s" 2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5..work/29-hqtt-ai-video-studio` and classify every remaining entry as `code`, `test`, `arch`, or `log`. This limitation does not change the confirmed ahead/behind result.
+**Traceability limitation — NOT VERIFIED:** Git compare confirms 26 commits ahead, but the currently available compare response does not enumerate all 23 commit records. Some earlier 05B-1 frame-normalization / contract-fix references were retained only as abbreviated hashes in working notes (`cc5d666`, `dc0f0bc`, `7c5471b`, `9c61902`) and are intentionally not expanded or guessed here. Before calling the commit inventory exhaustive, retrieve the full local history with `git log --format="%H %s" 2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5..work/29-hqtt-ai-video-studio` and classify every remaining entry as `code`, `test`, `arch`, or `log`. This limitation does not change the confirmed ahead/behind result.
 
 ### 2.3 Tệp thuộc 05B
 
@@ -222,7 +222,7 @@ Ví dụ trên chỉ minh họa cấu trúc, **không phải kết quả đo run
 - [x] Source/test trace 05B-3/05B-4 và duration deviation update được ghi lại.
 - [x] Runtime status giữ `NOT RUN`.
 - [x] No paid provider / no Core-MCP / no PC runtime / no release.
-- [ ] Full commit inventory đủ 23 SHA: cần local `git log` để hoàn tất các hash còn thiếu.
+- [ ] Full commit inventory đủ 26 SHA: cần local `git log` để hoàn tất các hash còn thiếu.
 - [ ] Pipeline wiring chưa làm; là công việc tiếp theo, không thuộc trạng thái hoàn tất 05B-5.
 - [ ] Runtime acceptance chưa mở.
 
