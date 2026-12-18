@@ -100,7 +100,7 @@ $PytestExit = $LASTEXITCODE
 Pop-Location
 python .\29\tools\verify_junit.py --junit "$BatchRoot\logs\pytest.xml" --exit-code $PytestExit --output "$BatchRoot\logs\junit-verdict.json"
 if ($LASTEXITCODE -ne 0) { throw "JUnit verification failed; stop before runtime." }
-python .\29\tools\build_stable_manifest.py --root $BatchRoot --run-id "pytest-$BatchId" --head-sha "<exact_preflight_head_sha>"
+python .\29\tools\build_stable_manifest.py --root $BatchRoot --run-id "pytest-$BatchId" --head-sha $Head
 if ($LASTEXITCODE -ne 0) { throw "Pytest evidence manifest failed." }
 ```
 
@@ -127,10 +127,21 @@ Runner/verifier candidate verdicts are not Owner acceptance or release. Never re
 
 ## 6. Post-run Git boundary verification
 
-Use the exact preflight JSON path returned by the script:
+Use the exact preflight JSON path returned by the script. Manifest the preflight snapshot and post-run Git boundary as separate evidence scopes, so their logs are not omitted:
 
 ```powershell
-python .\29\tools\verify_git_boundary.py --repo $Repo --preflight-json "<preflight_json_path>" --output (Join-Path $EvidenceRoot "_verify\git-boundary.json")
+$PreflightDir = Split-Path (Split-Path $PreflightJson -Parent) -Parent
+$PreflightId = Split-Path $PreflightDir -Leaf
+python .\29\tools\build_stable_manifest.py --root $PreflightDir --run-id $PreflightId --head-sha $Head
+if ($LASTEXITCODE -ne 0) { throw "Preflight manifest failed." }
+
+$VerifyId = "verify-" + [guid]::NewGuid().ToString("N")
+$VerifyRoot = Join-Path $EvidenceRoot $VerifyId
+New-Item -ItemType Directory -Force -Path "$VerifyRoot\logs" | Out-Null
+python .\29\tools\verify_git_boundary.py --repo $Repo --preflight-json $PreflightJson --output (Join-Path $VerifyRoot "logs\git-boundary.json")
+if ($LASTEXITCODE -ne 0) { throw "Git boundary verification failed." }
+python .\29\tools\build_stable_manifest.py --root $VerifyRoot --run-id $VerifyId --head-sha $Head
+if ($LASTEXITCODE -ne 0) { throw "Git boundary manifest failed." }
 ```
 
 The post-run verifier compares branch/HEAD, local main, origin/main, and whole-repository dirty status against preflight. `main_untouched=YES` is allowed only when every comparison passes.
