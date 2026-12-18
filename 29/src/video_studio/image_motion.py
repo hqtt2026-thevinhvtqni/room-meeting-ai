@@ -1,7 +1,7 @@
-"""Offline FFmpeg image-to-video adapter.
+"""Offline FFmpeg camera-motion adapter aligned to the Work 29 Binder.
 
-This adapter animates the camera over a still image; it does not synthesize
-subject motion. It never calls a hosted provider and never requires credentials.
+The adapter consumes explicit dimensions, fps and frame count from BoundStoryboard
+and BoundShot. It animates camera framing over a still image, not the subject.
 """
 from __future__ import annotations
 
@@ -13,14 +13,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-OUTPUT_SIZES = {
-    "9:16": (720, 1280),
-    "16:9": (1280, 720),
-    "1:1": (1080, 1080),
-    "4:5": (864, 1080),
-}
-CAMERAS = {"zoom_in", "zoom_out", "pan_left", "pan_right", "static"}
-ENCODER_PREFERENCE = ("libx264", "mpeg4")
+from .storyboard import CameraMotion
+
+ENCODER = "libx264"
 
 
 class ImageMotionError(RuntimeError):
@@ -36,8 +31,11 @@ class ImageMotionResult:
     width: int
     height: int
     fps: int
+    num_frames: int
     camera_motion: str
     encoder: str
+    pixel_format: str = "yuv420p"
+    sample_aspect_ratio: str = "1:1"
     subject_motion: bool = False
     provider: str = "ffmpeg-local"
 
@@ -50,61 +48,69 @@ def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     return proc
 
 
-def _available_encoders(ffmpeg: str) -> set[str]:
-    proc = _run([ffmpeg, "-hide_banner", "-encoders"])
-    encoders: set[str] = set()
-    for line in proc.stdout.splitlines():
-        fields = line.split()
-        if len(fields) >= 2 and fields[0].startswith(("V", "A", "S", ".")):
-            encoders.add(fields[1])
-    return encoders
-
-
 def select_video_encoder(available: set[str]) -> str:
-    for candidate in ENCODER_PREFERENCE:
-        if candidate in available:
-            return candidate
-    raise ImageMotionError(
-        "No supported video encoder found; need libx264 or mpeg4. "
-        "Install an FFmpeg build with a video encoder."
-    )
+    # Binder/QC contract requires H.264; MPEG-4 Part 2 is not a valid fallback.
+    if ENCODER not in available:
+        raise ImageMotionError("H.264 encoder libx264 unavailable; refusing non-H.264 fallback")
+    return ENCODER
+
+
+def _normalize_camera(camera: CameraMotion | str) -> CameraMotion:
+    try:
+        return camera if isinstance(camera, CameraMotion) else CameraMotion(camera)
+    except (ValueError, TypeError):
+        raise ImageMotionError(f"unsupported camera motion: {camera!r}") from None
 
 
 def build_zoompan_filter(
-    width: int, height: int, duration_seconds: float, fps: int, camera: str
+    width: int, height: int, num_frames: int, fps: int,
+    camera: CameraMotion | str,
 ) -> str:
-    if camera not in CAMERAS:
-        raise ValueError(f"unsupported camera motion: {camera}")
-    frames = max(1, round(duration_seconds * fps))
+    if isinstance(width, bool) or not isinstance(width, int) or width <= 0 or width % 2:
+        raise ValueError("width must be a positive even integer")
+    if isinstance(height, bool) or not isinstance(height, int) or height <= 0 or height % 2:
+        raise ValueError("height must be a positive even integer")
+    if isinstance(num_frames, bool) or not isinstance(num_frames, int) or num_frames < 1:
+        raise ValueError("num_frames must be a positive integer")
+    if isinstance(fps, bool) or not isinstance(fps, int) or not 12 <= fps <= 30:
+        raise ValueError("fps must be an integer from 12 to 30")
+    motion = _normalize_camera(camera)
+    span = max(num_frames - 1, 1)
     source_w, source_h = width * 2, height * 2
-    if camera == "zoom_out":
-        zoom = f"max(1.0\,1.5-0.5*on/{frames})"
-    elif camera == "static":
-        zoom = "1.0"
-    elif camera in {"pan_left", "pan_right"}:
-        zoom = "1.2"
-    else:
-        zoom = f"min(1.0+0.5*on/{frames}\,1.5)"
 
-    if camera == "pan_left":
-        x = f"(iw-iw/zoom)*(1-on/{frames})"
-    elif camera == "pan_right":
-        x = f"(iw-iw/zoom)*on/{frames}"
+    if motion is CameraMotion.ZOOM_OUT:
+        zoom = f"max(1.0\\,1.5-0.5*on/{span})"
+    elif motion is CameraMotion.NONE:
+        zoom = "1.0"
+    elif motion in {CameraMotion.PAN_LEFT, CameraMotion.PAN_RIGHT}:
+        zoom = "1.2"
+    elif num_frames == 1:
+        zoom = "1.0"
+    else:
+        zoom = f"min(1.0+0.5*on/{span}\\,1.5)"
+
+    if motion is CameraMotion.PAN_LEFT:
+        x = f"(iw-iw/zoom)*(1-on/{span})"
+    elif motion is CameraMotion.PAN_RIGHT:
+        x = f"(iw-iw/zoom)*on/{span}"
     else:
         x = "iw/2-(iw/zoom/2)"
     y = "ih/2-(ih/zoom/2)"
+
     return (
         f"scale={source_w}:{source_h}:force_original_aspect_ratio=increase,"
         f"crop={source_w}:{source_h},"
-        f"zoompan=z='{zoom}':x='{x}':y='{y}':d=1:s={width}x{height}:fps={fps},"
-        "format=yuv420p"
+        f"zoompan=z='{zoom}':x='max(0,min(iw-iw/zoom,{x}))':"
+        f"y='max(0,min(ih-ih/zoom,{y}))':d=1:s={width}x{height}:fps={fps},"
+        "setsar=1,format=yuv420p"
     )
 
 
 def _probe(ffprobe: str, output: Path) -> dict[str, Any]:
     proc = _run([
-        ffprobe, "-v", "error", "-show_entries",
-        "format=duration,size:stream=codec_type,width,height,avg_frame_rate",
+        ffprobe, "-v", "error", "-count_frames", "-show_entries",
+        "format=duration,size:stream=codec_type,codec_name,width,height,"
+        "avg_frame_rate,sample_aspect_ratio,pix_fmt,nb_read_frames",
         "-of", "json", str(output),
     ])
     try:
@@ -113,40 +119,41 @@ def _probe(ffprobe: str, output: Path) -> dict[str, Any]:
         raise ImageMotionError("ffprobe returned invalid JSON") from exc
 
 
+def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def render_image_motion(
     image_path: str | Path,
     output_path: str | Path,
     *,
-    duration_seconds: float = 10,
-    aspect_ratio: str = "9:16",
-    camera: str = "zoom_in",
-    fps: int = 24,
+    width: int,
+    height: int,
+    fps: int,
+    num_frames: int,
+    camera_motion: CameraMotion | str,
 ) -> ImageMotionResult:
-    """Render a still image with camera motion and verify the resulting MP4."""
-    source = Path(image_path)
-    output = Path(output_path)
+    """Render exactly num_frames using Binder dimensions and frame clock."""
+    source, output = Path(image_path), Path(output_path)
     if not source.is_file():
         raise FileNotFoundError(f"input image not found: {source}")
-    if aspect_ratio not in OUTPUT_SIZES:
-        raise ValueError(f"unsupported aspect ratio: {aspect_ratio}")
-    if camera not in CAMERAS:
-        raise ValueError(f"unsupported camera motion: {camera}")
-    if not 1 <= duration_seconds <= 60:
-        raise ValueError("duration_seconds must be between 1 and 60")
-    if not 12 <= fps <= 30:
-        raise ValueError("fps must be between 12 and 30")
+    motion = _normalize_camera(camera_motion)
+    vf = build_zoompan_filter(width, height, num_frames, fps, motion)
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
     if not ffmpeg or not ffprobe:
         raise ImageMotionError("ffmpeg and ffprobe are both required")
-
-    width, height = OUTPUT_SIZES[aspect_ratio]
     encoder = select_video_encoder(_available_encoders(ffmpeg))
     output.parent.mkdir(parents=True, exist_ok=True)
-    vf = build_zoompan_filter(width, height, duration_seconds, fps, camera)
+
     _run([
         ffmpeg, "-y", "-loop", "1", "-i", str(source),
-        "-vf", vf, "-t", str(duration_seconds), "-r", str(fps),
-        "-an", "-c:v", encoder, "-pix_fmt", "yuv420p",
+        "-vf", vf, "-frames:v", str(num_frames), "-an",
+        "-c:v", encoder, "-pix_fmt", "yuv420p",
+        "-fps_mode", "cfr", "-r", str(fps),
         "-movflags", "+faststart", str(output),
     ])
     if not output.is_file() or output.stat().st_size < 100:
@@ -155,28 +162,50 @@ def render_image_motion(
     metadata = _probe(ffprobe, output)
     streams = metadata.get("streams") or []
     video = next((item for item in streams if item.get("codec_type") == "video"), None)
-    actual_duration = float((metadata.get("format") or {}).get("duration") or 0)
-    if not video:
+    if video is None:
         raise ImageMotionError("rendered artifact has no video stream")
-    if abs(actual_duration - duration_seconds) > 1.0:
-        raise ImageMotionError(
-            f"rendered duration mismatch: expected {duration_seconds}, got {actual_duration}"
-        )
-    digest = hashlib.sha256(output.read_bytes()).hexdigest()
+    actual_frames = video.get("nb_read_frames")
+    actual = {
+        "codec": video.get("codec_name"),
+        "width": video.get("width"),
+        "height": video.get("height"),
+        "fps": video.get("avg_frame_rate"),
+        "frames": int(actual_frames) if actual_frames not in (None, "N/A") else None,
+        "sar": video.get("sample_aspect_ratio"),
+        "pix_fmt": video.get("pix_fmt"),
+    }
+    expected = {
+        "codec": "h264", "width": width, "height": height,
+        "fps": f"{fps}/1", "frames": num_frames,
+        "sar": "1:1", "pix_fmt": "yuv420p",
+    }
+    for key, expected_value in expected.items():
+        if actual[key] != expected_value:
+            raise ImageMotionError(
+                f"adapter output mismatch {key}: expected={expected_value}, actual={actual[key]}"
+            )
+
+    duration = num_frames / fps
+    digest = _sha256_file(output)
     result = ImageMotionResult(
-        output_path=str(output.resolve()),
-        sha256=digest,
-        bytes=output.stat().st_size,
-        duration_seconds=actual_duration,
-        width=int(video.get("width") or width),
-        height=int(video.get("height") or height),
-        fps=fps,
-        camera_motion=camera,
-        encoder=encoder,
+        output_path=str(output.resolve()), sha256=digest,
+        bytes=output.stat().st_size, duration_seconds=duration,
+        width=width, height=height, fps=fps, num_frames=num_frames,
+        camera_motion=motion.value, encoder=encoder,
     )
     manifest = output.with_suffix(output.suffix + ".manifest.json")
     manifest.write_text(
-        json.dumps(asdict(result), ensure_ascii=False, indent=2) + "\n",
+        json.dumps(asdict(result), ensure_ascii=False, indent=2) + "\\n",
         encoding="utf-8",
     )
     return result
+
+
+def _available_encoders(ffmpeg: str) -> set[str]:
+    proc = _run([ffmpeg, "-hide_banner", "-encoders"])
+    encoders: set[str] = set()
+    for line in proc.stdout.splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[0].startswith(("V", "A", "S", ".")):
+            encoders.add(fields[1])
+    return encoders
