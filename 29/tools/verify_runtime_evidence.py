@@ -130,7 +130,7 @@ def verify(run_dir: Path) -> dict:
                     ], timeout_seconds=COMMAND_TIMEOUT_SECONDS)
                     metadata = json.loads(probe.stdout)
                     (logs / "ffprobe.json").write_text(
-                        json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+                        json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
                     )
                 except Exception as exc:
                     all_ok &= check("ffprobe_exit_and_json", False,
@@ -181,7 +181,7 @@ def verify(run_dir: Path) -> dict:
                     decode = run_command([ffmpeg, "-v", "error", "-i", str(video), "-f", "null", "-"],
                                          timeout_seconds=COMMAND_TIMEOUT_SECONDS)
                     (logs / "ffmpeg-decode.log").write_text(
-                        f"exit_code={decode.returncode}\\n{decode.stderr or decode.stdout}", encoding="utf-8"
+                        f"exit_code={decode.returncode}\n{decode.stderr or decode.stdout}", encoding="utf-8"
                     )
                     all_ok &= check("ffmpeg_full_decode", decode.returncode == 0,
                                     {"exit_code": decode.returncode, "stderr": decode.stderr[-800:]}, "exit_code=0")
