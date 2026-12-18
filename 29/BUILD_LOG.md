@@ -85,3 +85,4 @@
 - NOT WIRED: The new `render_storyboard()` entrypoint is not yet connected to `pipeline.py`, project persistence, or 05B-4 QC.
 - SAFETY: No provider, network, paid generation, Core/MCP/Workspace integration, PC execution, or release.
 - STATUS: `05B-3_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `PIPELINE_NOT_WIRED` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+- HARDENING: `202d355cfb393dd964d7e1c2f08b3b54cb1adfc0` uses a SHA-256-derived temporary filename for each shot so manifest-controlled `shot_id` values cannot escape the isolated render directory.
