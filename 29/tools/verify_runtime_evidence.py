@@ -222,7 +222,10 @@ def _sha256(path: Path) -> str:
 
 
 def _verify_impl(run_dir: Path) -> dict:
-    run_dir = run_dir.expanduser().resolve(strict=True)
+    run_dir = run_dir.expanduser()
+    if run_dir.is_symlink():
+        raise ValueError("run_dir_symlink_not_allowed")
+    run_dir = run_dir.resolve(strict=True)
     if not run_dir.is_dir():
         raise ValueError("run_dir_not_directory")
     logs = run_dir / "logs"
