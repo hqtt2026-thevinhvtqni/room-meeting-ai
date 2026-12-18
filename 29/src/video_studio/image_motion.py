@@ -23,6 +23,10 @@ class ImageMotionError(RuntimeError):
     """Stable local-render failure."""
 
 
+class ImageMotionPreflightError(ImageMotionError):
+    """Local tool-capability preflight could not complete safely."""
+
+
 @dataclass(frozen=True)
 class ImageMotionResult:
     output_path: str
@@ -212,7 +216,12 @@ def render_image_motion(
 
 
 def _available_encoders(ffmpeg: str) -> set[str]:
-    proc = _run([ffmpeg, "-hide_banner", "-encoders"])
+    try:
+        proc = _run([ffmpeg, "-hide_banner", "-encoders"])
+    except ImageMotionError as exc:
+        if "subprocess_timeout" in str(exc):
+            raise ImageMotionPreflightError(f"image_motion_preflight_timeout: {exc}") from exc
+        raise
     encoders: set[str] = set()
     for line in proc.stdout.splitlines():
         fields = line.split()
