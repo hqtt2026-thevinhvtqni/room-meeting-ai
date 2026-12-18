@@ -185,3 +185,28 @@ def test_missing_final_video_records_four_fields_for_all_five_criteria(tmp_path)
         "codec", "dimensions_sar", "duration", "pixel_format", "decode_frames"
     }
     assert all(set(item) == {"criterion", "reason", "actual", "expected"} for item in failures)
+
+def test_storyboard_qc_probe_timeout_is_a_structured_qc_failure(tmp_path, monkeypatch):
+    import video_studio.qc as qc
+    from video_studio.process_runner import CommandTimeoutError
+
+    def timeout(*args, **kwargs):
+        raise CommandTimeoutError(["ffprobe", "input.mp4"], 7.0, stderr="hung")
+
+    monkeypatch.setattr(qc, "run_command", timeout)
+    metadata, error = qc._run_probe_for_storyboard(tmp_path / "input.mp4", "ffprobe")
+    assert metadata is None
+    assert error.startswith("ffprobe_timeout")
+
+
+def test_storyboard_qc_decode_timeout_is_not_treated_as_success(tmp_path, monkeypatch):
+    import video_studio.qc as qc
+    from video_studio.process_runner import CommandTimeoutError
+
+    def timeout(*args, **kwargs):
+        raise CommandTimeoutError(["ffmpeg", "input.mp4"], 7.0, stderr="hung")
+
+    monkeypatch.setattr(qc, "run_command", timeout)
+    exit_code, detail = qc._run_decode_for_storyboard(tmp_path / "input.mp4", "ffmpeg")
+    assert exit_code == -2
+    assert "ffmpeg_decode_timeout" in detail
