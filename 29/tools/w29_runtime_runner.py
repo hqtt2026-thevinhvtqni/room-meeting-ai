@@ -1,0 +1,228 @@
+"""Offline Work29 runtime runner for the Slice-05B smoke matrix.
+
+This script is source-only until separately authorized on the target machine.
+It never calls paid providers, Core, MCP, or network APIs.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+if str(SRC) not in sys.path:
+    sys.path.insert(0, str(SRC))
+
+from video_studio.models import JobState, VideoBrief
+from video_studio.pipeline import create_project, run_bound_storyboard_pipeline
+from video_studio.storyboard import load_and_bind_storyboard
+
+UTC7 = timezone(timedelta(hours=7))
+MODES = {"smoke-a": True, "smoke-b": False, "negative-sha256": True}
+
+
+def _timestamp() -> str:
+    return datetime.now(UTC7).isoformat(timespec="seconds")
+
+
+def _write_json(path: Path, value: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_ppm(path: Path, width: int = 320, height: int = 180) -> None:
+    header = f"P6\n{width} {height}\n255\n".encode("ascii")
+    pixels = bytearray()
+    for y in range(height):
+        for x in range(width):
+            pixels.extend(((x * 255 // max(width - 1, 1)), (y * 255 // max(height - 1, 1)), 96))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(header + pixels)
+
+
+def _tool_version(name: str, process_log: Path) -> dict:
+    executable = shutil.which(name)
+    if not executable:
+        return {"path": None, "version": None, "status": "UNAVAILABLE"}
+    from video_studio.process_runner import run_command
+    os.environ["W29_PROCESS_LOG"] = str(process_log)
+    try:
+        result = run_command([executable, "-version"], timeout_seconds=30)
+        first = (result.stdout or result.stderr).splitlines()
+        return {"path": executable, "version": first[0] if first else None, "exit_code": result.returncode}
+    except Exception as exc:
+        return {"path": executable, "version": None, "status": type(exc).__name__, "detail": str(exc)}
+
+
+def run(args: argparse.Namespace) -> int:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", args.run_id):
+        raise ValueError("run_id contains unsupported characters")
+    if not re.fullmatch(r"[0-9a-f]{40}", args.head_sha):
+        raise ValueError("head_sha must be a full 40-character lowercase commit SHA")
+    evidence_root = Path(args.evidence_root).expanduser().resolve()
+    checkout = Path(__file__).resolve().parents[2]
+    if evidence_root == checkout or checkout in evidence_root.parents:
+        raise ValueError("evidence_root must be outside the Git checkout")
+    run_root = evidence_root / args.run_id
+    if run_root.exists():
+        raise FileExistsError(f"run evidence directory already exists: {run_root}")
+
+    input_dir = run_root / "input"
+    assets_dir = input_dir / "assets"
+    logs_dir = run_root / "logs"
+    output_dir = run_root / "output"
+    assets_dir.mkdir(parents=True)
+    logs_dir.mkdir(parents=True)
+    process_log = logs_dir / "processes.jsonl"
+    source = assets_dir / "source.ppm"
+    storyboard_path = input_dir / "storyboard.json"
+    _write_ppm(source)
+    audio_required = MODES[args.mode]
+    storyboard_data = {
+        "schema_version": "1.0",
+        "project_id": f"w29-{args.run_id}",
+        "brief": {
+            "duration_seconds": 5,
+            "aspect_ratio": "16:9",
+        },
+        "render": {
+            "width": 1920,
+            "height": 1080,
+            "fps": 12,
+            "video_codec": "h264",
+            "audio_codec": "aac",
+            "audio_required": audio_required,
+        },
+        "storyboard": [{
+            "shot_id": "smoke-shot-01",
+            "duration_seconds": 5,
+            "primary_asset": {"type": "image", "path": "source.ppm"},
+            "camera_motion": "none",
+            "transition_out": "cut",
+            "narration": "",
+            "caption": "",
+        }],
+    }
+    _write_json(storyboard_path, storyboard_data)
+
+    bound = load_and_bind_storyboard(storyboard_path, assets_dir)
+    bound_summary = {
+        "project_id": bound.project_id,
+        "width": bound.width,
+        "height": bound.height,
+        "fps": bound.fps,
+        "audio_required": bound.audio_required,
+        "brief_duration_seconds": storyboard_data["brief"]["duration_seconds"],
+        "declared_shot_duration_seconds": sum(shot.duration_seconds for shot in bound.shots),
+        "timeline_duration_seconds": bound.timeline_duration_seconds,
+        "expected_frames": sum(shot.num_frames for shot in bound.shots),
+        "shots": [{
+            "shot_id": shot.shot_id,
+            "declared_duration_seconds": shot.duration_seconds,
+            "effective_duration_seconds": shot.effective_duration_seconds,
+            "num_frames": shot.num_frames,
+        } for shot in bound.shots],
+    }
+    _write_json(input_dir / "bound-storyboard.json", bound_summary)
+
+    project = create_project(
+        bound.project_id,
+        VideoBrief(
+            title="Work29 offline smoke",
+            goal="Validate local storyboard render and QC only",
+            duration_seconds=5,
+            aspect_ratio="16:9",
+            allow_paid_generation=False,
+            spend_limit_credits=0,
+        ),
+    )
+    tools = {
+        "ffmpeg": _tool_version("ffmpeg", process_log),
+        "ffprobe": _tool_version("ffprobe", process_log),
+    }
+    os.environ["W29_PROCESS_LOG"] = str(process_log)
+    started = _timestamp()
+    exception = None
+    try:
+        if args.mode == "negative-sha256":
+            source.write_bytes(source.read_bytes() + b"tampered-after-bind")
+        run_bound_storyboard_pipeline(project, bound, output_dir)
+    except Exception as exc:
+        exception = {"type": type(exc).__name__, "message": str(exc)}
+
+    summary = next((item for item in reversed(project.evidence)
+                    if item.get("event") == "bound_storyboard_pipeline_result"), None)
+    original_failure = next((item for item in project.evidence
+                             if item.get("event") == "render_failed"), None)
+    render_event = next((item for item in project.evidence
+                         if item.get("event") in {"render_complete_pending_qc", "render_failed", "render_blocked"}), None)
+    runner_record = {
+        "schema_version": "1.0",
+        "run_id": args.run_id,
+        "head_sha": args.head_sha,
+        "mode": args.mode,
+        "started_at_utc7": started,
+        "finished_at_utc7": _timestamp(),
+        "tool_versions": tools,
+        "output_dir": str(output_dir),
+        "project_id": project.project_id,
+        "project_state": project.state.value,
+        "brief_duration_seconds": project.brief.duration_seconds,
+        "bound_storyboard": bound_summary,
+        "renderer_run_id": render_event.get("run_id") if render_event else None,
+        "render_status": summary.get("render", {}).get("status") if summary else None,
+        "qc_status": summary.get("qc", {}).get("status") if summary else None,
+        "exception": exception,
+        "process_log": str(process_log),
+    }
+    _write_json(logs_dir / "runner.json", runner_record)
+    _write_json(logs_dir / "project-evidence.json", project.evidence)
+    _write_json(logs_dir / "project-state.json", {
+        "state": project.state.value,
+        "artifacts": project.artifacts,
+        "summary_event": summary,
+        "original_render_failure": original_failure,
+    })
+
+    if args.mode == "negative-sha256":
+        confirmed = (
+            project.state == JobState.FAILED
+            and original_failure is not None
+            and summary is not None
+            and summary.get("render", {}).get("status") == "FAILED"
+            and summary.get("qc", {}).get("status") == "NOT_RUN"
+            and not output_dir.exists()
+        )
+        return 0 if confirmed else 2
+    if project.state == JobState.READY_FOR_REVIEW and summary and summary.get("qc", {}).get("qc_passed") is True:
+        return 0
+    return 2
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--head-sha", required=True)
+    parser.add_argument("--evidence-root", required=True)
+    parser.add_argument("--mode", choices=sorted(MODES), required=True)
+    return run(parser.parse_args())
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
