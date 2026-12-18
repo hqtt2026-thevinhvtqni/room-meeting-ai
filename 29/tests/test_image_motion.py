@@ -55,3 +55,14 @@ def test_single_frame_zoom_in_is_safe_and_exactly_one_frame_requested():
 def test_adapter_has_no_independent_aspect_ratio_preset():
     import video_studio.image_motion as adapter
     assert not hasattr(adapter, "OUTPUT_SIZES")
+
+def test_image_motion_run_converts_command_timeout_to_structured_error(monkeypatch):
+    import video_studio.image_motion as adapter
+    from video_studio.process_runner import CommandTimeoutError
+
+    def timeout(*args, **kwargs):
+        raise CommandTimeoutError(["ffmpeg", "-version"], 3.0, stderr="hung")
+
+    monkeypatch.setattr(adapter, "run_command", timeout)
+    with pytest.raises(ImageMotionError, match="subprocess_timeout"):
+        adapter._run(["ffmpeg", "-version"], timeout_seconds=3.0)
