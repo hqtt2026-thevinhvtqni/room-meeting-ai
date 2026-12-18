@@ -221,12 +221,26 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def verify(run_dir: Path) -> dict:
-    run_dir = run_dir.resolve()
+def _verify_impl(run_dir: Path) -> dict:
+    run_dir = run_dir.expanduser().resolve(strict=True)
+    if not run_dir.is_dir():
+        raise ValueError("run_dir_not_directory")
     logs = run_dir / "logs"
+    if logs.is_symlink() or not logs.is_dir():
+        raise ValueError("run_logs_directory_missing_or_symlink")
+    for required in ("runner.json", "project-evidence.json", "project-state.json"):
+        candidate = logs / required
+        if candidate.is_symlink() or not candidate.is_file():
+            raise ValueError(f"required_evidence_file_missing_or_symlink:{required}")
     runner = _read(logs / "runner.json")
     evidence, evidence_load_errors = _load_evidence_events(logs / "project-evidence.json")
     state = _read(logs / "project-state.json")
+    if not isinstance(runner, dict) or not isinstance(state, dict):
+        raise ValueError("runner_or_project_state_not_object")
+    if not isinstance(runner.get("bound_storyboard"), dict):
+        raise ValueError("bound_storyboard_missing_or_invalid")
+    if not isinstance(runner.get("bound_storyboard", {}).get("shots"), list):
+        raise ValueError("bound_storyboard_shots_missing_or_invalid")
     mode = runner["mode"]
     summary = next((item for item in reversed(evidence)
                     if item.get("event") == "bound_storyboard_pipeline_result"), None)
