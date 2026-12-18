@@ -317,3 +317,28 @@ def test_image_motion_preflight_timeout_is_recorded_as_blocked(tmp_path: Path, m
     assert event["reason"] == "image_motion_preflight_timeout"
     assert event["actual"]
     assert event["expected"] == "local_tool_capability_preflight_completes_within_timeout"
+
+def test_render_subprocess_timeout_is_failed_with_exact_evidence(tmp_path: Path, monkeypatch):
+    import video_studio.storyboard_renderer as renderer
+
+    storyboard = _bound_storyboard(tmp_path)
+    project = VideoProject("unit-test", VideoBrief("title", "goal", 5))
+    monkeypatch.setattr(renderer.shutil, "which", lambda name: f"/fake/{name}")
+    monkeypatch.setattr(
+        renderer, "_render_one_shot",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            StoryboardRenderError("subprocess_timeout timeout_seconds=300 command=ffmpeg")
+        ),
+    )
+
+    with pytest.raises(StoryboardRenderError, match="subprocess_timeout"):
+        render_storyboard(project, storyboard, tmp_path / "timeout-output")
+
+    failure = project.evidence[-1]
+    assert project.state == JobState.FAILED
+    assert failure["event"] == "render_failed"
+    assert failure["stage"] == "shot_render_or_concat"
+    assert failure["criterion"] == "render_timeout"
+    assert failure["reason"] == "subprocess_timeout"
+    assert failure["actual"]
+    assert failure["expected"] == "all_shots_normalized_and_concat_completed_within_timeout"
