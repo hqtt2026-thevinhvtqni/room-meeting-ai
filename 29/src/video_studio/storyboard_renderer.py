@@ -12,6 +12,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -301,16 +302,22 @@ def render_storyboard(
     storyboard: BoundStoryboard,
     output_dir: str | Path,
 ) -> Path:
-    """Render bound local assets to one MP4; failures are recorded and fail closed."""
+    """Render one isolated run; retain only a successful final MP4."""
+    run_id = uuid.uuid4().hex
+    destination = Path(output_dir)
+    final = destination / f"render-{run_id}.mp4"
+
     try:
-        # This integrity check is deliberately the first operation: no output
-        # directory, temporary file, or FFmpeg process is created beforehand.
+        # This integrity check is deliberately the first filesystem/tool action.
         verify_bound_assets(storyboard)
     except Exception as exc:
         project.state = JobState.FAILED
         project.evidence.append({
             "event": "render_failed",
             "stage": "asset_integrity_preflight",
+            "run_id": run_id,
+            "output_dir": str(destination),
+            "temp_policy": "cleanup_on_exit; incomplete_outputs_removed",
             "criterion": "asset_integrity",
             "reason": "bound_asset_missing_or_hash_mismatch",
             "actual": str(exc),
@@ -322,22 +329,25 @@ def render_storyboard(
     if not ffmpeg or not ffprobe:
         project.state = JobState.BLOCKED
         project.evidence.append({
-            "event": "render_blocked", "stage": "tool_preflight",
+            "event": "render_blocked",
+            "stage": "tool_preflight",
+            "run_id": run_id,
+            "output_dir": str(destination),
+            "temp_policy": "cleanup_on_exit; incomplete_outputs_removed",
             "reason": "ffmpeg_or_ffprobe_unavailable",
             "actual": {"ffmpeg": ffmpeg, "ffprobe": ffprobe},
             "expected": "both_ffmpeg_and_ffprobe_available",
         })
         raise StoryboardRenderError("ffmpeg and ffprobe are required")
 
-    destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     project.state = JobState.RENDERING
     signatures: list[tuple] = []
     clip_names: list[str] = []
     try:
-        with tempfile.TemporaryDirectory(
-            prefix=f".work29-{storyboard.project_id}-", dir=destination
-        ) as temporary:
+        # TemporaryDirectory is unique per invocation and removed on both
+        # success and failure. No shot_id or project_id is used as a path.
+        with tempfile.TemporaryDirectory(prefix=".work29-", dir=destination) as temporary:
             work_dir = Path(temporary)
             for shot in storyboard.shots:
                 clip, metadata = _render_one_shot(
@@ -357,13 +367,11 @@ def render_storyboard(
             if not clip_names:
                 raise StoryboardRenderError("storyboard_has_no_shots")
 
-            # Relative filenames are contained within this unique run directory.
             concat_list = work_dir / "concat.txt"
             concat_list.write_text(
-                "".join(f"file '{name}'\n" for name in clip_names),
+                "".join(f"file '{name}'\\n" for name in clip_names),
                 encoding="utf-8",
             )
-            final = destination / f"{storyboard.project_id}_final.mp4"
             _run([
                 ffmpeg, "-y", "-f", "concat", "-safe", "0",
                 "-i", str(concat_list), "-c", "copy",
@@ -378,6 +386,8 @@ def render_storyboard(
         project.evidence.append({
             "event": "render_complete_pending_qc",
             "mode": "slice_05b",
+            "run_id": run_id,
+            "output_dir": str(destination),
             "path": str(final),
             "sha256": digest,
             "bytes": final.stat().st_size,
@@ -385,15 +395,26 @@ def render_storyboard(
             "timeline_duration_seconds": storyboard.timeline_duration_seconds,
             "audio_required": storyboard.audio_required,
             "concat_stream_signature": repr(signatures[0]),
+            "temp_policy": "cleanup_on_exit; successful_final_retained",
+            "temp_dir_removed": True,
             "qc_status": "NOT_RUN",
         })
         project.state = JobState.QC_PENDING
         return final
     except Exception as exc:
+        # Remove a partial final from this run; never leave it available to QC.
+        try:
+            final.unlink(missing_ok=True)
+        except OSError:
+            pass
         project.state = JobState.FAILED
         project.evidence.append({
             "event": "render_failed",
             "stage": "shot_render_or_concat",
+            "run_id": run_id,
+            "output_dir": str(destination),
+            "temp_policy": "cleanup_on_exit; incomplete_outputs_removed",
+            "temp_dir_removed": True,
             "reason": "storyboard_render_or_concat_failed",
             "actual": f"{type(exc).__name__}: {exc}",
             "expected": "all_shots_normalized_and_concat_completed",
