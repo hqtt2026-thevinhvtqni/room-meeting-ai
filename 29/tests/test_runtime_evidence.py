@@ -1,0 +1,118 @@
+import hashlib
+import json
+import sys
+from pathlib import Path
+import subprocess
+
+import pytest
+
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
+import verify_runtime_evidence as verifier
+
+
+def _write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value), encoding="utf-8")
+
+
+def _base_run(tmp_path, mode):
+    run_dir = tmp_path / "w29-evidence" / "run-001"
+    logs = run_dir / "logs"
+    logs.mkdir(parents=True)
+    bound = {
+        "project_id": "w29-run-001",
+        "width": 1920, "height": 1080, "fps": 12,
+        "audio_required": mode == "smoke-a",
+        "brief_duration_seconds": 5,
+        "declared_shot_duration_seconds": 5,
+        "timeline_duration_seconds": 5,
+        "expected_frames": 60,
+        "shots": [{
+            "shot_id": "shot-01", "declared_duration_seconds": 5,
+            "effective_duration_seconds": 5, "num_frames": 60,
+        }],
+    }
+    output_dir = run_dir / "output"
+    runner = {
+        "run_id": "run-001", "head_sha": "a" * 40, "mode": mode,
+        "output_dir": str(output_dir), "brief_duration_seconds": 5,
+        "bound_storyboard": bound, "renderer_run_id": "renderer-001",
+    }
+    _write(logs / "runner.json", runner)
+    return run_dir, logs, output_dir
+
+
+def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp_path):
+    run_dir, logs, output_dir = _base_run(tmp_path, "negative-sha256")
+    failure = {
+        "event": "render_failed", "stage": "asset_integrity_preflight",
+        "criterion": "asset_integrity",
+        "reason": "bound_asset_missing_or_hash_mismatch",
+        "actual": "HASH_MISMATCH", "expected": "all_bound_assets_exist_and_match_sha256",
+    }
+    summary = {
+        "event": "bound_storyboard_pipeline_result",
+        "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN"},
+    }
+    _write(logs / "project-evidence.json", [failure, summary])
+    _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "INTENTIONAL_NEGATIVE_CONFIRMED"
+    assert all(item["passed"] for item in result["checks"])
+
+
+def test_verifier_rejects_negative_summary_without_four_field_original_event(tmp_path):
+    run_dir, logs, _ = _base_run(tmp_path, "negative-sha256")
+    failure = {
+        "event": "render_failed", "stage": "asset_integrity_preflight",
+        "criterion": "asset_integrity", "reason": "wrong_reason",
+        "actual": "HASH_MISMATCH", "expected": "expected",
+    }
+    summary = {
+        "event": "bound_storyboard_pipeline_result",
+        "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN"},
+    }
+    _write(logs / "project-evidence.json", [failure, summary])
+    _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "FAILED"
+    assert not next(item for item in result["checks"] if item["name"] == "original_render_failed_event")["passed"]
+
+
+@pytest.mark.parametrize("mode", ["smoke-a", "smoke-b"])
+def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, monkeypatch, mode):
+    run_dir, logs, output_dir = _base_run(tmp_path, mode)
+    output_dir.mkdir()
+    mp4 = output_dir / "render-renderer-001.mp4"
+    mp4.write_bytes(b"fixture-mp4")
+    audio = [{"codec_type": "audio", "codec_name": "aac"}] if mode == "smoke-a" else []
+    metadata = {
+        "format": {"duration": "5.0"},
+        "streams": [{
+            "codec_type": "video", "codec_name": "h264", "width": 1920,
+            "height": 1080, "avg_frame_rate": "12/1", "sample_aspect_ratio": "1:1",
+            "pix_fmt": "yuv420p", "nb_read_frames": "60", "duration": "5.0",
+        }, *audio],
+    }
+    evidence = [
+        {"event": "render_complete_pending_qc", "run_id": "renderer-001", "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()},
+        {"event": "bound_storyboard_pipeline_result", "render": {"status": "COMPLETED"},
+         "qc": {"status": "PASSED", "qc_passed": True}},
+    ]
+    _write(logs / "project-evidence.json", evidence)
+    _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW", "artifacts": {}})
+    monkeypatch.setattr(verifier.shutil, "which", lambda name: f"/fake/{name}")
+
+    calls = {"count": 0}
+    def fake_run(command, timeout_seconds):
+        calls["count"] += 1
+        if command[0].endswith("ffprobe"):
+            return subprocess.CompletedProcess(command, 0, json.dumps(metadata), "")
+        return subprocess.CompletedProcess(command, 0, "", "")
+    monkeypatch.setattr(verifier, "run_command", fake_run)
+
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "SMOKE_VERIFIED_CANDIDATE"
+    assert calls["count"] == 2
