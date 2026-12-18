@@ -91,6 +91,7 @@ def verify_evidence_two_layer(
     if load_errors:
         return load_errors, {"render_failed_count": 0, "summary_found": False}
     raw_failures = [event for event in events if event.get("event") == "render_failed"]
+    raw_blocked = [event for event in events if event.get("event") == "render_blocked"]
     summaries = [event for event in events if event.get("event") == "bound_storyboard_pipeline_result"]
     errors = []
     meta = {"render_failed_count": len(raw_failures), "summary_found": bool(summaries),
@@ -143,6 +144,8 @@ def verify_evidence_two_layer(
     if mode in {"smoke", "smoke-a", "smoke-b"}:
         if raw_failures:
             errors.append("unexpected_render_failed_event_in_smoke")
+        if raw_blocked or render_ns.get("status") == "BLOCKED" or project_state == "BLOCKED":
+            errors.append("smoke_render_preflight_blocked")
         if project_state != "READY_FOR_REVIEW":
             errors.append(f"project_state_not_ready_for_review:{project_state}")
         if render_ns.get("status") != "COMPLETED":
@@ -192,6 +195,9 @@ def _is_structural_evidence_block(errors):
         or ".missing_field:" in error and error.startswith("render_failed[")
         or error.startswith("summary_missing_namespace:")
         or error.startswith("summary_binding_status_not_BOUND:")
+        or error == "smoke_render_preflight_blocked"
+        or error.startswith("summary_render_status_not_COMPLETED:BLOCKED")
+        or error.startswith("project_state_not_ready_for_review:BLOCKED")
         or error == "summary_missing_evidence_namespaces"
         or error.startswith("evidence_ndjson_parse_error:")
         for error in errors
