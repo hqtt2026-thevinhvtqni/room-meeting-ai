@@ -54,7 +54,7 @@ def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp
     }
     summary = {
         "event": "bound_storyboard_pipeline_result",
-        "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN"},
+        "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN", "failures": []},
     }
     _write(logs / "project-evidence.json", [failure, summary])
     _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
