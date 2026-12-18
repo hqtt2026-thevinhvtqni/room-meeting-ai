@@ -300,3 +300,13 @@ Runtime commands and execution authorization remain separate from this source-le
 - Final output-directory failure guard: destination mkdir is inside the renderer's fail-closed block, so filesystem errors are captured with run_id/output_dir/temp policy and propagated; a test was added. Commits: `3d181c45a89b95c2684d6891ef1abd0c05ded1d8` (code); `ef111586a0b3a05049a108c766499cf1b5184418` (test). NOT RUN.
 
 - Final Git boundary verification: branch `work/29-hqtt-ai-video-studio` compared with baseline `2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5`: branch comparison confirms the feature branch remains ahead of the same baseline with no behind commits; the exact current count is checked separately from this handoff. This is Git metadata, not runtime evidence. All Work29 changes are on the feature branch; no write/merge to main was performed. This confirms branch separation only, not runtime acceptance.
+
+
+### Addendum — bounded subprocess execution and runtime preparation alignment
+
+- Central command timeout default is `COMMAND_TIMEOUT_SECONDS=300`. Renderer, Image Motion Adapter, and QC use the shared bounded process runner; no automatic retry.
+- Timeout in local tool-capability preflight maps to `BLOCKED`; timeout during render/concat maps to `FAILED`; QC probe/decode timeout remains a QC failure. Process-tree termination is best-effort and target Windows verification remains pending.
+- Smoke profile is `1920x1080, 12fps, 5s, 60 frames`; this does not change the general 24fps release profile.
+- Canonical runtime evidence root is external to checkout: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`, with `input/`, `output/`, and `logs/`. No parallel `runtime-evidence/` root.
+- The earlier runtime slip is invalidated by the HEAD change. Replacement `AUTH-W29-05B-RT-002` is still pending; no runtime is authorized.
+- Tests are added but NOT RUN. Runner/verifier implementation and target-machine preflight remain pending. `HOLD` · `RUNTIME_NOT_RUN` · `NO_RELEASE`.
