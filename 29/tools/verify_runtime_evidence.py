@@ -321,6 +321,7 @@ def _verify_impl(run_dir: Path) -> dict:
         and authorization_doc.get("target_machine") == runner.get("authorization_target_machine")
         and mode in authorization_doc.get("allowed_modes", [])
         and authorization_doc.get("evidence_root") is not None
+        and Path(authorization_doc.get("evidence_root", "")).expanduser().resolve() == run_dir.parent.resolve()
         and {"pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}.issubset(
             set(authorization_doc.get("allowlist", []))
         )
@@ -341,6 +342,9 @@ def _verify_impl(run_dir: Path) -> dict:
         and preflight_doc.get("head_sha") == runner["head_sha"]
         and preflight_doc.get("branch") == "work/29-hqtt-ai-video-studio"
         and preflight_doc.get("target_machine") == runner.get("authorization_target_machine")
+        and preflight_doc.get("baseline_sha") == "2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5"
+        and preflight_doc.get("behind") == 0
+        and isinstance(preflight_doc.get("ahead"), int)
         and preflight_doc.get("main_snapshot") == runner.get("git_context", {}).get("main_snapshot")
     )
     all_ok &= check("preflight_file_binding",
