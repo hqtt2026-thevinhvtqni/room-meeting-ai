@@ -81,3 +81,30 @@ def test_rejects_duration_mismatch(tmp_path: Path):
     data["brief"]["duration_seconds"] = 11
     with pytest.raises(StoryboardError, match="sum of shot durations"):
         bind_storyboard(data, tmp_path)
+
+
+def test_binds_audio_asset_with_audio_type(tmp_path: Path):
+    (tmp_path / "hero.jpg").write_bytes(b"image")
+    (tmp_path / "voice.wav").write_bytes(b"audio")
+    data = make_storyboard()
+    data["storyboard"][0]["audio_asset"] = {"type": "audio", "path": "voice.wav"}
+    bound = bind_storyboard(data, tmp_path)
+    assert bound.shots[0].audio_asset is not None
+    assert bound.shots[0].audio_asset.asset_type == "audio"
+
+
+def test_rejects_non_audio_asset_in_audio_slot(tmp_path: Path):
+    (tmp_path / "hero.jpg").write_bytes(b"image")
+    (tmp_path / "voice.mp3").write_bytes(b"audio")
+    data = make_storyboard()
+    data["storyboard"][0]["audio_asset"] = {"type": "image", "path": "voice.mp3"}
+    with pytest.raises(StoryboardError, match="type must be audio"):
+        bind_storyboard(data, tmp_path)
+
+
+def test_accepts_video_only_with_none_camera_motion(tmp_path: Path):
+    (tmp_path / "clip.mp4").write_bytes(b"video")
+    data = make_storyboard("clip.mp4", "video", "none")
+    bound = bind_storyboard(data, tmp_path)
+    assert bound.shots[0].primary_asset.asset_type == "video"
+    assert bound.shots[0].camera_motion == "none"
