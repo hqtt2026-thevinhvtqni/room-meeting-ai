@@ -152,3 +152,7 @@
 - Added offline runner, verifier, and stable manifest builder source with unit tests: smoke-a, smoke-b, and negative-sha256; verifier validates both original `render_failed` and namespaced pipeline summary. It independently checks MP4 H.264/geometry/12fps/60 frames/duration/audio/decode and preserves three separate duration values. **Tests NOT RUN.**
 - Process runner records command/exit/timeout/stdout/stderr to the `W29_PROCESS_LOG` JSONL path supplied by the runtime runner.
 - Stable manifest builder: explicit run_id/head_sha/timestamp_utc7, file size and SHA-256, two-pass file stability and inventory checks, symlink/non-regular file rejection, self-exclusion, and separate manifest SHA-256 file. This hash is not a digital signature. Tests NOT RUN.
+
+- Added read-only `preflight_runtime.py` to snapshot whole-repo dirty status, branch/HEAD, local main and origin/main refs, baseline ahead/behind, tool versions, and required entrypoints. It writes only to the external evidence root. Added `verify_git_boundary.py` to compare post-run refs/status with preflight.
+- Added `verify_junit.py` to count leaf suites only, reject ambiguous nested aggregate structures, require tests>0, and reconcile test counts/failures/errors/skipped with pytest exit code. Tests added; NOT RUN.
+- Added `RUNTIME_PREPARATION.md` with the external evidence-root layout, preflight, Owner authorization gate, execution sequence, manifest, and post-run Git boundary commands. No target-PC preflight has been run.
