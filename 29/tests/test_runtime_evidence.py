@@ -119,12 +119,34 @@ def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, mo
     assert calls["count"] == 2
 
 
+def _write_valid_preflight(tmp_path, head, evidence_root, machine):
+    preflight_path = tmp_path / "preflight" / "logs" / "preflight.json"
+    preflight_path.parent.mkdir(parents=True)
+    preflight = {
+        "preflight_id": "preflight-test",
+        "verdict": "PREFLIGHT_READY_CANDIDATE",
+        "head_sha": head,
+        "branch": "work/29-hqtt-ai-video-studio",
+        "dirty_working_tree": "CLEAN",
+        "target_machine": machine,
+        "evidence_root": str(evidence_root.resolve()),
+        "behind": 0,
+        "main_snapshot": {"refs_heads_main": "1" * 40, "refs_remotes_origin_main": "2" * 40},
+    }
+    preflight_path.write_text(json.dumps(preflight), encoding="utf-8")
+    digest = hashlib.sha256(preflight_path.read_bytes()).hexdigest()
+    return preflight_path, digest
+
 def test_runtime_runner_refuses_hold_or_missing_owner_approval(tmp_path):
     import w29_runtime_runner as runtime_runner
 
     auth = tmp_path / "auth.json"
+    evidence_root = tmp_path / "evidence"
+    preflight_path, preflight_hash = _write_valid_preflight(tmp_path, "a" * 40, evidence_root, runtime_runner.platform.node())
     auth.write_text(json.dumps({
         "code": "AUTH-W29-05B-RT-002",
+        "preflight_json": str(preflight_path),
+        "preflight_json_sha256": preflight_hash,
         "owner": "Vinh",
         "owner_decision": "HOLD",
         "owner_signature": "",
@@ -140,7 +162,7 @@ def test_runtime_runner_refuses_hold_or_missing_owner_approval(tmp_path):
     }), encoding="utf-8")
 
     with pytest.raises(PermissionError, match="Owner approval is not APPROVED"):
-        runtime_runner._validate_authorization(auth, "a" * 40, "smoke-a", tmp_path / "evidence")
+        runtime_runner._validate_authorization(auth, "a" * 40, "smoke-a", evidence_root, tmp_path / "checkout")
 
 
 def test_runtime_runner_accepts_only_matching_current_owner_authorization(tmp_path):
@@ -148,8 +170,12 @@ def test_runtime_runner_accepts_only_matching_current_owner_authorization(tmp_pa
 
     now = datetime.now(timezone(timedelta(hours=7)))
     auth = tmp_path / "auth.json"
+    evidence_root = tmp_path / "evidence"
+    preflight_path, preflight_hash = _write_valid_preflight(tmp_path, "b" * 40, evidence_root, runtime_runner.platform.node())
     auth.write_text(json.dumps({
         "code": "AUTH-W29-05B-RT-002",
+        "preflight_json": str(preflight_path),
+        "preflight_json_sha256": preflight_hash,
         "owner": "Vinh",
         "owner_decision": "APPROVED",
         "owner_signature": "Owner approval recorded",
@@ -164,11 +190,11 @@ def test_runtime_runner_accepts_only_matching_current_owner_authorization(tmp_pa
         "valid_until_utc7": (now + timedelta(minutes=1)).isoformat(),
     }), encoding="utf-8")
 
-    approved = runtime_runner._validate_authorization(auth, "b" * 40, "smoke-a", tmp_path / "evidence")
+    approved = runtime_runner._validate_authorization(auth, "b" * 40, "smoke-a", evidence_root, tmp_path / "checkout")
     assert approved["code"] == "AUTH-W29-05B-RT-002"
     assert approved["_file_sha256"]
-    with pytest.raises(PermissionError, match="HEAD mismatch"):
-        runtime_runner._validate_authorization(auth, "c" * 40, "smoke-a", tmp_path / "evidence")
+    with pytest.raises(PermissionError, match="preflight evidence does not authorize"):
+        runtime_runner._validate_authorization(auth, "c" * 40, "smoke-a", evidence_root, tmp_path / "checkout")
 
 
 def test_runtime_runner_rechecks_exact_clean_git_checkout(tmp_path, monkeypatch):
