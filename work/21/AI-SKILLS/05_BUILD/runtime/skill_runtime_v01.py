@@ -255,7 +255,10 @@ def format_journal_entry(entry: dict[str, Any]) -> str:
         raise SkillRuntimeError("entry_heading_invalid")
     run_id = entry.get("run_id")
     agent_id = entry.get("agent_id")
-    if any(not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value
+    if any(value is None or (isinstance(value, str) and not value.strip())
+           for value in (run_id, agent_id)):
+        raise SkillRuntimeError("entry_identity_missing")
+    if any(not isinstance(value, str) or "\n" in value or "\r" in value
            for value in (run_id, agent_id)):
         raise SkillRuntimeError("entry_identity_invalid")
     entry_time = entry.get("entry_time") or datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
@@ -392,7 +395,10 @@ def execute_work_record_filing(
         raise SkillRuntimeError("skill_not_supported_by_executor")
     if not isinstance(work_id, str) or not work_id.strip():
         raise SkillRuntimeError("work_id_missing")
-    if any(not isinstance(value, str) or not value.strip() or "\n" in value or "\r" in value
+    if any(value is None or (isinstance(value, str) and not value.strip())
+           for value in (run_id, agent_id)):
+        raise SkillRuntimeError("entry_identity_missing")
+    if any(not isinstance(value, str) or "\n" in value or "\r" in value
            for value in (run_id, agent_id)):
         raise SkillRuntimeError("entry_identity_invalid")
     status = entry.get("status")
