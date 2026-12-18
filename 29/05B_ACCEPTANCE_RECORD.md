@@ -183,3 +183,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Process-runner correction: `Popen` now uses supported `stdout=PIPE` / `stderr=PIPE` arguments instead of unsupported `capture_output`; test added, NOT RUN. Legacy renderer subprocess also moved to the bounded runner. Runtime remains HOLD.
 
 - Evidence-boundary follow-up: preflight/runtime/manifest reject symlinked evidence roots; manifest rejects symlinked logs and artifact paths; verifier rejects symlinked run roots and independently checks the RT-002 validity window for both smoke and negative modes. Focused tests added, NOT RUN. Runtime remains HOLD.
+
+- Post-run Git boundary verification now fails closed with a machine-readable BLOCKED record for missing, malformed or symlinked preflight evidence. Focused tests added, NOT RUN.
