@@ -52,6 +52,7 @@ def parse_junit(path: Path, exit_code: int) -> dict:
         "failures": 0,
         "errors": 0,
         "skipped": 0,
+        "executed": 0,
         "verdict": "BLOCKED",
         "detail": None,
     }
@@ -83,8 +84,11 @@ def parse_junit(path: Path, exit_code: int) -> dict:
         result["detail"] = f"{type(exc).__name__}: {exc}"
         return result
 
+    result["executed"] = result["tests"] - result["skipped"]
     if result["tests"] <= 0:
         result["detail"] = "junit_reports_zero_tests"
+    elif result["executed"] <= 0:
+        result["detail"] = "junit_reports_no_executed_tests"
     elif result["failures"] or result["errors"]:
         result["verdict"] = "TEST_FAILED"
     elif exit_code != 0:
