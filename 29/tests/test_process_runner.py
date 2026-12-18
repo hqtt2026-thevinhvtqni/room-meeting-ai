@@ -83,3 +83,38 @@ def test_run_command_writes_one_jsonl_process_record(tmp_path, monkeypatch):
     assert records[0]["command"] == ["tool", "-version"]
     assert records[0]["status"] == "COMPLETED"
     assert records[0]["return_code"] == 0
+
+
+def test_timeout_cleanup_never_uses_unbounded_wait(monkeypatch):
+    class Pipe:
+        closed = False
+        def close(self):
+            self.closed = True
+
+    class FakeProcess:
+        pid = 901
+        returncode = None
+        stdout = Pipe()
+        stderr = Pipe()
+        waits = 0
+        def __init__(self, *args, **kwargs):
+            self.waits = 0
+        def communicate(self, timeout=None):
+            raise subprocess.TimeoutExpired("tool", timeout, output="partial")
+        def poll(self):
+            return self.returncode
+        def kill(self):
+            self.returncode = -9
+        def wait(self, timeout=None):
+            self.waits += 1
+            if self.waits == 1:
+                raise subprocess.TimeoutExpired("tool", timeout)
+            return self.returncode
+
+    process = FakeProcess()
+    monkeypatch.setattr(runner.subprocess, "Popen", lambda *a, **k: process)
+    monkeypatch.setattr(runner, "_terminate_process_tree", lambda proc: None)
+    with pytest.raises(runner.CommandTimeoutError):
+        runner.run_command(["tool"], timeout_seconds=0.01)
+    assert process.stdout.closed and process.stderr.closed
+    assert process.returncode == -9
