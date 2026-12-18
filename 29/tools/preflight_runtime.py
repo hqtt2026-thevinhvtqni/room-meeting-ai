@@ -77,7 +77,10 @@ def _version(executable: str, args: list[str], log: Path):
 
 def run_preflight(repo: Path, evidence_root: Path) -> dict:
     repo = repo.resolve(strict=True)
-    evidence_root = evidence_root.expanduser().resolve()
+    evidence_root = evidence_root.expanduser()
+    if evidence_root.is_symlink():
+        raise ValueError("evidence_root_symlink_not_allowed")
+    evidence_root = evidence_root.resolve()
     if not repo.is_dir():
         raise ValueError("repo must be a directory")
     if evidence_root == repo or repo in evidence_root.parents:
