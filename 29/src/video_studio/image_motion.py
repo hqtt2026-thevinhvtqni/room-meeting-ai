@@ -195,7 +195,7 @@ def render_image_motion(
     )
     manifest = output.with_suffix(output.suffix + ".manifest.json")
     manifest.write_text(
-        json.dumps(asdict(result), ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(asdict(result), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return result
