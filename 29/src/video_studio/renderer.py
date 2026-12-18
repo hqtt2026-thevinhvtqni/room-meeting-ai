@@ -3,9 +3,9 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-import subprocess
 from pathlib import Path
 from .models import JobState, VideoProject
+from .process_runner import COMMAND_TIMEOUT_SECONDS, run_command
 
 ASPECT = {
     "9:16": (1080, 1920),
@@ -15,7 +15,7 @@ ASPECT = {
 }
 
 def _run(cmd: list[str]) -> None:
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = run_command(cmd, timeout_seconds=COMMAND_TIMEOUT_SECONDS)
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {proc.stderr[-800:]}")
 
