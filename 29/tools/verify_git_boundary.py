@@ -14,10 +14,15 @@ from preflight_runtime import _git, _ref_sha, EXPECTED_BRANCH
 UTC7 = timezone(timedelta(hours=7))
 
 
-def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
+def _verify_git_boundary_impl(repo: Path, preflight_file: Path) -> dict:
     repo = repo.resolve(strict=True)
+    preflight_file = preflight_file.expanduser()
+    if preflight_file.is_symlink():
+        raise ValueError("preflight_evidence_symlink_not_allowed")
     preflight_file = preflight_file.resolve(strict=True)
     snapshot = json.loads(preflight_file.read_text(encoding="utf-8"))
+    if not isinstance(snapshot, dict):
+        raise ValueError("preflight_evidence_must_be_json_object")
     branch_result = _git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")
     branch = branch_result.stdout.strip() if branch_result.returncode == 0 else None
     head = _git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -49,6 +54,23 @@ def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
         "main_untouched": "YES" if all(checks.values()) else "NO",
         "verdict": "GIT_BOUNDARY_VERIFIED" if all(checks.values()) else "FAILED",
     }
+
+
+
+def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
+    """Return a machine-readable BLOCKED record when preflight input is unsafe or absent."""
+    try:
+        return _verify_git_boundary_impl(repo, preflight_file)
+    except Exception as exc:
+        return {
+            "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
+            "repository": str(repo),
+            "preflight_id": None,
+            "checks": {"preflight_input_integrity": False},
+            "main_untouched": "UNKNOWN",
+            "detail": {"type": type(exc).__name__, "message": str(exc)},
+            "verdict": "BLOCKED",
+        }
 
 
 def main() -> int:
