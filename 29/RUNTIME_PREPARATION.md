@@ -87,7 +87,8 @@ The runner validates the preflight verdict, HEAD, branch, clean tree, target mac
 First run pytest from the Work29 package directory so pytest cache and JUnit output stay outside the checkout:
 
 ```powershell
-$BatchRoot = Join-Path $EvidenceRoot "_pytest_<batch_id>"
+$BatchId = [guid]::NewGuid().ToString("N")
+$BatchRoot = Join-Path $EvidenceRoot "pytest-$BatchId"
 New-Item -ItemType Directory -Force -Path "$BatchRoot\logs" | Out-Null
 $env:PYTHONDONTWRITEBYTECODE = "1"
 Push-Location .\29
@@ -95,6 +96,9 @@ python -m pytest -p no:cacheprovider --junitxml "$BatchRoot\logs\pytest.xml" *> 
 $PytestExit = $LASTEXITCODE
 Pop-Location
 python .\29\tools\verify_junit.py --junit "$BatchRoot\logs\pytest.xml" --exit-code $PytestExit --output "$BatchRoot\logs\junit-verdict.json"
+if ($LASTEXITCODE -ne 0) { throw "JUnit verification failed; stop before runtime." }
+python .\29\tools\build_stable_manifest.py --root $BatchRoot --run-id "pytest-$BatchId" --head-sha "<exact_preflight_head_sha>"
+if ($LASTEXITCODE -ne 0) { throw "Pytest evidence manifest failed." }
 ```
 
 Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, executed > 0, failures=0, errors=0, and pytest exit code=0. A collection error, empty JUnit, missing XML, or unexplained nonzero exit is BLOCKED/TEST_FAILED; do not proceed to smoke.
