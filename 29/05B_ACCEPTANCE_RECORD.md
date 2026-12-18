@@ -173,3 +173,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 
 
 - Preflight audit correction: `git rev-list --left-right --count BASELINE...HEAD` reports baseline-only (behind) first and HEAD-only (ahead) second. The preflight parser now maps those correctly and requires `behind == 0`; parser tests added, NOT RUN. This source change also invalidates any authorization bound to the previous HEAD.
+
+- Preflight follow-up: Git command timeout/spawn failures now produce a nonzero command result so the read-only preflight can retain a machine-readable `BLOCKED` record; HEAD also requires successful `rev-parse`. Test added, NOT RUN. Authorization remains HOLD and any prior HEAD-bound slip is invalidated.
