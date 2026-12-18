@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .image_motion import render_image_motion
+from .image_motion import ImageMotionPreflightError, render_image_motion
 from .process_runner import COMMAND_TIMEOUT_SECONDS, CommandTimeoutError, run_command
 from .models import JobState, VideoProject
 from .storyboard import BoundShot, BoundStoryboard, StoryboardError, verify_bound_assets
@@ -420,17 +420,18 @@ def render_storyboard(
             final.unlink(missing_ok=True)
         except OSError:
             pass
-        project.state = JobState.FAILED
+        preflight_blocked = isinstance(exc, ImageMotionPreflightError)
+        project.state = JobState.BLOCKED if preflight_blocked else JobState.FAILED
         project.evidence.append({
-            "event": "render_failed",
-            "stage": "shot_render_or_concat",
+            "event": "render_blocked" if preflight_blocked else "render_failed",
+            "stage": "image_motion_tool_preflight" if preflight_blocked else "shot_render_or_concat",
             "run_id": run_id,
             "output_dir": str(destination),
             "temp_policy": "cleanup_on_exit; incomplete_outputs_removed",
             "temp_dir_removed": True,
-            "criterion": "render_timeout" if "subprocess_timeout" in str(exc) else "render",
-            "reason": "subprocess_timeout" if "subprocess_timeout" in str(exc) else "storyboard_render_or_concat_failed",
+            "criterion": "tool_preflight_timeout" if preflight_blocked else ("render_timeout" if "subprocess_timeout" in str(exc) else "render"),
+            "reason": "image_motion_preflight_timeout" if preflight_blocked else ("subprocess_timeout" if "subprocess_timeout" in str(exc) else "storyboard_render_or_concat_failed"),
             "actual": f"{type(exc).__name__}: {exc}",
-            "expected": "all_shots_normalized_and_concat_completed_within_timeout",
+            "expected": "local_tool_capability_preflight_completes_within_timeout" if preflight_blocked else "all_shots_normalized_and_concat_completed_within_timeout",
         })
         raise
