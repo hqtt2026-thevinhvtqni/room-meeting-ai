@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+from decimal import Decimal, ROUND_HALF_UP
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +40,8 @@ class BoundAsset:
 class BoundShot:
     shot_id: str
     duration_seconds: float
+    num_frames: int
+    effective_duration_seconds: float
     narration: str
     caption: str
     primary_asset: BoundAsset
@@ -57,12 +61,60 @@ class BoundStoryboard:
     audio_codec: str
     shots: tuple[BoundShot, ...]
     timeline_duration_seconds: float
+    audio_required: bool
 
 
 def _positive_number(value: Any, field: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-        raise StoryboardError(f"{field} must be a positive number")
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(float(value))
+        or value <= 0
+    ):
+        raise StoryboardError(f"{field} must be a finite positive number")
     return float(value)
+
+
+def _frames_for_duration(duration_seconds: float, fps: int) -> int:
+    """Normalize seconds to frames using Decimal ROUND_HALF_UP."""
+    frames = int(
+        (Decimal(str(duration_seconds)) * Decimal(fps)).quantize(
+            Decimal("1"), rounding=ROUND_HALF_UP
+        )
+    )
+    if frames < 1:
+        raise StoryboardError("duration_seconds/fps produces no frames")
+    return frames
+
+
+def _sha256_file(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    if chunk_size <= 0:
+        raise ValueError("chunk_size must be positive")
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_bound_assets(storyboard: BoundStoryboard, chunk_size: int = 1024 * 1024) -> None:
+    """Re-hash every bound asset immediately before rendering; fail on drift."""
+    for shot in storyboard.shots:
+        assets = [("primary_asset", shot.primary_asset)]
+        if shot.audio_asset is not None:
+            assets.append(("audio_asset", shot.audio_asset))
+        for field, asset in assets:
+            path = Path(asset.path)
+            if not path.is_file():
+                raise StoryboardError(
+                    f"{shot.shot_id}.{field}: bound asset is missing before render"
+                )
+            actual = _sha256_file(path, chunk_size=chunk_size)
+            if actual != asset.sha256:
+                raise StoryboardError(
+                    f"{shot.shot_id}.{field}: HASH_MISMATCH before render "
+                    f"(expected={asset.sha256}, actual={actual})"
+                )
 
 
 def _bind_asset(raw: Any, asset_root: Path, *, field: str) -> BoundAsset:
@@ -80,7 +132,7 @@ def _bind_asset(raw: Any, asset_root: Path, *, field: str) -> BoundAsset:
         raise StoryboardError(f"{field}.path escapes asset root")
     if not candidate.is_file():
         raise StoryboardError(f"{field}.path does not exist: {raw_path}")
-    digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+    digest = _sha256_file(candidate)
     declared = raw.get("sha256")
     if declared is not None and declared != digest:
         raise StoryboardError(f"{field}.sha256 mismatch")
@@ -124,6 +176,9 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         raise StoryboardError("render.video_codec must be h264")
     if render.get("audio_codec") != "aac":
         raise StoryboardError("render.audio_codec must be aac")
+    audio_required = render.get("audio_required", True)
+    if not isinstance(audio_required, bool):
+        raise StoryboardError("render.audio_required must be a boolean")
 
     root = Path(asset_root)
     shots: list[BoundShot] = []
@@ -145,8 +200,8 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
             raise StoryboardError(f"{shot_id}.camera_motion is unsupported")
         if primary.asset_type == "video" and camera != "none":
             raise StoryboardError(f"{shot_id}: video assets require camera_motion=none")
-        if primary.asset_type == "image" and duration * fps < 1:
-            raise StoryboardError(f"{shot_id}: image duration/fps produces no frames")
+        num_frames = _frames_for_duration(duration, fps)
+        effective_duration = num_frames / fps
 
         transition = raw.get("transition_out", "cut")
         if transition not in TRANSITIONS:
@@ -170,6 +225,8 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         shots.append(BoundShot(
             shot_id=shot_id,
             duration_seconds=duration,
+            num_frames=num_frames,
+            effective_duration_seconds=effective_duration,
             narration=narration,
             caption=caption,
             primary_asset=primary,
@@ -183,7 +240,7 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
     # until an overlap-aware timeline compositor is implemented.
     if any(shot.transition_out == "fade" for shot in shots):
         raise StoryboardError("fade transition is reserved; Slice 06 must add overlap-aware rendering")
-    timeline_duration = sum(durations)
+    timeline_duration = sum(shot.effective_duration_seconds for shot in shots)
     expected_duration = brief.get("duration_seconds")
     if expected_duration is not None and abs(float(expected_duration) - timeline_duration) > 0.001:
         raise StoryboardError("brief duration must equal sum of shot durations for cut transitions")
@@ -198,6 +255,7 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         audio_codec="aac",
         shots=tuple(shots),
         timeline_duration_seconds=timeline_duration,
+        audio_required=audio_required,
     )
 
 
