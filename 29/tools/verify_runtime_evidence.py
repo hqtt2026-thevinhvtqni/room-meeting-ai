@@ -564,7 +564,8 @@ def _verify_impl(run_dir: Path) -> dict:
         structural = (
             _is_structural_evidence_block(event_errors)
             or not output_path_ok or not auth_path_ok or not preflight_path_ok
-            or not auth_contract_ok
+            or not auth_contract_ok or not authorization_binding_ok or not preflight_binding_ok
+            or not authorization_window_covers_run
         )
         result["verdict"] = "BLOCKED" if structural else ("SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED")
     _write(logs / "verifier.json", result)
