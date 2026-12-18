@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .storyboard import CameraMotion
+from .process_runner import COMMAND_TIMEOUT_SECONDS, CommandTimeoutError, run_command
 
 ENCODER = "libx264"
 
@@ -40,8 +41,17 @@ class ImageMotionResult:
     provider: str = "ffmpeg-local"
 
 
-def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
-    proc = subprocess.run(args, capture_output=True, text=True)
+def _run(
+    args: list[str], *, timeout_seconds: float = COMMAND_TIMEOUT_SECONDS
+) -> subprocess.CompletedProcess[str]:
+    try:
+        proc = run_command(args, timeout_seconds=timeout_seconds)
+    except CommandTimeoutError as exc:
+        detail = (exc.stderr_text or exc.stdout_text or "no process output")[-1200:]
+        raise ImageMotionError(
+            f"subprocess_timeout timeout_seconds={exc.timeout_seconds:g} "
+            f"command={exc.args_command!r}: {detail}"
+        ) from exc
     if proc.returncode:
         detail = (proc.stderr or proc.stdout or "unknown FFmpeg error")[-1200:]
         raise ImageMotionError(detail)
