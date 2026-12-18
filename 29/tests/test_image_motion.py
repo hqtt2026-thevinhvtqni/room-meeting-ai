@@ -74,5 +74,11 @@ def test_encoder_discovery_timeout_is_classified_as_preflight_blocked(monkeypatc
         adapter, "_run",
         lambda *args, **kwargs: (_ for _ in ()).throw(ImageMotionError("subprocess_timeout")),
     )
-    with pytest.raises(adapter.ImageMotionPreflightError, match="image_motion_preflight_timeout"):
+    with pytest.raises(adapter.ImageMotionPreflightError, match="image_motion_tool_preflight_failed"):
         adapter._available_encoders("ffmpeg")
+
+
+def test_missing_h264_encoder_is_a_preflight_blocker():
+    import video_studio.image_motion as adapter
+    with pytest.raises(adapter.ImageMotionPreflightError, match="libx264 unavailable"):
+        select_video_encoder({"mpeg4", "aac"})
