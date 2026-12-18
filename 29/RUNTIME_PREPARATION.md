@@ -84,9 +84,12 @@ The runner validates the preflight verdict, HEAD, branch, clean tree, target mac
 
 ## 5. Execute — only after valid Owner approval
 
-First run pytest from the Work29 package directory so pytest cache and JUnit output stay outside the checkout:
+First run pytest from the Work29 package directory so pytest cache and JUnit output stay outside the checkout. Set the exact preflight path and HEAD from the read-only preflight result:
 
 ```powershell
+$PreflightJson = "<preflight_json_path>"
+$Preflight = Get-Content $PreflightJson -Raw | ConvertFrom-Json
+$Head = $Preflight.head_sha
 $BatchId = [guid]::NewGuid().ToString("N")
 $BatchRoot = Join-Path $EvidenceRoot "pytest-$BatchId"
 New-Item -ItemType Directory -Force -Path "$BatchRoot\logs" | Out-Null
@@ -106,7 +109,6 @@ Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, executed >
 Then execute three separate run IDs (one command per mode):
 
 ```powershell
-$Head = "<exact_preflight_head_sha>"
 $Auth = "<external_path_to_AUTH-W29-05B-RT-002.json>"
 $Modes = @("smoke-a", "smoke-b", "negative-sha256")
 foreach ($Mode in $Modes) {
