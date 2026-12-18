@@ -5,13 +5,14 @@ import shutil
 import subprocess
 from pathlib import Path
 from .models import JobState, VideoProject
+from .process_runner import COMMAND_TIMEOUT_SECONDS, CommandTimeoutError, run_command
 
 def ffprobe_json(path: Path) -> dict:
     if not shutil.which("ffprobe"):
         raise RuntimeError("ffprobe not available")
-    proc = subprocess.run(
+    proc = run_command(
         ["ffprobe", "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", str(path)],
-        capture_output=True, text=True,
+        timeout_seconds=COMMAND_TIMEOUT_SECONDS,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"ffprobe failed: {proc.stderr[-400:]}")
@@ -94,7 +95,7 @@ def _duration_expectation(expected: float, tolerance: float) -> dict[str, str]:
 
 def _run_probe_for_storyboard(path: Path, ffprobe: str) -> tuple[dict[str, Any] | None, str | None]:
     try:
-        proc = subprocess.run(
+        proc = run_command(
             [
                 ffprobe, "-v", "error", "-count_frames",
                 "-show_entries",
@@ -102,8 +103,10 @@ def _run_probe_for_storyboard(path: Path, ffprobe: str) -> tuple[dict[str, Any] 
                 "sample_aspect_ratio,pix_fmt,duration,nb_read_frames",
                 "-of", "json", str(path),
             ],
-            capture_output=True, text=True,
+            timeout_seconds=COMMAND_TIMEOUT_SECONDS,
         )
+    except CommandTimeoutError as exc:
+        return None, f"ffprobe_timeout: {exc}"
     except OSError as exc:
         return None, f"{type(exc).__name__}: {exc}"
     if proc.returncode != 0:
@@ -119,10 +122,12 @@ def _run_probe_for_storyboard(path: Path, ffprobe: str) -> tuple[dict[str, Any] 
 
 def _run_decode_for_storyboard(path: Path, ffmpeg: str) -> tuple[int, str]:
     try:
-        proc = subprocess.run(
+        proc = run_command(
             [ffmpeg, "-v", "error", "-i", str(path), "-f", "null", "-"],
-            capture_output=True, text=True,
+            timeout_seconds=COMMAND_TIMEOUT_SECONDS,
         )
+    except CommandTimeoutError as exc:
+        return -2, f"ffmpeg_decode_timeout: {exc}"
     except OSError as exc:
         return -1, f"{type(exc).__name__}: {exc}"
     return proc.returncode, (proc.stderr or proc.stdout or "")[-800:]
