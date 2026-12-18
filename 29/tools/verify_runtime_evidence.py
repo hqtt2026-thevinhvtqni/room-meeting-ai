@@ -43,7 +43,15 @@ def _extract_events(payload):
     if evidence_obj is None and isinstance(project_obj, dict):
         evidence_obj = project_obj.get("evidence")
     if isinstance(evidence_obj, list):
-        events.extend(item for item in evidence_obj if isinstance(item, dict))
+        nested_events = [item for item in evidence_obj if isinstance(item, dict)]
+        if isinstance(project_obj, dict):
+            for event in nested_events:
+                if event.get("event") == "bound_storyboard_pipeline_result":
+                    event = dict(event)
+                    event.setdefault("project_state", project_obj.get("state"))
+                events.append(event)
+        else:
+            events.extend(nested_events)
     elif isinstance(evidence_obj, dict) and not any(
         item.get("event") == "bound_storyboard_pipeline_result" for item in events
     ):
