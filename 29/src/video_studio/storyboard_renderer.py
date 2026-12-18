@@ -166,8 +166,10 @@ def _render_one_shot(
 ) -> tuple[Path, dict[str, Any]]:
     duration = shot.effective_duration_seconds
     silent_or_source_audio, audio_filter = _audio_input_and_filter(shot, duration)
-    clip = work_dir / f"{shot.shot_id}.mp4"
-    video_only = work_dir / f"{shot.shot_id}.video-only.mp4"
+    # shot_id is user-controlled manifest data; never use it as a filesystem path.
+    shot_key = hashlib.sha256(shot.shot_id.encode("utf-8")).hexdigest()[:16]
+    clip = work_dir / f"shot-{shot_key}.mp4"
+    video_only = work_dir / f"shot-{shot_key}.video-only.mp4"
 
     if shot.primary_asset.asset_type == "image":
         render_image_motion(
