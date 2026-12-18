@@ -108,6 +108,12 @@ def verify(run_dir: Path) -> dict:
         )
         all_ok &= check("pipeline_summary_two_namespaces", valid_summary,
                         summary, {"render.status": "FAILED", "qc.status": "NOT_RUN"})
+        source_asset = run_dir / "input" / "assets" / "source.ppm"
+        bound_asset_sha = bound["shots"][0].get("primary_asset_sha256")
+        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() else None
+        all_ok &= check("negative_post_bind_asset_mutation",
+                        actual_asset_sha is not None and actual_asset_sha != bound_asset_sha,
+                        actual_asset_sha, "different from bound SHA-256")
         all_ok &= check("negative_no_output_directory", not Path(runner["output_dir"]).exists(),
                         Path(runner["output_dir"]).exists(), False)
         all_ok &= check("negative_project_state", state.get("state") == "FAILED", state.get("state"), "FAILED")
@@ -120,6 +126,12 @@ def verify(run_dir: Path) -> dict:
                       and mp4s[0].stat().st_size > 0 and mp4s[0].name == expected_name)
         all_ok &= check("fresh_nonempty_mp4", one_output,
                         [str(p) for p in mp4s], f"exactly one nonempty {expected_name}")
+        source_asset = run_dir / "input" / "assets" / "source.ppm"
+        bound_asset_sha = bound["shots"][0].get("primary_asset_sha256")
+        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() else None
+        all_ok &= check("smoke_source_asset_integrity",
+                        actual_asset_sha is not None and actual_asset_sha == bound_asset_sha,
+                        actual_asset_sha, bound_asset_sha)
         if one_output:
             video = mp4s[0]
             os.environ["W29_PROCESS_LOG"] = str(logs / "processes.jsonl")
