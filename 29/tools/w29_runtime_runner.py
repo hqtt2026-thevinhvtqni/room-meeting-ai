@@ -255,6 +255,8 @@ def run(args: argparse.Namespace) -> int:
             "declared_duration_seconds": shot.duration_seconds,
             "effective_duration_seconds": shot.effective_duration_seconds,
             "num_frames": shot.num_frames,
+            "primary_asset_sha256": shot.primary_asset.sha256,
+            "primary_asset_size_bytes": shot.primary_asset.size_bytes,
         } for shot in bound.shots],
     }
     _write_json(input_dir / "bound-storyboard.json", bound_summary)
