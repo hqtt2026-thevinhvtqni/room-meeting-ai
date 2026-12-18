@@ -452,3 +452,17 @@ def test_verifier_blocks_authorization_file_hash_drift(tmp_path):
     assert result["verdict"] == "BLOCKED"
     assert not next(item for item in result["checks"]
                     if item["name"] == "authorization_file_binding")["passed"]
+
+
+
+def test_verifier_rejects_symlinked_run_root(tmp_path):
+    actual, _, _ = _base_run(tmp_path, "smoke-b")
+    alias = tmp_path / "run-alias"
+    try:
+        alias.symlink_to(actual, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable")
+    result = verifier.verify(alias)
+    assert result["verdict"] == "BLOCKED"
+    assert result["checks"][0]["name"] == "verifier_input_integrity"
+    assert "run_dir_symlink_not_allowed" in result["checks"][0]["actual"]["detail"]
