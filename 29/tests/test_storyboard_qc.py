@@ -210,3 +210,19 @@ def test_storyboard_qc_decode_timeout_is_not_treated_as_success(tmp_path, monkey
     exit_code, detail = qc._run_decode_for_storyboard(tmp_path / "input.mp4", "ffmpeg")
     assert exit_code == -2
     assert "ffmpeg_decode_timeout" in detail
+
+def test_storyboard_qc_probe_and_decode_timeouts_fail_closed(tmp_path, monkeypatch):
+    import video_studio.qc as qc
+    project, _ = _project(tmp_path)
+    monkeypatch.setattr(qc, "_run_probe_for_storyboard",
+                        lambda path, ffprobe: (None, "ffprobe_timeout timeout_seconds=300"))
+    monkeypatch.setattr(qc, "_run_decode_for_storyboard",
+                        lambda path, ffmpeg: (-2, "ffmpeg_decode_timeout timeout_seconds=300"))
+
+    qc.run_storyboard_qc(project, _storyboard(), ffprobe_path="ffprobe", ffmpeg_path="ffmpeg")
+
+    failures = project.evidence[-1]["failures"]
+    assert project.state == JobState.FAILED
+    assert any(f["reason"] == "metadata_probe_failed" and "ffprobe_timeout" in str(f["actual"]) for f in failures)
+    assert any(f["reason"] == "ffmpeg_decode_failed" and "ffmpeg_decode_timeout" in str(f["actual"]) for f in failures)
+    assert all(set(f) == {"criterion", "reason", "actual", "expected"} for f in failures)
