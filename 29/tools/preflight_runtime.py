@@ -98,6 +98,7 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
     result = {
         "schema_version": "1.0",
         "preflight_id": preflight_id,
+        "preflight_json": str(logs / "preflight.json"),
         "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
         "repository": str(repo),
         "target_machine": __import__("platform").node(),
