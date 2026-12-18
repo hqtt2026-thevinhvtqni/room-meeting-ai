@@ -222,7 +222,7 @@ def run(args: argparse.Namespace) -> int:
         "render": {
             "width": 1920,
             "height": 1080,
-            "fps": 12,
+            "fps": int(args.fps),
             "video_codec": "h264",
             "audio_codec": "aac",
             "audio_required": audio_required,
@@ -316,6 +316,7 @@ def run(args: argparse.Namespace) -> int:
         "authorization_target_machine": authorization["target_machine"],
         "git_context": git_context,
         "mode": args.mode,
+        "smoke_fps": float(args.fps),
         "started_at_utc7": started,
         "finished_at_utc7": _timestamp(),
         "tool_versions": tools,
@@ -363,7 +364,12 @@ def main() -> int:
     parser.add_argument("--evidence-root", required=True)
     parser.add_argument("--authorization-file", required=True)
     parser.add_argument("--mode", choices=sorted(MODES), required=True)
-    return run(parser.parse_args())
+    parser.add_argument("--fps", type=float, default=12.0,
+                        help="Smoke FPS (default 12.0; must be an integer in Binder-supported range)")
+    args = parser.parse_args()
+    if not args.fps.is_integer() or not 12 <= args.fps <= 30:
+        parser.error("--fps must be an integer from 12 through 30")
+    return run(args)
 
 
 if __name__ == "__main__":
