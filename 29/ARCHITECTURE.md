@@ -101,3 +101,13 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Asset SHA-256 is streamed in chunks. `verify_bound_assets` re-hashes primary and optional audio assets immediately before render and rejects missing or changed files.
 - `render.audio_required` is a boolean contract flag (default `true` for existing manifests); consumers may allow a video-only output only when it is explicitly `false`.
 - Tests were added for NaN/Infinity/zero/negative duration, invalid fps, frame normalization, chunked hash equivalence, pre-render mutation detection, and audio-required validation. Tests are NOT RUN; no runtime PASS is claimed.
+
+
+## 14. Slice 05B-2 Binder-to-image-motion adapter contract
+- `CameraMotion` is the shared string enum used by Binder and the local image-motion adapter: `none`, `zoom-in`, `zoom-out`, `pan-left`, and `pan-right`. Unknown values and spelling variants fail closed; no implicit fallback is allowed.
+- The adapter no longer owns an aspect-ratio preset table. Its input contract requires explicit `width`, `height`, `fps`, and `num_frames` supplied from `BoundStoryboard` / `BoundShot`.
+- Output is capped by `-frames:v num_frames`; the filter uses the supplied FPS and explicit dimensions, sets `SAR=1:1`, and requests `yuv420p`. Pan/zoom expressions are bounded to the available crop region.
+- The adapter accepts only the H.264 `libx264` encoder. The prior MPEG-4 fallback was removed because it would violate the Binder/QC H.264 contract.
+- Adapter FFprobe verification checks H.264, dimensions, FPS, exact decoded frame count, SAR, and pixel format before writing its manifest. This is adapter-local verification, not a substitute for full project QC.
+- Tests added for enum consistency, geometry/FPS/frame input validation, one-frame safety, H.264-only behavior, and explicit geometry. Tests are NOT RUN; no runtime PASS is claimed.
+- The adapter is still not wired into `renderer.py` or `pipeline.py`. `verify_bound_assets` is not yet invoked by a render entrypoint; that mandatory gate belongs to 05B-3.
