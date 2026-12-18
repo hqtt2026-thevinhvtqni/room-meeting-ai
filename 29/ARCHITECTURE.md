@@ -175,3 +175,6 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Runtime support tools are isolated under `29/tools/`: read-only preflight, owner-authorization-gated runner, two-layer evidence verifier, JUnit parser, stable manifest builder, and post-run Git boundary verifier. All evidence roots are external to the checkout; these scripts are not executed as part of source build.
 
 - Runtime authorization is hash-bound to a successful preflight snapshot and rechecked against the actual local branch/HEAD/clean tree before execution. After each run, both preflight and authorization hashes plus the validity window are rechecked. The runner cannot start without RT-002 Owner approval and a successful preflight record.
+
+- Runtime evidence verification has two independent layers: original Renderer/QC events and the namespaced pipeline summary. The summary requires binding/render/qc namespaces. Structural evidence gaps map to BLOCKED; they cannot be accepted as intentional negative tests.
+- Smoke FPS is parameterized at runner level with a default of 12.0 and validated against the actual BoundStoryboard and ffprobe avg_frame_rate. Smoke A requires AAC; Smoke B with no audio asset requires no audio stream.
