@@ -312,3 +312,6 @@ Runtime commands and execution authorization remain separate from this source-le
 - Tests are added but NOT RUN. Runner/verifier implementation and target-machine preflight remain pending. `HOLD` · `RUNTIME_NOT_RUN` · `NO_RELEASE`.
 
 - Runtime runner and verifier source have been added under `29/tools/`; they are not executed. Runner records all three time contracts independently. Verifier checks both negative event layers and independent smoke metadata/decode. Stable manifest builder source is now added at `29/tools/build_stable_manifest.py`; tests are added but NOT RUN. The manifest excludes itself and its separate hash file and is not a digital signature.
+
+- Read-only preflight (`preflight_runtime.py`), JUnit parser (`verify_junit.py`), and post-run Git boundary verifier (`verify_git_boundary.py`) are added. Preflight has not been run on the target PC; it records whole-repo dirty status and main ref snapshots outside the checkout.
+- The runtime runner enforces a pending Owner approval file with exact HEAD, branch, machine, evidence-root, allowlist/denylist, and time window. No valid authorization file has been supplied; runtime remains closed.
