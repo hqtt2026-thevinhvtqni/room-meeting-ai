@@ -205,3 +205,10 @@
 
 - Static API review found `capture_output=True` had been passed to `subprocess.Popen`, which does not accept that keyword. Replaced it with the supported `stdout=PIPE` and `stderr=PIPE` arguments; a focused unit assertion now guards this exact API contract. Tests NOT RUN.
 - A full Work29 runtime-source scan also found the legacy `renderer.py` path still called `subprocess.run` directly; it now uses the shared timeout/process-tree runner. Tests NOT RUN.
+
+### Evidence-root and authorization-window hardening
+
+- Stable manifest now rejects a symlinked evidence root, symlinked logs directory, and pre-existing/dangling symlink at manifest/temp/hash artifact paths before writing.
+- Runtime verifier rejects a symlinked run root and independently checks that recorded start/finish timestamps fall within the RT-002 timezone-aware validity window. Both smoke and negative verdict paths classify authorization hash/preflight/window failures as BLOCKED.
+- Preflight and runtime runner reject symlinked evidence-root arguments before canonicalizing paths.
+- Added focused tests for manifest symlink cases, verifier run-root symlink and authorization-window expiry, and preflight evidence-root symlink. Tests NOT RUN.
