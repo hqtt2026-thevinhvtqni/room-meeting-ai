@@ -272,10 +272,19 @@ def run(args: argparse.Namespace) -> int:
             spend_limit_credits=0,
         ),
     )
-    tools = {
-        "ffmpeg": _tool_version("ffmpeg", process_log),
-        "ffprobe": _tool_version("ffprobe", process_log),
-    }
+    # The asset-integrity negative must fail before any FFmpeg/FFprobe lookup
+    # or invocation. Do not run even "-version" here: that would weaken the
+    # preflight-order proof this negative case is designed to establish.
+    if args.mode == "negative-sha256":
+        tools = {
+            "ffmpeg": {"path": None, "version": None, "status": "NOT_APPLICABLE_ASSET_PREFLIGHT_NEGATIVE"},
+            "ffprobe": {"path": None, "version": None, "status": "NOT_APPLICABLE_ASSET_PREFLIGHT_NEGATIVE"},
+        }
+    else:
+        tools = {
+            "ffmpeg": _tool_version("ffmpeg", process_log),
+            "ffprobe": _tool_version("ffprobe", process_log),
+        }
     os.environ["W29_PROCESS_LOG"] = str(process_log)
     started = _timestamp()
     exception = None
