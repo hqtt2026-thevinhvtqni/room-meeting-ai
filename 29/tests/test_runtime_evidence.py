@@ -58,6 +58,8 @@ def _base_run(tmp_path, mode):
     preflight_file.write_text(json.dumps({
         "verdict": "PREFLIGHT_READY_CANDIDATE", "head_sha": "a" * 40,
         "branch": "work/29-hqtt-ai-video-studio", "target_machine": machine,
+        "baseline_sha": "2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5",
+        "ahead": 10, "behind": 0,
         "main_snapshot": main_snapshot,
     }), encoding="utf-8")
     runner = {
