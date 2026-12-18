@@ -259,3 +259,24 @@ def test_failed_render_records_cleanup_policy_and_removes_partial_final(
     assert failure["temp_policy"] == "cleanup_on_exit; incomplete_outputs_removed"
     assert not list((tmp_path / "failed-output").glob("render-*.mp4"))
     assert not list((tmp_path / "failed-output").glob(".work29-*"))
+
+
+
+def test_output_directory_creation_error_is_structured_render_failure(tmp_path: Path, monkeypatch):
+    import video_studio.storyboard_renderer as renderer
+
+    storyboard = _bound_storyboard(tmp_path)
+    project = VideoProject("unit-test", VideoBrief("title", "goal", 5))
+    output_blocker = tmp_path / "not-a-directory"
+    output_blocker.write_text("blocker", encoding="utf-8")
+    monkeypatch.setattr(renderer.shutil, "which", lambda name: f"/fake/{name}")
+
+    with pytest.raises(FileExistsError):
+        render_storyboard(project, storyboard, output_blocker)
+
+    failure = project.evidence[-1]
+    assert project.state == JobState.FAILED
+    assert failure["event"] == "render_failed"
+    assert failure["run_id"]
+    assert failure["output_dir"] == str(output_blocker)
+    assert failure["temp_policy"] == "cleanup_on_exit; incomplete_outputs_removed"
