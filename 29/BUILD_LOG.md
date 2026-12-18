@@ -159,3 +159,14 @@
 
 - RT-002 runner gate was tightened to require a hash-bound successful preflight snapshot and exact target-machine/evidence-root/HEAD. Before any run folder is created it rechecks the local Work29 branch, HEAD, branch ref, and whole-repository clean status; after the run it rechecks the authorization/preflight hashes and time window. Tests added; NOT RUN.
 - Intentional negative verifier now checks the post-bind asset SHA actually differs from the Binder SHA, the original render_failed expected contract is exact, the run_id matches the pipeline summary, and QC remains NOT_RUN with no failures.
+
+## Evidence verifier two-layer contract update
+
+- Added event normalization for JSON lists, NDJSON, wrapper objects, single events, keyed events, and legacy nested evidence.
+- The verifier now validates the original renderer-level `render_failed` event independently from the `bound_storyboard_pipeline_result` summary.
+- The summary must include all three namespaces: `binding`, `render`, and `qc`.
+- Current negative runtime mode `negative-sha256` requires `stage` and all four failure fields on the original event, exact asset-integrity criterion/reason/expected contract, summary `render.status=FAILED`, `qc.status=NOT_RUN`, and project state FAILED.
+- Missing/empty/malformed evidence, missing raw event, missing summary, missing stage, or missing namespace is BLOCKED, not an intentional negative confirmation.
+- Smoke A/B validates summary namespaces and READY_FOR_REVIEW; audio contract is AAC for A and no audio stream for B. FPS is read from the exact BoundStoryboard, with runner default `--fps 12.0`; expected frames remain derived from bound shot frame counts.
+- `neg_frame` and `neg_duration` are not current runtime modes. They are QC-level failures and must not be incorrectly represented as Renderer `render_failed` events. Add separate QC-negative contracts only if those test modes are implemented.
+- Tests added/updated; NOT RUN. Runtime remains HOLD / NOT AUTHORIZED / NO_RELEASE.
