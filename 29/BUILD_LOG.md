@@ -217,3 +217,12 @@
 
 - `verify_git_boundary.py` now rejects symlinked or non-object preflight evidence and returns a machine-readable BLOCKED record for missing/malformed/unsafe input instead of crashing without a verdict.
 - Added tests for missing and symlinked preflight inputs. Tests NOT RUN.
+
+
+### Final source-hardening batch — 2026-12-18
+
+- Added shared anti-symlink path-chain validation and applied it to preflight, runner evidence paths, manifest artifacts, runtime verifier inputs, and Git-boundary output before path resolution.
+- Added exact UTC+07:00 authorization timestamp validation and deadline propagation into the bounded subprocess runner. Authorization expiry during an active command terminates the process tree; the runner records a structured BLOCKED event with reason `authorization_expired_mid_run`.
+- Added explicit `stability: STABLE` to the manifest and bound the independent evidence verifier to the manifest's run ID, HEAD, root, and SHA-256 sidecar.
+- JUnit gate now requires all six hardening testcases to be present and PASS; missing/skipped/failed required cases are BLOCKED.
+- Updated test fixtures; tests remain ADDED_NOT_RUN. Runtime remains NOT_RUN / HOLD / NOT AUTHORIZED / NO_RELEASE.

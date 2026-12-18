@@ -118,10 +118,10 @@ foreach ($Mode in $Modes) {
   python .\29\tools\w29_runtime_runner.py --run-id $RunId --head-sha $Head --evidence-root $EvidenceRoot --authorization-file $Auth --mode $Mode
   if ($LASTEXITCODE -ne 0) { throw "Runtime runner failed for $Mode; stop the batch." }
   $RunDir = Join-Path $EvidenceRoot $RunId
-  python .\29\tools\verify_runtime_evidence.py --run-dir $RunDir
-  if ($LASTEXITCODE -ne 0) { throw "Runtime evidence verification failed for $Mode; stop the batch." }
-  python .\29\tools\build_stable_manifest.py --root $RunDir --run-id $RunId --head-sha $Head
+  python .\\29\\tools\\build_stable_manifest.py --root $RunDir --run-id $RunId --head-sha $Head
   if ($LASTEXITCODE -ne 0) { throw "Stable manifest failed for $Mode; stop the batch." }
+  python .\\29\\tools\\verify_runtime_evidence.py --run-dir $RunDir
+  if ($LASTEXITCODE -ne 0) { throw "Runtime evidence verification failed for $Mode; stop the batch." }
 }
 ```
 
@@ -181,3 +181,16 @@ The post-run verifier compares branch/HEAD, local main, origin/main, and whole-r
 - Reject symlinked manifest root/logs/artifact paths, including dangling temporary artifact links.
 - Verifier rejects symlinked run roots and checks the complete recorded runtime interval against timezone-aware RT-002 validity bounds.
 - Tests added, NOT RUN. No runtime execution is authorized.
+
+### Post-run Git boundary verification
+
+- Missing, malformed, non-object or symlinked preflight input now yields machine-readable BLOCKED instead of an unhandled exception. Tests added, NOT RUN.
+
+
+### Final source-hardening batch — HEAD 93529e4
+
+- Shared anti-symlink chain validation is performed before path resolution in runtime preflight, runner, manifest builder, evidence verifier, and post-run Git boundary output.
+- RT-002 timestamps must carry the exact UTC+07:00 offset. The runner passes the authorization deadline to the bounded process runner; deadline expiry kills the active process tree and is recorded as BLOCKED with reason `authorization_expired_mid_run`.
+- Manifest declares `stability: STABLE`; the verifier checks run_id, HEAD, root, and SHA-256 sidecar. **Execution order correction:** build the stable manifest before running the evidence verifier. The verifier writes `verifier.json` after the manifest snapshot; that audit result is not included in the manifest.
+- JUnit requires all six named hardening testcases to appear and pass. Missing, skipped, or failed required tests block `TEST_VERIFIED_CANDIDATE`.
+- All tests remain NOT RUN; no runtime execution is authorized.

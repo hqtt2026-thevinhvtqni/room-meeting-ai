@@ -10,15 +10,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from preflight_runtime import _git, _ref_sha, EXPECTED_BRANCH
+from runtime_path_safety import SymlinkPathError, assert_no_symlink_in_chain
 
 UTC7 = timezone(timedelta(hours=7))
 
 
 def _verify_git_boundary_impl(repo: Path, preflight_file: Path) -> dict:
+    assert_no_symlink_in_chain(repo, role="boundary_repository")
     repo = repo.resolve(strict=True)
     preflight_file = preflight_file.expanduser()
-    if preflight_file.is_symlink():
-        raise ValueError("preflight_evidence_symlink_not_allowed")
+    assert_no_symlink_in_chain(preflight_file, role="boundary_preflight")
     preflight_file = preflight_file.resolve(strict=True)
     snapshot = json.loads(preflight_file.read_text(encoding="utf-8"))
     if not isinstance(snapshot, dict):
@@ -79,14 +80,27 @@ def main() -> int:
     parser.add_argument("--preflight-json", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    repo = args.repo.resolve(strict=True)
-    output = args.output.expanduser().resolve()
-    if output == repo or repo in output.parents:
-        raise ValueError("Git boundary evidence output must be outside the repository")
+    try:
+        assert_no_symlink_in_chain(args.repo, role="boundary_repository")
+        repo = args.repo.resolve(strict=True)
+        output_input = args.output.expanduser()
+        assert_no_symlink_in_chain(output_input, role="boundary_output")
+        output = output_input.resolve()
+        if output == repo or repo in output.parents:
+            raise ValueError("Git boundary evidence output must be outside the repository")
+    except SymlinkPathError as exc:
+        result = {
+            "verdict": "BLOCKED",
+            "main_untouched": "UNKNOWN",
+            "checks": {"path_integrity": False},
+            "detail": {"type": type(exc).__name__, "message": str(exc)},
+        }
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 2
     os.environ["W29_PROCESS_LOG"] = str(output.parent / "git-boundary-processes.jsonl")
     result = verify_git_boundary(repo, args.preflight_json)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["verdict"] == "GIT_BOUNDARY_VERIFIED" else 2
 

@@ -81,6 +81,14 @@ def _base_run(tmp_path, mode):
         "preflight_file_unchanged_after_run": True,
     }
     _write(logs / "runner.json", runner)
+    manifest = {
+        "schema_version": "1.0", "run_id": "run-001", "head_sha": "a" * 40,
+        "root": str(run_dir.resolve()), "stable": True, "stability": "STABLE", "files": [],
+    }
+    manifest_path = logs / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    manifest_sha = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
+    (logs / "manifest.sha256").write_text(f"{manifest_sha}  manifest.json\n", encoding="ascii")
     return run_dir, logs, output_dir
 
 
@@ -469,7 +477,7 @@ def test_verifier_rejects_symlinked_run_root(tmp_path):
     result = verifier.verify(alias)
     assert result["verdict"] == "BLOCKED"
     assert result["checks"][0]["name"] == "verifier_input_integrity"
-    assert "run_dir_symlink_not_allowed" in result["checks"][0]["actual"]["detail"]
+    assert "symlink_detected:run_dir" in result["checks"][0]["actual"]["detail"]
 
 
 

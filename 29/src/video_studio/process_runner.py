@@ -25,6 +25,10 @@ def _load_timeout_seconds() -> float:
 COMMAND_TIMEOUT_SECONDS = _load_timeout_seconds()
 
 
+class AuthorizationDeadlineExceeded(TimeoutError):
+    """Raised when the RT-002 wall-clock deadline expires."""
+
+
 class CommandTimeoutError(TimeoutError):
     def __init__(self, args: Sequence[str], timeout_seconds: float, stdout: str = "", stderr: str = ""):
         self.args_command = tuple(str(part) for part in args)
@@ -82,6 +86,17 @@ def run_command(
     ):
         raise ValueError("timeout_seconds must be a positive finite number")
     command = [str(part) for part in args]
+    deadline_raw = os.environ.get("W29_AUTHORIZATION_DEADLINE_EPOCH")
+    deadline_limited = False
+    if deadline_raw:
+        try:
+            remaining = float(deadline_raw) - time.time()
+        except ValueError as exc:
+            raise ValueError("W29_AUTHORIZATION_DEADLINE_EPOCH must be a Unix timestamp") from exc
+        if not math.isfinite(remaining) or remaining <= 0:
+            raise AuthorizationDeadlineExceeded("authorization_expired_mid_run")
+        deadline_limited = remaining < float(timeout_seconds)
+        timeout_seconds = min(float(timeout_seconds), remaining)
     popen_kwargs = {
         "stdout": subprocess.PIPE,
         "stderr": subprocess.PIPE,
@@ -132,6 +147,8 @@ def run_command(
             "stdout": stdout_text,
             "stderr": stderr_text,
         })
+        if deadline_limited:
+            raise AuthorizationDeadlineExceeded("authorization_expired_mid_run") from exc
         raise CommandTimeoutError(
             command, float(timeout_seconds), stdout_text, stderr_text,
         ) from exc

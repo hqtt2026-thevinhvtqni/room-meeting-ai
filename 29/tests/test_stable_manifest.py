@@ -21,6 +21,7 @@ def test_manifest_is_stable_excludes_itself_and_uses_explicit_run_id(tmp_path):
     result = build_manifest(root, "run-001", "a" * 40)
 
     assert result["stable"] is True
+    assert result["stability"] == "STABLE"
     assert result["run_id"] == "run-001"
     assert result["head_sha"] == "a" * 40
     names = {item["path"] for item in result["files"]}
@@ -64,7 +65,7 @@ def test_manifest_rejects_symlinked_root(tmp_path):
         alias.symlink_to(actual, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("directory symlink creation is unavailable")
-    with pytest.raises(RuntimeError, match="evidence_root_symlink_not_allowed"):
+    with pytest.raises(RuntimeError, match="symlink_detected:evidence_root"):
         build_manifest(alias, "run-003", "c" * 40)
 
 
@@ -77,7 +78,7 @@ def test_manifest_rejects_symlinked_logs_directory(tmp_path):
         (root / "logs").symlink_to(outside, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("directory symlink creation is unavailable")
-    with pytest.raises(RuntimeError, match="manifest_logs_directory_symlink_not_allowed"):
+    with pytest.raises(RuntimeError, match="symlink_detected:manifest_logs"):
         build_manifest(root, "run-004", "d" * 40)
 
 

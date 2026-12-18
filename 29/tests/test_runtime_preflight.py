@@ -9,6 +9,7 @@ if str(TOOLS) not in sys.path:
 
 import preflight_runtime
 import verify_git_boundary
+from runtime_path_safety import assert_no_symlink_in_chain, SymlinkPathError
 
 
 @pytest.mark.parametrize(
@@ -48,7 +49,7 @@ def test_preflight_rejects_symlinked_evidence_root(tmp_path):
         alias.symlink_to(actual, target_is_directory=True)
     except (OSError, NotImplementedError):
         pytest.skip("directory symlink creation is unavailable")
-    with pytest.raises(ValueError, match="evidence_root_symlink_not_allowed"):
+    with pytest.raises(ValueError, match="symlink_detected:evidence_root"):
         preflight_runtime.run_preflight(repo, alias)
 
 
@@ -70,3 +71,15 @@ def test_git_boundary_verifier_returns_blocked_for_symlinked_preflight(tmp_path)
     result = verify_git_boundary.verify_git_boundary(tmp_path, alias)
     assert result["verdict"] == "BLOCKED"
     assert result["checks"]["preflight_input_integrity"] is False
+
+
+def test_assert_no_symlink_in_parent_chain(tmp_path):
+    actual = tmp_path / "actual-parent"
+    actual.mkdir()
+    alias = tmp_path / "linked-parent"
+    try:
+        alias.symlink_to(actual, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable")
+    with pytest.raises(SymlinkPathError, match="symlink_detected:runtime_path"):
+        assert_no_symlink_in_chain(alias / "child" / "evidence.json", role="runtime_path")

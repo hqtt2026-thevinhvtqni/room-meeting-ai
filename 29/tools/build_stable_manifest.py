@@ -9,6 +9,7 @@ import re
 import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from runtime_path_safety import SymlinkPathError, assert_no_symlink_in_chain
 
 UTC7 = timezone(timedelta(hours=7))
 
@@ -45,8 +46,7 @@ def _safe_files(root: Path, excluded: set[Path]) -> list[Path]:
 
 def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
     root = root.expanduser()
-    if root.is_symlink():
-        raise RuntimeError("evidence_root_symlink_not_allowed")
+    assert_no_symlink_in_chain(root, role="evidence_root")
     root = root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("evidence root must be a directory")
@@ -58,12 +58,13 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         raise ValueError("evidence root directory name must equal run_id")
 
     logs = root / "logs"
-    if logs.is_symlink():
-        raise RuntimeError("manifest_logs_directory_symlink_not_allowed")
+    assert_no_symlink_in_chain(logs, role="manifest_logs")
     logs.mkdir(parents=True, exist_ok=True)
     manifest_path = logs / "manifest.json"
     digest_path = logs / "manifest.sha256"
     temporary = manifest_path.with_suffix(".json.tmp")
+    for artifact, role in ((manifest_path, "manifest_json"), (digest_path, "manifest_sha256"), (temporary, "manifest_temporary")):
+        assert_no_symlink_in_chain(artifact, role=role)
     if any(path.is_symlink() or path.exists()
            for path in (manifest_path, digest_path, temporary)):
         raise FileExistsError("manifest artifacts already exist; refusing to overwrite or reuse a prior manifest")
@@ -102,6 +103,7 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
         "root": str(root),
         "stable": True,
+        "stability": "STABLE",
         "manifest_excludes": ["logs/manifest.json", "logs/manifest.sha256"],
         "files": entries,
     }
@@ -135,7 +137,11 @@ def main() -> int:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--head-sha", required=True)
     args = parser.parse_args()
-    result = build_manifest(args.root, args.run_id, args.head_sha)
+    try:
+        result = build_manifest(args.root, args.run_id, args.head_sha)
+    except SymlinkPathError as exc:
+        print(json.dumps({"verdict": "BLOCKED", "reason": "symlink_path_not_allowed", "detail": str(exc)}, ensure_ascii=False))
+        return 2
     print(json.dumps({"run_id": result["run_id"], "files": len(result["files"]),
                       "manifest": str(args.root / "logs" / "manifest.json"),
                       "sha256": (args.root / "logs" / "manifest.sha256").read_text().strip()},

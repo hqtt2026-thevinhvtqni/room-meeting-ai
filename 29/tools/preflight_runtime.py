@@ -16,6 +16,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from video_studio.process_runner import COMMAND_TIMEOUT_SECONDS, run_command
+from runtime_path_safety import SymlinkPathError, assert_no_symlink_in_chain
 
 UTC7 = timezone(timedelta(hours=7))
 EXPECTED_BRANCH = "work/29-hqtt-ai-video-studio"
@@ -76,10 +77,10 @@ def _version(executable: str, args: list[str], log: Path):
 
 
 def run_preflight(repo: Path, evidence_root: Path) -> dict:
+    assert_no_symlink_in_chain(repo, role="repository")
     repo = repo.resolve(strict=True)
     evidence_root = evidence_root.expanduser()
-    if evidence_root.is_symlink():
-        raise ValueError("evidence_root_symlink_not_allowed")
+    assert_no_symlink_in_chain(evidence_root, role="evidence_root")
     evidence_root = evidence_root.resolve()
     if not repo.is_dir():
         raise ValueError("repo must be a directory")
@@ -90,6 +91,8 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
     preflight_id = f"preflight-{stamp}"
     preflight_dir = evidence_root / "_preflight" / preflight_id
     logs = preflight_dir / "logs"
+    assert_no_symlink_in_chain(preflight_dir, role="preflight_run_dir")
+    assert_no_symlink_in_chain(logs, role="preflight_logs")
     logs.mkdir(parents=True, exist_ok=False)
     process_log = logs / "processes.jsonl"
     os.environ["W29_PROCESS_LOG"] = str(process_log)
@@ -173,7 +176,12 @@ def main() -> int:
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--evidence-root", required=True, type=Path)
     args = parser.parse_args()
-    result = run_preflight(args.repo, args.evidence_root)
+    try:
+        result = run_preflight(args.repo, args.evidence_root)
+    except SymlinkPathError as exc:
+        result = {"verdict": "BLOCKED", "reason": "symlink_path_not_allowed", "detail": str(exc)}
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 2
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["verdict"] == "PREFLIGHT_READY_CANDIDATE" else 2
 

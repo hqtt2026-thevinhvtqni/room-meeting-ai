@@ -16,6 +16,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from video_studio.process_runner import COMMAND_TIMEOUT_SECONDS, run_command
+from runtime_path_safety import assert_no_symlink_in_chain
 
 UTC7 = timezone(timedelta(hours=7))
 TOLERANCE_SECONDS = 0.5
@@ -223,16 +224,16 @@ def _sha256(path: Path) -> str:
 
 def _verify_impl(run_dir: Path) -> dict:
     run_dir = run_dir.expanduser()
-    if run_dir.is_symlink():
-        raise ValueError("run_dir_symlink_not_allowed")
+    assert_no_symlink_in_chain(run_dir, role="run_dir")
     run_dir = run_dir.resolve(strict=True)
     if not run_dir.is_dir():
         raise ValueError("run_dir_not_directory")
     logs = run_dir / "logs"
-    if logs.is_symlink() or not logs.is_dir():
+    assert_no_symlink_in_chain(logs, role="run_logs")
+    if not logs.is_dir():
         raise ValueError("run_logs_directory_missing_or_symlink")
-    if any(item.is_symlink() for item in logs.iterdir()):
-        raise ValueError("symlinked_log_artifact_not_allowed")
+    for item in logs.iterdir():
+        assert_no_symlink_in_chain(item, role="run_log_artifact")
     for required in ("runner.json", "project-evidence.json", "project-state.json"):
         candidate = logs / required
         if candidate.is_symlink() or not candidate.is_file():
@@ -287,6 +288,8 @@ def _verify_impl(run_dir: Path) -> dict:
                     runner["head_sha"], "40 lowercase hexadecimal characters")
     output_dir_recorded = Path(runner.get("output_dir", "")).expanduser()
     expected_output_dir = run_dir / "output"
+    assert_no_symlink_in_chain(output_dir_recorded, role="recorded_output_dir")
+    assert_no_symlink_in_chain(expected_output_dir, role="expected_output_dir")
     output_path_ok = (
         not output_dir_recorded.is_symlink()
         and not expected_output_dir.is_symlink()
@@ -322,8 +325,8 @@ def _verify_impl(run_dir: Path) -> dict:
         run_started = datetime.fromisoformat(runner["started_at_utc7"])
         run_finished = datetime.fromisoformat(runner["finished_at_utc7"])
         authorization_window_covers_run = (
-            auth_starts.tzinfo is not None and auth_ends.tzinfo is not None
-            and run_started.tzinfo is not None and run_finished.tzinfo is not None
+            auth_starts.utcoffset() == timedelta(hours=7) and auth_ends.utcoffset() == timedelta(hours=7)
+            and run_started.utcoffset() == timedelta(hours=7) and run_finished.utcoffset() == timedelta(hours=7)
             and auth_starts <= run_started <= run_finished <= auth_ends
         )
     except (KeyError, TypeError, ValueError):
@@ -375,6 +378,35 @@ def _verify_impl(run_dir: Path) -> dict:
                      "head_sha": preflight_doc.get("head_sha"),
                      "unchanged": runner.get("preflight_file_unchanged_after_run")},
                     "same successful preflight SHA, HEAD, branch, machine and main-ref snapshot")
+
+    manifest_path = logs / "manifest.json"
+    manifest_hash_path = logs / "manifest.sha256"
+    manifest_ok = False
+    manifest_actual = {}
+    try:
+        assert_no_symlink_in_chain(manifest_path, role="manifest_json")
+        assert_no_symlink_in_chain(manifest_hash_path, role="manifest_sha256")
+        manifest_doc = _read(manifest_path)
+        hash_record = manifest_hash_path.read_text(encoding="ascii").strip()
+        expected_hash = hash_record.split()[0] if len(hash_record.split()) == 2 and hash_record.split()[1] == "manifest.json" else None
+        actual_hash = _sha256(manifest_path)
+        manifest_ok = (
+            isinstance(manifest_doc, dict)
+            and manifest_doc.get("stability") == "STABLE"
+            and manifest_doc.get("stable") is True
+            and manifest_doc.get("run_id") == runner.get("run_id")
+            and manifest_doc.get("head_sha") == runner.get("head_sha")
+            and Path(manifest_doc.get("root", "")).resolve() == run_dir.resolve()
+            and expected_hash == actual_hash
+        )
+        manifest_actual = {"stability": manifest_doc.get("stability"), "head_sha": manifest_doc.get("head_sha"),
+                           "run_id": manifest_doc.get("run_id"), "manifest_sha256": actual_hash,
+                           "recorded_sha256": expected_hash}
+    except Exception as exc:
+        manifest_actual = {"error": f"{type(exc).__name__}: {exc}"}
+    all_ok &= check("stable_manifest_contract", manifest_ok, manifest_actual,
+                    {"stability": "STABLE", "head_sha": runner.get("head_sha"),
+                     "run_id": runner.get("run_id"), "manifest_sha256_matches": True})
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
     expected_fps_record = float(bound.get("fps", 12.0))
@@ -436,7 +468,7 @@ def _verify_impl(run_dir: Path) -> dict:
             _is_structural_evidence_block(event_errors)
             or not output_path_ok or not auth_path_ok or not preflight_path_ok
             or not auth_contract_ok or not authorization_binding_ok or not preflight_binding_ok
-            or not authorization_window_covers_run
+            or not authorization_window_covers_run or not manifest_ok
         )
         result["verdict"] = "BLOCKED" if structural else ("INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED")
     else:
