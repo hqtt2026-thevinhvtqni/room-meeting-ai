@@ -106,6 +106,8 @@ if ($LASTEXITCODE -ne 0) { throw "Pytest evidence manifest failed." }
 
 Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, executed > 0, failures=0, errors=0, and pytest exit code=0. A collection error, empty JUnit, missing XML, or unexplained nonzero exit is BLOCKED/TEST_FAILED; do not proceed to smoke.
 
+The runner accepts `--fps` as a smoke-profile override; default is `12.0`. It must be an integer in the Binder-supported 12–30 FPS range. The exact value is written to runner.json and checked against BoundStoryboard.fps and ffprobe avg_frame_rate. With the default 12 FPS and one 5-second shot, expected_frames is 60; do not hardcode 60 if an explicitly authorized FPS override changes the bound frame count.
+
 Then execute three separate run IDs (one command per mode):
 
 ```powershell
