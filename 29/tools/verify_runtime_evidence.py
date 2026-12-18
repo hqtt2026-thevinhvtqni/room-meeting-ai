@@ -20,6 +20,161 @@ from video_studio.process_runner import COMMAND_TIMEOUT_SECONDS, run_command
 UTC7 = timezone(timedelta(hours=7))
 TOLERANCE_SECONDS = 0.5
 
+REQUIRED_FAILURE_FIELDS = ("criterion", "reason", "actual", "expected")
+ALLOWED_NAMESPACES = ("binding", "render", "qc")
+
+
+def _extract_events(payload):
+    """Normalize list, NDJSON-wrapper, and legacy nested evidence shapes."""
+    if isinstance(payload, list):
+        return [item for item in payload if isinstance(item, dict)]
+    if not isinstance(payload, dict):
+        return []
+    events = [item for item in payload.get("events", []) if isinstance(item, dict)] if isinstance(payload.get("events"), list) else []
+    if payload.get("event") in {"render_failed", "bound_storyboard_pipeline_result"}:
+        events.append(payload)
+    for key in ("render_failed", "bound_storyboard_pipeline_result"):
+        if isinstance(payload.get(key), dict):
+            event = dict(payload[key])
+            event.setdefault("event", key)
+            events.append(event)
+    evidence_obj = payload.get("evidence")
+    if isinstance(evidence_obj, dict) and not any(
+        item.get("event") == "bound_storyboard_pipeline_result" for item in events
+    ):
+        project_obj = payload.get("project")
+        events.append({
+            "event": "bound_storyboard_pipeline_result",
+            "project_state": project_obj.get("state") if isinstance(project_obj, dict) else payload.get("project_state"),
+            "namespaces": evidence_obj,
+        })
+    return events
+
+
+def _load_evidence_events(evidence_path: Path):
+    if not evidence_path.is_file() or evidence_path.stat().st_size == 0:
+        return [], ["evidence_missing_or_empty"]
+    raw = evidence_path.read_text(encoding="utf-8").strip()
+    try:
+        events = _extract_events(json.loads(raw))
+        return (events, []) if events else ([], ["evidence_no_events_found"])
+    except json.JSONDecodeError:
+        events = []
+        for index, line in enumerate(raw.splitlines()):
+            if not line.strip():
+                continue
+            try:
+                events.extend(_extract_events(json.loads(line)))
+            except json.JSONDecodeError as exc:
+                return [], [f"evidence_ndjson_parse_error:line_{index}:{type(exc).__name__}"]
+        return (events, []) if events else ([], ["evidence_no_events_found"])
+
+
+def verify_evidence_two_layer(evidence_path: Path, mode: str, audio_required: bool = True):
+    """Validate original renderer event and namespaced pipeline summary."""
+    events, load_errors = _load_evidence_events(evidence_path)
+    if load_errors:
+        return load_errors, {"render_failed_count": 0, "summary_found": False}
+    raw_failures = [event for event in events if event.get("event") == "render_failed"]
+    summaries = [event for event in events if event.get("event") == "bound_storyboard_pipeline_result"]
+    errors = []
+    meta = {"render_failed_count": len(raw_failures), "summary_found": bool(summaries),
+            "project_state": None, "render_status": None, "qc_status": None}
+    if not summaries:
+        errors.append("missing_summary_event:bound_storyboard_pipeline_result")
+        summary = {}
+    else:
+        summary = summaries[-1]
+    namespaces = summary.get("namespaces")
+    if not isinstance(namespaces, dict):
+        namespaces = summary.get("evidence")
+    if not isinstance(namespaces, dict):
+        namespaces = {key: summary.get(key) for key in ALLOWED_NAMESPACES if isinstance(summary.get(key), dict)}
+    if not isinstance(namespaces, dict):
+        namespaces = {}
+    for namespace in ALLOWED_NAMESPACES:
+        if not isinstance(namespaces.get(namespace), dict):
+            errors.append(f"summary_missing_namespace:{namespace}")
+    project_obj = summary.get("project")
+    project_state = summary.get("project_state")
+    if project_state is None and isinstance(project_obj, dict):
+        project_state = project_obj.get("state")
+    meta["project_state"] = project_state
+    render_ns = namespaces.get("render") if isinstance(namespaces.get("render"), dict) else {}
+    qc_ns = namespaces.get("qc") if isinstance(namespaces.get("qc"), dict) else {}
+    meta["render_status"] = render_ns.get("status")
+    meta["qc_status"] = qc_ns.get("status")
+    for namespace in ALLOWED_NAMESPACES:
+        section = namespaces.get(namespace)
+        if not isinstance(section, dict):
+            continue
+        failures = section.get("failures") or []
+        if not isinstance(failures, list):
+            errors.append(f"summary_failures_not_list:{namespace}")
+            continue
+        for index, failure in enumerate(failures):
+            if not isinstance(failure, dict):
+                errors.append(f"summary_failure_not_object:{namespace}[{index}]")
+                continue
+            for field in REQUIRED_FAILURE_FIELDS:
+                value = failure.get(field)
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    errors.append(f"summary_missing_field:{namespace}[{index}].{field}")
+    if mode in {"smoke", "smoke-a", "smoke-b"}:
+        if raw_failures:
+            errors.append("unexpected_render_failed_event_in_smoke")
+        if project_state != "READY_FOR_REVIEW":
+            errors.append(f"project_state_not_ready_for_review:{project_state}")
+        if render_ns.get("status") != "COMPLETED":
+            errors.append(f"summary_render_status_not_COMPLETED:{render_ns.get('status')}")
+        if qc_ns.get("status") != "PASSED" or qc_ns.get("qc_passed") is not True:
+            errors.append("summary_qc_not_passed")
+        expected_audio = mode == "smoke-a" if mode in {"smoke-a", "smoke-b"} else audio_required
+        meta["expected_audio_stream"] = "aac_required" if expected_audio else "no_audio_expected"
+    elif mode == "negative-sha256":
+        if not raw_failures:
+            errors.append("missing_raw_event:render_failed")
+        for index, event in enumerate(raw_failures):
+            payload = event.get("payload") if isinstance(event.get("payload"), dict) else event
+            stage = payload.get("stage")
+            if not isinstance(stage, str) or not stage.strip():
+                errors.append(f"render_failed[{index}].missing_stage")
+            for field in REQUIRED_FAILURE_FIELDS:
+                value = payload.get(field)
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    errors.append(f"render_failed[{index}].missing_field:{field}")
+        if render_ns.get("status") != "FAILED":
+            errors.append(f"summary_render_status_not_FAILED:{render_ns.get('status')}")
+        if qc_ns.get("status") != "NOT_RUN":
+            errors.append(f"summary_qc_status_not_NOT_RUN:{qc_ns.get('status')}")
+        expected = {"criterion": "asset_integrity", "reason": "bound_asset_missing_or_hash_mismatch",
+                    "expected": "all_bound_assets_exist_and_match_sha256"}
+        matched = any(
+            (event.get("payload") if isinstance(event.get("payload"), dict) else event).get("criterion") == expected["criterion"]
+            and (event.get("payload") if isinstance(event.get("payload"), dict) else event).get("reason") == expected["reason"]
+            and (event.get("payload") if isinstance(event.get("payload"), dict) else event).get("expected") == expected["expected"]
+            for event in raw_failures
+        )
+        if not matched:
+            errors.append("raw_render_failed_contract_mismatch:asset_integrity")
+    else:
+        errors.append(f"unsupported_evidence_mode:{mode}")
+    meta["errors"] = errors
+    return errors, meta
+
+
+def _is_structural_evidence_block(errors):
+    return any(
+        error in {"evidence_missing_or_empty", "evidence_no_events_found"}
+        or error.startswith("missing_raw_event:")
+        or error.startswith("missing_summary_event:")
+        or error.endswith(".missing_stage")
+        or error.startswith("summary_missing_namespace:")
+        or error == "summary_missing_evidence_namespaces"
+        for error in errors
+    )
+
+
 
 def _read(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -60,8 +215,14 @@ def verify(run_dir: Path) -> dict:
         return bool(passed)
 
     bound = runner["bound_storyboard"]
-    expected_frames = sum(item["num_frames"] for item in bound["shots"])
+    event_errors, event_meta = verify_evidence_two_layer(
+        logs / "project-evidence.json", mode, bool(bound.get("audio_required", True))
+    )
     all_ok = True
+    for error in event_errors:
+        all_ok &= check("two_layer_event_contract", False, error, "valid raw and summary evidence")
+    check("two_layer_event_metadata", not event_errors, event_meta, "all required event layers and namespaces")
+    expected_frames = sum(item["num_frames"] for item in bound["shots"])
     all_ok &= check("run_id_matches_directory", run_dir.name == runner["run_id"],
                     run_dir.name, runner["run_id"])
     all_ok &= check("head_sha_format", len(runner["head_sha"]) == 40
@@ -143,7 +304,8 @@ def verify(run_dir: Path) -> dict:
         all_ok &= check("negative_no_output_directory", not Path(runner["output_dir"]).exists(),
                         Path(runner["output_dir"]).exists(), False)
         all_ok &= check("negative_project_state", state.get("state") == "FAILED", state.get("state"), "FAILED")
-        result["verdict"] = "INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED"
+        structural = _is_structural_evidence_block(event_errors)
+        result["verdict"] = "BLOCKED" if structural else ("INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED")
     else:
         output_dir = Path(runner["output_dir"])
         mp4s = sorted(output_dir.glob("render-*.mp4")) if output_dir.is_dir() else []
@@ -204,7 +366,15 @@ def verify(run_dir: Path) -> dict:
                 all_ok &= check("video_codec", video_meta.get("codec_name") == "h264", video_meta.get("codec_name"), "h264")
                 all_ok &= check("dimensions", (video_meta.get("width"), video_meta.get("height")) == (1920, 1080),
                                 (video_meta.get("width"), video_meta.get("height")), (1920, 1080))
-                all_ok &= check("fps", fps == "12/1", fps, "12/1")
+                expected_fps = float(bound.get("fps", 12.0))
+                fps_ok = False
+                if isinstance(fps, str) and "/" in fps:
+                    numerator, denominator = fps.split("/", 1)
+                    try:
+                        fps_ok = int(denominator) != 0 and abs(int(numerator) / int(denominator) - expected_fps) < 1e-8
+                    except (ValueError, ZeroDivisionError):
+                        fps_ok = False
+                all_ok &= check("fps", fps_ok, fps, f"{expected_fps:g}/1")
                 all_ok &= check("sar", video_meta.get("sample_aspect_ratio") == "1:1",
                                 video_meta.get("sample_aspect_ratio"), "1:1")
                 all_ok &= check("pixel_format", video_meta.get("pix_fmt") == "yuv420p",
@@ -254,7 +424,8 @@ def verify(run_dir: Path) -> dict:
                                  "path": render_event.get("path") if render_event else None,
                                  "bytes": render_event.get("bytes") if render_event else None},
                                 {"sha256": _sha256(video), "path": str(video), "bytes": video.stat().st_size})
-        result["verdict"] = "SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED"
+        structural = _is_structural_evidence_block(event_errors)
+        result["verdict"] = "BLOCKED" if structural else ("SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED")
     _write(logs / "verifier.json", result)
     return result
 
