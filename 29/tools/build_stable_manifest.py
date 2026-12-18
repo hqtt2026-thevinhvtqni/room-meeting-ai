@@ -44,6 +44,9 @@ def _safe_files(root: Path, excluded: set[Path]) -> list[Path]:
 
 
 def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
+    root = root.expanduser()
+    if root.is_symlink():
+        raise RuntimeError("evidence_root_symlink_not_allowed")
     root = root.resolve(strict=True)
     if not root.is_dir():
         raise ValueError("evidence root must be a directory")
@@ -55,11 +58,14 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         raise ValueError("evidence root directory name must equal run_id")
 
     logs = root / "logs"
+    if logs.is_symlink():
+        raise RuntimeError("manifest_logs_directory_symlink_not_allowed")
     logs.mkdir(parents=True, exist_ok=True)
     manifest_path = logs / "manifest.json"
     digest_path = logs / "manifest.sha256"
     temporary = manifest_path.with_suffix(".json.tmp")
-    if manifest_path.exists() or digest_path.exists() or temporary.exists():
+    if any(path.is_symlink() or path.exists()
+           for path in (manifest_path, digest_path, temporary)):
         raise FileExistsError("manifest artifacts already exist; refusing to overwrite or reuse a prior manifest")
     excluded = {manifest_path.resolve(), digest_path.resolve()}
 
