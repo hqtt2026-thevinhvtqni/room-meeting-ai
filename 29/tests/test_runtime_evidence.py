@@ -101,8 +101,9 @@ def test_verifier_rejects_negative_summary_without_four_field_original_event(tmp
     _write(logs / "project-evidence.json", [failure, summary])
     _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
     result = verifier.verify(run_dir)
-    assert result["verdict"] == "FAILED"
+    assert result["verdict"] == "BLOCKED"
     assert not next(item for item in result["checks"] if item["name"] == "original_render_failed_event")["passed"]
+    assert any(item["name"] == "two_layer_event_contract" and not item["passed"] for item in result["checks"])
 
 
 @pytest.mark.parametrize("mode", ["smoke-a", "smoke-b"])
@@ -125,7 +126,8 @@ def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, mo
          "path": str(mp4), "bytes": mp4.stat().st_size,
          "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()},
         {"event": "bound_storyboard_pipeline_result", "binding": {"status": "BOUND"},
-         "render": {"status": "COMPLETED"}, "qc": {"status": "PASSED", "qc_passed": True}},
+         "render": {"status": "COMPLETED", "run_id": "renderer-001"},
+         "qc": {"status": "PASSED", "qc_passed": True, "actual": {"decoded_frames": 60}}},
     ]
     _write(logs / "project-evidence.json", evidence)
     _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW", "artifacts": {}})
