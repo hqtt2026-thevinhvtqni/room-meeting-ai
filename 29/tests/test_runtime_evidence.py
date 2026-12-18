@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 import subprocess
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -116,3 +117,55 @@ def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, mo
     result = verifier.verify(run_dir)
     assert result["verdict"] == "SMOKE_VERIFIED_CANDIDATE"
     assert calls["count"] == 2
+
+
+def test_runtime_runner_refuses_hold_or_missing_owner_approval(tmp_path):
+    import w29_runtime_runner as runtime_runner
+
+    auth = tmp_path / "auth.json"
+    auth.write_text(json.dumps({
+        "code": "AUTH-W29-05B-RT-002",
+        "owner": "Vinh",
+        "owner_decision": "HOLD",
+        "owner_signature": "",
+        "branch": "work/29-hqtt-ai-video-studio",
+        "head_sha": "a" * 40,
+        "target_machine": runtime_runner.platform.node(),
+        "evidence_root": str(tmp_path / "evidence"),
+        "allowed_modes": ["smoke-a", "smoke-b", "negative-sha256"],
+        "allowlist": ["pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"],
+        "denylist": ["paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"],
+        "valid_from_utc7": "2026-01-01T00:00:00+07:00",
+        "valid_until_utc7": "2030-01-01T00:00:00+07:00",
+    }), encoding="utf-8")
+
+    with pytest.raises(PermissionError, match="Owner approval is not APPROVED"):
+        runtime_runner._validate_authorization(auth, "a" * 40, "smoke-a", tmp_path / "evidence")
+
+
+def test_runtime_runner_accepts_only_matching_current_owner_authorization(tmp_path):
+    import w29_runtime_runner as runtime_runner
+
+    now = datetime.now(timezone(timedelta(hours=7)))
+    auth = tmp_path / "auth.json"
+    auth.write_text(json.dumps({
+        "code": "AUTH-W29-05B-RT-002",
+        "owner": "Vinh",
+        "owner_decision": "APPROVED",
+        "owner_signature": "Owner approval recorded",
+        "branch": "work/29-hqtt-ai-video-studio",
+        "head_sha": "b" * 40,
+        "target_machine": runtime_runner.platform.node(),
+        "evidence_root": str(tmp_path / "evidence"),
+        "allowed_modes": ["smoke-a", "smoke-b", "negative-sha256"],
+        "allowlist": ["pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"],
+        "denylist": ["paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"],
+        "valid_from_utc7": (now - timedelta(minutes=1)).isoformat(),
+        "valid_until_utc7": (now + timedelta(minutes=1)).isoformat(),
+    }), encoding="utf-8")
+
+    approved = runtime_runner._validate_authorization(auth, "b" * 40, "smoke-a", tmp_path / "evidence")
+    assert approved["code"] == "AUTH-W29-05B-RT-002"
+    assert approved["_file_sha256"]
+    with pytest.raises(PermissionError, match="HEAD mismatch"):
+        runtime_runner._validate_authorization(auth, "c" * 40, "smoke-a", tmp_path / "evidence")
