@@ -4,7 +4,7 @@
 - Người lập: Xu — tổng hợp source và bằng chứng Git; chưa có log runtime.
 - Nhánh: `work/29-hqtt-ai-video-studio`
 - Baseline: `2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5`
-- Git compare sau các cập nhật duration-evidence: `ahead 26`, `behind 0`; merge-base đúng baseline.
+- Git compare sau các cập nhật duration-evidence: `ahead 33`, `behind 0`; merge-base đúng baseline.
 - Phạm vi: Work 29, Slice 05B-1 → 05B-4 và tài liệu handoff.
 - Phán quyết: `IMPLEMENTATION_PENDING_PIPELINE_WIRE` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
 
@@ -60,7 +60,7 @@ GitHub compare xác nhận:
 | 05B-4 | arch | `2cc57a93e110d6f7f3f804b22c15099226dfa210` | Correct adapter and duration evidence contract docs |
 | 05B-5 | log | `33548c9bb60e0b47f135d1dd3756490c192dcc31` | Record duration deviation hardening in Build Log |
 
-**Traceability limitation — NOT VERIFIED:** Git compare confirms 26 commits ahead, but the currently available compare response does not enumerate all 23 commit records. Some earlier 05B-1 frame-normalization / contract-fix references were retained only as abbreviated hashes in working notes (`cc5d666`, `dc0f0bc`, `7c5471b`, `9c61902`) and are intentionally not expanded or guessed here. Before calling the commit inventory exhaustive, retrieve the full local history with `git log --format="%H %s" 2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5..work/29-hqtt-ai-video-studio` and classify every remaining entry as `code`, `test`, `arch`, or `log`. This limitation does not change the confirmed ahead/behind result.
+**Traceability limitation — NOT VERIFIED:** Git compare confirms 33 commits ahead, but the currently available compare response does not enumerate all 23 commit records. Some earlier 05B-1 frame-normalization / contract-fix references were retained only as abbreviated hashes in working notes (`cc5d666`, `dc0f0bc`, `7c5471b`, `9c61902`) and are intentionally not expanded or guessed here. Before calling the commit inventory exhaustive, retrieve the full local history with `git log --format="%H %s" 2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5..work/29-hqtt-ai-video-studio` and classify every remaining entry as `code`, `test`, `arch`, or `log`. This limitation does not change the confirmed ahead/behind result.
 
 ### 2.3 Tệp thuộc 05B
 
@@ -222,7 +222,7 @@ Ví dụ trên chỉ minh họa cấu trúc, **không phải kết quả đo run
 - [x] Source/test trace 05B-3/05B-4 và duration deviation update được ghi lại.
 - [x] Runtime status giữ `NOT RUN`.
 - [x] No paid provider / no Core-MCP / no PC runtime / no release.
-- [ ] Full commit inventory đủ 26 SHA: cần local `git log` để hoàn tất các hash còn thiếu.
+- [ ] Full commit inventory đủ 33 SHA: cần local `git log` để hoàn tất các hash còn thiếu.
 - [ ] Pipeline wiring chưa làm; là công việc tiếp theo, không thuộc trạng thái hoàn tất 05B-5.
 - [ ] Runtime acceptance chưa mở.
 
@@ -236,3 +236,19 @@ Ví dụ trên chỉ minh họa cấu trúc, **không phải kết quả đo run
 5. Chỉ khi có PC/runtime authorization mới chạy lệnh trên máy; không bật provider trả phí, Core, MCP hoặc release.
 
 **Gate 05B-5 handoff status:** `SOURCE_HANDOFF_DRAFTED` · `COMMIT_INVENTORY_PARTIAL` · `PIPELINE_WIRING_OPEN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## Addendum — 05B-6 Pipeline Wiring source update (2026-12-18)
+The original 05B-5 handoff recorded Pipeline wiring as OPEN. Source-level wiring has since been added; this addendum supersedes that specific status but does not change runtime status.
+
+- New entrypoint: `run_bound_storyboard_pipeline(project, storyboard, output_dir)` in `29/src/video_studio/pipeline.py`.
+- The caller binds once. The exact same immutable `BoundStoryboard` instance is passed to `render_storyboard` and `run_storyboard_qc`; no downstream reconstruction of timeline, frame count, dimensions, FPS, hashes, or audio policy.
+- The new path is opt-in and validates project ID. Legacy `run_render`, `run_quality_gate`, and `run_offline_e2e` remain unchanged.
+- Renderer preflight remains first; asset-integrity failure now has structured `criterion=asset_integrity`, `reason`, `actual`, `expected`. QC is not called after render failure.
+- Tests added for object identity, audio_required true/false, project mismatch, render failure short-circuit, and structured asset-integrity evidence.
+- Source/test commits: `fe3e4d5bd88630d349e76c68491b04a2707fa9da` (code); `b767a8eb31cb557b6a881465018174e77cbb6010` (test); `5a7ea7a745dcb47a04740661504d95cb52451107` (code); `38db48ae0df324f2e0c03f5d366d5220611214fe` (test); `552806ec6c3323666ff7e8be264b1a87c51ac6ac` (architecture); `b85f7b9539490d8ade89f8b9fe4d5298946b1b8c` (build log).
+- Current branch compare after this addendum commit: expected `ahead 33 / behind 0` against the same baseline. Confirm with Git compare after commit.
+- Runtime remains `NOT RUN`: no pytest counts, no ffmpeg/ffprobe smoke, no MP4 E2E, no negative runtime log, no PC acceptance.
+- Next gate: authorized offline runtime validation only after the user explicitly authorizes execution on a suitable machine. No paid providers, Core/MCP, or release.
+
+Updated status: `PIPELINE_WIRING_SOURCE_DONE` · `TESTS_ADDED_NOT_RUN` · `RUNTIME_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
