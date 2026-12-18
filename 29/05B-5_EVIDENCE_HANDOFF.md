@@ -315,3 +315,5 @@ Runtime commands and execution authorization remain separate from this source-le
 
 - Read-only preflight (`preflight_runtime.py`), JUnit parser (`verify_junit.py`), and post-run Git boundary verifier (`verify_git_boundary.py`) are added. Preflight has not been run on the target PC; it records whole-repo dirty status and main ref snapshots outside the checkout.
 - The runtime runner enforces a pending Owner approval file with exact HEAD, branch, machine, evidence-root, allowlist/denylist, and time window. No valid authorization file has been supplied; runtime remains closed.
+
+- RT-002 is bound to the successful preflight JSON path and SHA-256; the runner independently rechecks local branch/HEAD/clean status before creating a run directory, and checks approval/preflight hashes and time window after the run. No approved RT-002 or target-PC preflight exists yet.
