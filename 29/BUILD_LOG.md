@@ -177,3 +177,10 @@
 - Verifier test fixtures now include the mandatory `binding` namespace and the actual QC decoded-frame evidence / renderer run ID required by the production summary contract.
 - A malformed negative summary missing the binding namespace is classified `BLOCKED`, not an intentional negative result.
 - Source/tests only; tests remain NOT RUN. No runtime or release authorization.
+
+
+### Preflight Git ahead/behind correction
+
+- Fixed interpretation of `git rev-list --left-right --count BASELINE...HEAD`: the first count is baseline-only (behind), the second is HEAD-only (ahead). Preflight now maps these correctly to `ahead` and `behind`.
+- Preflight readiness now explicitly requires `behind == 0` and a successful compare command.
+- Added parser tests for ahead/behind ordering and malformed count output. Tests NOT RUN; runtime remains HOLD.
