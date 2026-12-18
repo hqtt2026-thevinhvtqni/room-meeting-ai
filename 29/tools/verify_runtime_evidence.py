@@ -94,6 +94,8 @@ def verify(run_dir: Path) -> dict:
             and failure.get("stage") == "asset_integrity_preflight"
             and failure.get("criterion") == "asset_integrity"
             and failure.get("reason") == "bound_asset_missing_or_hash_mismatch"
+            and failure.get("expected") == "all_bound_assets_exist_and_match_sha256"
+            and "HASH_MISMATCH" in str(failure.get("actual", ""))
             and expected_fields.issubset(failure)
             and all(failure.get(key) not in (None, "") for key in expected_fields)
         )
@@ -103,6 +105,7 @@ def verify(run_dir: Path) -> dict:
         valid_summary = (
             summary is not None
             and summary.get("render", {}).get("status") == "FAILED"
+            and summary.get("render", {}).get("run_id") == (failure.get("run_id") if failure else None)
             and summary.get("qc", {}).get("status") == "NOT_RUN"
             and summary.get("qc", {}).get("failures") == []
         )
