@@ -8,6 +8,7 @@ if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
 
 import preflight_runtime
+import verify_git_boundary
 
 
 @pytest.mark.parametrize(
@@ -49,3 +50,23 @@ def test_preflight_rejects_symlinked_evidence_root(tmp_path):
         pytest.skip("directory symlink creation is unavailable")
     with pytest.raises(ValueError, match="evidence_root_symlink_not_allowed"):
         preflight_runtime.run_preflight(repo, alias)
+
+
+
+def test_git_boundary_verifier_returns_blocked_for_missing_preflight(tmp_path):
+    result = verify_git_boundary.verify_git_boundary(tmp_path, tmp_path / "missing-preflight.json")
+    assert result["verdict"] == "BLOCKED"
+    assert result["checks"]["preflight_input_integrity"] is False
+
+
+def test_git_boundary_verifier_returns_blocked_for_symlinked_preflight(tmp_path):
+    actual = tmp_path / "actual.json"
+    actual.write_text("{}", encoding="utf-8")
+    alias = tmp_path / "preflight-link.json"
+    try:
+        alias.symlink_to(actual)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    result = verify_git_boundary.verify_git_boundary(tmp_path, alias)
+    assert result["verdict"] == "BLOCKED"
+    assert result["checks"]["preflight_input_integrity"] is False
