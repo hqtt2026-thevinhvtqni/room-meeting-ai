@@ -369,7 +369,7 @@ def render_storyboard(
 
             concat_list = work_dir / "concat.txt"
             concat_list.write_text(
-                "".join(f"file '{name}'\\n" for name in clip_names),
+                "".join(f"file '{name}'\n" for name in clip_names),
                 encoding="utf-8",
             )
             _run([
