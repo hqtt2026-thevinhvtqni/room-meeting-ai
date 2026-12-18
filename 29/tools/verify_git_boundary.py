@@ -29,11 +29,11 @@ def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
     before = snapshot.get("main_snapshot", {})
     checks = {
         "preflight_was_ready": snapshot.get("verdict") == "PREFLIGHT_READY_CANDIDATE",
-        "branch_matches": branch == EXPECTED_BRANCH == snapshot.get("branch"),
-        "head_unchanged": head == snapshot.get("head_sha") == local_work,
+        "branch_matches": branch_result.returncode == 0 and branch == EXPECTED_BRANCH == snapshot.get("branch"),
+        "head_unchanged": bool(head) and head == snapshot.get("head_sha") == local_work,
         "local_main_ref_unchanged": bool(before.get("refs_heads_main")) and local_main == before.get("refs_heads_main"),
         "origin_main_ref_unchanged": bool(before.get("refs_remotes_origin_main")) and origin_main == before.get("refs_remotes_origin_main"),
-        "working_tree_clean": not dirty,
+        "working_tree_clean": status.returncode == 0 and not dirty,
     }
     return {
         "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
