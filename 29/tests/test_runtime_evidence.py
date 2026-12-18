@@ -22,6 +22,11 @@ def _base_run(tmp_path, mode):
     run_dir = tmp_path / "w29-evidence" / "run-001"
     logs = run_dir / "logs"
     logs.mkdir(parents=True)
+    assets = run_dir / "input" / "assets"
+    assets.mkdir(parents=True)
+    source_asset = assets / "source.ppm"
+    source_asset.write_bytes(b"bound-source-asset")
+    source_sha = hashlib.sha256(source_asset.read_bytes()).hexdigest()
     bound = {
         "project_id": "w29-run-001",
         "width": 1920, "height": 1080, "fps": 12,
@@ -33,6 +38,7 @@ def _base_run(tmp_path, mode):
         "shots": [{
             "shot_id": "shot-01", "declared_duration_seconds": 5,
             "effective_duration_seconds": 5, "num_frames": 60,
+            "primary_asset_sha256": source_sha, "primary_asset_size_bytes": source_asset.stat().st_size,
         }],
     }
     output_dir = run_dir / "output"
@@ -47,6 +53,7 @@ def _base_run(tmp_path, mode):
 
 def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp_path):
     run_dir, logs, output_dir = _base_run(tmp_path, "negative-sha256")
+    (run_dir / "input" / "assets" / "source.ppm").write_bytes(b"tampered-after-bind")
     failure = {
         "event": "render_failed", "stage": "asset_integrity_preflight",
         "criterion": "asset_integrity",
@@ -66,6 +73,7 @@ def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp
 
 def test_verifier_rejects_negative_summary_without_four_field_original_event(tmp_path):
     run_dir, logs, _ = _base_run(tmp_path, "negative-sha256")
+    (run_dir / "input" / "assets" / "source.ppm").write_bytes(b"tampered-after-bind")
     failure = {
         "event": "render_failed", "stage": "asset_integrity_preflight",
         "criterion": "asset_integrity", "reason": "wrong_reason",
