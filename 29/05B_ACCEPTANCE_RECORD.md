@@ -159,5 +159,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Central timeout default: `COMMAND_TIMEOUT_SECONDS=300`. Renderer, Image Motion Adapter, and Slice-05B QC now use the shared bounded subprocess runner. Timeout evidence is structured; tool-capability preflight timeout is `BLOCKED`, render/concat timeout is `FAILED`, and QC timeout produces QC failure evidence. No automatic render retry.
 - Process-tree termination is best-effort: POSIX process groups are killed; Windows uses `taskkill /T /F` with direct-child fallback. This behavior still requires test execution on the target Windows machine.
 - Smoke profile is fixed at `1920x1080, 12fps, 5s, 60 frames`; the general 24fps release profile remains unchanged.
-- Evidence root is external to the repository: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`. The actual absolute path must be recorded during target-machine preflight.
-- Status: `TIMEOUT_HARDENING_SOURCE_ADDED` · `TESTS_ADDED_NOT_RUN` · `RUNNER_NOT_IMPLEMENTED` · `RUNTIME_NOT_RUN` · `HOLD` · `NO_RELEASE`.
+- Evidence root is external to the repository: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`. The actual absolute path must be recorded during target-machine preflight. Runner and verifier source now exist under `29/tools/`; they remain unexecuted.
+- Status: `TIMEOUT_HARDENING_SOURCE_ADDED` · `TESTS_ADDED_NOT_RUN` · `RUNNER_SOURCE_ADDED` · `RUNTIME_NOT_RUN` · `HOLD` · `NO_RELEASE`.
