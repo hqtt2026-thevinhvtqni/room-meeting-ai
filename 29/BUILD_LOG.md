@@ -135,3 +135,4 @@
 - NOT RUN: pytest, FFmpeg/FFprobe smoke, real MP4 render/QC, negative runtime E2E, PC acceptance, full runtime E2E.
 - NOT ENABLED: paid providers, Core, MCP, Workspace integration, PC execution, release.
 - STATUS: 05B-7_SOURCE_HARDENED · TESTS_ADDED_NOT_RUN · RUNTIME_NOT_RUN · NO_RUNTIME_PASS · NO_RELEASE.
+- Additional stale-output guard (source only): clear the active final_video artifact pointer before each bound render; retain prior files on disk but prevent a failed new run from leaving an old MP4 eligible for QC/export. Added a pipeline test for this behavior. Commits: 73d2ceb0a9f57893aad437b25ca5039431a30d6f (code); 4e3bed652688ad2f76cf26000eac263aed2ecfeb (test). Tests remain NOT RUN.
