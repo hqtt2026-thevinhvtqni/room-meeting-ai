@@ -42,10 +42,23 @@ def _base_run(tmp_path, mode):
         }],
     }
     output_dir = run_dir / "output"
+    auth_file = tmp_path / "authorization.json"
+    auth_file.write_text(json.dumps({"code": "AUTH-W29-05B-RT-002", "owner_decision": "APPROVED"}), encoding="utf-8")
+    preflight_file = tmp_path / "preflight.json"
+    preflight_file.write_text(json.dumps({
+        "verdict": "PREFLIGHT_READY_CANDIDATE", "head_sha": "a" * 40,
+    }), encoding="utf-8")
     runner = {
         "run_id": "run-001", "head_sha": "a" * 40, "mode": mode,
         "output_dir": str(output_dir), "brief_duration_seconds": 5,
         "bound_storyboard": bound, "renderer_run_id": "renderer-001",
+        "authorization_file": str(auth_file),
+        "authorization_file_sha256": hashlib.sha256(auth_file.read_bytes()).hexdigest(),
+        "authorization_file_unchanged_after_run": True,
+        "authorization_still_in_window_after_run": True,
+        "preflight_json": str(preflight_file),
+        "preflight_json_sha256": hashlib.sha256(preflight_file.read_bytes()).hexdigest(),
+        "preflight_file_unchanged_after_run": True,
     }
     _write(logs / "runner.json", runner)
     return run_dir, logs, output_dir
