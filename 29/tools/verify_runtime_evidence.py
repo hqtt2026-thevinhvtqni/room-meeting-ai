@@ -67,6 +67,29 @@ def verify(run_dir: Path) -> dict:
     all_ok &= check("head_sha_format", len(runner["head_sha"]) == 40
                     and all(ch in "0123456789abcdef" for ch in runner["head_sha"]),
                     runner["head_sha"], "40 lowercase hexadecimal characters")
+    auth_path = Path(runner.get("authorization_file", ""))
+    preflight_path = Path(runner.get("preflight_json", ""))
+    auth_hash = _sha256(auth_path) if auth_path.is_file() else None
+    preflight_hash = _sha256(preflight_path) if preflight_path.is_file() else None
+    all_ok &= check("authorization_file_binding",
+                    auth_hash is not None
+                    and auth_hash == runner.get("authorization_file_sha256")
+                    and runner.get("authorization_file_unchanged_after_run") is True
+                    and runner.get("authorization_still_in_window_after_run") is True,
+                    {"sha256": auth_hash, "unchanged": runner.get("authorization_file_unchanged_after_run"),
+                     "in_window": runner.get("authorization_still_in_window_after_run")},
+                    "authorization hash unchanged and window valid after run")
+    preflight_doc = _read(preflight_path) if preflight_hash else {}
+    all_ok &= check("preflight_file_binding",
+                    preflight_hash is not None
+                    and preflight_hash == runner.get("preflight_json_sha256")
+                    and runner.get("preflight_file_unchanged_after_run") is True
+                    and preflight_doc.get("verdict") == "PREFLIGHT_READY_CANDIDATE"
+                    and preflight_doc.get("head_sha") == runner["head_sha"],
+                    {"sha256": preflight_hash, "verdict": preflight_doc.get("verdict"),
+                     "head_sha": preflight_doc.get("head_sha"),
+                     "unchanged": runner.get("preflight_file_unchanged_after_run")},
+                    "same successful preflight SHA and HEAD")
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
     declared_duration = sum(item["declared_duration_seconds"] for item in bound["shots"])
