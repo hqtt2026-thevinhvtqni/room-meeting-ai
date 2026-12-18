@@ -149,5 +149,6 @@
 - Smoke profile is `1920x1080, 12fps, 5s, 60 frames`; general release profile remains 24fps. Evidence root is external to checkout: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`.
 - No runtime, FFmpeg smoke, PC test, provider call, Core/MCP call, merge, or release was performed. Current gate remains `HOLD` / `NO_RELEASE`.
 
-- Added offline runner/verifier source and unit tests: smoke-a, smoke-b, and negative-sha256; verifier validates both original `render_failed` and namespaced pipeline summary. It independently checks MP4 H.264/geometry/12fps/60 frames/duration/audio/decode and preserves three separate duration values. **Tests NOT RUN.**
+- Added offline runner, verifier, and stable manifest builder source with unit tests: smoke-a, smoke-b, and negative-sha256; verifier validates both original `render_failed` and namespaced pipeline summary. It independently checks MP4 H.264/geometry/12fps/60 frames/duration/audio/decode and preserves three separate duration values. **Tests NOT RUN.**
 - Process runner records command/exit/timeout/stdout/stderr to the `W29_PROCESS_LOG` JSONL path supplied by the runtime runner.
+- Stable manifest builder: explicit run_id/head_sha/timestamp_utc7, file size and SHA-256, two-pass file stability and inventory checks, symlink/non-regular file rejection, self-exclusion, and separate manifest SHA-256 file. This hash is not a digital signature. Tests NOT RUN.
