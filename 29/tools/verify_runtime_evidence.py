@@ -311,17 +311,25 @@ def _verify_impl(run_dir: Path) -> dict:
         authorization_doc.get("code") == "AUTH-W29-05B-RT-002"
         and authorization_doc.get("owner") == "Vinh"
         and authorization_doc.get("owner_decision") == "APPROVED"
+        and isinstance(authorization_doc.get("owner_signature"), str)
+        and bool(authorization_doc.get("owner_signature", "").strip())
         and authorization_doc.get("branch") == "work/29-hqtt-ai-video-studio"
         and authorization_doc.get("head_sha") == runner["head_sha"]
         and authorization_doc.get("target_machine") == runner.get("authorization_target_machine")
         and mode in authorization_doc.get("allowed_modes", [])
         and authorization_doc.get("evidence_root") is not None
+        and {"pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}.issubset(
+            set(authorization_doc.get("allowlist", []))
+        )
+        and {"paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"}.issubset(
+            set(authorization_doc.get("denylist", []))
+        )
     )
     all_ok &= check("authorization_contract",
                     auth_contract_ok,
                     {key: authorization_doc.get(key) for key in
                      ("code", "owner", "owner_decision", "branch", "head_sha", "target_machine", "allowed_modes")},
-                    "approved RT-002 matching HEAD, branch, target machine and mode")
+                    "approved RT-002 owner attestation, allow/deny lists, HEAD, branch, machine and mode")
     all_ok &= check("preflight_file_binding",
                     preflight_hash is not None
                     and preflight_hash == runner.get("preflight_json_sha256")
@@ -392,7 +400,11 @@ def _verify_impl(run_dir: Path) -> dict:
         all_ok &= check("negative_no_output_directory", not Path(runner["output_dir"]).exists(),
                         Path(runner["output_dir"]).exists(), False)
         all_ok &= check("negative_project_state", state.get("state") == "FAILED", state.get("state"), "FAILED")
-        structural = _is_structural_evidence_block(event_errors)
+        structural = (
+            _is_structural_evidence_block(event_errors)
+            or not output_path_ok or not auth_path_ok or not preflight_path_ok
+            or not auth_contract_ok
+        )
         result["verdict"] = "BLOCKED" if structural else ("INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED")
     else:
         output_dir = Path(runner["output_dir"])
@@ -515,7 +527,11 @@ def _verify_impl(run_dir: Path) -> dict:
                                  "path": render_event.get("path") if render_event else None,
                                  "bytes": render_event.get("bytes") if render_event else None},
                                 {"sha256": _sha256(video), "path": str(video), "bytes": video.stat().st_size})
-        structural = _is_structural_evidence_block(event_errors)
+        structural = (
+            _is_structural_evidence_block(event_errors)
+            or not output_path_ok or not auth_path_ok or not preflight_path_ok
+            or not auth_contract_ok
+        )
         result["verdict"] = "BLOCKED" if structural else ("SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED")
     _write(logs / "verifier.json", result)
     return result
