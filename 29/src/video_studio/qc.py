@@ -76,6 +76,22 @@ def _failure(criterion: str, reason: str, actual: Any, expected: Any) -> dict[st
     }
 
 
+def _duration_measurement(actual: float, expected: float) -> dict[str, str]:
+    """Return measured duration and signed deviation from the normalized timeline."""
+    return {
+        "measured": _fmt_seconds(actual),
+        "deviation": _fmt_seconds(actual - expected),
+        "absolute_deviation": _fmt_seconds(abs(actual - expected)),
+    }
+
+
+def _duration_expectation(expected: float, tolerance: float) -> dict[str, str]:
+    return {
+        "timeline_duration": _fmt_seconds(expected),
+        "tolerance": f"+/-{_fmt_seconds(tolerance)}",
+    }
+
+
 def _run_probe_for_storyboard(path: Path, ffprobe: str) -> tuple[dict[str, Any] | None, str | None]:
     try:
         proc = subprocess.run(
@@ -249,13 +265,25 @@ def run_storyboard_qc(
             if abs(container_duration - video_duration) > duration_tolerance_seconds:
                 failures.append(_failure(
                     "duration", "container_stream_duration_drift",
-                    {"container_duration": _fmt_seconds(container_duration), "video_duration": _fmt_seconds(video_duration)},
-                    f"abs(container_duration - video_duration) <= {_fmt_seconds(duration_tolerance_seconds)}",
+                    {
+                        "container": _fmt_seconds(container_duration),
+                        "video_stream": _fmt_seconds(video_duration),
+                        "absolute_drift": _fmt_seconds(abs(container_duration - video_duration)),
+                    },
+                    {"maximum_container_stream_drift": _fmt_seconds(duration_tolerance_seconds)},
                 ))
         if container_duration is not None and abs(container_duration - expected_duration) > duration_tolerance_seconds:
-            failures.append(_failure("duration", "duration_mismatch", _fmt_seconds(container_duration), _fmt_seconds(expected_duration)))
+            failures.append(_failure(
+                "duration", "duration_mismatch",
+                _duration_measurement(container_duration, expected_duration),
+                _duration_expectation(expected_duration, duration_tolerance_seconds),
+            ))
         if video_duration is not None and abs(video_duration - expected_duration) > duration_tolerance_seconds:
-            failures.append(_failure("duration", "duration_mismatch", _fmt_seconds(video_duration), _fmt_seconds(expected_duration)))
+            failures.append(_failure(
+                "duration", "duration_mismatch",
+                _duration_measurement(video_duration, expected_duration),
+                _duration_expectation(expected_duration, duration_tolerance_seconds),
+            ))
 
     # 4. Pixel format.
     if metadata is None:
@@ -314,7 +342,11 @@ def run_storyboard_qc(
             "pixel_format": "yuv420p" if pass_value else None,
             "fps": expected_fps,
             "container_duration": _fmt_seconds(container_duration) if metadata and 'container_duration' in locals() and container_duration is not None else None,
+            "container_duration_deviation": _duration_measurement(container_duration, expected_duration) if metadata and 'container_duration' in locals() and container_duration is not None else None,
             "video_duration": _fmt_seconds(video_duration) if metadata and 'video_duration' in locals() and video_duration is not None else None,
+            "video_duration_deviation": _duration_measurement(video_duration, expected_duration) if metadata and 'video_duration' in locals() and video_duration is not None else None,
+            "container_video_duration_drift": _fmt_seconds(abs(container_duration - video_duration)) if metadata and 'container_duration' in locals() and 'video_duration' in locals() and container_duration is not None and video_duration is not None else None,
+            "duration_tolerance": _fmt_seconds(duration_tolerance_seconds),
             "audio_codec": "aac" if pass_value and storyboard.audio_required else None,
             "decoded_frames": actual_frames if metadata and 'actual_frames' in locals() else None,
         },
