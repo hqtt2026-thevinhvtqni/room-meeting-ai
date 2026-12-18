@@ -164,3 +164,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 
 - Runtime runner now refuses to create a run folder without a matching `AUTH-W29-05B-RT-002` Owner approval record, exact branch/HEAD/target-machine/evidence-root, allowlist/denylist, and active time window. The `owner_signature` field is a recorded attestation, not cryptographic signature verification.
 - Read-only preflight and post-run Git boundary scripts, plus a JUnit leaf-suite parser, have been added. They are source-only; no preflight has been run on the target PC.
+
+- Runtime runner authorization is now bound to a SHA-256-stable `PREFLIGHT_READY_CANDIDATE` record. It requires preflight `head_sha`, branch, clean whole-repo status, target machine, evidence root, local main/origin-main snapshots, baseline, and behind=0; it rechecks the local clean branch/HEAD before creating a run folder and rechecks authorization/preflight file hashes and time window after each run.
