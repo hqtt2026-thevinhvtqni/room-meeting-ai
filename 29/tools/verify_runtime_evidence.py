@@ -316,6 +316,22 @@ def _verify_impl(run_dir: Path) -> dict:
         authorization_doc = _read(auth_path) if auth_hash else {}
     except (OSError, ValueError, json.JSONDecodeError):
         authorization_doc = {}
+    try:
+        auth_starts = datetime.fromisoformat(authorization_doc["valid_from_utc7"])
+        auth_ends = datetime.fromisoformat(authorization_doc["valid_until_utc7"])
+        run_started = datetime.fromisoformat(runner["started_at_utc7"])
+        run_finished = datetime.fromisoformat(runner["finished_at_utc7"])
+        authorization_window_covers_run = (
+            auth_starts.tzinfo is not None and auth_ends.tzinfo is not None
+            and run_started.tzinfo is not None and run_finished.tzinfo is not None
+            and auth_starts <= run_started <= run_finished <= auth_ends
+        )
+    except (KeyError, TypeError, ValueError):
+        authorization_window_covers_run = False
+    all_ok &= check("authorization_window_covers_run",
+                    authorization_window_covers_run,
+                    {key: authorization_doc.get(key) for key in ("valid_from_utc7", "valid_until_utc7")},
+                    "run start and finish both inside approved timezone-aware authorization window")
     auth_contract_ok = (
         authorization_doc.get("code") == "AUTH-W29-05B-RT-002"
         and authorization_doc.get("owner") == "Vinh"
@@ -420,6 +436,7 @@ def _verify_impl(run_dir: Path) -> dict:
             _is_structural_evidence_block(event_errors)
             or not output_path_ok or not auth_path_ok or not preflight_path_ok
             or not auth_contract_ok or not authorization_binding_ok or not preflight_binding_ok
+            or not authorization_window_covers_run
         )
         result["verdict"] = "BLOCKED" if structural else ("INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED")
     else:
