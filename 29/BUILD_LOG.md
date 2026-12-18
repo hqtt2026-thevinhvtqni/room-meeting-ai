@@ -189,3 +189,7 @@
 
 - Git subprocess timeout/spawn failures are converted to nonzero command results so preflight can still write a machine-readable `BLOCKED` record instead of exiting before evidence capture.
 - HEAD validity now also requires successful `git rev-parse` exit status. A focused test was added; tests NOT RUN.
+
+### Runtime entry main-ref binding
+
+- Before creating a runtime run directory, the runner now re-reads local `main` and `origin/main` and requires exact equality with the two preflight snapshots. Missing or changed refs stop execution. A focused test covers unchanged and changed refs; tests NOT RUN.
