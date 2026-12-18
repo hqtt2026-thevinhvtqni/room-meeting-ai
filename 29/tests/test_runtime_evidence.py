@@ -339,3 +339,23 @@ def test_two_layer_parser_accepts_project_evidence_wrapper_and_negative_alias(tm
     errors, meta = verifier.verify_evidence_two_layer(path, "neg_sha256")
     assert errors == []
     assert meta["project_state"] == "FAILED"
+
+
+
+def test_smoke_tool_preflight_blocked_is_structural_blocked(tmp_path):
+    path = tmp_path / "preflight-blocked.json"
+    _write(path, [
+        {"event": "render_blocked", "stage": "tool_preflight",
+         "reason": "ffmpeg_or_ffprobe_unavailable",
+         "actual": {"ffmpeg": None, "ffprobe": "/usr/bin/ffprobe"},
+         "expected": "both_ffmpeg_and_ffprobe_available"},
+        {"event": "bound_storyboard_pipeline_result",
+         "binding": {"status": "BOUND"},
+         "render": {"status": "BLOCKED"},
+         "qc": {"status": "NOT_RUN"}},
+    ])
+    errors, _ = verifier.verify_evidence_two_layer(
+        path, "smoke-a", audio_required=True, project_state="BLOCKED"
+    )
+    assert "smoke_render_preflight_blocked" in errors
+    assert verifier._is_structural_evidence_block(errors)
