@@ -51,6 +51,8 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         raise ValueError("invalid run_id")
     if not re.fullmatch(r"[0-9a-f]{40}", head_sha):
         raise ValueError("head_sha must be a full lowercase commit SHA")
+    if root.name != run_id:
+        raise ValueError("evidence root directory name must equal run_id")
 
     logs = root / "logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -71,6 +73,12 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         relative = path.relative_to(root).as_posix()
         entries.append({"path": relative, "size_bytes": after[2], "sha256": digest_second, "run_id": run_id})
         snapshots[relative] = (after, digest_second)
+
+    # A second inventory catches files added or removed during hashing.
+    final_files = _safe_files(root, excluded)
+    final_names = {path.relative_to(root).as_posix() for path in final_files}
+    if final_names != set(snapshots):
+        raise RuntimeError("evidence_file_set_changed_during_manifest")
 
     # Final whole-set pass catches changes made while other files were hashed.
     for relative, (identity, digest) in snapshots.items():
