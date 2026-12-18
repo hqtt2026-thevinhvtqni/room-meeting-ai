@@ -38,3 +38,12 @@
 - NOT RUN: pytest and a real MP4 render have not been executed in a trusted runtime. No runtime PASS is claimed.
 - Next: run Work 29 validation entrypoint; if unit tests pass, perform one local fixture render and inspect the MP4/manifest before considering pipeline integration.
 - Status: IMAGE_MOTION_ADAPTER_DRAFTED · TESTS_ADDED_NOT_RUN · INTEGRATION_NOT_WIRED · NO_RELEASE.
+
+
+## 2026-12-18 — Slice 05 storyboard & asset binder draft
+- DONE: Added `src/video_studio/storyboard.py` with schema-v1.0 validation, local asset-root confinement, SHA-256 verification, explicit 16:9/9:16/1:1/4:5 render dimensions, H.264/AAC constraints, camera-motion enum, video/no-camera-motion rule, typed optional audio assets, and cut-only timeline accounting.
+- DONE: Added `tests/test_storyboard.py` for local hash binding, dimension mismatch, path traversal, missing assets, hash mismatch, video camera-motion rejection, audio typing, fade fail-closed, and duration mismatch.
+- SAFETY: No network, provider calls, credentials, paid credits, Core/MCP writes, or PC execution. The binder is a validation/build component only.
+- NOT RUN: pytest, FFmpeg rendering, full E2E, QC, and PC validation remain NOT RUN.
+- NOT WIRED: Existing `renderer.py` still renders color fixtures; `pipeline.py` does not yet consume bound storyboard assets; persistence and human approval are not implemented.
+- Status: SLICE_05_BINDER_DRAFTED · TESTS_ADDED_NOT_RUN · RENDER_INTEGRATION_BLOCKED · NO_RELEASE.
