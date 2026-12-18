@@ -28,6 +28,7 @@ def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
     dirty = [line for line in status.stdout.splitlines() if line.strip()]
     before = snapshot.get("main_snapshot", {})
     checks = {
+        "preflight_was_ready": snapshot.get("verdict") == "PREFLIGHT_READY_CANDIDATE",
         "branch_matches": branch == EXPECTED_BRANCH == snapshot.get("branch"),
         "head_unchanged": head == snapshot.get("head_sha") == local_work,
         "local_main_ref_unchanged": bool(before.get("refs_heads_main")) and local_main == before.get("refs_heads_main"),
