@@ -169,3 +169,39 @@ def test_runtime_runner_accepts_only_matching_current_owner_authorization(tmp_pa
     assert approved["_file_sha256"]
     with pytest.raises(PermissionError, match="HEAD mismatch"):
         runtime_runner._validate_authorization(auth, "c" * 40, "smoke-a", tmp_path / "evidence")
+
+
+def test_runtime_runner_rechecks_exact_clean_git_checkout(tmp_path, monkeypatch):
+    import subprocess
+    import w29_runtime_runner as runtime_runner
+    head = "d" * 40
+
+    def fake_run(command, timeout_seconds):
+        if "symbolic-ref" in command:
+            return subprocess.CompletedProcess(command, 0, "work/29-hqtt-ai-video-studio\n", "")
+        if "status" in command:
+            return subprocess.CompletedProcess(command, 0, "", "")
+        return subprocess.CompletedProcess(command, 0, head + "\n", "")
+
+    monkeypatch.setattr(runtime_runner, "run_command", fake_run)
+    result = runtime_runner._validate_git_checkout(tmp_path, head)
+    assert result["branch"] == "work/29-hqtt-ai-video-studio"
+    assert result["head_sha"] == head
+    assert result["dirty_working_tree"] is False
+
+
+def test_runtime_runner_blocks_dirty_checkout_before_creating_run(tmp_path, monkeypatch):
+    import subprocess
+    import w29_runtime_runner as runtime_runner
+    head = "e" * 40
+
+    def fake_run(command, timeout_seconds):
+        if "symbolic-ref" in command:
+            return subprocess.CompletedProcess(command, 0, "work/29-hqtt-ai-video-studio\n", "")
+        if "status" in command:
+            return subprocess.CompletedProcess(command, 0, "?? untracked.txt\n", "")
+        return subprocess.CompletedProcess(command, 0, head + "\n", "")
+
+    monkeypatch.setattr(runtime_runner, "run_command", fake_run)
+    with pytest.raises(PermissionError, match="working tree is not clean"):
+        runtime_runner._validate_git_checkout(tmp_path, head)
