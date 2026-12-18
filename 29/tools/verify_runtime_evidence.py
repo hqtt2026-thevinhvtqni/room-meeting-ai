@@ -61,6 +61,11 @@ def verify(run_dir: Path) -> dict:
     bound = runner["bound_storyboard"]
     expected_frames = sum(item["num_frames"] for item in bound["shots"])
     all_ok = True
+    all_ok &= check("run_id_matches_directory", run_dir.name == runner["run_id"],
+                    run_dir.name, runner["run_id"])
+    all_ok &= check("head_sha_format", len(runner["head_sha"]) == 40
+                    and all(ch in "0123456789abcdef" for ch in runner["head_sha"]),
+                    runner["head_sha"], "40 lowercase hexadecimal characters")
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
     declared_duration = sum(item["declared_duration_seconds"] for item in bound["shots"])
@@ -98,6 +103,7 @@ def verify(run_dir: Path) -> dict:
             summary is not None
             and summary.get("render", {}).get("status") == "FAILED"
             and summary.get("qc", {}).get("status") == "NOT_RUN"
+            and summary.get("qc", {}).get("failures") == []
         )
         all_ok &= check("pipeline_summary_two_namespaces", valid_summary,
                         summary, {"render.status": "FAILED", "qc.status": "NOT_RUN"})
@@ -190,15 +196,25 @@ def verify(run_dir: Path) -> dict:
                                     {"type": type(exc).__name__, "detail": str(exc)}, "exit_code=0")
                 all_ok &= check("pipeline_qc_pass", summary is not None
                                 and summary.get("render", {}).get("status") == "COMPLETED"
+                                and summary.get("render", {}).get("run_id") == runner.get("renderer_run_id")
                                 and summary.get("qc", {}).get("status") == "PASSED"
-                                and summary.get("qc", {}).get("qc_passed") is True,
-                                summary, {"render.status": "COMPLETED", "qc.status": "PASSED", "qc_passed": True})
+                                and summary.get("qc", {}).get("qc_passed") is True
+                                and summary.get("qc", {}).get("actual", {}).get("decoded_frames") == expected_frames,
+                                summary, {"render.status": "COMPLETED", "render.run_id": runner.get("renderer_run_id"),
+                                          "qc.status": "PASSED", "qc_passed": True,
+                                          "qc.actual.decoded_frames": expected_frames})
                 all_ok &= check("project_ready_for_review", state.get("state") == "READY_FOR_REVIEW",
                                 state.get("state"), "READY_FOR_REVIEW")
                 render_event = next((item for item in evidence if item.get("event") == "render_complete_pending_qc"), None)
                 all_ok &= check("output_sha256_bound_to_render_event",
-                                render_event is not None and render_event.get("sha256") == _sha256(video),
-                                render_event.get("sha256") if render_event else None, _sha256(video))
+                                render_event is not None
+                                and render_event.get("sha256") == _sha256(video)
+                                and render_event.get("path") == str(video)
+                                and render_event.get("bytes") == video.stat().st_size,
+                                {"sha256": render_event.get("sha256") if render_event else None,
+                                 "path": render_event.get("path") if render_event else None,
+                                 "bytes": render_event.get("bytes") if render_event else None},
+                                {"sha256": _sha256(video), "path": str(video), "bytes": video.stat().st_size})
         result["verdict"] = "SMOKE_VERIFIED_CANDIDATE" if all_ok else "FAILED"
     _write(logs / "verifier.json", result)
     return result
