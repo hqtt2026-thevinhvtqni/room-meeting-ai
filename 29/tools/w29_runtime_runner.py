@@ -95,8 +95,11 @@ def _validate_authorization(
     if digest_before != digest_after:
         raise PermissionError("authorization file changed while being read")
     authorization = json.loads(raw)
-    preflight_path = Path(authorization.get("preflight_json", "")).expanduser().resolve()
-    if preflight_path.is_symlink() or not preflight_path.is_file() or checkout == preflight_path or checkout in preflight_path.parents:
+    preflight_input = Path(authorization.get("preflight_json", "")).expanduser()
+    if preflight_input.is_symlink():
+        raise PermissionError("preflight evidence must not be a symlink")
+    preflight_path = preflight_input.resolve()
+    if not preflight_path.is_file() or checkout == preflight_path or checkout in preflight_path.parents:
         raise PermissionError("preflight evidence must be a regular file outside the Git checkout")
     preflight_hash_before = _sha256(preflight_path)
     preflight_raw = preflight_path.read_text(encoding="utf-8")
@@ -178,7 +181,10 @@ def run(args: argparse.Namespace) -> int:
     checkout = Path(__file__).resolve().parents[2]
     if evidence_root == checkout or checkout in evidence_root.parents:
         raise ValueError("evidence_root must be outside the Git checkout")
-    authorization_path = Path(args.authorization_file).expanduser().resolve()
+    authorization_input = Path(args.authorization_file).expanduser()
+    if authorization_input.is_symlink():
+        raise ValueError("authorization file must not be a symlink")
+    authorization_path = authorization_input.resolve()
     if authorization_path == checkout or checkout in authorization_path.parents:
         raise ValueError("authorization file must be outside the Git checkout")
     authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root, checkout)
