@@ -100,8 +100,8 @@ def build_zoompan_filter(
     return (
         f"scale={source_w}:{source_h}:force_original_aspect_ratio=increase,"
         f"crop={source_w}:{source_h},"
-        f"zoompan=z='{zoom}':x='max(0,min(iw-iw/zoom,{x}))':"
-        f"y='max(0,min(ih-ih/zoom,{y}))':d=1:s={width}x{height}:fps={fps},"
+        f"zoompan=z='{zoom}':x='max(0\\,min(iw-iw/zoom\\,{x}))':"
+        f"y='max(0\\,min(ih-ih/zoom\\,{y}))':d=1:s={width}x{height}:fps={fps},"
         "setsar=1,format=yuv420p"
     )
 
