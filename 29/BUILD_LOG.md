@@ -58,3 +58,15 @@
 - NOT RUN: pytest, FFmpeg render, QC, E2E, and PC validation. No runtime PASS is claimed.
 - NOT DONE: 05B-2 adapter alignment, 05B-3 real asset rendering, and 05B-4 QC remain pending. No provider/MCP/Core/Workspace/PC actions or paid generation.
 - Status: `05B-1_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `05B-2_PENDING` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## 2026-12-18 — Slice 05B-2 Binder-to-adapter alignment
+- DONE: Introduced shared `CameraMotion` enum in the Binder contract; adapter consumes the same enum values and rejects unknown/case/underscore aliases.
+- DONE: Removed adapter-owned aspect-ratio dimensions. Adapter now requires explicit width, height, fps, and num_frames from the bound storyboard/shot.
+- DONE: Adapter requests exactly `num_frames` output frames, uses the Binder FPS, enforces even output dimensions, `SAR=1:1`, and `yuv420p`.
+- DONE: Removed MPEG-4 fallback; adapter fails closed unless H.264 `libx264` is available, matching schema/QC codec contract.
+- DONE: Added adapter FFprobe checks for H.264, dimensions, frame rate, decoded frame count, SAR, and pixel format; SHA-256 now uses chunked reads.
+- DONE: Added unit tests for enum values, frame/geometry validation, single-frame behavior, and H.264-only encoder selection.
+- NOT RUN: pytest, FFmpeg rendering, QC, E2E, and PC validation. No runtime PASS is claimed.
+- NOT WIRED: `renderer.py` / `pipeline.py` still do not consume `BoundStoryboard`; 05B-3 must invoke `verify_bound_assets` immediately before rendering and record failures in project evidence.
+- Status: `05B-2_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `05B-3_PENDING` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
