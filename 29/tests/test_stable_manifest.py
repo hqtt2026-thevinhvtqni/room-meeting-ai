@@ -3,7 +3,11 @@ import json
 from pathlib import Path
 
 import pytest
+import sys
 
+TOOLS = Path(__file__).resolve().parents[1] / "tools"
+if str(TOOLS) not in sys.path:
+    sys.path.insert(0, str(TOOLS))
 from build_stable_manifest import build_manifest
 
 
