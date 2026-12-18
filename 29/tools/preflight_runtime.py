@@ -31,7 +31,15 @@ REQUIRED_FILES = [
 
 
 def _git(repo: Path, *args: str):
-    return run_command(["git", "-C", str(repo), *args], timeout_seconds=30)
+    command = ["git", "-C", str(repo), *args]
+    try:
+        return run_command(command, timeout_seconds=30)
+    except Exception as exc:
+        # Keep preflight machine-readable on timeout/spawn failure; callers
+        # interpret this nonzero result as BLOCKED rather than losing the record.
+        return subprocess.CompletedProcess(
+            command, -1, "", f"{type(exc).__name__}: {exc}"
+        )
 
 
 def _ref_sha(repo: Path, ref: str):
@@ -85,7 +93,8 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
 
     branch_result = _git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")
     branch = branch_result.stdout.strip() if branch_result.returncode == 0 else None
-    head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    head_result = _git(repo, "rev-parse", "HEAD")
+    head = head_result.stdout.strip()
     local_branch_head = _ref_sha(repo, f"refs/heads/{EXPECTED_BRANCH}")
     local_main = _ref_sha(repo, "refs/heads/main")
     origin_main = _ref_sha(repo, "refs/remotes/origin/main")
@@ -109,7 +118,7 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
     required_refs_present = all((local_branch_head, local_main, origin_main, baseline))
     branch_ok = branch_result.returncode == 0 and branch == EXPECTED_BRANCH and head == local_branch_head
     git_status_ok = status.returncode == 0
-    git_head_ok = bool(head)
+    git_head_ok = head_result.returncode == 0 and bool(head)
     tools_ok = all(tools[name].get("path") and tools[name].get("version")
                    and tools[name].get("exit_code") == 0
                    for name in ("pytest", "ffmpeg", "ffprobe"))
