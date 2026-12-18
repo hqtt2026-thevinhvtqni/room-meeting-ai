@@ -16,3 +16,16 @@
 - VERIFIED: GitHub fetch returned the branch's `manual_clipboard.py` and ingest evidence; branch search returned `work/29-hqtt-ai-video-studio`.
 - NOT VERIFIED: No runtime validation was executed as part of this GitHub sync. Historical validation artifacts dated 2026-10-23 are preserved as historical evidence only.
 - Governance: Work 29 remains IN PROGRESS; Magnific v5 runtime G1-G4 remain NOT VERIFIED by this sync; G5 remains BLOCKED pending integration with real Core. No release claim.
+
+
+## 2026-12-18 — Provider contract foundation
+- VERIFIED: Branch `work/29-hqtt-ai-video-studio` exists; `main` was not targeted.
+- DONE: Expanded `src/video_studio/provider.py` with provider-neutral capabilities, validated generation request, cost estimate, normalized task state/result metadata, and stable retry-aware provider errors.
+- DONE: Preserved compatibility with the existing synchronous `VideoProvider.generate_shot(...)` mock pipeline interface.
+- DONE: Added `tests/test_provider_contract.py` for request validation, paid opt-in/spend ceiling, capability validation, estimate/task normalization, and provider error metadata.
+- DONE: Documented the contract baseline and credential/spend safety rules in `ARCHITECTURE.md`.
+- Commits: `96e1f00b31830572578f7a3f2acf27f24be7a9f4`, `0ff45ecb3a7ef88004f64fd0b7f064223df34fed`, `2ccaf3f5abc2bdd39dc2db34a185770ac914fd80`, `c33640be43c6d1adb084abb1db42bf26c9a2c8aa`.
+- NOT RUN: Python/pytest and FFmpeg/FFprobe validation were not executed in this session. No runtime PASS is claimed.
+- NOT DONE: No live provider, MCP gateway, Core, Workspace, PC runtime, or paid generation was enabled.
+- Next: inspect the existing test/validation entrypoint, run offline contract tests when a trusted runtime is available, then design the FFmpeg image-to-video adapter using capability detection and encoder fallback. Wan/ComfyUI remains blocked until its real workflow/API mapping is implemented.
+- Status: PROVIDER_CONTRACT_DRAFTED · TESTS_ADDED_NOT_RUN · INTEGRATION_BLOCKED · NO_RELEASE.
