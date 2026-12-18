@@ -359,3 +359,36 @@ def test_smoke_tool_preflight_blocked_is_structural_blocked(tmp_path):
     )
     assert "smoke_render_preflight_blocked" in errors
     assert verifier._is_structural_evidence_block(errors)
+
+
+
+def test_runtime_runner_rechecks_main_refs_against_preflight_snapshot(tmp_path, monkeypatch):
+    import subprocess
+    import w29_runtime_runner as runtime_runner
+
+    head = "f" * 40
+    snapshot = {"refs_heads_main": "1" * 40, "refs_remotes_origin_main": "2" * 40}
+
+    def fake_run(command, timeout_seconds):
+        if "symbolic-ref" in command:
+            return subprocess.CompletedProcess(command, 0, "work/29-hqtt-ai-video-studio\n", "")
+        if "status" in command:
+            return subprocess.CompletedProcess(command, 0, "", "")
+        if "refs/heads/main" in command:
+            return subprocess.CompletedProcess(command, 0, snapshot["refs_heads_main"] + "\n", "")
+        if "refs/remotes/origin/main" in command:
+            return subprocess.CompletedProcess(command, 0, snapshot["refs_remotes_origin_main"] + "\n", "")
+        return subprocess.CompletedProcess(command, 0, head + "\n", "")
+
+    monkeypatch.setattr(runtime_runner, "run_command", fake_run)
+    result = runtime_runner._validate_git_checkout(tmp_path, head, snapshot)
+    assert result["main_snapshot"] == snapshot
+
+    def changed_main(command, timeout_seconds):
+        if "refs/heads/main" in command:
+            return subprocess.CompletedProcess(command, 0, "9" * 40 + "\n", "")
+        return fake_run(command, timeout_seconds)
+
+    monkeypatch.setattr(runtime_runner, "run_command", changed_main)
+    with pytest.raises(PermissionError, match="main refs changed"):
+        runtime_runner._validate_git_checkout(tmp_path, head, snapshot)
