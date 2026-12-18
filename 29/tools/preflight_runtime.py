@@ -24,6 +24,9 @@ REQUIRED_FILES = [
     "29/tools/w29_runtime_runner.py",
     "29/tools/verify_runtime_evidence.py",
     "29/tools/build_stable_manifest.py",
+    "29/tools/verify_junit.py",
+    "29/tools/preflight_runtime.py",
+    "29/tools/verify_git_boundary.py",
 ]
 
 
