@@ -205,3 +205,12 @@ def test_brief_duration_contract_uses_declared_seconds_not_rounded_timeline(tmp_
     assert bound.shots[0].num_frames == 60
     assert bound.shots[0].effective_duration_seconds == 2.5
     assert bound.timeline_duration_seconds == 2.5
+
+
+
+def test_audio_required_defaults_to_true_for_legacy_manifests(tmp_path: Path):
+    (tmp_path / "hero.jpg").write_bytes(b"x")
+    data = make_storyboard()
+    assert "audio_required" not in data["render"]
+    bound = bind_storyboard(data, tmp_path)
+    assert bound.audio_required is True
