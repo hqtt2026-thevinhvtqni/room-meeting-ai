@@ -111,3 +111,14 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Adapter FFprobe verification checks H.264, dimensions, FPS, exact decoded frame count, SAR, and pixel format before writing its manifest. This is adapter-local verification, not a substitute for full project QC.
 - Tests added for enum consistency, geometry/FPS/frame input validation, one-frame safety, H.264-only behavior, and explicit geometry. Tests are NOT RUN; no runtime PASS is claimed.
 - The adapter is still not wired into `renderer.py` or `pipeline.py`. `verify_bound_assets` is not yet invoked by a render entrypoint; that mandatory gate belongs to 05B-3.
+
+
+## 15. Slice 05B-3 bound-asset renderer and safe concat
+`src/video_studio/storyboard_renderer.py` adds a separate Slice-05B entrypoint; the legacy fixture renderer is preserved.
+- The first render operation is `verify_bound_assets()`. Missing/unreadable/hash-changed bound assets fail before output-directory creation, temporary-file creation, or FFmpeg invocation; the project receives structured failure evidence.
+- Each shot is rendered in a unique per-run temporary directory. Image shots use the shared image-motion adapter with Binder dimensions/FPS/`num_frames`; video shots are normalized to the same dimensions, FPS, H.264, SAR 1:1, and yuv420p. Short video sources fail by exact decoded-frame verification rather than silently looping.
+- When `audio_required=true`, every shot gets its own AAC stream. A bound audio asset is padded/trimmed to that shot's normalized duration; otherwise a finite stereo silence source is used. AAC is normalized to 48 kHz, two channels, stereo. The implementation checks the resulting audio stream and allows only one AAC packet of duration tolerance for encoder packetization.
+- When `audio_required=false`, no audio input or audio stream is created.
+- Before concat, each clip is probed and checked for one H.264 video stream, expected dimensions/FPS/SAR/pixel format/frame count, and the required AAC stream parameters. A stream-signature comparison rejects mismatched clips before the concat process starts.
+- Concat runs only after all shot checks pass, with a per-run concat list and stream copy. Intermediate clips/manifests/list are isolated and removed with the temporary directory. The final evidence is explicitly `render_complete_pending_qc` with `qc_status=NOT_RUN`; it is not a QC PASS.
+- `render_storyboard()` is a new standalone entrypoint. It is not yet wired into `pipeline.py` or the existing project persistence path. Runtime tests and a real MP4 render remain NOT RUN.
