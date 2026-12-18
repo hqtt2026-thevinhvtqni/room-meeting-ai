@@ -80,16 +80,85 @@ def run_offline_e2e(project_id: str, brief: VideoBrief, output_dir: Path) -> Vid
     return project
 
 
+def _append_bound_pipeline_evidence(
+    project: VideoProject,
+    storyboard: BoundStoryboard,
+    evidence_start: int,
+) -> None:
+    """Append a namespaced 05B summary without changing the legacy evidence list."""
+    run_events = project.evidence[evidence_start:]
+    render_event = next(
+        (item for item in reversed(run_events)
+         if item.get("event") in {"render_complete_pending_qc", "render_failed", "render_blocked"}),
+        {},
+    )
+    qc_event = next(
+        (item for item in reversed(run_events)
+         if item.get("event") == "qc_result" and item.get("mode") == "slice_05b"),
+        {},
+    )
+    render_status = (
+        "COMPLETED" if render_event.get("event") == "render_complete_pending_qc"
+        else "BLOCKED" if render_event.get("event") == "render_blocked"
+        else "FAILED" if render_event.get("event") == "render_failed"
+        else "NOT_STARTED"
+    )
+    qc_status = (
+        "PASSED" if qc_event.get("qc_passed") is True
+        else "FAILED" if qc_event.get("qc_passed") is False
+        else "NOT_RUN"
+    )
+    expected = {
+        "video_codec": storyboard.video_codec,
+        "audio_codec": storyboard.audio_codec if storyboard.audio_required else None,
+        "dimensions": f"{storyboard.width}x{storyboard.height}",
+        "sar": "1:1",
+        "timeline_duration_seconds": storyboard.timeline_duration_seconds,
+        "duration_tolerance_seconds": 0.5,
+        "pixel_format": "yuv420p",
+        "decoded_frames": sum(shot.num_frames for shot in storyboard.shots),
+    }
+    project.evidence.append({
+        "event": "bound_storyboard_pipeline_result",
+        "mode": "slice_05b",
+        "binding": {
+            "status": "BOUND",
+            "project_id": storyboard.project_id,
+            "timeline_duration_seconds": storyboard.timeline_duration_seconds,
+            "expected_frames": expected["decoded_frames"],
+            "audio_required": storyboard.audio_required,
+            "asset_count": sum(
+                1 + (shot.audio_asset is not None) for shot in storyboard.shots
+            ),
+        },
+        "render": {
+            "status": render_status,
+            "run_id": render_event.get("run_id"),
+            "output_dir": render_event.get("output_dir"),
+            "output_path": render_event.get("path"),
+            "temp_policy": render_event.get("temp_policy", "cleanup_on_exit"),
+            "error": render_event.get("actual") or render_event.get("reason"),
+        },
+        "qc": {
+            "status": qc_status,
+            "qc_passed": qc_event.get("qc_passed"),
+            "actual": qc_event.get("verified", {}),
+            "expected": expected,
+            "failures": qc_event.get("failures", []),
+        },
+    })
+
+
 def run_bound_storyboard_pipeline(
     project: VideoProject,
     storyboard: BoundStoryboard,
     output_dir: str | Path,
 ) -> VideoProject:
-    """Run the offline Slice-05B path with one bound contract shared by render and QC.
+    """Run Slice-05B with one immutable bound contract shared by render and QC.
 
-    The legacy run_render/run_quality_gate path remains unchanged. This path
-    accepts only a previously bound local storyboard; it never invokes a
-    generation provider, Core, MCP, or network service.
+    Legacy run_render/run_quality_gate/run_offline_e2e remain separate and
+    unchanged. The namespaced summary is appended as an additional evidence
+    event, preserving the historical list-shaped evidence contract.
     """
     if project.project_id != storyboard.project_id:
         raise ValueError("project_id must match the bound storyboard project_id")
@@ -98,17 +167,25 @@ def run_bound_storyboard_pipeline(
             f"bound storyboard pipeline requires DRAFT or PLANNED, got {project.state.value}"
         )
 
+    evidence_start = len(project.evidence)
     try:
-        # render_storyboard performs verify_bound_assets before tool lookup,
-        # output-directory creation, temp files, or any FFmpeg invocation.
+        # Renderer verifies every bound hash before tool lookup, output/temp
+        # creation, or FFmpeg. A failure short-circuits QC.
         render_storyboard(project, storyboard, output_dir)
     except Exception:
-        # Preserve BLOCKED when local FFmpeg/FFprobe tools are unavailable;
-        # integrity/render/concat errors are FAILED in the renderer itself.
         if project.state not in {JobState.BLOCKED, JobState.FAILED}:
             project.state = JobState.FAILED
+        _append_bound_pipeline_evidence(project, storyboard, evidence_start)
         raise
 
-    # Pass the exact same immutable BoundStoryboard instance used for render.
-    run_storyboard_qc(project, storyboard)
+    try:
+        # Pass the exact same immutable BoundStoryboard instance used for render.
+        run_storyboard_qc(project, storyboard)
+    except Exception:
+        if project.state not in {JobState.BLOCKED, JobState.FAILED}:
+            project.state = JobState.FAILED
+        _append_bound_pipeline_evidence(project, storyboard, evidence_start)
+        raise
+
+    _append_bound_pipeline_evidence(project, storyboard, evidence_start)
     return project
