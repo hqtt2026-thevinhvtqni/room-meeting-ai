@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -14,6 +15,8 @@ UTC7 = timezone(timedelta(hours=7))
 
 def _identity(path: Path) -> tuple[int, int, int, int]:
     info = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode):
+        raise RuntimeError(f"non_regular_evidence_file: {path}")
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
 
 
