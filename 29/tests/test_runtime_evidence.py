@@ -470,3 +470,23 @@ def test_verifier_rejects_symlinked_run_root(tmp_path):
     assert result["verdict"] == "BLOCKED"
     assert result["checks"][0]["name"] == "verifier_input_integrity"
     assert "run_dir_symlink_not_allowed" in result["checks"][0]["actual"]["detail"]
+
+
+
+def test_verifier_blocks_run_outside_authorization_validity_window(tmp_path):
+    run_dir, logs, _ = _base_run(tmp_path, "smoke-b")
+    runner_path = logs / "runner.json"
+    runner = json.loads(runner_path.read_text(encoding="utf-8"))
+    runner["finished_at_utc7"] = "2026-12-18T08:01:00+07:00"
+    _write(runner_path, runner)
+    _write(logs / "project-evidence.json", [
+        {"event": "bound_storyboard_pipeline_result",
+         "binding": {"status": "BOUND"},
+         "render": {"status": "COMPLETED", "run_id": "renderer-001"},
+         "qc": {"status": "PASSED", "qc_passed": True, "actual": {"decoded_frames": 60}}},
+    ])
+    _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW"})
+    result = verifier.verify(run_dir)
+    assert result["verdict"] == "BLOCKED"
+    assert not next(item for item in result["checks"]
+                    if item["name"] == "authorization_window_covers_run")["passed"]
