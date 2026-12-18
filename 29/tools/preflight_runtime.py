@@ -39,6 +39,21 @@ def _ref_sha(repo: Path, ref: str):
     return result.stdout.strip() if result.returncode == 0 else None
 
 
+def _parse_ahead_behind(left_right_count: str) -> tuple[int, int] | None:
+    """Parse git rev-list --left-right --count BASELINE...HEAD as (ahead, behind)."""
+    parts = left_right_count.split()
+    if len(parts) != 2:
+        return None
+    try:
+        baseline_only, head_only = (int(part) for part in parts)
+    except ValueError:
+        return None
+    if baseline_only < 0 or head_only < 0:
+        return None
+    # Git prints left-side (BASELINE-only) first, then right-side (HEAD-only).
+    return head_only, baseline_only
+
+
 def _version(executable: str, args: list[str], log: Path):
     path = shutil.which(executable)
     if not path:
@@ -80,9 +95,9 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
     compare = _git(repo, "rev-list", "--left-right", "--count", f"{BASELINE}...HEAD")
     ahead = behind = None
     if compare.returncode == 0:
-        parts = compare.stdout.split()
-        if len(parts) == 2:
-            ahead, behind = int(parts[0]), int(parts[1])
+        parsed_counts = _parse_ahead_behind(compare.stdout)
+        if parsed_counts is not None:
+            ahead, behind = parsed_counts
 
     missing_files = [name for name in REQUIRED_FILES if not (repo / name).is_file()]
     tools = {
@@ -99,8 +114,11 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
                    and tools[name].get("exit_code") == 0
                    for name in ("pytest", "ffmpeg", "ffprobe"))
     clean = git_status_ok and len(dirty_entries) == 0
-    compare_ok = ahead is not None and behind is not None
-    ready = branch_ok and git_head_ok and required_refs_present and clean and compare_ok and not missing_files and tools_ok
+    compare_ok = compare.returncode == 0 and ahead is not None and behind is not None
+    ready = (
+        branch_ok and git_head_ok and required_refs_present and clean
+        and compare_ok and behind == 0 and not missing_files and tools_ok
+    )
     result = {
         "schema_version": "1.0",
         "preflight_id": preflight_id,
