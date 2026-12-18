@@ -118,6 +118,10 @@ def test_asset_integrity_failure_stops_before_tool_lookup_or_render(tmp_path: Pa
         render_storyboard(project, storyboard, tmp_path / "out")
     assert project.state == JobState.FAILED
     assert project.evidence[-1]["stage"] == "asset_integrity_preflight"
+    assert project.evidence[-1]["criterion"] == "asset_integrity"
+    assert project.evidence[-1]["reason"] == "bound_asset_missing_or_hash_mismatch"
+    assert project.evidence[-1]["actual"]
+    assert project.evidence[-1]["expected"] == "all_bound_assets_exist_and_match_sha256"
     assert not (tmp_path / "out").exists()
 
 
