@@ -70,7 +70,9 @@ def _load_evidence_events(evidence_path: Path):
         return (events, []) if events else ([], ["evidence_no_events_found"])
 
 
-def verify_evidence_two_layer(evidence_path: Path, mode: str, audio_required: bool = True):
+def verify_evidence_two_layer(
+    evidence_path: Path, mode: str, audio_required: bool = True, project_state: str | None = None
+):
     """Validate original renderer event and namespaced pipeline summary."""
     events, load_errors = _load_evidence_events(evidence_path)
     if load_errors:
@@ -96,9 +98,10 @@ def verify_evidence_two_layer(evidence_path: Path, mode: str, audio_required: bo
         if not isinstance(namespaces.get(namespace), dict):
             errors.append(f"summary_missing_namespace:{namespace}")
     project_obj = summary.get("project")
-    project_state = summary.get("project_state")
-    if project_state is None and isinstance(project_obj, dict):
-        project_state = project_obj.get("state")
+    summary_project_state = summary.get("project_state")
+    if summary_project_state is None and isinstance(project_obj, dict):
+        summary_project_state = project_obj.get("state")
+    project_state = summary_project_state or project_state
     meta["project_state"] = project_state
     render_ns = namespaces.get("render") if isinstance(namespaces.get("render"), dict) else {}
     qc_ns = namespaces.get("qc") if isinstance(namespaces.get("qc"), dict) else {}
@@ -169,6 +172,7 @@ def _is_structural_evidence_block(errors):
         or error.startswith("missing_raw_event:")
         or error.startswith("missing_summary_event:")
         or error.endswith(".missing_stage")
+        or ".missing_field:" in error and error.startswith("render_failed[")
         or error.startswith("summary_missing_namespace:")
         or error == "summary_missing_evidence_namespaces"
         for error in errors
@@ -216,7 +220,8 @@ def verify(run_dir: Path) -> dict:
 
     bound = runner["bound_storyboard"]
     event_errors, event_meta = verify_evidence_two_layer(
-        logs / "project-evidence.json", mode, bool(bound.get("audio_required", True))
+        logs / "project-evidence.json", mode, bool(bound.get("audio_required", True)),
+        state.get("state") if isinstance(state, dict) else None,
     )
     all_ok = True
     for error in event_errors:
