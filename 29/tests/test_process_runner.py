@@ -1,3 +1,4 @@
+import json
 import subprocess
 
 import pytest
@@ -50,7 +51,35 @@ def test_run_command_terminates_process_tree_on_timeout(monkeypatch):
     assert "tool" in caught.value.args_command
 
 
-@pytest.mark.parametrize("value", [0, -1, True, None])
+@pytest.mark.parametrize("value", [0, -1, True, None, float("nan"), float("inf")])
 def test_run_command_rejects_invalid_timeout(value):
     with pytest.raises(ValueError, match="positive number"):
         runner.run_command(["tool"], timeout_seconds=value)
+
+
+def test_timeout_config_reads_environment(monkeypatch):
+    monkeypatch.setenv("W29_SUBPROCESS_TIMEOUT_SECONDS", "42.5")
+    assert runner._load_timeout_seconds() == 42.5
+
+
+def test_run_command_writes_one_jsonl_process_record(tmp_path, monkeypatch):
+    class FakeProcess:
+        pid = 789
+        returncode = 0
+        def __init__(self, *args, **kwargs):
+            pass
+        def communicate(self, timeout=None):
+            return "version", ""
+        def poll(self):
+            return 0
+
+    log_path = tmp_path / "logs" / "processes.jsonl"
+    monkeypatch.setenv("W29_PROCESS_LOG", str(log_path))
+    monkeypatch.setattr(runner.subprocess, "Popen", FakeProcess)
+
+    runner.run_command(["tool", "-version"], timeout_seconds=5)
+    records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    assert len(records) == 1
+    assert records[0]["command"] == ["tool", "-version"]
+    assert records[0]["status"] == "COMPLETED"
+    assert records[0]["return_code"] == 0
