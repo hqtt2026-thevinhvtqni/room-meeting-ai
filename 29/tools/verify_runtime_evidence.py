@@ -63,11 +63,22 @@ def verify(run_dir: Path) -> dict:
     all_ok = True
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
-    all_ok &= check("brief_duration_kept_separate", runner["brief_duration_seconds"] == runner["brief_duration_seconds"],
-                    runner["brief_duration_seconds"], "VideoBrief.duration_seconds preserved")
+    declared_duration = sum(item["declared_duration_seconds"] for item in bound["shots"])
+    normalized_duration = sum(item["effective_duration_seconds"] for item in bound["shots"])
+    all_ok &= check("brief_duration_kept_separate",
+                    runner["brief_duration_seconds"] == bound["brief_duration_seconds"],
+                    {"project_brief": runner["brief_duration_seconds"],
+                     "storyboard_brief": bound["brief_duration_seconds"]},
+                    "preserved independently from normalized QC timeline")
+    all_ok &= check("brief_matches_declared_shots",
+                    abs(float(bound["brief_duration_seconds"]) - declared_duration) <= 0.001,
+                    {"brief": bound["brief_duration_seconds"], "declared_shots": declared_duration},
+                    "difference <= 0.001 seconds")
     all_ok &= check("timeline_from_bound_storyboard",
-                    runner["bound_storyboard"]["timeline_duration_seconds"] == bound["timeline_duration_seconds"],
-                    bound["timeline_duration_seconds"], "BoundStoryboard.timeline_duration_seconds")
+                    abs(float(bound["timeline_duration_seconds"]) - normalized_duration) <= 1e-9,
+                    {"bound_timeline": bound["timeline_duration_seconds"],
+                     "sum_effective_shots": normalized_duration},
+                    "sum of Binder-normalized shot durations")
 
     if mode == "negative-sha256":
         failure = next((item for item in evidence if item.get("event") == "render_failed"), None)
@@ -97,9 +108,11 @@ def verify(run_dir: Path) -> dict:
     else:
         output_dir = Path(runner["output_dir"])
         mp4s = sorted(output_dir.glob("render-*.mp4")) if output_dir.is_dir() else []
-        one_output = len(mp4s) == 1 and mp4s[0].is_file() and mp4s[0].stat().st_size > 0
+        expected_name = f"render-{runner.get('renderer_run_id')}.mp4"
+        one_output = (len(mp4s) == 1 and mp4s[0].is_file()
+                      and mp4s[0].stat().st_size > 0 and mp4s[0].name == expected_name)
         all_ok &= check("fresh_nonempty_mp4", one_output,
-                        [str(p) for p in mp4s], "exactly one nonempty render-<renderer_run_id>.mp4")
+                        [str(p) for p in mp4s], f"exactly one nonempty {expected_name}")
         if one_output:
             video = mp4s[0]
             os.environ["W29_PROCESS_LOG"] = str(logs / "processes.jsonl")
@@ -108,23 +121,41 @@ def verify(run_dir: Path) -> dict:
             if not ffprobe or not ffmpeg:
                 all_ok &= check("ffmpeg_tools_available", False, {"ffmpeg": ffmpeg, "ffprobe": ffprobe}, "both available")
             else:
-                probe = run_command([
-                    ffprobe, "-v", "error", "-count_frames", "-show_entries",
-                    "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,"
-                    "sample_aspect_ratio,pix_fmt,nb_read_frames,duration",
-                    "-of", "json", str(video)
-                ], timeout_seconds=COMMAND_TIMEOUT_SECONDS)
-                metadata = json.loads(probe.stdout)
+                try:
+                    probe = run_command([
+                        ffprobe, "-v", "error", "-count_frames", "-show_entries",
+                        "format=duration:stream=codec_type,codec_name,width,height,avg_frame_rate,"
+                        "sample_aspect_ratio,pix_fmt,nb_read_frames,duration",
+                        "-of", "json", str(video)
+                    ], timeout_seconds=COMMAND_TIMEOUT_SECONDS)
+                    metadata = json.loads(probe.stdout)
+                    (logs / "ffprobe.json").write_text(
+                        json.dumps(metadata, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+                    )
+                except Exception as exc:
+                    all_ok &= check("ffprobe_exit_and_json", False,
+                                    {"type": type(exc).__name__, "detail": str(exc)},
+                                    "ffprobe exit 0 and valid JSON")
+                    metadata = {}
+                    probe = None
                 streams = metadata.get("streams", [])
                 videos = [item for item in streams if item.get("codec_type") == "video"]
                 audios = [item for item in streams if item.get("codec_type") == "audio"]
                 video_meta = videos[0] if len(videos) == 1 else {}
                 actual_frames = int(video_meta.get("nb_read_frames", -1))
-                duration = float((metadata.get("format") or {}).get("duration", "nan"))
+                try:
+                    duration = float((metadata.get("format") or {}).get("duration", "nan"))
+                except (TypeError, ValueError):
+                    duration = float("nan")
                 fps = video_meta.get("avg_frame_rate")
+                try:
+                    video_duration = float(video_meta.get("duration", "nan"))
+                except (TypeError, ValueError):
+                    video_duration = float("nan")
                 audio_required = bool(bound["audio_required"])
-                all_ok &= check("ffprobe_exit_and_json", probe.returncode == 0 and isinstance(metadata, dict),
-                                probe.returncode, 0)
+                if probe is not None:
+                    all_ok &= check("ffprobe_exit_and_json", probe.returncode == 0 and isinstance(metadata, dict),
+                                    probe.returncode, 0)
                 all_ok &= check("video_codec", video_meta.get("codec_name") == "h264", video_meta.get("codec_name"), "h264")
                 all_ok &= check("dimensions", (video_meta.get("width"), video_meta.get("height")) == (1920, 1080),
                                 (video_meta.get("width"), video_meta.get("height")), (1920, 1080))
@@ -136,14 +167,27 @@ def verify(run_dir: Path) -> dict:
                 all_ok &= check("decoded_frames", actual_frames == expected_frames, actual_frames, expected_frames)
                 all_ok &= check("container_duration", abs(duration - bound["timeline_duration_seconds"]) <= TOLERANCE_SECONDS,
                                 duration, bound["timeline_duration_seconds"])
+                all_ok &= check("video_stream_duration",
+                                abs(video_duration - bound["timeline_duration_seconds"]) <= TOLERANCE_SECONDS,
+                                video_duration, bound["timeline_duration_seconds"])
+                all_ok &= check("container_video_duration_drift",
+                                abs(duration - video_duration) <= TOLERANCE_SECONDS,
+                                abs(duration - video_duration), f"<= {TOLERANCE_SECONDS}")
                 audio_ok = (len(audios) == 1 and audios[0].get("codec_name") == "aac") if audio_required else len(audios) == 0
                 all_ok &= check("audio_contract", audio_ok,
                                 [{"codec": a.get("codec_name")} for a in audios],
                                 "one AAC stream" if audio_required else "no audio stream")
-                decode = run_command([ffmpeg, "-v", "error", "-i", str(video), "-f", "null", "-"],
-                                     timeout_seconds=COMMAND_TIMEOUT_SECONDS)
-                all_ok &= check("ffmpeg_full_decode", decode.returncode == 0,
-                                {"exit_code": decode.returncode, "stderr": decode.stderr[-800:]}, "exit_code=0")
+                try:
+                    decode = run_command([ffmpeg, "-v", "error", "-i", str(video), "-f", "null", "-"],
+                                         timeout_seconds=COMMAND_TIMEOUT_SECONDS)
+                    (logs / "ffmpeg-decode.log").write_text(
+                        f"exit_code={decode.returncode}\\n{decode.stderr or decode.stdout}", encoding="utf-8"
+                    )
+                    all_ok &= check("ffmpeg_full_decode", decode.returncode == 0,
+                                    {"exit_code": decode.returncode, "stderr": decode.stderr[-800:]}, "exit_code=0")
+                except Exception as exc:
+                    all_ok &= check("ffmpeg_full_decode", False,
+                                    {"type": type(exc).__name__, "detail": str(exc)}, "exit_code=0")
                 all_ok &= check("pipeline_qc_pass", summary is not None
                                 and summary.get("render", {}).get("status") == "COMPLETED"
                                 and summary.get("qc", {}).get("status") == "PASSED"
