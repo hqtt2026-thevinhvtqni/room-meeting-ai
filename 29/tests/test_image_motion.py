@@ -66,3 +66,13 @@ def test_image_motion_run_converts_command_timeout_to_structured_error(monkeypat
     monkeypatch.setattr(adapter, "run_command", timeout)
     with pytest.raises(ImageMotionError, match="subprocess_timeout"):
         adapter._run(["ffmpeg", "-version"], timeout_seconds=3.0)
+
+def test_encoder_discovery_timeout_is_classified_as_preflight_blocked(monkeypatch):
+    import video_studio.image_motion as adapter
+
+    monkeypatch.setattr(
+        adapter, "_run",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ImageMotionError("subprocess_timeout")),
+    )
+    with pytest.raises(adapter.ImageMotionPreflightError, match="image_motion_preflight_timeout"):
+        adapter._available_encoders("ffmpeg")
