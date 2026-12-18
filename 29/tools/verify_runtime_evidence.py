@@ -294,11 +294,14 @@ def _verify_impl(run_dir: Path) -> dict:
     preflight_path_ok = preflight_path.is_file() and not preflight_path.is_symlink()
     auth_hash = _sha256(auth_path) if auth_path_ok else None
     preflight_hash = _sha256(preflight_path) if preflight_path_ok else None
+    authorization_binding_ok = (
+        auth_hash is not None
+        and auth_hash == runner.get("authorization_file_sha256")
+        and runner.get("authorization_file_unchanged_after_run") is True
+        and runner.get("authorization_still_in_window_after_run") is True
+    )
     all_ok &= check("authorization_file_binding",
-                    auth_hash is not None
-                    and auth_hash == runner.get("authorization_file_sha256")
-                    and runner.get("authorization_file_unchanged_after_run") is True
-                    and runner.get("authorization_still_in_window_after_run") is True,
+                    authorization_binding_ok,
                     {"sha256": auth_hash, "unchanged": runner.get("authorization_file_unchanged_after_run"),
                      "in_window": runner.get("authorization_still_in_window_after_run")},
                     "authorization hash unchanged and window valid after run")
@@ -330,15 +333,18 @@ def _verify_impl(run_dir: Path) -> dict:
                     {key: authorization_doc.get(key) for key in
                      ("code", "owner", "owner_decision", "branch", "head_sha", "target_machine", "allowed_modes")},
                     "approved RT-002 owner attestation, allow/deny lists, HEAD, branch, machine and mode")
+    preflight_binding_ok = (
+        preflight_hash is not None
+        and preflight_hash == runner.get("preflight_json_sha256")
+        and runner.get("preflight_file_unchanged_after_run") is True
+        and preflight_doc.get("verdict") == "PREFLIGHT_READY_CANDIDATE"
+        and preflight_doc.get("head_sha") == runner["head_sha"]
+        and preflight_doc.get("branch") == "work/29-hqtt-ai-video-studio"
+        and preflight_doc.get("target_machine") == runner.get("authorization_target_machine")
+        and preflight_doc.get("main_snapshot") == runner.get("git_context", {}).get("main_snapshot")
+    )
     all_ok &= check("preflight_file_binding",
-                    preflight_hash is not None
-                    and preflight_hash == runner.get("preflight_json_sha256")
-                    and runner.get("preflight_file_unchanged_after_run") is True
-                    and preflight_doc.get("verdict") == "PREFLIGHT_READY_CANDIDATE"
-                    and preflight_doc.get("head_sha") == runner["head_sha"]
-                    and preflight_doc.get("branch") == "work/29-hqtt-ai-video-studio"
-                    and preflight_doc.get("target_machine") == runner.get("authorization_target_machine")
-                    and preflight_doc.get("main_snapshot") == runner.get("git_context", {}).get("main_snapshot"),
+                    preflight_binding_ok,
                     {"sha256": preflight_hash, "verdict": preflight_doc.get("verdict"),
                      "head_sha": preflight_doc.get("head_sha"),
                      "unchanged": runner.get("preflight_file_unchanged_after_run")},
@@ -403,7 +409,7 @@ def _verify_impl(run_dir: Path) -> dict:
         structural = (
             _is_structural_evidence_block(event_errors)
             or not output_path_ok or not auth_path_ok or not preflight_path_ok
-            or not auth_contract_ok
+            or not auth_contract_ok or not authorization_binding_ok or not preflight_binding_ok
         )
         result["verdict"] = "BLOCKED" if structural else ("INTENTIONAL_NEGATIVE_CONFIRMED" if all_ok else "FAILED")
     else:
