@@ -103,8 +103,12 @@ def verify_evidence_two_layer(
         summary_project_state = project_obj.get("state")
     project_state = summary_project_state or project_state
     meta["project_state"] = project_state
+    binding_ns = namespaces.get("binding") if isinstance(namespaces.get("binding"), dict) else {}
     render_ns = namespaces.get("render") if isinstance(namespaces.get("render"), dict) else {}
     qc_ns = namespaces.get("qc") if isinstance(namespaces.get("qc"), dict) else {}
+    meta["binding_status"] = binding_ns.get("status")
+    if binding_ns.get("status") != "BOUND":
+        errors.append(f"summary_binding_status_not_BOUND:{binding_ns.get('status')}")
     meta["render_status"] = render_ns.get("status")
     meta["qc_status"] = qc_ns.get("status")
     for namespace in ALLOWED_NAMESPACES:
@@ -174,6 +178,7 @@ def _is_structural_evidence_block(errors):
         or error.endswith(".missing_stage")
         or ".missing_field:" in error and error.startswith("render_failed[")
         or error.startswith("summary_missing_namespace:")
+        or error.startswith("summary_binding_status_not_BOUND:")
         or error == "summary_missing_evidence_namespaces"
         or error.startswith("evidence_ndjson_parse_error:")
         for error in errors
