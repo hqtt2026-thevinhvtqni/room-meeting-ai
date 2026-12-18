@@ -83,7 +83,8 @@ def run_command(
         raise ValueError("timeout_seconds must be a positive finite number")
     command = [str(part) for part in args]
     popen_kwargs = {
-        "capture_output": True,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
         "text": True,
     }
     if os.name == "nt":
