@@ -74,8 +74,8 @@ Security rule: adapters must not serialize credentials into project manifests, t
 `src/video_studio/image_motion.py` provides a local-only still-image renderer:
 - Camera moves: zoom-in, zoom-out, pan-left, pan-right, static.
 - Ratios: 9:16, 16:9, 1:1, 4:5.
-- Encoder selection checks the installed FFmpeg encoder list, preferring `libx264` and falling back to `mpeg4`; it fails closed if neither is available.
-- FFprobe verifies a video stream and duration; output includes SHA-256 and a JSON sidecar manifest.
+- The original adapter draft used an MPEG-4 fallback; Slice 05B-2 removed that fallback. The current Slice-05B adapter accepts only H.264 `libx264` and fails closed when unavailable.
+- The Slice-05B adapter verifies H.264, explicit dimensions/FPS, exact decoded frame count, SAR 1:1, and yuv420p; output includes SHA-256 and a JSON sidecar manifest.
 - No provider credentials, network calls, paid credits, or subject-motion synthesis.
 
 Important semantic boundary: this adapter creates camera motion over a still image. It must not be described as AI subject animation or image-to-video generation that changes the subject. The Mê prototype remains preserved as an isolated source snapshot; this adapter is a selective, independently testable implementation in the Work 29 package.
@@ -133,4 +133,5 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Duration expected is `BoundStoryboard.timeline_duration_seconds`; both container and video stream duration are checked with 0.5-second tolerance, and container/video drift is checked separately.
 - Decode contract: FFmpeg must exit 0 and FFprobe `-count_frames` must report exactly `sum(shot.num_frames)` decoded video frames.
 - On complete pass, evidence includes `qc_passed=true`, empty failures, and verified measured values; state becomes READY_FOR_REVIEW. Any failure records the full failure list and sets FAILED.
+- Duration evidence records container and video-stream measurements, signed and absolute deviation from `timeline_duration_seconds`, container/video drift, and the explicit 0.5-second tolerance. This is source-level evidence design; runtime values remain NOT RUN until FFprobe/FFmpeg execute on a trusted machine.
 - Legacy `run_qc(project)` remains unchanged. Pipeline dispatch/wiring of the bound storyboard entrypoint is intentionally a later integration task; runtime tests remain NOT RUN.
