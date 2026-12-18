@@ -306,6 +306,9 @@ def render_storyboard(
     run_id = uuid.uuid4().hex
     destination = Path(output_dir)
     final = destination / f"render-{run_id}.mp4"
+    # A failed new run must never leave a prior run's artifact pointer eligible
+    # for QC or export. The previous file, if any, is not deleted.
+    project.artifacts.pop("final_video", None)
 
     try:
         # This integrity check is deliberately the first filesystem/tool action.
