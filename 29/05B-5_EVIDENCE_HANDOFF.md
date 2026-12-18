@@ -252,3 +252,45 @@ The original 05B-5 handoff recorded Pipeline wiring as OPEN. Source-level wiring
 - Next gate: authorized offline runtime validation only after the user explicitly authorizes execution on a suitable machine. No paid providers, Core/MCP, or release.
 
 Updated status: `PIPELINE_WIRING_SOURCE_DONE` · `TESTS_ADDED_NOT_RUN` · `RUNTIME_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## Addendum — 05B-7 Pipeline Contract Audit & Test Hardening (2026-12-18)
+
+05B-7 source audit and hardening have been added on the existing Work29 branch. This addendum supersedes the earlier 05B-6-only wiring status, but it does not represent executed tests or runtime acceptance.
+
+- Dual path: the opt-in Slice-05B entrypoint remains separate; legacy run_render/run_quality_gate/run_offline_e2e/run_qc signatures and brief-duration semantics are preserved.
+- Evidence compatibility: project.evidence remains a list for legacy consumers. A structured bound_storyboard_pipeline_result event adds binding/render/qc namespaces without changing the historical container type.
+- Binding summary: records BOUND status, project identity, normalized timeline duration, expected frame count, audio_required, and bound asset count.
+- Render summary: records COMPLETED/FAILED/BLOCKED/NOT_STARTED, run_id, output_dir, output path, and temp cleanup policy.
+- QC summary: records PASSED/FAILED/NOT_RUN, qc_passed, actual, expected, and the original failures. Each failure is retained with criterion/reason/actual/expected.
+- Run isolation: UUID per run and unique render-<run_id>.mp4 final path. No project_id or shot_id is used to construct renderer output/temp paths. Previous successful MP4s are not overwritten or reused by later runs.
+- Cleanup policy: TemporaryDirectory removes intermediate clips/concat list on success and failure; successful final MP4 remains; partial final MP4 is deleted on failure. Bound source assets are not modified.
+- Fail-closed tests added: post-bind hash mutation stops before FFmpeg/FFprobe tool lookup and QC; render failure short-circuits QC; QC failure is represented separately from render failure.
+- Legacy tests added: old entrypoint signatures/evidence shape remain intact and legacy QC still compares against project.brief.duration_seconds.
+- Other tests added: same-object handoff; audio_required true/false/default true; complete four-field QC failures; unique output per run; cleanup on success/failure; path-safe output despite unsafe project_id.
+
+### 05B-7 source trace
+
+| Type | Commit |
+|---|---|
+| Pipeline code | 6cdefb0fe0f619bee4b982d2d04b8b9bc0d6d161 |
+| Renderer code | db162ba755e385b3bb43e24a62d0034b44d9b817 |
+| Renderer correction | a009af105d5890c0e57b413a68d24872efe62c9e |
+| Pipeline tests | dba263c0a37f4cc911e9253bb542c22e5ba8c4ee |
+| Renderer tests | b19ba4cf1ec9c0848eba15cf9fdc4cd221ce360e |
+| QC tests | 4f4f85c1d6c40eafbf1eb5075136bed04c2fd7f7 |
+| Pipeline QC failure test | b3608b9e4a7b2da0cb3cf50a4bbe0c21c5b34eef |
+| Binder audio-default test | b218a2616e8deec5d029f0fcb3b9077c6156ff46 |
+| Architecture | 53b52e5fc19ba9c36f0bba16e516b62055e272bc |
+| Build Log | 44e3d9787f5bf5706cba2d13f4af66f8b32badbc |
+
+### Acceptance status
+
+- SOURCE: `05B-7_SOURCE_HARDENED`.
+- TESTS: added, **NOT RUN**. No passed/failed/skipped counts are available.
+- RUNTIME: `NOT RUN`; no FFmpeg/FFprobe smoke, MP4 E2E, or negative runtime result.
+- BRANCH: source changes target only `work/29-hqtt-ai-video-studio`; final ahead/behind comparison is pending in this addendum's verification pass.
+- PROVIDERS / CORE / MCP / PC / RELEASE: not enabled or executed.
+- VERDICT: `NO_RUNTIME_PASS` · `NO_RELEASE` · runtime authorization remains closed.
+
+Runtime commands and execution authorization remain separate from this source-level handoff. Do not treat mocked tests as FFmpeg runtime evidence.
