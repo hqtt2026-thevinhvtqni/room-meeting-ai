@@ -65,7 +65,8 @@
 
 ## Xác nhận điều kiện khóa & Ranh giới
 
-- [ ] **Thông số kỹ thuật chuẩn:** `1920x1080` (16:9), `24fps`, H.264/AAC, `SAR 1:1`, `pix_fmt yuv420p`.
+- [ ] **Thông số kỹ thuật chuẩn/phát hành:** `1920x1080` (16:9), `24fps`, H.264/AAC, `SAR 1:1`, `pix_fmt yuv420p`.
+- [ ] **Smoke E2E profile (không thay chuẩn phát hành):** `smoke_fps=12`, `1920x1080`, `1 shot × 5s = 60 frames`, `cut`, `camera_motion=none`; Smoke A `audio_required=true` có AAC; Smoke B `audio_required=false` không có audio stream khi không bind audio asset.
 - [ ] **Dual-mode & ranh giới legacy:** Slice 05B dùng `BoundStoryboard.timeline_duration_seconds` và `expected_frames = sum(shot.num_frames)`; caller legacy không bị ép chuyển sang Slice 05B.
 - [ ] **Cấu trúc lỗi & namespace:** Đủ 4 trường `criterion`, `reason`, `actual`, `expected`; `verify_bound_assets()` sau bind → `render.asset_integrity`; lỗi concat → `render.concat`; phân biệt `INTENTIONAL_NEGATIVE` và `UNEXPECTED_FAILURE`.
 - [ ] **Phạm vi Git & dirty tree:** Kiểm tra toàn bộ repository; file untracked, log tạm hoặc artifact ngoài `29/` đều khiến `dirty_working_tree=DIRTY`; `DETACHED_HEAD` không được xác nhận là đúng nhánh làm việc.
@@ -109,8 +110,9 @@ git diff --name-status <baseline_sha>...HEAD -- 29/
 ## Phụ lục B — Log Thô, Đối chiếu Sai lệch & Giới hạn
 
 - **Mã phiếu ủy quyền runtime:** `NONE — NO_RUNTIME_AUTH`.
+- **Phiếu cũ:** `AUTH-W29-05B-RT-001` không còn gắn với HEAD sau các commit hardening; không được dùng để mở runtime. Phiếu thay thế `AUTH-W29-05B-RT-002` vẫn `DRAFT/PENDING`, chưa được Owner phê duyệt.
 - **Môi trường / phiên bản:** OS `<...>`, Python `<...>`, pytest `<...>`, ffmpeg `<...>`, ffprobe `<...>`.
-- **Thư mục log thô cô lập theo run_id:** `<path_to_raw_logs>`.
+- **Gốc bằng chứng thống nhất:** `W29_EVIDENCE_ROOT=<acceptance_root>/artifacts/w29_runtime` (nằm ngoài Git checkout); mỗi run tại `<W29_EVIDENCE_ROOT>/<run_id>/{input,output,logs}`. Không dùng thêm `runtime-evidence/` song song và không tạo log runtime bên trong checkout.
 - **Quy tắc phân tầng:** pytest là tầng Test, không phải Runtime. Chưa chạy pytest → `TESTS_ADDED_NOT_RUN`; chạy đạt có log → `TEST_VERIFIED`; lỗi thực thi → ghi `TEST_FAILED` hoặc `BLOCKED` theo nguyên nhân. Smoke E2E và FFmpeg/FFprobe mới cập nhật cột Runtime.
 
 | Loại kiểm chứng | run_id / Lệnh | Exit code | passed / failed / skipped hoặc qc_passed | Tên file log thô | Kích thước (bytes) | SHA-256 | Trạng thái tầng |
@@ -130,6 +132,7 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 
 - **SHA-256 log/artifact:** Khi có runtime, ghi tên file, kích thước byte và SHA-256 của từng log/output được viện dẫn; hash phải được tính từ đúng file trong thư mục run cô lập.
 - **Ca âm:** Chỉ ghi negative test đạt khi hệ thống phát hiện đúng lỗi chủ đích và dừng đúng điểm; lỗi ngoài dự kiến trong ca kỳ vọng PASS là `UNEXPECTED_FAILURE` và kích hoạt điều kiện dừng.
+- **Timeout policy:** subprocess cục bộ dùng `COMMAND_TIMEOUT_SECONDS=300` qua runner dùng chung; timeout ở tool-capability preflight → `BLOCKED`; timeout trong render/concat hoặc QC decode/probe → `FAILED`; không tự retry; process group/tree được terminate best-effort và phải lưu log.
 - **Ranh giới cấm:** Không merge/push vào `main`, không gọi provider trả phí, không nối Core/MCP, không nâng `RUNTIME_VERIFIED` hoặc `RELEASE_READY` khi thiếu log thô.
 
 ---
@@ -148,3 +151,13 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 ---
 
 **Kết luận:** Tài liệu này là hồ sơ cấu trúc nghiệm thu. Khi chưa có phiếu runtime hợp lệ và log thực thi gắn với đúng HEAD, giữ nguyên `HOLD_NO_RUNTIME_PASS`, `RUNTIME_NOT_RUN`, `NO_RELEASE`. Việc tạo/commit tài liệu không phải bằng chứng test hoặc runtime đạt.
+
+
+## Addendum — Runtime preparation hardening (source-only)
+
+- Subprocess timeout hardening was added after the original acceptance record was created. The prior authorization slip `AUTH-W29-05B-RT-001` is invalid for the new HEAD; replacement `AUTH-W29-05B-RT-002` remains pending and does not authorize execution.
+- Central timeout default: `COMMAND_TIMEOUT_SECONDS=300`. Renderer, Image Motion Adapter, and Slice-05B QC now use the shared bounded subprocess runner. Timeout evidence is structured; tool-capability preflight timeout is `BLOCKED`, render/concat timeout is `FAILED`, and QC timeout produces QC failure evidence. No automatic render retry.
+- Process-tree termination is best-effort: POSIX process groups are killed; Windows uses `taskkill /T /F` with direct-child fallback. This behavior still requires test execution on the target Windows machine.
+- Smoke profile is fixed at `1920x1080, 12fps, 5s, 60 frames`; the general 24fps release profile remains unchanged.
+- Evidence root is external to the repository: `<acceptance_root>/artifacts/w29_runtime/<run_id>/`. The actual absolute path must be recorded during target-machine preflight.
+- Status: `TIMEOUT_HARDENING_SOURCE_ADDED` · `TESTS_ADDED_NOT_RUN` · `RUNNER_NOT_IMPLEMENTED` · `RUNTIME_NOT_RUN` · `HOLD` · `NO_RELEASE`.
