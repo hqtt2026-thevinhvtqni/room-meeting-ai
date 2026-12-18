@@ -58,9 +58,18 @@ def _write_ppm(path: Path, width: int = 320, height: int = 180) -> None:
 
 
 def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root: Path) -> dict:
-    authorization = json.loads(path.read_text(encoding="utf-8"))
-    required_actions = {"synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}
+    if path.is_symlink() or not path.is_file():
+        raise PermissionError("authorization file must be a regular non-symlink file")
+    digest_before = _sha256(path)
+    raw = path.read_text(encoding="utf-8")
+    digest_after = _sha256(path)
+    if digest_before != digest_after:
+        raise PermissionError("authorization file changed while being read")
+    authorization = json.loads(raw)
+    required_actions = {"pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}
+    required_denials = {"paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"}
     allowed_actions = set(authorization.get("allowlist", []))
+    denied_actions = set(authorization.get("denylist", []))
     if authorization.get("code") != "AUTH-W29-05B-RT-002":
         raise PermissionError("authorization code must be AUTH-W29-05B-RT-002")
     if authorization.get("owner") != "Vinh" or authorization.get("owner_decision") != "APPROVED":
@@ -79,6 +88,8 @@ def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root:
         raise PermissionError("requested runtime mode is not allow-listed")
     if not required_actions.issubset(allowed_actions):
         raise PermissionError("authorization allowlist is incomplete")
+    if not required_denials.issubset(denied_actions):
+        raise PermissionError("authorization denylist is incomplete")
     try:
         starts = datetime.fromisoformat(authorization["valid_from_utc7"])
         ends = datetime.fromisoformat(authorization["valid_until_utc7"])
@@ -87,6 +98,7 @@ def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root:
     now = datetime.now(UTC7)
     if starts.tzinfo is None or ends.tzinfo is None or not starts <= now <= ends:
         raise PermissionError("authorization is outside its validity window")
+    authorization["_file_sha256"] = digest_before
     return authorization
 
 
@@ -214,7 +226,7 @@ def run(args: argparse.Namespace) -> int:
         "head_sha": args.head_sha,
         "authorization_code": authorization["code"],
         "authorization_file": str(authorization_path),
-        "authorization_file_sha256": _sha256(authorization_path),
+        "authorization_file_sha256": authorization["_file_sha256"],
         "authorization_target_machine": authorization["target_machine"],
         "mode": args.mode,
         "started_at_utc7": started,
