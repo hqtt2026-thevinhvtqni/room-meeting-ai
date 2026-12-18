@@ -23,6 +23,7 @@ if str(SRC) not in sys.path:
 
 from video_studio.models import JobState, VideoBrief
 from video_studio.pipeline import create_project, run_bound_storyboard_pipeline
+from video_studio.process_runner import run_command
 from video_studio.storyboard import load_and_bind_storyboard
 
 UTC7 = timezone(timedelta(hours=7))
@@ -56,6 +57,31 @@ def _write_ppm(path: Path, width: int = 320, height: int = 180) -> None:
             pixels.extend(((x * 255 // max(width - 1, 1)), (y * 255 // max(height - 1, 1)), 96))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(header + pixels)
+
+
+def _validate_git_checkout(checkout: Path, expected_head: str) -> dict:
+    branch = run_command(
+        ["git", "-C", str(checkout), "symbolic-ref", "--quiet", "--short", "HEAD"],
+        timeout_seconds=30,
+    )
+    head = run_command(["git", "-C", str(checkout), "rev-parse", "HEAD"], timeout_seconds=30)
+    work_ref = run_command(
+        ["git", "-C", str(checkout), "rev-parse", "--verify", "refs/heads/work/29-hqtt-ai-video-studio"],
+        timeout_seconds=30,
+    )
+    status = run_command(
+        ["git", "-C", str(checkout), "status", "--porcelain=v1", "--untracked-files=all"],
+        timeout_seconds=30,
+    )
+    branch_name = branch.stdout.strip() if branch.returncode == 0 else None
+    head_sha = head.stdout.strip()
+    if branch_name != "work/29-hqtt-ai-video-studio":
+        raise PermissionError("runtime checkout is not on the authorized Work29 branch")
+    if head.returncode != 0 or work_ref.returncode != 0 or head_sha != expected_head or work_ref.stdout.strip() != expected_head:
+        raise PermissionError("runtime checkout HEAD does not match the approved HEAD")
+    if status.returncode != 0 or status.stdout.strip():
+        raise PermissionError("runtime checkout working tree is not clean")
+    return {"branch": branch_name, "head_sha": head_sha, "dirty_working_tree": False}
 
 
 def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root: Path) -> dict:
@@ -130,6 +156,8 @@ def run(args: argparse.Namespace) -> int:
     if authorization_path == checkout or checkout in authorization_path.parents:
         raise ValueError("authorization file must be outside the Git checkout")
     authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root)
+    os.environ.pop("W29_PROCESS_LOG", None)
+    git_context = _validate_git_checkout(checkout, args.head_sha)
     run_root = evidence_root / args.run_id
     if run_root.exists():
         raise FileExistsError(f"run evidence directory already exists: {run_root}")
@@ -239,6 +267,7 @@ def run(args: argparse.Namespace) -> int:
         "authorization_file_unchanged_after_run": authorization_file_unchanged,
         "authorization_still_in_window_after_run": authorization_still_in_window,
         "authorization_target_machine": authorization["target_machine"],
+        "git_context": git_context,
         "mode": args.mode,
         "started_at_utc7": started,
         "finished_at_utc7": _timestamp(),
