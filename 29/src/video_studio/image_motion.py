@@ -65,7 +65,7 @@ def _run(
 def select_video_encoder(available: set[str]) -> str:
     # Binder/QC contract requires H.264; MPEG-4 Part 2 is not a valid fallback.
     if ENCODER not in available:
-        raise ImageMotionError("H.264 encoder libx264 unavailable; refusing non-H.264 fallback")
+        raise ImageMotionPreflightError("H.264 encoder libx264 unavailable; refusing non-H.264 fallback")
     return ENCODER
 
 
@@ -219,9 +219,7 @@ def _available_encoders(ffmpeg: str) -> set[str]:
     try:
         proc = _run([ffmpeg, "-hide_banner", "-encoders"])
     except ImageMotionError as exc:
-        if "subprocess_timeout" in str(exc):
-            raise ImageMotionPreflightError(f"image_motion_preflight_timeout: {exc}") from exc
-        raise
+        raise ImageMotionPreflightError(f"image_motion_tool_preflight_failed: {exc}") from exc
     encoders: set[str] = set()
     for line in proc.stdout.splitlines():
         fields = line.split()
