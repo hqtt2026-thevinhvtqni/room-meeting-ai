@@ -172,7 +172,7 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
             save_rollout_record(self.make_record("../evil"), self.records_dir)
         self.assertEqual(ctx.exception.code, "invalid_record_id")
 
-    def test_validation_reports_schema_and_duplicates(self) -> None:
+    def test_validation_reports_schema_and_rejects_filename_id_alias(self) -> None:
         save_rollout_record(self.make_record(), self.records_dir)
         tampered = self.make_record("rec-rollout-task-2")
         tampered["outcome"] = "MAYBE"
@@ -181,15 +181,17 @@ class RolloutRecordPersistenceTests(unittest.TestCase):
         self.assertEqual(report["rec-rollout-task-1"], [])
         self.assertTrue(any(e.startswith("schema:") for e in report["rec-rollout-task-2"]))
 
+        # A second file cannot legally alias an existing record_id: the
+        # loader must reject the filename/embedded-ID mismatch before any
+        # duplicate can be admitted into the append-only record store.
         duplicate = self.make_record()
         duplicate["record_id"] = "rec-rollout-task-1"
         (self.records_dir / "rec-rollout-task-3.json").write_text(
             json.dumps(duplicate), encoding="utf-8"
         )
-        report = validate_rollout_records(self.records_dir)
-        self.assertTrue(
-            any(e.startswith("duplicate_record_id_with:") for e in report["rec-rollout-task-1"])
-        )
+        with self.assertRaises(SkillRuntimeError) as ctx:
+            validate_rollout_records(self.records_dir)
+        self.assertEqual(ctx.exception.code, "record_filename_mismatch")
 
 
 class RuntimeToPersistenceIntegrationTests(unittest.TestCase):

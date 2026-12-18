@@ -27,13 +27,18 @@ concurrency:
 jobs:
   offline-skill-e2e:
     name: W21 contract, runtime, discovery and evidence E2E
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONUNBUFFERED: "1"
     defaults:
       run:
+        shell: bash
         working-directory: work/21/AI-SKILLS/05_TEST
     steps:
       - name: Checkout exact commit

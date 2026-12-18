@@ -33,8 +33,9 @@ timeline; never create a competing journal file.
 
 1. **READ baseline.** Read the target Work manifest and the canonical journal
    file to confirm file identity and capture the current tail.
-2. **APPEND entry.** Invoke the declared `tool://sandbox_append` capability to
-   atomically append the prepared journal entry to the canonical journal file.
+2. **APPEND entry.** Append the prepared journal entry to the canonical
+   journal file by invoking the declared `tool://sandbox_append` capability.
+   The capability performs the append atomically.
    The offline adapter implements this with a same-directory temporary file,
    `fsync`, and atomic replace while the executor holds the journal lock. Use
    the template in `references/journal-entry-template.md`.
