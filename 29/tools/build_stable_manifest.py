@@ -58,6 +58,9 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
     logs.mkdir(parents=True, exist_ok=True)
     manifest_path = logs / "manifest.json"
     digest_path = logs / "manifest.sha256"
+    temporary = manifest_path.with_suffix(".json.tmp")
+    if manifest_path.exists() or digest_path.exists() or temporary.exists():
+        raise FileExistsError("manifest artifacts already exist; refusing to overwrite or reuse a prior manifest")
     excluded = {manifest_path.resolve(), digest_path.resolve()}
 
     entries = []
@@ -97,7 +100,6 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
         "files": entries,
     }
     payload = (json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    temporary = manifest_path.with_suffix(".json.tmp")
     temporary.write_bytes(payload)
     os.replace(temporary, manifest_path)
     manifest_hash = hashlib.sha256(payload).hexdigest()
