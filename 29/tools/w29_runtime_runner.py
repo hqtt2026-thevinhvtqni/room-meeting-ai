@@ -59,7 +59,9 @@ def _write_ppm(path: Path, width: int = 320, height: int = 180) -> None:
     path.write_bytes(header + pixels)
 
 
-def _validate_git_checkout(checkout: Path, expected_head: str) -> dict:
+def _validate_git_checkout(
+    checkout: Path, expected_head: str, expected_main_snapshot: dict | None = None
+) -> dict:
     branch = run_command(
         ["git", "-C", str(checkout), "symbolic-ref", "--quiet", "--short", "HEAD"],
         timeout_seconds=30,
@@ -73,6 +75,25 @@ def _validate_git_checkout(checkout: Path, expected_head: str) -> dict:
         ["git", "-C", str(checkout), "status", "--porcelain=v1", "--untracked-files=all"],
         timeout_seconds=30,
     )
+    main_snapshot = None
+    if expected_main_snapshot is not None:
+        local_main = run_command(
+            ["git", "-C", str(checkout), "rev-parse", "--verify", "refs/heads/main"],
+            timeout_seconds=30,
+        )
+        origin_main = run_command(
+            ["git", "-C", str(checkout), "rev-parse", "--verify", "refs/remotes/origin/main"],
+            timeout_seconds=30,
+        )
+        main_snapshot = {
+            "refs_heads_main": local_main.stdout.strip() if local_main.returncode == 0 else None,
+            "refs_remotes_origin_main": origin_main.stdout.strip() if origin_main.returncode == 0 else None,
+        }
+        if (
+            local_main.returncode != 0 or origin_main.returncode != 0
+            or main_snapshot != expected_main_snapshot
+        ):
+            raise PermissionError("main refs changed or became unavailable since preflight")
     branch_name = branch.stdout.strip() if branch.returncode == 0 else None
     head_sha = head.stdout.strip()
     if branch_name != "work/29-hqtt-ai-video-studio":
@@ -81,7 +102,10 @@ def _validate_git_checkout(checkout: Path, expected_head: str) -> dict:
         raise PermissionError("runtime checkout HEAD does not match the approved HEAD")
     if status.returncode != 0 or status.stdout.strip():
         raise PermissionError("runtime checkout working tree is not clean")
-    return {"branch": branch_name, "head_sha": head_sha, "dirty_working_tree": False}
+    return {
+        "branch": branch_name, "head_sha": head_sha, "dirty_working_tree": False,
+        "main_snapshot": main_snapshot,
+    }
 
 
 def _validate_authorization(
@@ -162,6 +186,7 @@ def _validate_authorization(
     authorization["_file_sha256"] = digest_before
     authorization["_preflight_path"] = str(preflight_path)
     authorization["_preflight_sha256"] = preflight_hash_before
+    authorization["_main_snapshot"] = preflight_refs
     return authorization
 
 
@@ -196,7 +221,9 @@ def run(args: argparse.Namespace) -> int:
         raise ValueError("authorization file must be outside the Git checkout")
     authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root, checkout)
     os.environ.pop("W29_PROCESS_LOG", None)
-    git_context = _validate_git_checkout(checkout, args.head_sha)
+    git_context = _validate_git_checkout(
+        checkout, args.head_sha, authorization.get("_main_snapshot")
+    )
     run_root = evidence_root / args.run_id
     if run_root.exists():
         raise FileExistsError(f"run evidence directory already exists: {run_root}")
