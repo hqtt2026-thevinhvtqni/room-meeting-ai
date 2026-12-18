@@ -118,6 +118,13 @@ def _validate_authorization(
         or not preflight_refs.get("refs_heads_main")
         or not preflight_refs.get("refs_remotes_origin_main")
         or preflight.get("behind") != 0
+        or preflight.get("ahead") is None
+        or preflight.get("baseline_sha") != "2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5"
+        or preflight.get("local_work_branch_head_sha") != head_sha
+        or preflight.get("branch_mode") != "BRANCH"
+        or preflight.get("missing_required_files") != []
+        or any(not preflight.get("tool_versions", {}).get(name, {}).get("version")
+               for name in ("pytest", "ffmpeg", "ffprobe"))
     ):
         raise PermissionError("preflight evidence does not authorize this branch/HEAD/machine/evidence root")
     required_actions = {"pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}
