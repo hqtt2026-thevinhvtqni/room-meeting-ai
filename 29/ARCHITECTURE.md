@@ -55,3 +55,16 @@ F. ROOM-HOP Core/MCP integration only after contracts and local E2E pass.
 
 ## 9. Provider research
 Runway documents official MCP integration at https://help.runwayml.com/hc/en-us/articles/51931843164691-Connecting-to-Runway-MCP and developer APIs at https://docs.dev.runwayml.com/. Video generation consumes provider credits; verify current model availability, terms, pricing, and account access before enabling. Kling is a possible alternate provider via its developer API.
+
+
+## 10. Provider contract implementation baseline (2026-12-18)
+The code contract in `src/video_studio/provider.py` defines:
+- `ProviderCapabilities`: declared generation modes, camera/subject motion support, aspect ratios, duration ceiling, credential/payment flags, and task-polling support.
+- `GenerationRequest`: one-shot request with required project/shot identity, prompt, duration, ratio, mode, optional source image/seed, and explicit paid opt-in plus spend ceiling.
+- `GenerationEstimate`: normalized estimated credits and assumptions; estimates are not charges.
+- `ProviderTask` / `ProviderTaskState`: normalized task identity, lifecycle, output reference, retryability, and non-secret metadata.
+- `ProviderError`: stable error code and retryability metadata.
+
+Compatibility rule: the existing synchronous `VideoProvider.generate_shot(...)` interface remains available to the offline mock pipeline. The richer request/task objects are a contract baseline for future adapters; they do not imply that Runway, Kling, ComfyUI, or Wan is connected.
+
+Security rule: adapters must not serialize credentials into project manifests, task metadata, evidence, or logs. A provider marked paid or credential-dependent remains disabled unless project-level opt-in, a positive spend ceiling, and external configuration are all present.
