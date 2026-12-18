@@ -103,16 +103,21 @@ def build_manifest(root: Path, run_id: str, head_sha: str) -> dict:
     manifest_hash = hashlib.sha256(payload).hexdigest()
     digest_record = f"{manifest_hash}  manifest.json\n"
     digest_path.write_text(digest_record, encoding="ascii")
-    if _hash(manifest_path) != manifest_hash or digest_path.read_text(encoding="ascii") != digest_record:
-        raise RuntimeError("manifest_or_hash_file_changed_after_write")
-    final_files = _safe_files(root, excluded)
-    final_names = {path.relative_to(root).as_posix() for path in final_files}
-    if final_names != set(snapshots):
-        raise RuntimeError("evidence_file_set_changed_after_manifest_write")
-    for relative, (identity, digest) in snapshots.items():
-        path = root / relative
-        if _identity(path) != identity or _hash(path) != digest or _identity(path) != identity:
-            raise RuntimeError(f"evidence_file_changed_after_manifest_write: {relative}")
+    try:
+        if _hash(manifest_path) != manifest_hash or digest_path.read_text(encoding="ascii") != digest_record:
+            raise RuntimeError("manifest_or_hash_file_changed_after_write")
+        final_files = _safe_files(root, excluded)
+        final_names = {path.relative_to(root).as_posix() for path in final_files}
+        if final_names != set(snapshots):
+            raise RuntimeError("evidence_file_set_changed_after_manifest_write")
+        for relative, (identity, digest) in snapshots.items():
+            path = root / relative
+            if _identity(path) != identity or _hash(path) != digest or _identity(path) != identity:
+                raise RuntimeError(f"evidence_file_changed_after_manifest_write: {relative}")
+    except Exception:
+        manifest_path.unlink(missing_ok=True)
+        digest_path.unlink(missing_ok=True)
+        raise
     return document
 
 
