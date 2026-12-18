@@ -38,11 +38,15 @@ def _extract_events(payload):
             event = dict(payload[key])
             event.setdefault("event", key)
             events.append(event)
+    project_obj = payload.get("project")
     evidence_obj = payload.get("evidence")
-    if isinstance(evidence_obj, dict) and not any(
+    if evidence_obj is None and isinstance(project_obj, dict):
+        evidence_obj = project_obj.get("evidence")
+    if isinstance(evidence_obj, list):
+        events.extend(item for item in evidence_obj if isinstance(item, dict))
+    elif isinstance(evidence_obj, dict) and not any(
         item.get("event") == "bound_storyboard_pipeline_result" for item in events
     ):
-        project_obj = payload.get("project")
         events.append({
             "event": "bound_storyboard_pipeline_result",
             "project_state": project_obj.get("state") if isinstance(project_obj, dict) else payload.get("project_state"),
@@ -74,6 +78,7 @@ def verify_evidence_two_layer(
     evidence_path: Path, mode: str, audio_required: bool = True, project_state: str | None = None
 ):
     """Validate original renderer event and namespaced pipeline summary."""
+    mode = {"neg_sha256": "negative-sha256", "negative_sha256": "negative-sha256"}.get(mode, mode)
     events, load_errors = _load_evidence_events(evidence_path)
     if load_errors:
         return load_errors, {"render_failed_count": 0, "summary_found": False}
