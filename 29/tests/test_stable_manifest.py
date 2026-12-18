@@ -49,7 +49,7 @@ def test_manifest_rejects_symlinks(tmp_path):
 
 @pytest.mark.parametrize("run_id,head_sha", [("../bad", "a" * 40), ("ok", "x" * 40)])
 def test_manifest_rejects_invalid_identity(tmp_path, run_id, head_sha):
-    root = tmp_path / "run"
+    root = tmp_path / ("run" if run_id == "../bad" else "ok")
     root.mkdir()
     with pytest.raises(ValueError):
         build_manifest(root, run_id, head_sha)
