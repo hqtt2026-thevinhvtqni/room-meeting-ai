@@ -84,7 +84,9 @@ def _validate_git_checkout(checkout: Path, expected_head: str) -> dict:
     return {"branch": branch_name, "head_sha": head_sha, "dirty_working_tree": False}
 
 
-def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root: Path) -> dict:
+def _validate_authorization(
+    path: Path, head_sha: str, mode: str, evidence_root: Path, checkout: Path
+) -> dict:
     if path.is_symlink() or not path.is_file():
         raise PermissionError("authorization file must be a regular non-symlink file")
     digest_before = _sha256(path)
@@ -93,6 +95,28 @@ def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root:
     if digest_before != digest_after:
         raise PermissionError("authorization file changed while being read")
     authorization = json.loads(raw)
+    preflight_path = Path(authorization.get("preflight_json", "")).expanduser().resolve()
+    if preflight_path.is_symlink() or not preflight_path.is_file() or checkout == preflight_path or checkout in preflight_path.parents:
+        raise PermissionError("preflight evidence must be a regular file outside the Git checkout")
+    preflight_hash_before = _sha256(preflight_path)
+    preflight_raw = preflight_path.read_text(encoding="utf-8")
+    preflight_hash_after = _sha256(preflight_path)
+    if preflight_hash_before != preflight_hash_after or preflight_hash_before != authorization.get("preflight_json_sha256"):
+        raise PermissionError("preflight evidence hash mismatch or file changed")
+    preflight = json.loads(preflight_raw)
+    preflight_refs = preflight.get("main_snapshot", {})
+    if (
+        preflight.get("verdict") != "PREFLIGHT_READY_CANDIDATE"
+        or preflight.get("head_sha") != head_sha
+        or preflight.get("branch") != "work/29-hqtt-ai-video-studio"
+        or preflight.get("dirty_working_tree") != "CLEAN"
+        or preflight.get("target_machine") != platform.node()
+        or preflight.get("evidence_root") != str(evidence_root)
+        or not preflight_refs.get("refs_heads_main")
+        or not preflight_refs.get("refs_remotes_origin_main")
+        or preflight.get("behind") != 0
+    ):
+        raise PermissionError("preflight evidence does not authorize this branch/HEAD/machine/evidence root")
     required_actions = {"pytest", "synthetic_local_assets", "local_ffmpeg_render", "local_ffprobe_qc"}
     required_denials = {"paid_provider_calls", "core_mcp_calls", "main_branch_changes", "merge_or_release"}
     allowed_actions = set(authorization.get("allowlist", []))
@@ -126,6 +150,8 @@ def _validate_authorization(path: Path, head_sha: str, mode: str, evidence_root:
     if starts.tzinfo is None or ends.tzinfo is None or not starts <= now <= ends:
         raise PermissionError("authorization is outside its validity window")
     authorization["_file_sha256"] = digest_before
+    authorization["_preflight_path"] = str(preflight_path)
+    authorization["_preflight_sha256"] = preflight_hash_before
     return authorization
 
 
@@ -155,7 +181,7 @@ def run(args: argparse.Namespace) -> int:
     authorization_path = Path(args.authorization_file).expanduser().resolve()
     if authorization_path == checkout or checkout in authorization_path.parents:
         raise ValueError("authorization file must be outside the Git checkout")
-    authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root)
+    authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root, checkout)
     os.environ.pop("W29_PROCESS_LOG", None)
     git_context = _validate_git_checkout(checkout, args.head_sha)
     run_root = evidence_root / args.run_id
@@ -247,9 +273,12 @@ def run(args: argparse.Namespace) -> int:
 
     try:
         authorization_hash_after = _sha256(authorization_path)
+        preflight_hash_after = _sha256(Path(authorization["_preflight_path"]))
     except OSError:
         authorization_hash_after = None
+        preflight_hash_after = None
     authorization_file_unchanged = authorization_hash_after == authorization["_file_sha256"]
+    preflight_file_unchanged = preflight_hash_after == authorization["_preflight_sha256"]
     authorization_still_in_window = datetime.fromisoformat(authorization["valid_from_utc7"]) <= datetime.now(UTC7) <= datetime.fromisoformat(authorization["valid_until_utc7"])
     summary = next((item for item in reversed(project.evidence)
                     if item.get("event") == "bound_storyboard_pipeline_result"), None)
@@ -264,6 +293,9 @@ def run(args: argparse.Namespace) -> int:
         "authorization_code": authorization["code"],
         "authorization_file": str(authorization_path),
         "authorization_file_sha256": authorization["_file_sha256"],
+        "preflight_json": authorization["_preflight_path"],
+        "preflight_json_sha256": authorization["_preflight_sha256"],
+        "preflight_file_unchanged_after_run": preflight_file_unchanged,
         "authorization_file_unchanged_after_run": authorization_file_unchanged,
         "authorization_still_in_window_after_run": authorization_still_in_window,
         "authorization_target_machine": authorization["target_machine"],
@@ -292,7 +324,7 @@ def run(args: argparse.Namespace) -> int:
         "original_render_failure": original_failure,
     })
 
-    if not authorization_file_unchanged or not authorization_still_in_window:
+    if not authorization_file_unchanged or not preflight_file_unchanged or not authorization_still_in_window:
         return 2
     if args.mode == "negative-sha256":
         confirmed = (
