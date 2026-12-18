@@ -171,3 +171,5 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 
 - The offline runtime runner writes `runner.json`, `bound-storyboard.json`, `project-evidence.json`, `project-state.json`, and `processes.jsonl`; the verifier checks the original failure event plus pipeline summary for the intentional asset-hash negative case, and independently probes/decodes smoke MP4s. Both are source-only until runtime authorization.
 - Timeout configuration may be overridden with `W29_SUBPROCESS_TIMEOUT_SECONDS`; default remains 300 seconds. Set `W29_PROCESS_LOG` to capture each subprocess command, timestamps, elapsed time, exit/timeout status, stdout, and stderr.
+
+- Runtime support tools are isolated under `29/tools/`: read-only preflight, owner-authorization-gated runner, two-layer evidence verifier, JUnit parser, stable manifest builder, and post-run Git boundary verifier. All evidence roots are external to the checkout; these scripts are not executed as part of source build.
