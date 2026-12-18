@@ -47,3 +47,14 @@
 - NOT RUN: pytest, FFmpeg rendering, full E2E, QC, and PC validation remain NOT RUN.
 - NOT WIRED: Existing `renderer.py` still renders color fixtures; `pipeline.py` does not yet consume bound storyboard assets; persistence and human approval are not implemented.
 - Status: SLICE_05_BINDER_DRAFTED · TESTS_ADDED_NOT_RUN · RENDER_INTEGRATION_BLOCKED · NO_RELEASE.
+
+
+## 2026-12-18 — Slice 05B-1 frame normalization and asset integrity
+- DONE: Added deterministic frame normalization with `Decimal` and `ROUND_HALF_UP`; each `BoundShot` now carries `num_frames` and `effective_duration_seconds`, and `BoundStoryboard.timeline_duration_seconds` sums normalized shot durations.
+- PRESERVED: Schema-v1.0 `brief.duration_seconds` must still equal the sum of declared shot durations; normalized timeline duration is retained separately for renderer/QC.
+- DONE: Replaced whole-file asset hashing with chunked SHA-256 and added `verify_bound_assets` for pre-render revalidation of primary and optional audio assets.
+- DONE: Added typed `render.audio_required` (default `true` for compatibility; explicit `false` permits a no-audio project).
+- DONE: Added tests for non-finite/non-positive durations, invalid fps, frame normalization, chunked hash equivalence, asset mutation after bind, and audio-required validation.
+- NOT RUN: pytest, FFmpeg render, QC, E2E, and PC validation. No runtime PASS is claimed.
+- NOT DONE: 05B-2 adapter alignment, 05B-3 real asset rendering, and 05B-4 QC remain pending. No provider/MCP/Core/Workspace/PC actions or paid generation.
+- Status: `05B-1_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `05B-2_PENDING` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
