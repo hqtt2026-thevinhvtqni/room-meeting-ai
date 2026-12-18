@@ -228,6 +228,8 @@ def _verify_impl(run_dir: Path) -> dict:
     logs = run_dir / "logs"
     if logs.is_symlink() or not logs.is_dir():
         raise ValueError("run_logs_directory_missing_or_symlink")
+    if any(item.is_symlink() for item in logs.iterdir()):
+        raise ValueError("symlinked_log_artifact_not_allowed")
     for required in ("runner.json", "project-evidence.json", "project-state.json"):
         candidate = logs / required
         if candidate.is_symlink() or not candidate.is_file():
@@ -284,6 +286,7 @@ def _verify_impl(run_dir: Path) -> dict:
     expected_output_dir = run_dir / "output"
     output_path_ok = (
         not output_dir_recorded.is_symlink()
+        and not expected_output_dir.is_symlink()
         and output_dir_recorded.resolve() == expected_output_dir.resolve()
     )
     all_ok &= check("output_directory_bound_to_run",
@@ -403,7 +406,7 @@ def _verify_impl(run_dir: Path) -> dict:
                         summary, {"render.status": "FAILED", "qc.status": "NOT_RUN"})
         source_asset = run_dir / "input" / "assets" / "source.ppm"
         bound_asset_sha = bound["shots"][0].get("primary_asset_sha256")
-        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() else None
+        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() and not source_asset.is_symlink() else None
         all_ok &= check("negative_post_bind_asset_mutation",
                         actual_asset_sha is not None and actual_asset_sha != bound_asset_sha,
                         actual_asset_sha, "different from bound SHA-256")
@@ -421,6 +424,7 @@ def _verify_impl(run_dir: Path) -> dict:
         mp4s = sorted(output_dir.glob("render-*.mp4")) if output_dir.is_dir() else []
         expected_name = f"render-{runner.get('renderer_run_id')}.mp4"
         one_output = (len(mp4s) == 1 and mp4s[0].is_file()
+                      and not mp4s[0].is_symlink()
                       and mp4s[0].stat().st_size > 0 and mp4s[0].name == expected_name)
         all_ok &= check("fresh_nonempty_mp4", one_output,
                         [str(p) for p in mp4s], f"exactly one nonempty {expected_name}")
