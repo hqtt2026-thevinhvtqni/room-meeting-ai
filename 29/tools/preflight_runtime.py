@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+sys.dont_write_bytecode = True
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
