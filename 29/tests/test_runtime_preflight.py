@@ -34,3 +34,18 @@ def test_git_command_failure_is_preserved_as_blocked_result(monkeypatch, tmp_pat
     result = preflight_runtime._git(tmp_path, "status", "--porcelain")
     assert result.returncode != 0
     assert "TimeoutError" in result.stderr
+
+
+
+def test_preflight_rejects_symlinked_evidence_root(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    actual = tmp_path / "actual-evidence"
+    actual.mkdir()
+    alias = tmp_path / "evidence-alias"
+    try:
+        alias.symlink_to(actual, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable")
+    with pytest.raises(ValueError, match="evidence_root_symlink_not_allowed"):
+        preflight_runtime.run_preflight(repo, alias)
