@@ -135,3 +135,13 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - On complete pass, evidence includes `qc_passed=true`, empty failures, and verified measured values; state becomes READY_FOR_REVIEW. Any failure records the full failure list and sets FAILED.
 - Duration evidence records container and video-stream measurements, signed and absolute deviation from `timeline_duration_seconds`, container/video drift, and the explicit 0.5-second tolerance. This is source-level evidence design; runtime values remain NOT RUN until FFprobe/FFmpeg execute on a trusted machine.
 - Legacy `run_qc(project)` remains unchanged. Pipeline dispatch/wiring of the bound storyboard entrypoint is intentionally a later integration task; runtime tests remain NOT RUN.
+
+
+## 05B-6 — BoundStoryboard Pipeline Wiring (source-only)
+- New opt-in entrypoint: `run_bound_storyboard_pipeline(project, storyboard, output_dir)` in `pipeline.py`.
+- Caller binds once with `bind_storyboard(...)`; this entrypoint receives the immutable `BoundStoryboard` and passes the exact same object to `render_storyboard(project, storyboard, output_dir)` and then `run_storyboard_qc(project, storyboard)`. It does not re-bind or reconstruct dimensions, FPS, frame counts, timeline, asset hashes, or audio policy.
+- Project ID must equal `BoundStoryboard.project_id`; entrypoint accepts only DRAFT/PLANNED. Legacy `run_render`, `run_quality_gate`, and `run_offline_e2e` remain unchanged.
+- Renderer still performs `verify_bound_assets()` before FFmpeg/tool lookup/output/temp creation. Asset-integrity failure evidence now includes `criterion=asset_integrity`, `reason`, `actual`, and `expected`; render failure prevents QC from running.
+- Renderer BLOCKED state is preserved for missing local FFmpeg/FFprobe; render/asset/concat failures remain FAILED. QC failure sets FAILED; QC pass transitions to READY_FOR_REVIEW.
+- Tests added for exact object identity across renderer/QC, both audio_required modes, project-ID mismatch, and no-QC-after-render-failure. Renderer test asserts complete asset-integrity evidence.
+- NOT RUN: pytest, FFmpeg/FFprobe smoke, real Bind→Render→Concat→QC, negative runtime scenario, PC acceptance. This wiring is source-level only and does not establish runtime readiness.
