@@ -1,0 +1,65 @@
+"""Verify Work29 Git branch boundary and unchanged main refs after runtime."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from preflight_runtime import _git, _ref_sha, EXPECTED_BRANCH
+
+UTC7 = timezone(timedelta(hours=7))
+
+
+def verify_git_boundary(repo: Path, preflight_file: Path) -> dict:
+    repo = repo.resolve(strict=True)
+    preflight_file = preflight_file.resolve(strict=True)
+    snapshot = json.loads(preflight_file.read_text(encoding="utf-8"))
+    branch_result = _git(repo, "symbolic-ref", "--quiet", "--short", "HEAD")
+    branch = branch_result.stdout.strip() if branch_result.returncode == 0 else None
+    head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    local_main = _ref_sha(repo, "refs/heads/main")
+    origin_main = _ref_sha(repo, "refs/remotes/origin/main")
+    local_work = _ref_sha(repo, f"refs/heads/{EXPECTED_BRANCH}")
+    status = _git(repo, "status", "--porcelain=v1", "--untracked-files=all")
+    dirty = [line for line in status.stdout.splitlines() if line.strip()]
+    before = snapshot.get("main_snapshot", {})
+    checks = {
+        "branch_matches": branch == EXPECTED_BRANCH == snapshot.get("branch"),
+        "head_unchanged": head == snapshot.get("head_sha") == local_work,
+        "local_main_ref_unchanged": bool(before.get("refs_heads_main")) and local_main == before.get("refs_heads_main"),
+        "origin_main_ref_unchanged": bool(before.get("refs_remotes_origin_main")) and origin_main == before.get("refs_remotes_origin_main"),
+        "working_tree_clean": not dirty,
+    }
+    return {
+        "timestamp_utc7": datetime.now(UTC7).isoformat(timespec="seconds"),
+        "repository": str(repo),
+        "preflight_id": snapshot.get("preflight_id"),
+        "preflight_head_sha": snapshot.get("head_sha"),
+        "current_head_sha": head,
+        "branch": branch,
+        "main_before": before,
+        "main_after": {"refs_heads_main": local_main, "refs_remotes_origin_main": origin_main},
+        "dirty_entries": dirty,
+        "checks": checks,
+        "main_untouched": "YES" if all(checks.values()) else "NO",
+        "verdict": "GIT_BOUNDARY_VERIFIED" if all(checks.values()) else "FAILED",
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repo", required=True, type=Path)
+    parser.add_argument("--preflight-json", required=True, type=Path)
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    result = verify_git_boundary(args.repo, args.preflight_json)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if result["verdict"] == "GIT_BOUNDARY_VERIFIED" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
