@@ -112,3 +112,14 @@
 - NOT RUN: pytest, FFmpeg/FFprobe execution, real MP4 render/QC, PC acceptance, and full E2E. No runtime PASS is claimed.
 - NOT WIRED: Pipeline still does not bind the storyboard renderer and storyboard QC to the production project lifecycle.
 - STATUS: `DURATION_DEVIATION_EVIDENCE_ADDED` · `TESTS_ADDED_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
+
+
+## 2026-12-18 — 05B-6 BoundStoryboard Pipeline Wiring
+- DONE (source only): Added opt-in `run_bound_storyboard_pipeline(project, storyboard, output_dir)`. Caller binds once; the exact same BoundStoryboard object is passed to Renderer and QC.
+- DONE (source only): Pipeline enforces project_id match and DRAFT/PLANNED entry states; preserves legacy pipeline functions. Renderer failure prevents QC; BLOCKED tool-preflight state is preserved; QC owns final READY_FOR_REVIEW/FAILED transition.
+- DONE (source only): Asset-integrity failure evidence now includes `criterion=asset_integrity` plus `reason`, `actual`, and `expected`.
+- TESTS ADDED (NOT RUN): `tests/test_pipeline_storyboard.py` covers same-object handoff, `audio_required=True/False`, project ID mismatch, and render-failure short-circuit. Renderer test asserts structured integrity evidence.
+- COMMITS: `fe3e4d5bd88630d349e76c68491b04a2707fa9da` (code); `b767a8eb31cb557b6a881465018174e77cbb6010` (test); `5a7ea7a745dcb47a04740661504d95cb52451107` (code); `38db48ae0df324f2e0c03f5d366d5220611214fe` (test); `552806ec6c3323666ff7e8be264b1a87c51ac6ac` (arch).
+- NOT RUN: pytest, FFmpeg/FFprobe smoke, real Bind→Render→Concat→QC, negative runtime scenario, PC acceptance, full E2E.
+- NOT ENABLED: paid providers, Core, MCP, release. No PC execution.
+- STATUS: `PIPELINE_WIRING_SOURCE_DONE` · `TESTS_ADDED_NOT_RUN` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
