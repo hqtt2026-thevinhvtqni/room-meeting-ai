@@ -156,6 +156,9 @@ def test_pipeline_asset_hash_failure_stops_before_tool_lookup_and_qc(tmp_path: P
         project_id=storyboard.project_id,
         brief=VideoBrief("Pipeline test", "Offline storyboard", duration_seconds=5),
     )
+    prior_final = tmp_path / "prior-run.mp4"
+    prior_final.write_bytes(b"prior successful output")
+    project.artifacts["final_video"] = str(prior_final)
     monkeypatch.setattr(
         renderer.shutil, "which",
         lambda name: pytest.fail("FFmpeg/FFprobe lookup must not occur after hash failure"),
@@ -170,6 +173,8 @@ def test_pipeline_asset_hash_failure_stops_before_tool_lookup_and_qc(tmp_path: P
 
     assert project.state == JobState.FAILED
     assert not (tmp_path / "render").exists()
+    assert "final_video" not in project.artifacts
+    assert prior_final.is_file()  # historical output is retained but not eligible for this run
     render_failure = next(
         item for item in project.evidence if item.get("stage") == "asset_integrity_preflight"
     )
