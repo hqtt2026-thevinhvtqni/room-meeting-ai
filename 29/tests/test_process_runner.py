@@ -12,6 +12,10 @@ def test_run_command_passes_timeout_to_communicate(monkeypatch):
         returncode = 0
         def __init__(self, *args, **kwargs):
             self.kwargs = kwargs
+            assert kwargs.get("stdout") == subprocess.PIPE
+            assert kwargs.get("stderr") == subprocess.PIPE
+            assert kwargs.get("text") is True
+            assert "capture_output" not in kwargs
         def communicate(self, timeout=None):
             assert timeout == 2.5
             return "out", "err"
