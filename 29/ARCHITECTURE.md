@@ -93,3 +93,11 @@ Important semantic boundary: this adapter creates camera motion over a still ima
 - Brief duration must equal the sum of shot durations for cut transitions.
 
 This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`, or QC. It does not generate subtitles, render real assets, or persist project state. Tests were added but NOT RUN; no runtime PASS is claimed.
+
+
+## 13. Slice 05B-1 frame normalization and asset integrity
+- Frame normalization uses one policy: `Decimal(str(duration_seconds)) × fps` rounded to the nearest integer with `ROUND_HALF_UP`. Each bound shot stores `num_frames` and `effective_duration_seconds = num_frames / fps`; the bound timeline duration is the sum of effective shot durations.
+- Schema-v1.0 brief-duration compatibility remains strict against the sum of declared shot durations. The normalized timeline duration is a separate renderer/QC reference and must not silently rewrite the brief.
+- Asset SHA-256 is streamed in chunks. `verify_bound_assets` re-hashes primary and optional audio assets immediately before render and rejects missing or changed files.
+- `render.audio_required` is a boolean contract flag (default `true` for existing manifests); consumers may allow a video-only output only when it is explicitly `false`.
+- Tests were added for NaN/Infinity/zero/negative duration, invalid fps, frame normalization, chunked hash equivalence, pre-render mutation detection, and audio-required validation. Tests are NOT RUN; no runtime PASS is claimed.
