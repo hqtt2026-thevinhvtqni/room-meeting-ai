@@ -9,6 +9,7 @@ import hashlib
 import json
 import math
 from decimal import Decimal, ROUND_HALF_UP
+from enum import Enum
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,15 @@ RATIO_SIZES = {
     "1:1": (1080, 1080),
     "4:5": (1080, 1350),
 }
-CAMERA_MOTIONS = {"none", "zoom-in", "zoom-out", "pan-left", "pan-right"}
+class CameraMotion(str, Enum):
+    NONE = "none"
+    ZOOM_IN = "zoom-in"
+    ZOOM_OUT = "zoom-out"
+    PAN_LEFT = "pan-left"
+    PAN_RIGHT = "pan-right"
+
+
+CAMERA_MOTIONS = {item.value for item in CameraMotion}
 TRANSITIONS = {"cut", "fade"}
 ASSET_TYPES = {"image", "video", "audio"}
 
@@ -45,7 +54,7 @@ class BoundShot:
     narration: str
     caption: str
     primary_asset: BoundAsset
-    camera_motion: str
+    camera_motion: CameraMotion
     audio_asset: BoundAsset | None
     transition_out: str
 
@@ -195,10 +204,12 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         primary = _bind_asset(raw.get("primary_asset"), root, field=f"{shot_id}.primary_asset")
         if primary.asset_type not in {"image", "video"}:
             raise StoryboardError(f"{shot_id}.primary_asset.type must be image or video")
-        camera = raw.get("camera_motion", "none")
-        if camera not in CAMERA_MOTIONS:
-            raise StoryboardError(f"{shot_id}.camera_motion is unsupported")
-        if primary.asset_type == "video" and camera != "none":
+        camera_raw = raw.get("camera_motion", "none")
+        try:
+            camera = CameraMotion(camera_raw)
+        except (ValueError, TypeError):
+            raise StoryboardError(f"{shot_id}.camera_motion is unsupported") from None
+        if primary.asset_type == "video" and camera is not CameraMotion.NONE:
             raise StoryboardError(f"{shot_id}: video assets require camera_motion=none")
         num_frames = _frames_for_duration(duration, fps)
         effective_duration = num_frames / fps
