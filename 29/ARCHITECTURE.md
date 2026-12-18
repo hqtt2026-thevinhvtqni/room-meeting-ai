@@ -158,3 +158,13 @@ This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`
 - Source audit and tests are source-level only. No pytest, FFmpeg/FFprobe, MP4 E2E, PC acceptance, paid provider, Core/MCP integration, or release has been executed or enabled.
 - Status: 05B-7_SOURCE_HARDENED · TESTS_ADDED_NOT_RUN · RUNTIME_NOT_RUN · NO_RUNTIME_PASS · NO_RELEASE.
 - Additional stale-output guard: each Slice-05B render clears the active final_video artifact pointer before preflight; a prior successful file remains on disk but cannot be consumed by QC/export for a failed new run. A new successful run installs only its UUID-scoped output path.
+
+
+### Subprocess timeout and runtime evidence boundary
+
+- Local FFmpeg/FFprobe subprocesses in Slice 05B Renderer, Image Motion Adapter, and QC use the shared `process_runner.run_command` with `COMMAND_TIMEOUT_SECONDS=300` by default.
+- The runner starts a process group on POSIX and a process group on Windows; timeout cleanup kills the POSIX process group or invokes Windows `taskkill /T /F`, with direct-child kill fallback. Cleanup is best-effort and must be verified on the target Windows host.
+- Tool-capability preflight timeout is represented as `render_blocked` / `JobState.BLOCKED`; shot render/concat timeout is `render_failed` / `JobState.FAILED`; QC probe/decode timeout is a structured QC failure. No automatic retry is performed.
+- Timeout defaults and evidence root are centralized: `COMMAND_TIMEOUT_SECONDS=300`; runtime artifacts belong outside the Git checkout at `<acceptance_root>/artifacts/w29_runtime/<run_id>/`. Do not create runtime evidence under the checkout because it contaminates the whole-repository dirty-tree preflight.
+- Smoke-only contract: `1920x1080`, `12fps`, one 5-second shot, 60 expected frames. This is not a change to the general 24fps release profile.
+- Source and tests are not runtime evidence. Target-machine tests and process-tree cleanup remain unverified until separately authorized and executed.
