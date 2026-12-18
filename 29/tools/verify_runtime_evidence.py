@@ -430,7 +430,7 @@ def _verify_impl(run_dir: Path) -> dict:
                         [str(p) for p in mp4s], f"exactly one nonempty {expected_name}")
         source_asset = run_dir / "input" / "assets" / "source.ppm"
         bound_asset_sha = bound["shots"][0].get("primary_asset_sha256")
-        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() else None
+        actual_asset_sha = _sha256(source_asset) if source_asset.is_file() and not source_asset.is_symlink() else None
         all_ok &= check("smoke_source_asset_integrity",
                         actual_asset_sha is not None and actual_asset_sha == bound_asset_sha,
                         actual_asset_sha, bound_asset_sha)
