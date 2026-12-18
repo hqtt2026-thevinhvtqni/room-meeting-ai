@@ -19,7 +19,7 @@ RATIO_SIZES = {
 }
 CAMERA_MOTIONS = {"none", "zoom-in", "zoom-out", "pan-left", "pan-right"}
 TRANSITIONS = {"cut", "fade"}
-ASSET_TYPES = {"image", "video"}
+ASSET_TYPES = {"image", "video", "audio"}
 
 
 class StoryboardError(ValueError):
@@ -70,7 +70,7 @@ def _bind_asset(raw: Any, asset_root: Path, *, field: str) -> BoundAsset:
         raise StoryboardError(f"{field} must be an asset object")
     asset_type = raw.get("type")
     if asset_type not in ASSET_TYPES:
-        raise StoryboardError(f"{field}.type must be image or video")
+        raise StoryboardError(f"{field}.type must be image, video, or audio")
     raw_path = raw.get("path")
     if not isinstance(raw_path, str) or not raw_path.strip():
         raise StoryboardError(f"{field}.path is required")
@@ -138,6 +138,8 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         seen.add(shot_id)
         duration = _positive_number(raw.get("duration_seconds"), f"{shot_id}.duration_seconds")
         primary = _bind_asset(raw.get("primary_asset"), root, field=f"{shot_id}.primary_asset")
+        if primary.asset_type not in {"image", "video"}:
+            raise StoryboardError(f"{shot_id}.primary_asset.type must be image or video")
         camera = raw.get("camera_motion", "none")
         if camera not in CAMERA_MOTIONS:
             raise StoryboardError(f"{shot_id}.camera_motion is unsupported")
@@ -159,13 +161,11 @@ def bind_storyboard(data: dict[str, Any], asset_root: str | Path) -> BoundStoryb
         audio = None if audio_raw is None else _bind_asset(
             audio_raw, root, field=f"{shot_id}.audio_asset"
         )
-        if audio is not None and audio.asset_type != "video":
-            # Audio assets use the video container type as a generic media file in v1.0.
-            # The extension is constrained to common audio formats below.
+        if audio is not None:
+            if audio.asset_type != "audio":
+                raise StoryboardError(f"{shot_id}.audio_asset.type must be audio")
             if Path(audio.path).suffix.lower() not in {".wav", ".mp3", ".m4a", ".aac", ".flac"}:
                 raise StoryboardError(f"{shot_id}.audio_asset must be a supported audio file")
-        elif audio is not None:
-            raise StoryboardError(f"{shot_id}.audio_asset cannot be a video asset")
 
         shots.append(BoundShot(
             shot_id=shot_id,
