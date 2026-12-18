@@ -94,7 +94,7 @@ Pop-Location
 python .\29\tools\verify_junit.py --junit "$BatchRoot\logs\pytest.xml" --exit-code $PytestExit --output "$BatchRoot\logs\junit-verdict.json"
 ```
 
-Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, failures=0, errors=0, and pytest exit code=0. A collection error, empty JUnit, missing XML, or unexplained nonzero exit is BLOCKED/TEST_FAILED; do not proceed to smoke.
+Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, executed > 0, failures=0, errors=0, and pytest exit code=0. A collection error, empty JUnit, missing XML, or unexplained nonzero exit is BLOCKED/TEST_FAILED; do not proceed to smoke.
 
 Then execute three separate run IDs (one command per mode):
 
