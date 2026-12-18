@@ -53,3 +53,41 @@ def test_manifest_rejects_invalid_identity(tmp_path, run_id, head_sha):
     root.mkdir()
     with pytest.raises(ValueError):
         build_manifest(root, run_id, head_sha)
+
+
+
+def test_manifest_rejects_symlinked_root(tmp_path):
+    actual = tmp_path / "actual-run"
+    actual.mkdir()
+    alias = tmp_path / "run-003"
+    try:
+        alias.symlink_to(actual, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable")
+    with pytest.raises(RuntimeError, match="evidence_root_symlink_not_allowed"):
+        build_manifest(alias, "run-003", "c" * 40)
+
+
+def test_manifest_rejects_symlinked_logs_directory(tmp_path):
+    root = tmp_path / "run-004"
+    root.mkdir()
+    outside = tmp_path / "outside-logs"
+    outside.mkdir()
+    try:
+        (root / "logs").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlink creation is unavailable")
+    with pytest.raises(RuntimeError, match="manifest_logs_directory_symlink_not_allowed"):
+        build_manifest(root, "run-004", "d" * 40)
+
+
+def test_manifest_rejects_dangling_symlink_at_temp_artifact_path(tmp_path):
+    root = tmp_path / "run-005"
+    (root / "logs").mkdir(parents=True)
+    dangling = root / "logs" / "manifest.json.tmp"
+    try:
+        dangling.symlink_to(tmp_path / "does-not-exist")
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(FileExistsError):
+        build_manifest(root, "run-005", "e" * 40)
