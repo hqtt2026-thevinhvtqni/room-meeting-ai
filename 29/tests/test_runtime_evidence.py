@@ -320,3 +320,20 @@ def test_two_layer_parser_blocks_missing_summary_namespace(tmp_path):
     errors, _ = verifier.verify_evidence_two_layer(path, "negative-sha256", project_state="FAILED")
     assert "summary_missing_namespace:binding" in errors
     assert verifier._is_structural_evidence_block(errors)
+
+
+
+def test_two_layer_parser_accepts_project_evidence_wrapper_and_negative_alias(tmp_path):
+    path = tmp_path / "wrapper.json"
+    _write(path, {
+        "project": {"state": "FAILED", "evidence": [
+            {"event": "render_failed", "stage": "asset_integrity_preflight",
+             "criterion": "asset_integrity", "reason": "bound_asset_missing_or_hash_mismatch",
+             "actual": "HASH_MISMATCH", "expected": "all_bound_assets_exist_and_match_sha256"},
+            {"event": "bound_storyboard_pipeline_result", "binding": {"status": "BOUND"},
+             "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN"}},
+        ]}
+    })
+    errors, meta = verifier.verify_evidence_two_layer(path, "neg_sha256")
+    assert errors == []
+    assert meta["project_state"] == "FAILED"
