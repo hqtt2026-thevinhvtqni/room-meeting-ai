@@ -180,3 +180,82 @@ def test_render_storyboard_fails_closed_when_clip_streams_differ(tmp_path: Path,
         render_storyboard(project, storyboard, tmp_path / "out")
     assert project.state == JobState.FAILED
     assert project.evidence[-1]["stage"] == "shot_render_or_concat"
+
+
+
+def test_each_render_uses_unique_final_path_and_cleans_temp_files(tmp_path: Path, monkeypatch):
+    import video_studio.storyboard_renderer as renderer
+    from dataclasses import replace
+
+    storyboard = replace(_bound_storyboard(tmp_path), project_id="../../unsafe-project-id")
+    project = VideoProject(storyboard.project_id, VideoBrief("title", "goal", 5))
+    output_dir = tmp_path / "isolated-output"
+    monkeypatch.setattr(renderer.shutil, "which", lambda name: f"/fake/{name}")
+
+    def fake_render_one(ffmpeg, ffprobe, bound, shot, work_dir):
+        clip = work_dir / "safe-clip.mp4"
+        clip.write_bytes(b"clip")
+        return clip, _metadata()
+
+    def fake_run(args):
+        Path(args[-1]).write_bytes(b"final-" + str(len(list(output_dir.glob("render-*.mp4")))).encode())
+        class Result:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+        return Result()
+
+    monkeypatch.setattr(renderer, "_render_one_shot", fake_render_one)
+    monkeypatch.setattr(renderer, "_run", fake_run)
+
+    first = render_storyboard(project, storyboard, output_dir)
+    first_bytes = first.read_bytes()
+    second = render_storyboard(project, storyboard, output_dir)
+
+    assert first != second
+    assert first.parent == output_dir.resolve()
+    assert second.parent == output_dir.resolve()
+    assert first.is_file() and second.is_file()
+    assert first.read_bytes() == first_bytes
+    assert project.artifacts["final_video"] == str(second)
+    render_events = [
+        item for item in project.evidence
+        if item.get("event") == "render_complete_pending_qc"
+    ]
+    assert len(render_events) == 2
+    assert render_events[0]["run_id"] != render_events[1]["run_id"]
+    assert all(item["temp_dir_removed"] is True for item in render_events)
+    assert all(item["temp_policy"] == "cleanup_on_exit; successful_final_retained" for item in render_events)
+    assert not list(output_dir.glob(".work29-*"))
+
+
+def test_failed_render_records_cleanup_policy_and_removes_partial_final(
+    tmp_path: Path, monkeypatch
+):
+    import video_studio.storyboard_renderer as renderer
+    storyboard = _bound_storyboard(tmp_path)
+    project = VideoProject("unit-test", VideoBrief("title", "goal", 5))
+    monkeypatch.setattr(renderer.shutil, "which", lambda name: f"/fake/{name}")
+
+    def fake_render_one(ffmpeg, ffprobe, bound, shot, work_dir):
+        clip = work_dir / "clip.mp4"
+        clip.write_bytes(b"clip")
+        return clip, _metadata()
+
+    def fail_concat(args):
+        Path(args[-1]).write_bytes(b"partial-output")
+        raise StoryboardRenderError("simulated concat failure")
+
+    monkeypatch.setattr(renderer, "_render_one_shot", fake_render_one)
+    monkeypatch.setattr(renderer, "_run", fail_concat)
+
+    with pytest.raises(StoryboardRenderError, match="simulated concat failure"):
+        render_storyboard(project, storyboard, tmp_path / "failed-output")
+
+    failure = project.evidence[-1]
+    assert project.state == JobState.FAILED
+    assert failure["run_id"]
+    assert failure["temp_dir_removed"] is True
+    assert failure["temp_policy"] == "cleanup_on_exit; incomplete_outputs_removed"
+    assert not list((tmp_path / "failed-output").glob("render-*.mp4"))
+    assert not list((tmp_path / "failed-output").glob(".work29-*"))
