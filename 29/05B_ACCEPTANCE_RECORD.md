@@ -177,3 +177,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Preflight follow-up: Git command timeout/spawn failures now produce a nonzero command result so the read-only preflight can retain a machine-readable `BLOCKED` record; HEAD also requires successful `rev-parse`. Test added, NOT RUN. Authorization remains HOLD and any prior HEAD-bound slip is invalidated.
 
 - Runtime entry preflight now rechecks both `refs/heads/main` and `refs/remotes/origin/main` against the approved preflight snapshot immediately before creating a run directory. Missing/changed refs block execution; tests added, NOT RUN. This further source change invalidates any prior HEAD-bound authorization.
+
+- Additional source hardening: the legacy FFmpeg renderer path now uses the shared bounded process runner; the independent verifier binds output directory, authorization contract/hash, preflight hash and main-ref snapshot, and classifies missing/unsafe evidence as BLOCKED. Focused tests added, NOT RUN. No runtime authorization.
