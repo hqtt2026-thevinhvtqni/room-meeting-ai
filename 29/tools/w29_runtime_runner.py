@@ -127,6 +127,8 @@ def run(args: argparse.Namespace) -> int:
     if evidence_root == checkout or checkout in evidence_root.parents:
         raise ValueError("evidence_root must be outside the Git checkout")
     authorization_path = Path(args.authorization_file).expanduser().resolve()
+    if authorization_path == checkout or checkout in authorization_path.parents:
+        raise ValueError("authorization file must be outside the Git checkout")
     authorization = _validate_authorization(authorization_path, args.head_sha, args.mode, evidence_root)
     run_root = evidence_root / args.run_id
     if run_root.exists():
