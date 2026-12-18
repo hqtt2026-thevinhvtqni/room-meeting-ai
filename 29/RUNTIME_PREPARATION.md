@@ -1,0 +1,144 @@
+# Work 29 — Runtime Preparation & Execution Runbook
+
+**Current gate:** HOLD · NOT AUTHORIZED · RUNTIME_NOT_RUN · NO_RELEASE
+
+This runbook is a source-level procedure. It does not authorize or execute runtime by itself.
+
+## 1. Locked contracts
+
+- General release profile remains 1920×1080, 24 FPS, H.264/AAC, SAR 1:1, yuv420p.
+- Smoke A/B profile is 1920×1080, 12 FPS, one 5-second shot, exactly 60 frames, cut transition, camera motion none.
+- Smoke A uses audio_required=true and expects one AAC stream (silent AAC when no audio asset is bound).
+- Smoke B uses audio_required=false and no bound audio asset; it expects no audio stream.
+- The three duration contracts remain separate:
+  - VideoBrief.duration_seconds: integer brief input.
+  - Binder declared shot-duration sum: sum of raw shot duration_seconds.
+  - BoundStoryboard.timeline_duration_seconds: sum of per-shot effective_duration_seconds after frame normalization.
+- runner.json stores Brief duration independently; expected_frames and normalized timeline are read from the exact BoundStoryboard used by Renderer and QC.
+- Negative case is the intentional post-bind asset SHA-256 mutation. The verifier must confirm both original render_failed (stage + four fields) and bound_storyboard_pipeline_result (render FAILED, qc NOT_RUN, no QC failures).
+
+## 2. Evidence root and file layout
+
+Set one absolute evidence root outside the Git checkout, for example:
+
+`D:\ROOM-HOP-ACCEPTANCE\artifacts\w29_runtime`
+
+Do not create logs under the repository. Do not use a second `runtime-evidence/` root.
+
+Expected run layout:
+
+```text
+<W29_EVIDENCE_ROOT>/<run_id>/
+  input/
+    assets/source.ppm
+    storyboard.json
+    bound-storyboard.json
+  output/
+    render-<renderer_run_id>.mp4       # smoke A/B only
+  logs/
+    runner.json
+    project-evidence.json
+    project-state.json
+    processes.jsonl
+    ffprobe.json
+    ffmpeg-decode.log
+    verifier.json
+    manifest.json
+    manifest.sha256
+```
+
+The intentional negative case must not create the output directory.
+
+## 3. Read-only preflight — no pytest and no render
+
+From the repository root in PowerShell:
+
+```powershell
+$Repo = (Get-Location).Path
+$EvidenceRoot = "D:\ROOM-HOP-ACCEPTANCE\artifacts\w29_runtime"
+python .\29\tools\preflight_runtime.py --repo $Repo --evidence-root $EvidenceRoot
+```
+
+Preflight records the full repository working-tree status, current branch/HEAD, local Work29 branch ref, baseline and ahead/behind counts, local main and origin/main snapshots, Python/pytest/FFmpeg/FFprobe versions, and required runner/verifier file presence. It writes outside the checkout under `_preflight/<preflight_id>/logs/preflight.json`.
+
+Stop if verdict is BLOCKED, branch is detached/wrong, HEAD and local Work29 ref differ, either main ref is missing, the whole repo is dirty, required files are absent, or a required tool is unavailable. Preflight does not fetch, switch branches, clean files, modify refs, run pytest, or render.
+
+## 4. Owner authorization — create only after preflight
+
+Create the authorization JSON outside the checkout. The runtime runner refuses to start unless all fields match the current preflight:
+
+- code: `AUTH-W29-05B-RT-002`
+- owner: `Vinh`; owner_decision must be `APPROVED`; owner_signature must contain the Owner's approval attestation.
+- branch: `work/29-hqtt-ai-video-studio`
+- head_sha: exact preflight HEAD.
+- target_machine: exact preflight target_machine.
+- evidence_root: exact absolute W29_EVIDENCE_ROOT.
+- valid_from_utc7 and valid_until_utc7: timezone-aware ISO-8601 timestamps enclosing the execution window.
+- allowed_modes: only the approved smoke-a, smoke-b, and negative-sha256 modes.
+- allowlist must include pytest, synthetic_local_assets, local_ffmpeg_render, local_ffprobe_qc.
+- denylist must include paid_provider_calls, core_mcp_calls, main_branch_changes, merge_or_release.
+
+The runner also binds the authorization file SHA-256 before reading and records that hash in runner.json. The owner_signature field is an approval attestation, not a cryptographic signature verifier. A draft, HOLD, expired, wrong-HEAD, wrong-machine, or mismatched evidence-root file is rejected before a run directory is created.
+
+## 5. Execute — only after valid Owner approval
+
+First run pytest from the Work29 package directory so pytest cache and JUnit output stay outside the checkout:
+
+```powershell
+$BatchRoot = Join-Path $EvidenceRoot "_pytest_<batch_id>"
+New-Item -ItemType Directory -Force -Path "$BatchRoot\logs" | Out-Null
+Push-Location .\29
+python -m pytest -p no:cacheprovider --junitxml "$BatchRoot\logs\pytest.xml" *> "$BatchRoot\logs\pytest-console.log"
+$PytestExit = $LASTEXITCODE
+Pop-Location
+python .\29\tools\verify_junit.py --junit "$BatchRoot\logs\pytest.xml" --exit-code $PytestExit --output "$BatchRoot\logs\junit-verdict.json"
+```
+
+Continue only if JUnit verdict is TEST_VERIFIED_CANDIDATE, tests > 0, failures=0, errors=0, and pytest exit code=0. A collection error, empty JUnit, missing XML, or unexplained nonzero exit is BLOCKED/TEST_FAILED; do not proceed to smoke.
+
+Then execute three separate run IDs (one command per mode):
+
+```powershell
+$Head = "<exact_preflight_head_sha>"
+$Auth = "<external_path_to_AUTH-W29-05B-RT-002.json>"
+$Modes = @("smoke-a", "smoke-b", "negative-sha256")
+foreach ($Mode in $Modes) {
+  $RunId = [guid]::NewGuid().ToString("N")
+  python .\29\tools\w29_runtime_runner.py --run-id $RunId --head-sha $Head --evidence-root $EvidenceRoot --authorization-file $Auth --mode $Mode
+  if ($LASTEXITCODE -ne 0) { throw "Runtime runner failed for $Mode; stop the batch." }
+  $RunDir = Join-Path $EvidenceRoot $RunId
+  python .\29\tools\verify_runtime_evidence.py --run-dir $RunDir
+  if ($LASTEXITCODE -ne 0) { throw "Runtime evidence verification failed for $Mode; stop the batch." }
+  python .\29\tools\build_stable_manifest.py --root $RunDir --run-id $RunId --head-sha $Head
+  if ($LASTEXITCODE -ne 0) { throw "Stable manifest failed for $Mode; stop the batch." }
+}
+```
+
+Runner/verifier candidate verdicts are not Owner acceptance or release. Never rerun a failed render automatically; use a new authorized run ID only after reviewing the failure and obtaining any required renewed authorization.
+
+## 6. Post-run Git boundary verification
+
+Use the exact preflight JSON path returned by the script:
+
+```powershell
+python .\29\tools\verify_git_boundary.py --repo $Repo --preflight-json "<preflight_json_path>" --output (Join-Path $EvidenceRoot "_verify\git-boundary.json")
+```
+
+The post-run verifier compares branch/HEAD, local main, origin/main, and whole-repository dirty status against preflight. `main_untouched=YES` is allowed only when every comparison passes.
+
+## 7. Acceptance handling
+
+- Copy raw evidence into Appendices A–B only after all raw files and the stable manifest are inspected.
+- Preserve `RUNTIME_EVIDENCE_CAPTURED`, `SMOKE_VERIFIED_CANDIDATE`, and `INTENTIONAL_NEGATIVE_CONFIRMED` as distinct evidence states. None is automatically `ACCEPTED` or `RELEASE_READY`.
+- Any source commit changes HEAD and invalidates the existing runtime authorization. Do not change source after preflight/approval and before execution.
+- Owner signature in Appendix C is a separate acceptance decision. Runtime authorization is not release approval.
+
+## 8. Current source status
+
+- Timeout hardening: source added; tests added, NOT RUN.
+- Runtime runner: source added; requires valid RT-002 Owner approval and exact target machine/HEAD.
+- Evidence verifier: source added; validates two-layer negative event and smoke output metadata/decode.
+- Stable manifest builder: source added; excludes itself and its separate hash file, rejects symlinks/non-regular files, checks identity/content stability and file inventory. The separate hash is not a digital signature.
+- Read-only preflight and post-run Git boundary verifier: source added.
+- JUnit parser: source added; counts leaf suites only and rejects ambiguous nested/aggregate structures.
+- No pytest, FFmpeg/FFprobe smoke, target-PC runtime, paid provider, Core/MCP integration, merge, or release has been executed.
