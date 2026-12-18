@@ -1,0 +1,80 @@
+name: W21 Auto E2E
+
+on:
+  pull_request:
+    paths:
+      - "work/21/**"
+      - ".github/workflows/w21-auto-e2e.yml"
+  push:
+    branches:
+      - main
+      - "vibe/**"
+      - "w21/**"
+      - "work/21/**"
+    paths:
+      - "work/21/**"
+      - ".github/workflows/w21-auto-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: w21-auto-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-skill-e2e:
+    name: W21 contract, runtime, discovery and evidence E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+    defaults:
+      run:
+        working-directory: work/21/AI-SKILLS/05_TEST
+    steps:
+      - name: Checkout exact commit
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: work/21/AI-SKILLS/05_TEST/requirements-validation.txt
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --disable-pip-version-check -r requirements-validation.txt
+          python -m pip install --disable-pip-version-check pytest
+
+      - name: Validate JSON schemas and bundled manifests
+        run: |
+          python -m json.tool ../03_ARCHITECTURE/SKILL_MANIFEST_V0.1.schema.json > /dev/null
+          python -m json.tool ../03_ARCHITECTURE/SKILL_LIFECYCLE_DATA_CONTRACTS_V0.2.schema.json > /dev/null
+          python validate_skill_manifest_v01.py ../03_ARCHITECTURE/SKILL_MANIFEST_EXAMPLE_V0.1.json
+          python validate_skill_manifest_v01.py ../05_BUILD/skills/work-record-filing/skill-manifest.json
+
+      - name: Run lifecycle contract validator and negative cases
+        run: python validate_lifecycle_contracts_v02.py
+
+      - name: Run Skill Manifest, Runtime, Discovery, Filing and Evidence E2E tests
+        run: |
+          python -m pytest -q \
+            test_skill_manifest_v01.py \
+            test_skill_runtime_v01.py \
+            test_skill_discovery_persistence_v01.py \
+            test_work_record_filing_skill.py \
+            test_lifecycle_evidence_v02.py \
+            --junitxml=../../../../w21-e2e-junit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: w21-auto-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: w21-e2e-junit.xml
+          if-no-files-found: warn
+          retention-days: 30
