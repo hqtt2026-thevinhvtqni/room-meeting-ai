@@ -200,3 +200,8 @@
 - Added focused tests for legacy renderer timeout propagation.
 - The independent runtime verifier now fails closed on missing/symlinked run evidence, malformed metadata, output-directory escape, changed authorization/preflight files, and mismatched authorization contract. It checks that the recorded output directory is exactly the current run's output/ folder and binds the preflight main-ref snapshot to the runner's Git context.
 - Added verifier tests for missing run evidence, output path escape and authorization hash drift. All tests remain NOT RUN.
+
+### Process runner Popen compatibility correction
+
+- Static API review found `capture_output=True` had been passed to `subprocess.Popen`, which does not accept that keyword. Replaced it with the supported `stdout=PIPE` and `stderr=PIPE` arguments; a focused unit assertion now guards this exact API contract. Tests NOT RUN.
+- A full Work29 runtime-source scan also found the legacy `renderer.py` path still called `subprocess.run` directly; it now uses the shared timeout/process-tree runner. Tests NOT RUN.
