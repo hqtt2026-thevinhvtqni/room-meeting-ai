@@ -153,3 +153,35 @@ def test_missing_audio_stream_fails_when_required(tmp_path, monkeypatch):
         "criterion": "codec", "reason": "missing_required_audio_stream",
         "actual": None, "expected": "aac",
     } in project.evidence[-1]["failures"]
+
+
+
+def test_every_qc_failure_has_the_four_field_contract(tmp_path, monkeypatch):
+    project, _ = _project(tmp_path)
+    metadata = _metadata()
+    metadata["streams"][0].update(codec_name="hevc", width=1280, pix_fmt="yuv444p", nb_read_frames="119")
+    metadata["format"]["duration"] = "7.0"
+    qc = _run(monkeypatch, metadata, decode_code=1, decode_detail="decode error")
+
+    qc.run_storyboard_qc(
+        project, _storyboard(), ffprobe_path="ffprobe", ffmpeg_path="ffmpeg"
+    )
+
+    failures = project.evidence[-1]["failures"]
+    assert project.state == JobState.FAILED
+    assert failures
+    assert all(set(item) == {"criterion", "reason", "actual", "expected"} for item in failures)
+
+
+def test_missing_final_video_records_four_fields_for_all_five_criteria(tmp_path):
+    project = VideoProject("qc-test", VideoBrief("title", "goal", 5))
+    project.state = JobState.QC_PENDING
+
+    run_storyboard_qc(project, _storyboard())
+
+    failures = project.evidence[-1]["failures"]
+    assert project.state == JobState.FAILED
+    assert {item["criterion"] for item in failures} == {
+        "codec", "dimensions_sar", "duration", "pixel_format", "decode_frames"
+    }
+    assert all(set(item) == {"criterion", "reason", "actual", "expected"} for item in failures)
