@@ -217,6 +217,12 @@ def run(args: argparse.Namespace) -> int:
     except Exception as exc:
         exception = {"type": type(exc).__name__, "message": str(exc)}
 
+    try:
+        authorization_hash_after = _sha256(authorization_path)
+    except OSError:
+        authorization_hash_after = None
+    authorization_file_unchanged = authorization_hash_after == authorization["_file_sha256"]
+    authorization_still_in_window = datetime.fromisoformat(authorization["valid_from_utc7"]) <= datetime.now(UTC7) <= datetime.fromisoformat(authorization["valid_until_utc7"])
     summary = next((item for item in reversed(project.evidence)
                     if item.get("event") == "bound_storyboard_pipeline_result"), None)
     original_failure = next((item for item in project.evidence
@@ -230,6 +236,8 @@ def run(args: argparse.Namespace) -> int:
         "authorization_code": authorization["code"],
         "authorization_file": str(authorization_path),
         "authorization_file_sha256": authorization["_file_sha256"],
+        "authorization_file_unchanged_after_run": authorization_file_unchanged,
+        "authorization_still_in_window_after_run": authorization_still_in_window,
         "authorization_target_machine": authorization["target_machine"],
         "mode": args.mode,
         "started_at_utc7": started,
@@ -255,6 +263,8 @@ def run(args: argparse.Namespace) -> int:
         "original_render_failure": original_failure,
     })
 
+    if not authorization_file_unchanged or not authorization_still_in_window:
+        return 2
     if args.mode == "negative-sha256":
         confirmed = (
             project.state == JobState.FAILED
