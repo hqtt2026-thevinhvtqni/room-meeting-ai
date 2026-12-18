@@ -274,10 +274,20 @@ def _verify_impl(run_dir: Path) -> dict:
     all_ok &= check("head_sha_format", len(runner["head_sha"]) == 40
                     and all(ch in "0123456789abcdef" for ch in runner["head_sha"]),
                     runner["head_sha"], "40 lowercase hexadecimal characters")
-    auth_path = Path(runner.get("authorization_file", ""))
-    preflight_path = Path(runner.get("preflight_json", ""))
-    auth_hash = _sha256(auth_path) if auth_path.is_file() else None
-    preflight_hash = _sha256(preflight_path) if preflight_path.is_file() else None
+    output_dir_recorded = Path(runner.get("output_dir", "")).expanduser()
+    expected_output_dir = run_dir / "output"
+    output_path_ok = (
+        not output_dir_recorded.is_symlink()
+        and output_dir_recorded.resolve() == expected_output_dir.resolve()
+    )
+    all_ok &= check("output_directory_bound_to_run",
+                    output_path_ok, str(output_dir_recorded), str(expected_output_dir))
+    auth_path = Path(runner.get("authorization_file", "")).expanduser()
+    preflight_path = Path(runner.get("preflight_json", "")).expanduser()
+    auth_path_ok = auth_path.is_file() and not auth_path.is_symlink()
+    preflight_path_ok = preflight_path.is_file() and not preflight_path.is_symlink()
+    auth_hash = _sha256(auth_path) if auth_path_ok else None
+    preflight_hash = _sha256(preflight_path) if preflight_path_ok else None
     all_ok &= check("authorization_file_binding",
                     auth_hash is not None
                     and auth_hash == runner.get("authorization_file_sha256")
@@ -287,16 +297,38 @@ def _verify_impl(run_dir: Path) -> dict:
                      "in_window": runner.get("authorization_still_in_window_after_run")},
                     "authorization hash unchanged and window valid after run")
     preflight_doc = _read(preflight_path) if preflight_hash else {}
+    try:
+        authorization_doc = _read(auth_path) if auth_hash else {}
+    except (OSError, ValueError, json.JSONDecodeError):
+        authorization_doc = {}
+    auth_contract_ok = (
+        authorization_doc.get("code") == "AUTH-W29-05B-RT-002"
+        and authorization_doc.get("owner") == "Vinh"
+        and authorization_doc.get("owner_decision") == "APPROVED"
+        and authorization_doc.get("branch") == "work/29-hqtt-ai-video-studio"
+        and authorization_doc.get("head_sha") == runner["head_sha"]
+        and authorization_doc.get("target_machine") == runner.get("authorization_target_machine")
+        and mode in authorization_doc.get("allowed_modes", [])
+        and authorization_doc.get("evidence_root") is not None
+    )
+    all_ok &= check("authorization_contract",
+                    auth_contract_ok,
+                    {key: authorization_doc.get(key) for key in
+                     ("code", "owner", "owner_decision", "branch", "head_sha", "target_machine", "allowed_modes")},
+                    "approved RT-002 matching HEAD, branch, target machine and mode")
     all_ok &= check("preflight_file_binding",
                     preflight_hash is not None
                     and preflight_hash == runner.get("preflight_json_sha256")
                     and runner.get("preflight_file_unchanged_after_run") is True
                     and preflight_doc.get("verdict") == "PREFLIGHT_READY_CANDIDATE"
-                    and preflight_doc.get("head_sha") == runner["head_sha"],
+                    and preflight_doc.get("head_sha") == runner["head_sha"]
+                    and preflight_doc.get("branch") == "work/29-hqtt-ai-video-studio"
+                    and preflight_doc.get("target_machine") == runner.get("authorization_target_machine")
+                    and preflight_doc.get("main_snapshot") == runner.get("git_context", {}).get("main_snapshot"),
                     {"sha256": preflight_hash, "verdict": preflight_doc.get("verdict"),
                      "head_sha": preflight_doc.get("head_sha"),
                      "unchanged": runner.get("preflight_file_unchanged_after_run")},
-                    "same successful preflight SHA and HEAD")
+                    "same successful preflight SHA, HEAD, branch, machine and main-ref snapshot")
     all_ok &= check("bound_expected_frames", runner["bound_storyboard"]["expected_frames"] == expected_frames,
                     runner["bound_storyboard"]["expected_frames"], expected_frames)
     expected_fps_record = float(bound.get("fps", 12.0))
