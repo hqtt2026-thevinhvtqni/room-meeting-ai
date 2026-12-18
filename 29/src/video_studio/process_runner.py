@@ -1,10 +1,14 @@
 """Bounded subprocess execution with best-effort process-tree cleanup."""
 from __future__ import annotations
 
+import json
 import math
 import os
 import signal
 import subprocess
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Sequence
 
 def _load_timeout_seconds() -> float:
@@ -57,6 +61,16 @@ def _terminate_process_tree(proc: subprocess.Popen[str]) -> None:
             pass
 
 
+def _write_process_record(record: dict) -> None:
+    target = os.environ.get("W29_PROCESS_LOG")
+    if not target:
+        return
+    path = Path(target)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(record, ensure_ascii=False, sort_keys=True) + "\\n")
+
+
 def run_command(
     args: Sequence[str],
     *,
@@ -73,6 +87,8 @@ def run_command(
         popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     else:
         popen_kwargs["start_new_session"] = True
+    started_at = datetime.now(timezone.utc).isoformat()
+    started_clock = time.monotonic()
     proc = subprocess.Popen(command, **popen_kwargs)
     try:
         stdout, stderr = proc.communicate(timeout=float(timeout_seconds))
@@ -83,9 +99,29 @@ def run_command(
         except subprocess.TimeoutExpired:
             proc.kill()
             stdout, stderr = proc.communicate()
+        stdout_text = stdout if isinstance(stdout, str) else ""
+        stderr_text = stderr if isinstance(stderr, str) else ""
+        _write_process_record({
+            "started_at_utc": started_at,
+            "elapsed_seconds": round(time.monotonic() - started_clock, 3),
+            "command": command,
+            "timeout_seconds": float(timeout_seconds),
+            "return_code": proc.returncode,
+            "status": "TIMEOUT",
+            "stdout": stdout_text,
+            "stderr": stderr_text,
+        })
         raise CommandTimeoutError(
-            command, float(timeout_seconds),
-            stdout if isinstance(stdout, str) else "",
-            stderr if isinstance(stderr, str) else "",
+            command, float(timeout_seconds), stdout_text, stderr_text,
         ) from exc
+    _write_process_record({
+        "started_at_utc": started_at,
+        "elapsed_seconds": round(time.monotonic() - started_clock, 3),
+        "command": command,
+        "timeout_seconds": float(timeout_seconds),
+        "return_code": proc.returncode,
+        "status": "COMPLETED",
+        "stdout": stdout or "",
+        "stderr": stderr or "",
+    })
     return subprocess.CompletedProcess(command, proc.returncode, stdout, stderr)
