@@ -164,3 +164,9 @@ The post-run verifier compares branch/HEAD, local main, origin/main, and whole-r
 - Read-only preflight and post-run Git boundary verifier: source added.
 - JUnit parser: source added; counts leaf suites only and rejects ambiguous nested/aggregate structures.
 - No pytest, FFmpeg/FFprobe smoke, target-PC runtime, paid provider, Core/MCP integration, merge, or release has been executed.
+
+### Latest source-only hardening
+
+- Legacy FFmpeg rendering now shares the bounded process runner and timeout/process-tree cleanup.
+- Runtime evidence verification now rejects missing or symlinked evidence files, malformed run metadata, output paths outside the run-scoped output directory, authorization contract/hash drift, and preflight/main-ref snapshot mismatch.
+- New tests are source-only and NOT RUN. Runtime remains HOLD pending fresh Owner approval bound to the exact current HEAD.
