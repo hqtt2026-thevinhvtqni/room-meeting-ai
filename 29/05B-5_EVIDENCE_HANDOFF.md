@@ -298,3 +298,5 @@ Runtime commands and execution authorization remain separate from this source-le
 - Follow-up stale-output guard: before each bound render, clear the active final_video artifact pointer. Historical successful files are not deleted, but a failed new run cannot accidentally leave the previous MP4 eligible for QC/export. Test added; NOT RUN. Commits: 73d2ceb0a9f57893aad437b25ca5039431a30d6f (code); 4e3bed652688ad2f76cf26000eac263aed2ecfeb (test).
 
 - Final output-directory failure guard: destination mkdir is inside the renderer's fail-closed block, so filesystem errors are captured with run_id/output_dir/temp policy and propagated; a test was added. Commits: `3d181c45a89b95c2684d6891ef1abd0c05ded1d8` (code); `ef111586a0b3a05049a108c766499cf1b5184418` (test). NOT RUN.
+
+- Final Git boundary verification: branch `work/29-hqtt-ai-video-studio` compared with baseline `2f9f28c7e46efff3fe51ef44964ddbeb83ae2ae5`: `ahead=53`, `behind=0`, merge base equals baseline. All Work29 changes are on the feature branch; no write/merge to main was performed. This confirms branch separation only, not runtime acceptance.
