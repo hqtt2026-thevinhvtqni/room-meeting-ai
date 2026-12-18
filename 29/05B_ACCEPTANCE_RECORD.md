@@ -170,3 +170,6 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Evidence verifier source update: original `render_failed` and namespaced `bound_storyboard_pipeline_result` are independently checked. The summary must contain `binding`, `render`, and `qc`; missing evidence/event/stage/namespace yields BLOCKED. Smoke FPS defaults to 12.0 and is checked against the actual BoundStoryboard; Smoke A requires AAC and Smoke B requires no audio stream. This is source-only preparation; tests/runtime NOT RUN and HOLD remains.
 
 - Follow-up verifier correction: the `negative-sha256` runner skips even version-only FFmpeg/FFprobe invocations, so the intended asset-integrity rejection precedes all media-tool lookup/execution. Verifier fixtures now reflect the real three-namespace summary and require renderer run ID plus QC decoded-frame evidence for smoke. Tests NOT RUN; runtime remains HOLD.
+
+
+- Preflight audit correction: `git rev-list --left-right --count BASELINE...HEAD` reports baseline-only (behind) first and HEAD-only (ahead) second. The preflight parser now maps those correctly and requires `behind == 0`; parser tests added, NOT RUN. This source change also invalidates any authorization bound to the previous HEAD.
