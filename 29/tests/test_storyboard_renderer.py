@@ -291,3 +291,29 @@ def test_renderer_run_converts_command_timeout_to_structured_error(monkeypatch):
     monkeypatch.setattr(renderer, "run_command", timeout)
     with pytest.raises(StoryboardRenderError, match="subprocess_timeout"):
         renderer._run(["ffmpeg", "-version"], timeout_seconds=4.0)
+
+def test_image_motion_preflight_timeout_is_recorded_as_blocked(tmp_path: Path, monkeypatch):
+    import video_studio.storyboard_renderer as renderer
+    from video_studio.image_motion import ImageMotionPreflightError
+
+    storyboard = _bound_storyboard(tmp_path)
+    project = VideoProject("unit-test", VideoBrief("title", "goal", 5))
+    monkeypatch.setattr(renderer.shutil, "which", lambda name: f"/fake/{name}")
+    monkeypatch.setattr(
+        renderer, "_render_one_shot",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            ImageMotionPreflightError("image_motion_preflight_timeout")
+        ),
+    )
+
+    with pytest.raises(ImageMotionPreflightError):
+        render_storyboard(project, storyboard, tmp_path / "blocked-output")
+
+    assert project.state == JobState.BLOCKED
+    event = project.evidence[-1]
+    assert event["event"] == "render_blocked"
+    assert event["stage"] == "image_motion_tool_preflight"
+    assert event["criterion"] == "tool_preflight_timeout"
+    assert event["reason"] == "image_motion_preflight_timeout"
+    assert event["actual"]
+    assert event["expected"] == "local_tool_capability_preflight_completes_within_timeout"
