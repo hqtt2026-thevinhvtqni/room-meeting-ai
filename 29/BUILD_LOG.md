@@ -193,3 +193,10 @@
 ### Runtime entry main-ref binding
 
 - Before creating a runtime run directory, the runner now re-reads local `main` and `origin/main` and requires exact equality with the two preflight snapshots. Missing or changed refs stop execution. A focused test covers unchanged and changed refs; tests NOT RUN.
+
+### Legacy renderer timeout and verifier integrity hardening
+
+- A repository-wide subprocess scan found one remaining direct FFmpeg invocation in the legacy renderer.py path. It now routes through the shared bounded process_runner, so both legacy and Slice-05B render paths inherit timeout and process-tree cleanup behavior.
+- Added focused tests for legacy renderer timeout propagation.
+- The independent runtime verifier now fails closed on missing/symlinked run evidence, malformed metadata, output-directory escape, changed authorization/preflight files, and mismatched authorization contract. It checks that the recorded output directory is exactly the current run's output/ folder and binds the preflight main-ref snapshot to the runner's Git context.
+- Added verifier tests for missing run evidence, output path escape and authorization hash drift. All tests remain NOT RUN.
