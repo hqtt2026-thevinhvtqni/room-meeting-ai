@@ -86,3 +86,19 @@
 - SAFETY: No provider, network, paid generation, Core/MCP/Workspace integration, PC execution, or release.
 - STATUS: `05B-3_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `PIPELINE_NOT_WIRED` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
 - HARDENING: `202d355cfb393dd964d7e1c2f08b3b54cb1adfc0` uses a SHA-256-derived temporary filename for each shot so manifest-controlled `shot_id` values cannot escape the isolated render directory.
+
+
+## 2026-12-18 — Slice 05B-4 structured storyboard QC
+- DONE: Added `run_storyboard_qc(project, bound_storyboard)` in `src/video_studio/qc.py`, preserving legacy `run_qc(project)` behavior.
+- DONE: Implemented five QC criteria: codec, dimensions/SAR, duration, pixel format, and decode/frame count.
+- DONE: Every failure includes `criterion`, machine-readable `reason`, `actual`, and `expected`; ffprobe unavailable/nonzero/invalid JSON/missing metadata and ffmpeg decode errors fail closed.
+- DONE: H.264 video is mandatory; AAC is mandatory only when `audio_required=true`. Optional existing audio is still covered by full-file decode.
+- DONE: Geometry checks exact BoundStoryboard dimensions and SAR 1:1; pixel format requires yuv420p.
+- DONE: Slice 05B duration uses `timeline_duration_seconds`, checks container and video-stream duration independently, checks container/video drift, with 0.5s tolerance.
+- DONE: Decode requires FFmpeg exit code 0 and FFprobe decoded frame count equal to `sum(shot.num_frames)`.
+- DONE: PASS evidence stores verified values and empty failures; any failure stores the full failure list and sets `JobState.FAILED`.
+- DONE: Added `tests/test_storyboard_qc.py` for PASS, each of the five criteria's failure modes, decode exit failure, ffprobe failure propagation, and audio_required true/false.
+- COMMITS: `598146e3ab99dbc5833d49346a2618e70b860fa3` (QC source), `ffb5600356391220db1a217abc98f69965627dc5` (QC tests).
+- NOT RUN: pytest, FFmpeg/FFprobe, real MP4 QC, PC acceptance, and full E2E. No runtime PASS is claimed.
+- NOT WIRED: Pipeline does not yet dispatch the BoundStoryboard into this QC entrypoint; 05B-5 integration/handoff remains pending.
+- STATUS: `05B-4_IMPLEMENTED_SOURCE_ONLY` · `TESTS_ADDED_NOT_RUN` · `PIPELINE_NOT_WIRED` · `NO_RUNTIME_PASS` · `NO_RELEASE`.
