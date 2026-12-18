@@ -92,12 +92,15 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
         "ffprobe": _version("ffprobe", ["-version"], process_log),
     }
     required_refs_present = all((local_branch_head, local_main, origin_main, baseline))
-    branch_ok = branch == EXPECTED_BRANCH and head == local_branch_head
+    branch_ok = branch_result.returncode == 0 and branch == EXPECTED_BRANCH and head == local_branch_head
+    git_status_ok = status.returncode == 0
+    git_head_ok = bool(head)
     tools_ok = all(tools[name].get("path") and tools[name].get("version")
                    and tools[name].get("exit_code") == 0
                    for name in ("pytest", "ffmpeg", "ffprobe"))
-    clean = len(dirty_entries) == 0
-    ready = branch_ok and required_refs_present and clean and not missing_files and tools_ok
+    clean = git_status_ok and len(dirty_entries) == 0
+    compare_ok = ahead is not None and behind is not None
+    ready = branch_ok and git_head_ok and required_refs_present and clean and compare_ok and not missing_files and tools_ok
     result = {
         "schema_version": "1.0",
         "preflight_id": preflight_id,
@@ -115,9 +118,11 @@ def run_preflight(repo: Path, evidence_root: Path) -> dict:
         "behind": behind,
         "main_snapshot": {"refs_heads_main": local_main, "refs_remotes_origin_main": origin_main},
         "main_untouched": "PENDING_POST_RUN_VERIFY",
-        "dirty_working_tree": "CLEAN" if clean else "DIRTY",
+        "dirty_working_tree": "CLEAN" if clean else ("DIRTY" if dirty_entries else "UNKNOWN"),
         "dirty_entries": dirty_entries,
         "missing_required_files": missing_files,
+        "git_status_exit_code": status.returncode,
+        "git_compare_exit_code": compare.returncode,
         "tool_versions": tools,
         "timeout_seconds": COMMAND_TIMEOUT_SECONDS,
         "evidence_root": str(evidence_root),
