@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from video_studio.provider import (
