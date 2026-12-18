@@ -136,3 +136,4 @@
 - NOT ENABLED: paid providers, Core, MCP, Workspace integration, PC execution, release.
 - STATUS: 05B-7_SOURCE_HARDENED · TESTS_ADDED_NOT_RUN · RUNTIME_NOT_RUN · NO_RUNTIME_PASS · NO_RELEASE.
 - Additional stale-output guard (source only): clear the active final_video artifact pointer before each bound render; retain prior files on disk but prevent a failed new run from leaving an old MP4 eligible for QC/export. Added a pipeline test for this behavior. Commits: 73d2ceb0a9f57893aad437b25ca5039431a30d6f (code); 4e3bed652688ad2f76cf26000eac263aed2ecfeb (test). Tests remain NOT RUN.
+- Final 05B-7 hardening: output-directory creation failures are now caught as structured render failures with run_id/output_dir/temp policy; added a source test. Commits: `3d181c45a89b95c2684d6891ef1abd0c05ded1d8` (code); `ef111586a0b3a05049a108c766499cf1b5184418` (test). NOT RUN.
