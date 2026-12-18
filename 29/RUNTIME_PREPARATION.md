@@ -71,6 +71,8 @@ Create the authorization JSON outside the checkout. The runtime runner refuses t
 - owner: `Vinh`; owner_decision must be `APPROVED`; owner_signature must contain the Owner's approval attestation.
 - branch: `work/29-hqtt-ai-video-studio`
 - head_sha: exact preflight HEAD.
+- preflight_json: exact path to the successful external preflight.json.
+- preflight_json_sha256: SHA-256 of that exact preflight.json (compute with Get-FileHash -Algorithm SHA256).
 - target_machine: exact preflight target_machine.
 - evidence_root: exact absolute W29_EVIDENCE_ROOT.
 - valid_from_utc7 and valid_until_utc7: timezone-aware ISO-8601 timestamps enclosing the execution window.
@@ -78,7 +80,7 @@ Create the authorization JSON outside the checkout. The runtime runner refuses t
 - allowlist must include pytest, synthetic_local_assets, local_ffmpeg_render, local_ffprobe_qc.
 - denylist must include paid_provider_calls, core_mcp_calls, main_branch_changes, merge_or_release.
 
-The runner also binds the authorization file SHA-256 before reading and records that hash in runner.json. The owner_signature field is an approval attestation, not a cryptographic signature verifier. A draft, HOLD, expired, wrong-HEAD, wrong-machine, or mismatched evidence-root file is rejected before a run directory is created.
+The runner validates the preflight verdict, HEAD, branch, clean tree, target machine, external evidence root, both main-ref snapshots, and behind=0. It binds both preflight JSON and authorization file SHA-256 before reading and rechecks both hashes and the authorization window after each run. It also rechecks the actual local branch, HEAD, and clean whole-repository status immediately before creating the run directory. Both hashes are recorded in runner.json. The owner_signature field is an approval attestation, not a cryptographic signature verifier. A draft, HOLD, expired, wrong-HEAD, wrong-machine, or mismatched evidence-root file is rejected before a run directory is created.
 
 ## 5. Execute — only after valid Owner approval
 
