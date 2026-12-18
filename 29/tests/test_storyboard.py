@@ -193,3 +193,15 @@ def test_audio_required_can_be_disabled(tmp_path: Path):
     data["render"]["audio_required"] = False
     bound = bind_storyboard(data, tmp_path)
     assert bound.audio_required is False
+
+
+
+def test_brief_duration_contract_uses_declared_seconds_not_rounded_timeline(tmp_path: Path):
+    (tmp_path / "hero.jpg").write_bytes(b"x")
+    data = make_storyboard()
+    data["brief"]["duration_seconds"] = 2.51
+    data["storyboard"][0]["duration_seconds"] = 2.51
+    bound = bind_storyboard(data, tmp_path)
+    assert bound.shots[0].num_frames == 60
+    assert bound.shots[0].effective_duration_seconds == 2.5
+    assert bound.timeline_duration_seconds == 2.5
