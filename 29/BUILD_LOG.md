@@ -184,3 +184,8 @@
 - Fixed interpretation of `git rev-list --left-right --count BASELINE...HEAD`: the first count is baseline-only (behind), the second is HEAD-only (ahead). Preflight now maps these correctly to `ahead` and `behind`.
 - Preflight readiness now explicitly requires `behind == 0` and a successful compare command.
 - Added parser tests for ahead/behind ordering and malformed count output. Tests NOT RUN; runtime remains HOLD.
+
+### Preflight robustness follow-up
+
+- Git subprocess timeout/spawn failures are converted to nonzero command results so preflight can still write a machine-readable `BLOCKED` record instead of exiting before evidence capture.
+- HEAD validity now also requires successful `git rev-parse` exit status. A focused test was added; tests NOT RUN.
