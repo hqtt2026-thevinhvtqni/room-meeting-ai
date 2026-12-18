@@ -79,3 +79,17 @@ Security rule: adapters must not serialize credentials into project manifests, t
 - No provider credentials, network calls, paid credits, or subject-motion synthesis.
 
 Important semantic boundary: this adapter creates camera motion over a still image. It must not be described as AI subject animation or image-to-video generation that changes the subject. The Mê prototype remains preserved as an isolated source snapshot; this adapter is a selective, independently testable implementation in the Work 29 package.
+
+
+## 12. Slice 05 storyboard and asset binder baseline (2026-12-18)
+`src/video_studio/storyboard.py` introduces a strict schema-v1.0 parser/binder:
+- Exactly one `primary_asset` object per shot; accepted primary types are image/video.
+- Local paths are resolved under the configured asset root; path traversal and missing files fail closed.
+- SHA-256 is calculated for each primary/audio asset; an optional declared digest must match.
+- Render dimensions are explicit and must match the selected aspect ratio; fps is constrained to 12–30; codecs are fixed to H.264/AAC.
+- Camera motion is a fixed enum. Video primary assets require `camera_motion=none`; image shots require positive duration and valid frame production.
+- `audio_asset` is a nullable typed audio reference. Supported audio extensions are WAV/MP3/M4A/AAC/FLAC.
+- v1.0 currently accepts cut-only timeline accounting. Fade is explicitly rejected until an overlap-aware renderer exists, preventing hidden duration drift.
+- Brief duration must equal the sum of shot durations for cut transitions.
+
+This binder is not yet wired to `pipeline.py`, `renderer.py`, `project_store.py`, or QC. It does not generate subtitles, render real assets, or persist project state. Tests were added but NOT RUN; no runtime PASS is claimed.
