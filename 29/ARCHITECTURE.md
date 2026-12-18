@@ -68,3 +68,14 @@ The code contract in `src/video_studio/provider.py` defines:
 Compatibility rule: the existing synchronous `VideoProvider.generate_shot(...)` interface remains available to the offline mock pipeline. The richer request/task objects are a contract baseline for future adapters; they do not imply that Runway, Kling, ComfyUI, or Wan is connected.
 
 Security rule: adapters must not serialize credentials into project manifests, task metadata, evidence, or logs. A provider marked paid or credential-dependent remains disabled unless project-level opt-in, a positive spend ceiling, and external configuration are all present.
+
+
+## 11. Offline FFmpeg image-motion adapter
+`src/video_studio/image_motion.py` provides a local-only still-image renderer:
+- Camera moves: zoom-in, zoom-out, pan-left, pan-right, static.
+- Ratios: 9:16, 16:9, 1:1, 4:5.
+- Encoder selection checks the installed FFmpeg encoder list, preferring `libx264` and falling back to `mpeg4`; it fails closed if neither is available.
+- FFprobe verifies a video stream and duration; output includes SHA-256 and a JSON sidecar manifest.
+- No provider credentials, network calls, paid credits, or subject-motion synthesis.
+
+Important semantic boundary: this adapter creates camera motion over a still image. It must not be described as AI subject animation or image-to-video generation that changes the subject. The Mê prototype remains preserved as an isolated source snapshot; this adapter is a selective, independently testable implementation in the Work 29 package.
