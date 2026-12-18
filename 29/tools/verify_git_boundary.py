@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
+sys.dont_write_bytecode = True
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
