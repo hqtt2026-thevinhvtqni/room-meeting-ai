@@ -179,3 +179,5 @@ Chỉ điền khi có log thô. Mỗi bản ghi phải có đủ `criterion`, `r
 - Runtime entry preflight now rechecks both `refs/heads/main` and `refs/remotes/origin/main` against the approved preflight snapshot immediately before creating a run directory. Missing/changed refs block execution; tests added, NOT RUN. This further source change invalidates any prior HEAD-bound authorization.
 
 - Additional source hardening: the legacy FFmpeg renderer path now uses the shared bounded process runner; the independent verifier binds output directory, authorization contract/hash, preflight hash and main-ref snapshot, and classifies missing/unsafe evidence as BLOCKED. Focused tests added, NOT RUN. No runtime authorization.
+
+- Process-runner correction: `Popen` now uses supported `stdout=PIPE` / `stderr=PIPE` arguments instead of unsupported `capture_output`; test added, NOT RUN. Legacy renderer subprocess also moved to the bounded runner. Runtime remains HOLD.
