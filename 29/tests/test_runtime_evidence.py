@@ -55,14 +55,14 @@ def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp
     run_dir, logs, output_dir = _base_run(tmp_path, "negative-sha256")
     (run_dir / "input" / "assets" / "source.ppm").write_bytes(b"tampered-after-bind")
     failure = {
-        "event": "render_failed", "stage": "asset_integrity_preflight",
+        "event": "render_failed", "stage": "asset_integrity_preflight", "run_id": "renderer-neg-001",
         "criterion": "asset_integrity",
         "reason": "bound_asset_missing_or_hash_mismatch",
-        "actual": "HASH_MISMATCH", "expected": "all_bound_assets_exist_and_match_sha256",
+        "actual": "HASH_MISMATCH before render", "expected": "all_bound_assets_exist_and_match_sha256",
     }
     summary = {
         "event": "bound_storyboard_pipeline_result",
-        "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN", "failures": []},
+        "render": {"status": "FAILED", "run_id": "renderer-neg-001"}, "qc": {"status": "NOT_RUN", "failures": []},
     }
     _write(logs / "project-evidence.json", [failure, summary])
     _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
@@ -75,9 +75,9 @@ def test_verifier_rejects_negative_summary_without_four_field_original_event(tmp
     run_dir, logs, _ = _base_run(tmp_path, "negative-sha256")
     (run_dir / "input" / "assets" / "source.ppm").write_bytes(b"tampered-after-bind")
     failure = {
-        "event": "render_failed", "stage": "asset_integrity_preflight",
+        "event": "render_failed", "stage": "asset_integrity_preflight", "run_id": "renderer-neg-001",
         "criterion": "asset_integrity", "reason": "wrong_reason",
-        "actual": "HASH_MISMATCH", "expected": "expected",
+        "actual": "HASH_MISMATCH before render", "expected": "all_bound_assets_exist_and_match_sha256",
     }
     summary = {
         "event": "bound_storyboard_pipeline_result",
