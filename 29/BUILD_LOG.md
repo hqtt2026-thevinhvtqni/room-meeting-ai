@@ -170,3 +170,10 @@
 - Smoke A/B validates summary namespaces and READY_FOR_REVIEW; audio contract is AAC for A and no audio stream for B. FPS is read from the exact BoundStoryboard, with runner default `--fps 12.0`; expected frames remain derived from bound shot frame counts.
 - `neg_frame` and `neg_duration` are not current runtime modes. They are QC-level failures and must not be incorrectly represented as Renderer `render_failed` events. Add separate QC-negative contracts only if those test modes are implemented.
 - Tests added/updated; NOT RUN. Runtime remains HOLD / NOT AUTHORIZED / NO_RELEASE.
+
+### Negative-test preflight ordering correction
+
+- The `negative-sha256` runner mode no longer invokes `ffmpeg -version` or `ffprobe -version` before the intentional post-bind asset mutation. This preserves the claim that asset-integrity verification rejects the mutated asset before any FFmpeg/FFprobe lookup, output directory creation, or subprocess execution.
+- Verifier test fixtures now include the mandatory `binding` namespace and the actual QC decoded-frame evidence / renderer run ID required by the production summary contract.
+- A malformed negative summary missing the binding namespace is classified `BLOCKED`, not an intentional negative result.
+- Source/tests only; tests remain NOT RUN. No runtime or release authorization.
