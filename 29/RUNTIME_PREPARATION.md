@@ -170,3 +170,7 @@ The post-run verifier compares branch/HEAD, local main, origin/main, and whole-r
 - Legacy FFmpeg rendering now shares the bounded process runner and timeout/process-tree cleanup.
 - Runtime evidence verification now rejects missing or symlinked evidence files, malformed run metadata, output paths outside the run-scoped output directory, authorization contract/hash drift, and preflight/main-ref snapshot mismatch.
 - New tests are source-only and NOT RUN. Runtime remains HOLD pending fresh Owner approval bound to the exact current HEAD.
+
+### Process runner API correction
+
+- Replaced unsupported `Popen(capture_output=True)` with `Popen(stdout=PIPE, stderr=PIPE)` and added a focused API-contract test. The legacy renderer path also now uses the shared timeout runner. No tests or runtime have been executed.
