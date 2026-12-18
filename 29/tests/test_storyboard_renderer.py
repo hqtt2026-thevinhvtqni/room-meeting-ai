@@ -280,3 +280,14 @@ def test_output_directory_creation_error_is_structured_render_failure(tmp_path: 
     assert failure["run_id"]
     assert failure["output_dir"] == str(output_blocker)
     assert failure["temp_policy"] == "cleanup_on_exit; incomplete_outputs_removed"
+
+def test_renderer_run_converts_command_timeout_to_structured_error(monkeypatch):
+    import video_studio.storyboard_renderer as renderer
+    from video_studio.process_runner import CommandTimeoutError
+
+    def timeout(*args, **kwargs):
+        raise CommandTimeoutError(["ffmpeg", "-version"], 4.0, stderr="hung")
+
+    monkeypatch.setattr(renderer, "run_command", timeout)
+    with pytest.raises(StoryboardRenderError, match="subprocess_timeout"):
+        renderer._run(["ffmpeg", "-version"], timeout_seconds=4.0)
