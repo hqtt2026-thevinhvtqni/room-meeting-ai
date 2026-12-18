@@ -56,7 +56,12 @@ def main() -> int:
     parser.add_argument("--preflight-json", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    result = verify_git_boundary(args.repo, args.preflight_json)
+    repo = args.repo.resolve(strict=True)
+    output = args.output.expanduser().resolve()
+    if output == repo or repo in output.parents:
+        raise ValueError("Git boundary evidence output must be outside the repository")
+    os.environ["W29_PROCESS_LOG"] = str(output.parent / "git-boundary-processes.jsonl")
+    result = verify_git_boundary(repo, args.preflight_json)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
