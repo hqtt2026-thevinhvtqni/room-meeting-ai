@@ -75,7 +75,9 @@ def test_verifier_requires_both_original_render_failure_and_pipeline_summary(tmp
     }
     summary = {
         "event": "bound_storyboard_pipeline_result",
-        "render": {"status": "FAILED", "run_id": "renderer-neg-001"}, "qc": {"status": "NOT_RUN", "failures": []},
+        "binding": {"status": "BOUND"},
+        "render": {"status": "FAILED", "run_id": "renderer-neg-001"},
+        "qc": {"status": "NOT_RUN", "failures": []},
     }
     _write(logs / "project-evidence.json", [failure, summary])
     _write(logs / "project-state.json", {"state": "FAILED", "artifacts": {}})
@@ -122,8 +124,8 @@ def test_verifier_checks_smoke_metadata_audio_and_pipeline_evidence(tmp_path, mo
         {"event": "render_complete_pending_qc", "run_id": "renderer-001",
          "path": str(mp4), "bytes": mp4.stat().st_size,
          "sha256": hashlib.sha256(mp4.read_bytes()).hexdigest()},
-        {"event": "bound_storyboard_pipeline_result", "render": {"status": "COMPLETED"},
-         "qc": {"status": "PASSED", "qc_passed": True}},
+        {"event": "bound_storyboard_pipeline_result", "binding": {"status": "BOUND"},
+         "render": {"status": "COMPLETED"}, "qc": {"status": "PASSED", "qc_passed": True}},
     ]
     _write(logs / "project-evidence.json", evidence)
     _write(logs / "project-state.json", {"state": "READY_FOR_REVIEW", "artifacts": {}})
@@ -264,3 +266,57 @@ def test_runtime_runner_blocks_dirty_checkout_before_creating_run(tmp_path, monk
     monkeypatch.setattr(runtime_runner, "run_command", fake_run)
     with pytest.raises(PermissionError, match="working tree is not clean"):
         runtime_runner._validate_git_checkout(tmp_path, head)
+
+
+
+def test_two_layer_parser_supports_ndjson_and_requires_all_namespaces(tmp_path):
+    path = tmp_path / "events.ndjson"
+    raw_events = [
+        {"event": "render_failed", "stage": "asset_integrity_preflight",
+         "criterion": "asset_integrity", "reason": "bound_asset_missing_or_hash_mismatch",
+         "actual": "HASH_MISMATCH", "expected": "all_bound_assets_exist_and_match_sha256"},
+        {"event": "bound_storyboard_pipeline_result", "binding": {"status": "BOUND"},
+         "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN", "failures": []}},
+    ]
+    path.write_text("\n".join(json.dumps(event) for event in raw_events), encoding="utf-8")
+    errors, meta = verifier.verify_evidence_two_layer(path, "negative-sha256", project_state="FAILED")
+    assert errors == []
+    assert meta["render_status"] == "FAILED"
+    assert meta["qc_status"] == "NOT_RUN"
+
+
+def test_two_layer_parser_blocks_missing_raw_event_or_stage(tmp_path):
+    path = tmp_path / "events.json"
+    _write(path, [{
+        "event": "bound_storyboard_pipeline_result",
+        "binding": {"status": "BOUND"}, "render": {"status": "FAILED"},
+        "qc": {"status": "NOT_RUN"},
+    }])
+    errors, _ = verifier.verify_evidence_two_layer(path, "negative-sha256", project_state="FAILED")
+    assert "missing_raw_event:render_failed" in errors
+    assert verifier._is_structural_evidence_block(errors)
+
+    _write(path, [
+        {"event": "render_failed", "criterion": "asset_integrity",
+         "reason": "bound_asset_missing_or_hash_mismatch", "actual": "HASH_MISMATCH",
+         "expected": "all_bound_assets_exist_and_match_sha256"},
+        {"event": "bound_storyboard_pipeline_result", "binding": {"status": "BOUND"},
+         "render": {"status": "FAILED"}, "qc": {"status": "NOT_RUN"}},
+    ])
+    errors, _ = verifier.verify_evidence_two_layer(path, "negative-sha256", project_state="FAILED")
+    assert any(error.endswith(".missing_stage") for error in errors)
+    assert verifier._is_structural_evidence_block(errors)
+
+
+def test_two_layer_parser_blocks_missing_summary_namespace(tmp_path):
+    path = tmp_path / "events.json"
+    _write(path, [
+        {"event": "render_failed", "stage": "asset_integrity_preflight",
+         "criterion": "asset_integrity", "reason": "bound_asset_missing_or_hash_mismatch",
+         "actual": "HASH_MISMATCH", "expected": "all_bound_assets_exist_and_match_sha256"},
+        {"event": "bound_storyboard_pipeline_result", "render": {"status": "FAILED"},
+         "qc": {"status": "NOT_RUN"}},
+    ])
+    errors, _ = verifier.verify_evidence_two_layer(path, "negative-sha256", project_state="FAILED")
+    assert "summary_missing_namespace:binding" in errors
+    assert verifier._is_structural_evidence_block(errors)
