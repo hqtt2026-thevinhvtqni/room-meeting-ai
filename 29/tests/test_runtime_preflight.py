@@ -13,7 +13,7 @@ import preflight_runtime
 @pytest.mark.parametrize(
     ("git_output", "expected"),
     [
-        ("0 182", (182, 0)),
+        ("0" + chr(9) + "182" + chr(10), (182, 0)),
         ("0\\t182\\n", (182, 0)),
         ("7 182", (182, 7)),
         ("182 0", (0, 182)),
