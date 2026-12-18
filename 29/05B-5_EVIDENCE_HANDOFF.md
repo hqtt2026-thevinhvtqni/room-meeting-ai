@@ -294,3 +294,5 @@ Updated status: `PIPELINE_WIRING_SOURCE_DONE` · `TESTS_ADDED_NOT_RUN` · `RUNTI
 - VERDICT: `NO_RUNTIME_PASS` · `NO_RELEASE` · runtime authorization remains closed.
 
 Runtime commands and execution authorization remain separate from this source-level handoff. Do not treat mocked tests as FFmpeg runtime evidence.
+
+- Follow-up stale-output guard: before each bound render, clear the active final_video artifact pointer. Historical successful files are not deleted, but a failed new run cannot accidentally leave the previous MP4 eligible for QC/export. Test added; NOT RUN. Commits: 73d2ceb0a9f57893aad437b25ca5039431a30d6f (code); 4e3bed652688ad2f76cf26000eac263aed2ecfeb (test).
