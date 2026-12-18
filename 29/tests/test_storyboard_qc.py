@@ -66,6 +66,14 @@ def test_storyboard_qc_pass_records_verified_values(tmp_path, monkeypatch):
     assert evidence["verified"]["sar"] == "1:1"
     assert evidence["verified"]["pixel_format"] == "yuv420p"
     assert evidence["verified"]["decoded_frames"] == 120
+    assert evidence["verified"]["container_duration_deviation"] == {
+        "measured": "5.0000s", "deviation": "0.0000s", "absolute_deviation": "0.0000s"
+    }
+    assert evidence["verified"]["video_duration_deviation"] == {
+        "measured": "5.0000s", "deviation": "0.0000s", "absolute_deviation": "0.0000s"
+    }
+    assert evidence["verified"]["container_video_duration_drift"] == "0.0000s"
+    assert evidence["verified"]["duration_tolerance"] == "0.5000s"
 
 
 @pytest.mark.parametrize(
@@ -77,8 +85,12 @@ def test_storyboard_qc_pass_records_verified_values(tmp_path, monkeypatch):
         (lambda m: m["streams"][1].update(codec_name="opus"), "codec", "audio_codec_mismatch", "opus", "aac"),
         (lambda m: m["streams"][0].update(width=1280), "dimensions_sar", "resolution_mismatch", "1280x1080", "1920x1080"),
         (lambda m: m["streams"][0].update(sample_aspect_ratio="4:3"), "dimensions_sar", "sar_mismatch", "4:3", "1:1"),
-        (lambda m: m["format"].update(duration="6.0"), "duration", "duration_mismatch", "6.0000s", "5.0000s"),
-        (lambda m: m["streams"][0].update(duration="6.0"), "duration", "container_stream_duration_drift", {"container_duration": "5.0000s", "video_duration": "6.0000s"}, "abs(container_duration - video_duration) <= 0.5000s"),
+        (lambda m: m["format"].update(duration="6.0"), "duration", "duration_mismatch",
+         {"measured": "6.0000s", "deviation": "1.0000s", "absolute_deviation": "1.0000s"},
+         {"timeline_duration": "5.0000s", "tolerance": "+/-0.5000s"}),
+        (lambda m: m["streams"][0].update(duration="6.0"), "duration", "container_stream_duration_drift",
+         {"container": "5.0000s", "video_stream": "6.0000s", "absolute_drift": "1.0000s"},
+         {"maximum_container_stream_drift": "0.5000s"}),
         (lambda m: m["streams"][0].update(pix_fmt="yuv444p"), "pixel_format", "pixel_format_mismatch", "yuv444p", "yuv420p"),
         (lambda m: m["streams"][0].update(nb_read_frames="119"), "decode_frames", "decoded_frame_count_mismatch", 119, 120),
     ],
