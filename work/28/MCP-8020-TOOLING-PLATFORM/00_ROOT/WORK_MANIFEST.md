@@ -100,3 +100,25 @@ Vinh directly instructed Xu to take over and complete Work 28. This amendment su
 | Co | Historical evidence contributor only | Prior reports remain evidence; no current execution authority |
 
 Vinh remains final authority for product acceptance, Execution Gate transition and release. All existing source-of-truth, Core authority, MCP 8030, MCP 8020 quarantine, runtime identity, Windows/native validation and release controls remain unchanged. Xu must not claim compile/test/runtime PASS from Sandbox read/write or static source inspection. Work 28 remains ACTIVE / INTEGRATION BLOCKED / NOT RELEASED; Execution Gate CLOSED.
+
+
+## Governance amendment — 2026-12-19 (Work 70 Owner–CEO baseline adopted)
+
+This amendment adopts the Owner–CEO governance baseline standardized in Work 70. It supersedes conflicting historical operational-role tables for the active period; historical records remain preserved as history.
+
+- **Vinh — Work Owner / Sole Final Authority:** owns Work 28 and retains final product acceptance, release approval, Execution Gate transition, and all Core-owner decisions.
+- **Xu / AI-01 — CEO / Delegated Work 28 Operational Executive:** accountable for end-to-end Work 28 operations under Vinh's delegation: execution sequence, role/task assignment, technical coordination, source reconciliation, bounded implementation decisions, integration readiness, evidence quality, risk escalation and handoff. Xu must report material risks, blockers, policy conflicts and release recommendations to Vinh.
+- **Ka — F01 implementation accountable:** protected upload namespace and filesystem containment within the approved F01 boundary. Independent review of Ka's own implementation must be performed by another reviewer.
+- **Cla — F02 implementation accountable:** upload lifecycle, durable ledger/recovery, crash consistency and matching behavioral tests.
+- **Co — F03 implementation accountable:** Core-authorized upload lifecycle/typed receipt integration within the approved DEC-01..05 contracts.
+- **Xu — F04 integration accountable:** unified registry/server composition and trusted transport-context boundary; no V54 or caller-supplied grant-token bypass.
+- **Qw — Independent QA:** verifies exact source/test identities and independently reproduces acceptance evidence; cannot approve unrun tests.
+- **Vi / An — bounded support only when assigned by Xu:** no conflicting parallel candidate or self-approval.
+
+Organizational role assignment is not evidence of agent identity, capability, ACK, dispatch, repository access, credentials, runtime permission or completed work. Each must be evidenced separately.
+
+Xu's CEO delegation does not grant authority to change Core source/schema/API/DDL/configuration, principal registry, credentials, signing keys, trust roots, or Core authorization policy; open the Execution Gate; activate MCP 8020; perform PC/OS/ACL/service/deployment operations; merge or release; or override Vinh's final acceptance. Such actions require the relevant explicit authorization and verified operator capability.
+
+**Current execution routing:** F01 Ka and F02 Cla proceed as the critical path; F03 Co follows the frozen Core contracts and F01/F02 interfaces; F04 Xu composes only after trusted provider interfaces exist; Qw independently verifies. This routing does not assert dispatch or ACK.
+
+**Status unchanged:** F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; Integration BLOCKED; MCP 8020 QUARANTINED / DO NOT USE; Runtime NOT AUTHORIZED; Execution Gate CLOSED; Release NOT RELEASED.
