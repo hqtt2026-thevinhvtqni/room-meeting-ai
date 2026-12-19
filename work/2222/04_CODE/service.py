@@ -2,7 +2,7 @@
 from copy import deepcopy
 from typing import Optional
 
-from agent_view import AgentViewStore, approve, reject, triage, update_progress
+from agent_view import DEFAULT_ACTOR, AgentViewStore, approve, reject, triage, update_progress
 from storage import AgentViewStoreProtocol, default_local_store
 
 
@@ -25,10 +25,10 @@ class AgentViewService:
         if self._persist is not None:
             self._persist.save_works(self._store.works)
 
-    def list(self, filter: Optional[str] = None, query: Optional[str] = None) -> dict:
+    def list(self, status_filter: Optional[str] = None, query: Optional[str] = None) -> dict:
         items = triage(self._store.works)
-        if filter:
-            items = [w for w in items if w.get("status") == filter]
+        if status_filter:
+            items = [w for w in items if w.get("status") == status_filter]
         if query:
             q = query.lower()
             items = [w for w in items if q in w.get("id", "").lower() or q in w.get("title", "").lower()]
@@ -53,7 +53,7 @@ class AgentViewService:
         full["progress"] = t["progress"]
         return {"work": full}
 
-    def approve(self, work_id: str, actor: str = "Anh Vinh") -> dict:
+    def approve(self, work_id: str, actor: str = DEFAULT_ACTOR) -> dict:
         idx, w = self._find_idx(work_id)
         if w is None:
             return {"error": "work_not_found", "work_id": work_id}
@@ -62,7 +62,7 @@ class AgentViewService:
         self._persist_now()
         return {"work": updated, "evidence": "timeline_appended"}
 
-    def reject(self, work_id: str, reason: str, actor: str = "Anh Vinh") -> dict:
+    def reject(self, work_id: str, reason: str, actor: str = DEFAULT_ACTOR) -> dict:
         idx, w = self._find_idx(work_id)
         if w is None:
             return {"error": "work_not_found", "work_id": work_id}

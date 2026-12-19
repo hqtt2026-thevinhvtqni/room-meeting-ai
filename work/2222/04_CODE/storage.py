@@ -29,7 +29,9 @@ class LocalFileStore(AgentViewStoreProtocol):
         if not self.path.exists():
             return []
         data = json.loads(self.path.read_text(encoding="utf-8"))
-        return deepcopy(data.get("works", data if isinstance(data, list) else []))
+        if isinstance(data, list):
+            return deepcopy(data)
+        return deepcopy(data.get("works", []))
 
     def save_works(self, works: list[dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +52,9 @@ class DriveStore(AgentViewStoreProtocol):
             raise RuntimeError("DriveStore: reader chưa inject")
         raw = self._reader(self.remote_path)
         data = json.loads(raw) if isinstance(raw, str) else raw
-        return deepcopy(data.get("works", data if isinstance(data, list) else []))
+        if isinstance(data, list):
+            return deepcopy(data)
+        return deepcopy(data.get("works", []))
 
     def save_works(self, works: list[dict]) -> None:
         if self._writer is None:

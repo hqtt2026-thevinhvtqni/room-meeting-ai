@@ -19,7 +19,7 @@
 |---|-----------|--------|
 | B1 | Storage Local + Drive inject | PACKAGE READY |
 | B2 | bootstrap.register(gateway) | PACKAGE READY |
-| B3 | Preview UI offline | PACKAGE READY |
+| B3 | Preview UI offline | NOT INCLUDED — `08_PREVIEW/` không có trong import |
 | B4 | Persist sau approve/reject | PASS |
 
 **SANDBOX COMPLETE: PASS**

@@ -6,8 +6,10 @@
 1. Core + Service + Storage (local + Drive inject)
 2. 7 MCP tools + bootstrap.register(gateway)
 3. Tests (core / service / storage)
-4. Preview UI offline
-5. Registration package + guide
+4. Registration package + guide
+
+### Chưa có
+- Preview UI offline: `08_PREVIEW/` không tồn tại trong import (xem `00_ROOT/SOURCE_PROVENANCE.md`)
 
 ### Operator làm 1 lần
 ```python
@@ -21,5 +23,4 @@ register(gateway, mode="local")
 |------|--------|
 | `04_CODE/bootstrap.py` | Đăng ký gateway |
 | `04_CODE/storage.py` | Local / Drive |
-| `08_PREVIEW/index.html` | UI demo |
 | `07_RELEASE/REGISTER_GUIDE.md` | Hướng dẫn |

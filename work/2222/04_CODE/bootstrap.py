@@ -1,6 +1,7 @@
 """Bootstrap Agent View vào MCP gateway."""
 from __future__ import annotations
 
+import inspect
 from typing import Any, Callable, Optional
 
 from mcp_handler import handle, set_service
@@ -28,13 +29,20 @@ def register(gateway: Any = None, mode: str = "local", seed_path: str | None = N
         reg = getattr(gateway, "register_tool", None) or getattr(gateway, "add_tool", None)
         if reg is None:
             raise TypeError("gateway thiếu register_tool/add_tool")
+        try:
+            params = inspect.signature(reg).parameters
+            kwargs_style = {"name", "description", "input_schema", "handler"} <= set(params) or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+            )
+        except (TypeError, ValueError):
+            kwargs_style = True
         for t in TOOLS:
             name = t["name"]
             def _make(n):
                 return lambda args=None, **kw: handle(n, args or kw or {})
-            try:
+            if kwargs_style:
                 reg(name=name, description=t["description"], input_schema=t["inputSchema"], handler=_make(name))
-            except TypeError:
+            else:
                 reg(name, t["description"], t["inputSchema"], _make(name))
             registered.append(name)
     else:

@@ -1,4 +1,5 @@
 """Storage adapter tests."""
+import json
 import pathlib
 import sys
 import tempfile
@@ -15,6 +16,18 @@ def test_local_load():
     store = LocalFileStore(SEED_PATH)
     works = store.load_works()
     assert any(w["id"] == "W29" for w in works)
+
+
+def test_local_load_bare_list():
+    with tempfile.TemporaryDirectory() as td:
+        path = pathlib.Path(td) / "works.json"
+        path.write_text(json.dumps([{"id": "T1", "title": "t", "status": "working", "participants": [], "timeline": []}]), encoding="utf-8")
+        assert LocalFileStore(path).load_works()[0]["id"] == "T1"
+
+
+def test_drive_load_bare_list():
+    drive = DriveStore(reader=lambda _p: json.dumps([{"id": "T2"}]), writer=None)
+    assert drive.load_works()[0]["id"] == "T2"
 
 
 def test_local_save_roundtrip():

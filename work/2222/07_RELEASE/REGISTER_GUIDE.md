@@ -19,6 +19,3 @@ agent_view.list {}                → W29 needs_you đầu
 agent_view.detail {work_id:W29}   → full timeline
 agent_view.approve {work_id:W29}  → evidence Đã duyệt
 ```
-
-## Preview UI
-Mở `08_PREVIEW/index.html` trên browser.

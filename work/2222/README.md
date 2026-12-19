@@ -2,7 +2,7 @@
 
 **Status: SANDBOX COMPLETE**
 
-Màn hình điều phối nhiều Room/Work song song. Core thuần Python · MCP tools · Storage adapter · Preview UI.
+Màn hình điều phối nhiều Room/Work song song. Core thuần Python · MCP tools · Storage adapter.
 
 ## Cấu trúc
 
@@ -15,7 +15,6 @@ Màn hình điều phối nhiều Room/Work song song. Core thuần Python · MC
 | `05_TEST/` | unit + service + storage tests |
 | `06_EVIDENCE/` | test run, journal, registration evidence |
 | `07_RELEASE/` | notes, handoff, MCP_REGISTRATION, REGISTER_GUIDE |
-| `08_PREVIEW/` | index.html offline UI |
 
 ## Nhanh
 
@@ -23,8 +22,6 @@ Màn hình điều phối nhiều Room/Work song song. Core thuần Python · MC
 from bootstrap import register
 register(gateway, mode="local")  # 7 tools
 ```
-
-Mở `08_PREVIEW/index.html` để xem UI offline.
 
 ## MCP Tools
 

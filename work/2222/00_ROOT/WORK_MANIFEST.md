@@ -10,10 +10,10 @@ Owner identity: xu
 
 ## Mô tả
 Agent View — điều phối nhiều Room/Work song song.
-Core → Service → Storage adapter → MCP bootstrap → Preview UI.
+Core → Service → Storage adapter → MCP bootstrap.
 
 ## Gate
 - Core + Service + Storage tests: PASS
 - MCP registration package: READY
-- Preview UI: READY
+- Preview UI: NOT INCLUDED (xem SOURCE_PROVENANCE.md)
 - Live gateway / Drive inject: OPERATOR

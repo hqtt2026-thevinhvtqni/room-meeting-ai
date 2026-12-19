@@ -13,6 +13,9 @@ def test_reject_requires_reason():
 def test_detach_keeps_work():
     s=AgentViewStore(seed); s.attach("phone"); d=s.detach("phone"); assert d["detached"] and s.attach("phone")["works"]
 def test_progress_update(): assert update_progress(seed[1],"Claude",100)["participants"][0]["status"]=="done"
+def test_triage_needs_you_before_pinned():
+    works=[{"id":"A","title":"t","status":"working","pinned":True,"unread":False,"participants":[{"ai":"X","status":"working","progress":50}],"timeline":[]},{"id":"B","title":"t","status":"working","pinned":False,"unread":False,"participants":[{"ai":"X","status":"waiting_approval","progress":50}],"timeline":[]}]
+    assert triage(works)[0]["id"]=="B"
 if __name__=="__main__":
     for n,f in list(globals().items()):
         if n.startswith("test_"): f(); print("PASS",n)
