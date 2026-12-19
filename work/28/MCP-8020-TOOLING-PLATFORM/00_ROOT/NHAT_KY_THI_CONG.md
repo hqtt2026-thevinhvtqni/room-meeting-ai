@@ -3817,3 +3817,30 @@ Governance ownership handoff: CANONICALIZED / READBACK VERIFIED. PR #78: candida
 - Safety boundaries unchanged: Core :8000 sole authority; MCP 8030 Build/Verification only; historical MCP 8020 quarantined/DO NOT USE; no OS ACL/root changes, service identity changes, deployment or runtime activation without authorized operator action; Execution Gate remains CLOSED.
 - No source code implementation, test execution, deployment, runtime activation or release was performed in this takeover checkpoint.
 - Status: ACTIVE / INTEGRATION BLOCKED / NOT RELEASED. F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03 BLOCKED; F04 BLOCKED; Execution Gate CLOSED.
+
+
+## 2026-12-19 — JRN-W28-XU-OWNER-CEO-GOVERNANCE-ADOPTION-R1
+
+**READ / TRACE**
+- Read the canonical Work 28 manifest and journal from `work/28-mcp-tooling-platform`.
+- Compared the existing Work 28 operational-role history with the Owner–CEO governance baseline standardized in Work 70.
+- Confirmed the GitHub manifest still carried older role tables and had not yet adopted the 2026-12-19 operating routing. Historical assignments are retained as historical records.
+
+**DECIDE**
+- Vinh remains Work 28 Owner and sole final authority for product acceptance, release and Execution Gate transitions; Vinh remains sole Core owner.
+- Xu / AI-01 operates as CEO / delegated Work 28 Operational Executive, accountable for coordination, role/task assignment, technical sequencing, integration readiness, evidence and handoff within the explicit Core, security, PC and release boundaries.
+- Active routing: Ka—F01; Cla—F02; Co—F03; Xu—F04; Qw—independent QA; Vi/An—bounded support when assigned.
+- Role assignment does not prove dispatch, ACK, identity, capability, access or implementation completion.
+
+**BUILD**
+- Updated `00_ROOT/WORK_MANIFEST.md` with the Work 70 Owner–CEO baseline, current bounded Work 28 routing, and explicit authority exclusions.
+- Manifest update commit: `32e31133f8fa75228957b7b354717d02edccdb47`.
+
+**VERIFY**
+- Manifest update was accepted by GitHub Contents API on canonical branch `work/28-mcp-tooling-platform`; a readback is required to confirm persisted content and exact blob SHA.
+- No source code, Core, credential, runtime, service, ACL, Execution Gate or release state was changed.
+- No tests or CI were run by this governance-only update.
+
+**STATUS / NEXT**
+- F01 BLOCKED; F02 PARTIAL / NOT VERIFIED; F03/F04 BLOCKED; Integration BLOCKED; MCP 8020 QUARANTINED / DO NOT USE; Runtime NOT AUTHORIZED; Execution Gate CLOSED; Release NOT RELEASED.
+- Continue implementation work only on exact identified candidate source with corresponding tests and authorized execution lane. Do not infer dispatch/ACK from this journal entry.
