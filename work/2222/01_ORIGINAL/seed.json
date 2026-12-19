@@ -1,0 +1,52 @@
+{
+  "works": [
+    {
+      "id": "W29",
+      "title": "W29 Video Workflow",
+      "status": "needs_you",
+      "pinned": true,
+      "unread": false,
+      "participants": [
+        {"ai": "Mê", "role": "CXO", "status": "done", "task": "Dựng workflow ảnh→video 10s", "progress": 100},
+        {"ai": "Claude", "role": "CTO", "status": "done", "task": "Review kiến trúc renderer", "progress": 100},
+        {"ai": "Xu", "role": "CEO", "status": "waiting_approval", "task": "Chờ duyệt 4 blocker trước BUILD", "progress": 80}
+      ],
+      "timeline": [
+        {"at": "2026-12-19T08:00:00+07:00", "from": "Mê", "to": "Claude", "note": "Gửi workflow v2 để review", "status": "done"},
+        {"at": "2026-12-19T08:40:00+07:00", "from": "Claude", "to": "Xu", "note": "Phản biện: 4 blocker phải đóng trước BUILD", "status": "done"},
+        {"at": "2026-12-19T09:00:00+07:00", "from": "Xu", "to": "Anh Vinh", "note": "Chờ duyệt gói quyết định", "status": "pending_approval"},
+        {"at": "2026-12-19T09:30:00+07:00", "from": "Anh Vinh", "to": "Mê", "note": "BUILD trong Room", "status": "planned"}
+      ]
+    },
+    {
+      "id": "W33",
+      "title": "W33 Evidence Hub",
+      "status": "working",
+      "pinned": false,
+      "unread": false,
+      "participants": [
+        {"ai": "Claude", "role": "CTO", "status": "working", "task": "Git integration cho evidence", "progress": 65},
+        {"ai": "Kha", "role": "CSA", "status": "reviewing", "task": "Kiểm chứng nguồn", "progress": 40}
+      ],
+      "timeline": [
+        {"at": "2026-12-19T08:10:00+07:00", "from": "Xu", "to": "Claude", "note": "Giao tích hợp Git", "status": "done"},
+        {"at": "2026-12-19T09:05:00+07:00", "from": "Claude", "to": "Kha", "note": "Gửi bản tích hợp để kiểm chứng", "status": "current"}
+      ]
+    },
+    {
+      "id": "W119",
+      "title": "W119 Facebook",
+      "status": "unread",
+      "pinned": false,
+      "unread": true,
+      "participants": [
+        {"ai": "Mê", "role": "CXO", "status": "done", "task": "Bài hôm nay + lịch đăng", "progress": 100},
+        {"ai": "Xu", "role": "CEO", "status": "done", "task": "Điều phối duyệt bài", "progress": 100}
+      ],
+      "timeline": [
+        {"at": "2026-12-19T08:41:00+07:00", "from": "Mê", "to": "Anh Vinh", "note": "Bài hôm nay chờ duyệt", "status": "done"},
+        {"at": "2026-12-19T08:42:00+07:00", "from": "Anh Vinh", "to": "Mê", "note": "Đã duyệt", "status": "done"}
+      ]
+    }
+  ]
+}
