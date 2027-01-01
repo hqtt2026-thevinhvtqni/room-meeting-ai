@@ -1,0 +1,9 @@
+{
+  "work_id": "W78",
+  "schema_version": "1.0.0",
+  "status_semantics": {
+    "RECORDED": "Evidence artifact is registered but not independently verified.",
+    "VERIFIED": "Evidence has been checked against an explicit verification procedure."
+  },
+  "evidence": []
+}
