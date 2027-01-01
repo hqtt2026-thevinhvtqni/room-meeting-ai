@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://room-hop.local/schemas/w78-evidence-register.schema.json",
+  "title": "W78 Evidence Register",
+  "type": "object",
+  "required": ["work_id", "schema_version", "status_semantics", "evidence"],
+  "properties": {
+    "work_id": { "const": "W78" },
+    "schema_version": { "type": "string" },
+    "status_semantics": {
+      "type": "object",
+      "required": ["RECORDED", "VERIFIED"],
+      "properties": {
+        "RECORDED": { "type": "string" },
+        "VERIFIED": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["evidence_id", "title", "artifact_path", "status"],
+        "properties": {
+          "evidence_id": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "artifact_path": { "type": "string", "minLength": 1 },
+          "commit_sha": { "type": "string" },
+          "task_id": { "type": "string" },
+          "verification_method": { "type": "string" },
+          "verified_by": { "type": "string" },
+          "verified_at": { "type": "string", "format": "date-time" },
+          "status": { "enum": ["RECORDED", "VERIFIED"] },
+          "notes": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
